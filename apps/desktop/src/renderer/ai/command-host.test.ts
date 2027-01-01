@@ -9,9 +9,14 @@ import { RESOURCE_QUERY } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession, textSessionKey } from "../editor/editor-session.js";
-import { installStepNotices } from "../editor/lost-links-notice.js";
+import { installStepNotices, linksLeftBy } from "../editor/lost-links-notice.js";
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
-import { preferencesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import {
+  ownDrawingsForTest,
+  preferencesForTest,
+  sessionWith,
+  siteWideForTest,
+} from "../testing/fixtures.js";
 import { linkedSite } from "../testing/linked-site.js";
 import { answerRequest, commandHost } from "./command-host.js";
 
@@ -19,6 +24,7 @@ import { answerRequest, commandHost } from "./command-host.js";
 const UNCHECKED = {
   published: () => false,
   checkComponent: async () => ({ status: "failed" as const }),
+  linksLeft: () => undefined,
 };
 
 function setup(mode: "design" | "content" = "design", library: ComponentLibrary = siteLibrary) {
@@ -291,7 +297,7 @@ describe("commandHost (4.8)", () => {
     const { session, host } = setup();
     const added = vi.fn();
     session.onEntryAdded(added);
-    const before = { site: session.history.document.getState(), library: session.library };
+    const before = session.history.document.getState();
     host.run(
       "AI (Claude): Deleted Hero",
       (draft) => {
@@ -311,11 +317,13 @@ describe("commandHost (4.8)", () => {
   it("tells the app, and the person, of the links its removal left behind (#2873)", async () => {
     const session = sessionWith(linkedSite());
     const show = vi.fn(() => "notice");
-    installStepNotices(session, { show, dismiss: () => undefined });
+    const drawings = ownDrawingsForTest(session);
+    installStepNotices(session, drawings, { show, dismiss: () => undefined });
     const api = createCommandApi(
       commandHost(session, preferencesForTest(), siteWideForTest(), {
         published: () => false,
         checkComponent: async () => ({ status: "failed" }),
+        linksLeft: linksLeftBy(drawings),
       }),
     );
     const location = { kind: "page", pageId: session.history.document.getState().homePageId };

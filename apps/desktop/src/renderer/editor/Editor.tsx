@@ -67,7 +67,13 @@ import { confirmSharedRemovals } from "./shared-confirmations.js";
 import { canvasLayout } from "./shared-layout.js";
 import type { CompileCanvasCss } from "./site-css.js";
 import { useUi } from "./use-document.js";
-import { CanvasStylesStatus, CanvasView, EDITOR_SERVICES, SiteWide } from "./window-services.js";
+import {
+  CanvasStylesStatus,
+  CanvasView,
+  EDITOR_SERVICES,
+  OwnDrawings,
+  SiteWide,
+} from "./window-services.js";
 
 /** Props of {@link Editor}. */
 export type EditorProps = {
@@ -169,6 +175,7 @@ export function Editor({
   const siteWide = use(SiteWide);
   const canvasView = use(CanvasView);
   const stylesStatus = use(CanvasStylesStatus);
+  const drawings = use(OwnDrawings);
   const canvasRef = useRef<HTMLDivElement>(null);
   const compileCss = useMemo<CompileCanvasCss>(
     // One way to compile the site's CSS, `api`'s, for the canvas, its areas and the Add panel's
@@ -351,10 +358,11 @@ export function Editor({
     () =>
       installStepNotices(
         session,
+        drawings,
         { show: (message, options) => toast(message, options), dismiss: (id) => toast.dismiss(id) },
         () => host.flush(),
       ),
-    [session, host],
+    [session, drawings, host],
   );
 
   // The areas' panels, commands, toolbars and connections to the canvas (2.20, B1), in the order

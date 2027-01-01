@@ -430,6 +430,72 @@ describe("stillLost (#2873)", () => {
     expect(places(stillLost(lost, seen(gone)))).not.toContain(`${site.homePageId}/words`);
   });
 
+  describe("an element that isn't where it was", () => {
+    const TEXT = 1;
+    const shared = (draft: SiteDoc, id: string, element: PageEntry["doc"]["content"][number]) => {
+      const key = id as SharedSectionId;
+      draft.sharedSections[key] = {
+        id: key,
+        name: "Saved",
+        section: section(`${id}-section`, undefined, { content: [element] }),
+      };
+    };
+    const copyOf = (id: string, sharedSectionId: string) =>
+      testNode(SHARED_COPY_TYPE, id, { sharedSectionId });
+    /** The links of `links` to *prices* that `now` has, as Site Check lists them too. */
+    const agreed = (links: readonly LostLink[], now: SiteDoc) => {
+      const still = stillLost(links, seen(now));
+      const listed = checkSite(seen(now), "publish")
+        .results.filter(({ rule }) => LINK_RULES.has(rule))
+        .reduce((sum, { findings }) => sum + findings.length, 0);
+      expect(still).toHaveLength(listed);
+      return places(still);
+    };
+
+    it("is followed into a shared section by its id, with both its links", () => {
+      const saved = changed(after, (draft) => {
+        const [text] = content(draft, draft.homePageId).splice(TEXT, 1, copyOf("new", "saved"));
+        if (text !== undefined) shared(draft, "saved", text);
+      });
+      const now = agreed(lost, saved);
+      expect(now.filter((place) => place === "saved/words")).toHaveLength(2);
+      expect(now).toHaveLength(lost.length);
+    });
+
+    it("is dropped there once its links are mended, or it's off the website", () => {
+      const saved = (html: string, hidden = false) =>
+        changed(words(html), (draft) => {
+          const [text] = content(draft, draft.homePageId).splice(TEXT, 1, copyOf("new", "saved"));
+          if (text === undefined) return;
+          text.props.hidden = hidden;
+          shared(draft, "saved", text);
+        });
+      const mended = agreed(lost, saved(textTo(`${ABOUT}#team`, `${ABOUT}#prices`)));
+      expect(mended.filter((place) => place === "saved/words")).toHaveLength(1);
+      const off = agreed(lost, saved(textTo(`${ABOUT}#prices`, `${ABOUT}#prices`), true));
+      expect(off).not.toContain("saved/words");
+    });
+
+    it("is followed by what its links went to where each copy has a new id, in every copy", () => {
+      const inHours = lost.filter(({ on }) => on === HOURS);
+      expect(inHours).toHaveLength(1);
+      const detached = (...ids: string[]) =>
+        changed(after, (draft) => {
+          const home = content(draft, draft.homePageId);
+          home.pop();
+          home.push(...ids.map((id) => button(id, to(ABOUT, "prices"))));
+        });
+      // The shared section stays in the site, with no copy left.
+      expect(agreed(lost, detached("fresh"))).toContain(`${site.homePageId}/fresh`);
+      const without = changed(detached("one", "two"), (draft) => {
+        delete draft.sharedSections[HOURS];
+      });
+      const now = agreed(lost, without);
+      expect(now).toContain(`${site.homePageId}/one`);
+      expect(now).toContain(`${site.homePageId}/two`);
+    });
+  });
+
   it("follows a link in a list's item by the item, wherever it's moved", () => {
     const item = (id: string, anchor: string) => ({ id, text: textTo(`${ABOUT}#${anchor}`) });
     const own = testComponent("teamcards0000000", {

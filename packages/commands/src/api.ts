@@ -222,11 +222,8 @@ export function createCommandApi(host: CommandHost): CommandApi {
         return entries[cursor - 1]?.id;
       };
       const before = newest();
-      const seen = () => ({
-        site: host.history.document.getState(),
-        catalogue: host.catalogue(),
-      });
-      const siteBefore = plan.kind === "remove" ? seen() : undefined;
+      const site = () => host.history.document.getState();
+      const siteBefore = plan.kind === "remove" ? site() : undefined;
       host.run(label, plan.recipe, plan.kind, plan.removesPages);
       if (plan.madeUp !== undefined) {
         const { words, ...written } = plan.madeUp;
@@ -238,7 +235,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
       const after = newest();
       const note = noteOf(
         plan,
-        siteBefore === undefined ? undefined : host.linksLeft(siteBefore, seen()),
+        siteBefore === undefined ? undefined : host.linksLeft(siteBefore, site()),
       );
       const entryId = after === before ? undefined : after;
       return {

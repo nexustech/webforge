@@ -4,6 +4,8 @@ import { createSite, type SiteDoc } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
+import { linksLeftBy } from "../editor/lost-links-notice.js";
+import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { linkedSite } from "../testing/linked-site.js";
 import { createStages } from "./stages.js";
 
@@ -43,6 +45,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: linksLeftBy(ownDrawingsForTest(sessionWith(linkedSite()))),
     });
     const location = { kind: "page", pageId: history.document.getState().homePageId };
     expect(
@@ -65,6 +68,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
 
     // A step builds on an earlier one: a Heading in the Hero the reply added.
@@ -141,6 +145,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     await stages.answer({
       kind: "command",
@@ -168,6 +173,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     expect(stages.site(STAGE)).toBeUndefined();
     await stages.answer({
@@ -191,6 +197,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     const added = await stages.answer({
       kind: "command",
@@ -223,6 +230,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
         return new Promise(() => undefined);
       },
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     const stop = new AbortController();
     const asked = stages.answer(
@@ -260,6 +268,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
         warnings: [],
       }),
       madeUp,
+      linksLeft: () => undefined,
     });
     const ask = async (name: string, input: object) =>
       done(await stages.answer({ kind: "command", name, input, app: "Assistant", stage: STAGE }));
@@ -306,6 +315,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
         warnings: [],
       }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     const { type } = card;
     const read = async () => {
@@ -338,6 +348,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     const marks = async (told?: string[]) => {
       const { id } = done(

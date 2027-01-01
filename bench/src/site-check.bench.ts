@@ -132,4 +132,16 @@ describe(`the links a step leaves behind, on a site of ${MANY_PAGES} large pages
       RULE_RUNS,
     );
   });
+
+  test("the same links looked for again, one of them no more where it was", async ({ bench }) => {
+    const links = linksLeftBehind(seen(before), seen(after));
+    const moved = structuredClone(rewritten);
+    moved.pages[moved.homePageId]?.doc.content.pop();
+    await measure(
+      bench,
+      "lost-links-look-everywhere",
+      () => stillLost(links, seen(moved)),
+      RULE_RUNS,
+    );
+  });
 });

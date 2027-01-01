@@ -57,9 +57,6 @@ export type Announcement =
   | string
   | { readonly message: string; readonly id: string; readonly unasked?: true };
 
-/** The site and its list of components, as they were just before a step. */
-export type SiteBefore = { readonly site: SiteDoc; readonly library: ComponentLibrary };
-
 /** Called for each new history entry (not for edits that merge into the current one). */
 type EntryListener = (
   entry: HistoryEntry<EditorSelection>,
@@ -73,7 +70,7 @@ type EntryListener = (
    * What the site was before a step that takes something away (a delete, or `EditOptions.takesAway`),
    * to find the links it leaves behind (#2873); undefined for every other step.
    */
-  before: SiteBefore | undefined,
+  before: SiteDoc | undefined,
 ) => void;
 
 /** Called with a piece of the site's code as it was, and as the owner wrote it (#649). */
@@ -272,7 +269,7 @@ export function createEditorSession(
     change: () => void,
     announced: Announcement = false,
     takesNext = false,
-    siteBefore?: SiteBefore,
+    siteBefore?: SiteDoc,
   ) => {
     const before = currentEntry();
     change();
@@ -323,9 +320,7 @@ export function createEditorSession(
       commitGesture();
       const { apply, announce, takesAway, ...runOptions } = options ?? {};
       const before =
-        kind === "remove" || takesAway === true
-          ? { site: history.document.getState(), library: components.getState() }
-          : undefined;
+        kind === "remove" || takesAway === true ? history.document.getState() : undefined;
       reporting(
         kind,
         () => history.run(label, recipe, runOptions),

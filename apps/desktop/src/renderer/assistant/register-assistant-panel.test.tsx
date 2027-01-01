@@ -13,9 +13,9 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import { linksLeft } from "../editor/lost-links-notice.js";
+import { linksLeftBy } from "../editor/lost-links-notice.js";
 import { shown } from "../testing/assistant-panel.test-helper.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 
 afterEach(cleanup);
 
@@ -57,7 +57,7 @@ const commandsOn = (session: EditorSession) =>
     checkComponent: async () => ({ status: "failed" }),
     madeUp: session.madeUp,
     codeWritten: session.writtenCode.add,
-    linksLeft,
+    linksLeft: linksLeftBy(ownDrawingsForTest(session)),
   });
 
 /** What the assistant is told once a message is sent from the panel with `nodeId` selected. */

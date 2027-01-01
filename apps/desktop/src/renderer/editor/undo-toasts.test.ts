@@ -1,6 +1,7 @@
 import { createHistoryManager, type HistoryEntry } from "@webforge/history";
+import type { SiteDoc } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
-import type { Announcement, EditKind, SiteBefore } from "./editor-session.js";
+import type { Announcement, EditKind } from "./editor-session.js";
 import { undoEntry } from "./undo-entry.js";
 import {
   installUndoToasts,
@@ -83,7 +84,7 @@ describe("installUndoToasts", () => {
           entry: HistoryEntry<null>,
           kind: EditKind,
           announced: Announcement,
-          before?: SiteBefore,
+          before?: SiteDoc,
         ) => void)
       | undefined;
     const stop = vi.fn();

@@ -422,6 +422,7 @@ describe("Site Check of a held reply with a component of the site's own (#2169)"
         warnings: [],
       }),
       madeUp: session.madeUp,
+      linksLeft: () => undefined,
     });
     const tools = createAppTools({
       site: (stage) =>

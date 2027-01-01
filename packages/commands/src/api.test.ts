@@ -1638,12 +1638,7 @@ describe("the links a removal leaves behind (#2873)", () => {
       status: "done",
       note: "This left 2 links on the website going to what was removed, from the menu and “About”: runSiteCheck lists them. Tell the person, or point them somewhere else.",
     });
-    expect(host.linksLeft.mock.calls).toEqual([
-      [
-        { site: before, catalogue: CATALOGUE },
-        { site: history.document.getState(), catalogue: CATALOGUE },
-      ],
-    ]);
+    expect(host.linksLeft.mock.calls).toEqual([[before, history.document.getState()]]);
     expect(content(history).some(({ props }) => props.id === nodeId)).toBe(false);
   });
 

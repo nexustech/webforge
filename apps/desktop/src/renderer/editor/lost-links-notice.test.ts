@@ -1,4 +1,5 @@
-import type { PageEntry, SiteDoc } from "@webforge/model";
+import { ownDrawingKey, type PageEntry, type SiteDoc } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { checkSite } from "@webforge/site-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,20 +9,24 @@ import {
   type PageSettingsChange,
   setDraftPage,
 } from "../site/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { LINKED, linkedButton, linkedSite } from "../testing/linked-site.js";
 import { skippedAnnouncement } from "./ask-first.js";
 import { deleteSelected, toggleSelectedHidden } from "./bulk-layers.js";
 import type { EditorSession } from "./editor-session.js";
 import { setLayerHidden } from "./layers.js";
-import { installStepNotices, LOOK_AGAIN_MS } from "./lost-links-notice.js";
-import { deleteSharedSection } from "./shared-sections.js";
+import { installStepNotices, LOOK_AGAIN_MS, linksLeftBy } from "./lost-links-notice.js";
+import { deleteSharedSection, detachCopy, saveAsSharedSection } from "./shared-sections.js";
 import type { ToastId, Toasts } from "./undo-toasts.js";
 
 type Shown = { readonly title: string } & Parameters<Toasts["show"]>[1];
 
 /** `session`'s notices as the window shows them: those open now, by id, as last said. */
-function notices(session: EditorSession, flush: () => void = () => undefined) {
+function notices(
+  session: EditorSession,
+  flush: () => void = () => undefined,
+  drawings: Parameters<typeof installStepNotices>[1] = ownDrawingsForTest(session),
+) {
   const open = new Map<ToastId, Shown>();
   let next = 0;
   const show = vi.fn<Toasts["show"]>((title, options) => {
@@ -31,6 +36,7 @@ function notices(session: EditorSession, flush: () => void = () => undefined) {
   });
   const stop = installStepNotices(
     session,
+    drawings,
     {
       show,
       dismiss(id) {
@@ -379,6 +385,45 @@ describe("the notice of the links a step leaves behind (#2873)", () => {
       expect([...open.keys()].filter((id) => String(id).startsWith("lost-links"))).toHaveLength(1);
     });
 
+    it("stays when what holds a link moves: saved as a shared section, detached, or that deleted", () => {
+      const session = sessionWith(linkedSite());
+      change(session, (draft) => {
+        const { content } = homeOf(draft).doc;
+        const button = content.pop();
+        if (button === undefined) throw new Error("no button");
+        content.push({ type: "Section", props: { id: "offers", content: [button] } });
+      });
+      const { texts } = notices(session);
+      remove(session, "prices");
+      /** What the links' notice says, which has to be as many as Site Check lists. */
+      const said = () => {
+        settle();
+        const [, words] = texts().find(([, description]) => description !== undefined) ?? [];
+        expect(listed(session)).toBe(6);
+        expect(words).toContain(
+          "6 links no longer go to the right place, from the menu, the Header",
+        );
+        return words;
+      };
+      const offers = () => {
+        const saved = Object.values(site(session).sharedSections).find(
+          ({ name }) => name === "Offers",
+        );
+        if (saved === undefined) throw new Error("not saved");
+        return saved.id;
+      };
+
+      session.select("offers");
+      expect(saveAsSharedSection(session, "Offers")).toBe(true);
+      // Home holds only the copy now.
+      expect(said()).not.toContain("“Home”");
+      expect(detachCopy(session)).toBe(true);
+      expect(said()).toBeDefined();
+      session.history.undo();
+      expect(deleteSharedSection(session, offers())).toBe(true);
+      expect(said()).toBeDefined();
+    });
+
     it("isn't shown again once the person has closed it", () => {
       const { session, open, only, show } = opened();
       const [id] = open.keys();
@@ -397,6 +442,78 @@ describe("the notice of the links a step leaves behind (#2873)", () => {
       stop();
       expect(texts()).toEqual([]);
       expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe("with one of the site's own components left out of the website", () => {
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      place: "section",
+      fields: { more: { kind: "link", label: "More" } },
+      defaults: {},
+    });
+    /** {@link linkedSite} with a card on the home page, and what main says can't be drawn of it. */
+    const withCard = (propsOf: (home: PageEntry) => Record<string, unknown>) => {
+      const start = linkedSite();
+      const props = propsOf(homeOf(start));
+      start.components = { [card.id]: card };
+      homeOf(start).doc.content.push(testNode(card.type, "card", props));
+      const session = sessionWith(start);
+      const drawings = ownDrawingsForTest(session);
+      const leaveOut = () =>
+        drawings.told({ [ownDrawingKey(card, props)]: { problem: "untrusted" } });
+      const checked = () =>
+        checkSite({ site: site(session), catalogue: drawings.catalogue() }, "publish")
+          .results.filter(({ rule }) => LINK_RULES.includes(rule))
+          .reduce((sum, { findings }) => sum + findings.length, 0);
+      return { session, drawings, leaveOut, checked, ...notices(session, undefined, drawings) };
+    };
+    const toPrices = ({ id }: PageEntry) => ({
+      more: linkedButton("any", id, "prices").props.link,
+    });
+
+    it("doesn't count its links, as Site Check doesn't", () => {
+      const { session, leaveOut, checked, only } = withCard(toPrices);
+      leaveOut();
+      remove(session, "prices");
+      expect(only().description).toContain("6 links");
+      expect(checked()).toBe(6);
+    });
+
+    it("counts them again as more is known of it", () => {
+      const { session, leaveOut, checked, only } = withCard(toPrices);
+      remove(session, "prices");
+      expect(only().description).toContain("7 links");
+      expect(checked()).toBe(7);
+      leaveOut();
+      settle();
+      expect(only().description).toContain("6 links");
+      expect(checked()).toBe(6);
+    });
+
+    it("stays while the links go to a section of it, which isn't on the website", () => {
+      const { session, leaveOut, checked, only } = withCard(() => ({
+        advanced: { anchorId: "card" },
+      }));
+      leaveOut();
+      remove(session, "prices");
+      change(session, (draft) =>
+        point(draft, { kind: "page", pageId: draft.homePageId, anchor: "card" }),
+      );
+      settle();
+      expect(only().description).toContain("6 links");
+      expect(only().description).toContain("under Links to sections that can't be in your website");
+      expect(checked()).toBe(6);
+    });
+
+    it("tells an AI app as many", () => {
+      const { session, drawings, leaveOut } = withCard(toPrices);
+      const before = site(session);
+      const linksLeft = linksLeftBy(drawings);
+      remove(session, "prices");
+      expect(linksLeft(before, site(session))?.count).toBe(7);
+      leaveOut();
+      expect(linksLeft(before, site(session))?.count).toBe(6);
     });
   });
 });

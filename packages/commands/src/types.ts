@@ -147,11 +147,8 @@ export type CommandHost = {
    * to something that's gone (#2873); undefined for none. Site Check's own rules say which, which
    * this package can't read.
    */
-  readonly linksLeft: (before: SiteSeen, after: SiteSeen) => LinksLeft | undefined;
+  readonly linksLeft: (before: SiteDoc, after: SiteDoc) => LinksLeft | undefined;
 };
-
-/** A site, with its components as data. */
-type SiteSeen = { readonly site: SiteDoc; readonly catalogue: Catalogue };
 
 /** The links a removal left behind: how many, and where they are, as one list a person reads. */
 export type LinksLeft = { readonly count: number; readonly places: string };

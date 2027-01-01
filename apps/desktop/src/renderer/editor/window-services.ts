@@ -179,11 +179,12 @@ export const NewAddItem = defineService<StoreApi<NewItem | null>>("newAddItem");
  * The services the editor reads itself (#2006), listed as an area lists its own: the question
  * before what changes more than the page shown (D7), which deleting or cutting an element of the
  * shared Header or Footer asks and Undo and Redo wait for, and the canvas toolbar's readout, whose
- * edges it draws. The composition root's test checks a provider gives each.
+ * edges it draws, and what the site's own components drew, which says what's left out of the website
+ * as the links a step leaves behind are counted (#2873). The composition root's test checks a provider gives each.
  */
 export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
   id: "editor",
-  uses: [SiteWide, CanvasView, CanvasStylesStatus],
+  uses: [SiteWide, CanvasView, CanvasStylesStatus, OwnDrawings],
 };
 
 /**

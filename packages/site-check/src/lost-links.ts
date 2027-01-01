@@ -164,6 +164,25 @@ const goesTo = (link: SiteTarget, { pages, lists, anchors }: TakenAway): boolean
       (pages.has(link.pageId) ||
         (link.anchor !== undefined && (anchors === "any" || anchors.has(link.anchor))));
 
+/** A link as it's found in a site, before its rule is known. */
+type FoundLink = Omit<LostLink, "rule">;
+
+/** The links on `seen`'s website going where `wanted` says: every place is read. */
+function linksOnWebsite(seen: Seen, wanted: (link: SiteTarget) => boolean): FoundLink[] {
+  const kept = withoutLeftOut(seen.site, seen.catalogue);
+  const exported = exportedPlaces(publishedSite(kept));
+  const found: FoundLink[] = [];
+  eachLink(
+    kept,
+    (on, nodeId, link, at, item) => {
+      if (!wanted(link) || !exported(on)) return;
+      found.push({ on, nodeId, at, ...(item === undefined ? {} : { item }), link });
+    },
+    { skipHidden: true, notDrawn: notDrawnIn(seen) },
+  );
+  return found;
+}
+
 /**
  * The links on the website that a step left behind (#2873): those Site Check lists under a rule
  * `after` it that it didn't list them under `before`, as what they go to was deleted, set to Don't
@@ -173,44 +192,38 @@ const goesTo = (link: SiteTarget, { pages, lists, anchors }: TakenAway): boolean
 export function linksLeftBehind(before: Seen, after: Seen): LostLink[] {
   const taken = takenAway(before, after);
   if (taken === undefined) return [];
-  const kept = withoutLeftOut(after.site, after.catalogue);
-  const exported = exportedPlaces(publishedSite(kept));
   const then = judgeOf(before);
   const now = judgeOf(after);
   const lost: LostLink[] = [];
-  eachLink(
-    kept,
-    (on, nodeId, link, at, item) => {
-      if (!goesTo(link, taken) || !exported(on)) return;
-      const listed = then(on, link);
-      const rule = now(on, link).find((each) => !listed.includes(each));
-      if (rule === undefined) return;
-      lost.push({ on, nodeId, at, ...(item === undefined ? {} : { item }), link, rule });
-    },
-    { skipHidden: true, notDrawn: notDrawnIn(after) },
-  );
+  for (const found of linksOnWebsite(after, (link) => goesTo(link, taken))) {
+    const listed = then(found.on, found.link);
+    const rule = now(found.on, found.link).find((each) => !listed.includes(each));
+    if (rule !== undefined) lost.push({ ...found, rule });
+  }
   return lost;
 }
 
-/** The links where `lost`, of one menu item or element, is now; none where it isn't on the website. */
-function linksThere(
-  seen: Seen,
-  { on, nodeId }: Pick<LostLink, "on" | "nodeId">,
-): Pick<LostLink, "at" | "item" | "link">[] {
-  const found: Pick<LostLink, "at" | "item" | "link">[] = [];
+/**
+ * The links where `lost`, of one menu item or element, was: none where it's off the website, and
+ * `undefined` where its element isn't there any more, as it may be somewhere else.
+ */
+function linksThere(seen: Seen, { on, nodeId }: FoundLink): FoundLink[] | undefined {
+  const found: FoundLink[] = [];
   if (on === "menu") {
     const add = (itemId: string, link: SiteTarget) => {
-      if (itemId === nodeId) found.push({ at: "link#0", link });
+      if (itemId === nodeId) found.push({ on, nodeId, at: "link#0", link });
     };
     menuLinks(seen.site, add, { skipHidden: true });
     return found;
   }
   const chain = nodesDownTo(seen.site, on, nodeId);
   const node = chain.at(-1);
-  if (node === undefined || chain.some(isOffIn(seen.catalogue))) return found;
+  if (node === undefined) return undefined;
+  if (chain.some(isOffIn(seen.catalogue))) return found;
   linksOf(
     { node, on, ancestors: chain.slice(0, -1) },
-    (link, at, item) => found.push({ at, link, ...(item === undefined ? {} : { item }) }),
+    (link, at, item) =>
+      found.push({ on, nodeId, at, link, ...(item === undefined ? {} : { item }) }),
     notDrawnIn(seen),
   );
   return found;
@@ -229,37 +242,76 @@ const sameTarget = (one: SiteTarget, other: SiteTarget): boolean =>
       ? one.collectionId === other.collectionId
       : one.kind === "file" && other.kind === "file" && one.mediaId === other.mediaId;
 
+/** Those of `there`, the links of `lost`'s element now, that are `lost`, without the ones gone. */
+function matched(lost: readonly LostLink[], there: readonly FoundLink[]): FoundLink[] {
+  const left = [...there];
+  /** Takes the first link there that `is`, so two links alike are each found once. */
+  const take = (is: (each: FoundLink) => boolean) => {
+    const index = left.findIndex(is);
+    return index === -1 ? undefined : left.splice(index, 1)[0];
+  };
+  // Those going where they did first, wherever they are in the text now; then by their place.
+  const same = lost.map((each) =>
+    take((now) => fieldOf(now) === fieldOf(each) && sameTarget(now.link, each.link)),
+  );
+  return lost.flatMap(
+    (each, index) =>
+      same[index] ?? take((one) => fieldOf(one) === fieldOf(each) && one.at === each.at) ?? [],
+  );
+}
+
 /**
- * Those of `links` that still don't go to the right place in `seen` (#2873), each with what it goes
- * to now and the rule listing it now: by Site Check's own rules, so one pointed somewhere else that's
- * gone, or whose target came back as a draft, is still lost. One that was deleted, or is off the
- * website itself, isn't: Site Check lists nothing for it. Only these links are looked at, never the
- * site, as it's asked while the person works.
+ * Those of `links` that still don't go to the right place in `seen` (#2873), each with where it is
+ * and what it goes to now, and the rule listing it now: by Site Check's own rules, so one pointed
+ * somewhere else that's gone, or whose target came back as a draft, is still lost. One that was
+ * deleted, or is off the website itself, isn't: Site Check lists nothing for it.
+ *
+ * Only these links are looked at, never the site, as it's asked while the person works, unless an
+ * element isn't where it was. It may have moved: *Save as shared section* keeps its id, while *Detach*
+ * and deleting a shared section give each copy's a new one. So it's looked for by its id, then as
+ * every other link still going to what was lost.
  */
 export function stillLost(links: readonly LostLink[], seen: Seen): LostLink[] {
   const exported = exportedPlaces(publishedSite(seen.site));
   const judge = judgeOf(seen);
-  const elements = Map.groupBy(links, ({ on, nodeId }) => `${on}/${nodeId}`);
-  return [...elements.values()].flatMap((lost) => {
+  const keyOf = ({ on, nodeId }: FoundLink) => `${on}/${nodeId}`;
+  const found: FoundLink[] = [];
+  const here = new Set<string>();
+  const moved = new Map<string, LostLink[]>();
+  for (const [key, lost] of Map.groupBy(links, keyOf)) {
     const [first] = lost;
-    if (first === undefined || !exported(first.on)) return [];
+    if (first === undefined) continue;
     const there = linksThere(seen, first);
-    /** Takes the first link there that `is`, so two links alike are each found once. */
-    const take = (is: (each: (typeof there)[number]) => boolean) => {
-      const index = there.findIndex(is);
-      return index === -1 ? undefined : there.splice(index, 1)[0];
-    };
-    // Those going where they did first, wherever they are in the text now; then by their place.
-    const same = lost.map((each) =>
-      take((now) => fieldOf(now) === fieldOf(each) && sameTarget(now.link, each.link)),
+    // A shared section no page has a copy of any more keeps its elements: a copy's are on the page.
+    const unused = !exported(first.on);
+    if (
+      there === undefined ||
+      (unused && sharedSectionOf(seen.site.sharedSections, first.on) !== undefined)
+    ) {
+      moved.set(first.nodeId, lost);
+      continue;
+    }
+    here.add(key);
+    if (!unused) found.push(...matched(lost, there));
+  }
+  if (moved.size > 0) {
+    const others = linksOnWebsite(seen, () => true).filter((each) => !here.has(keyOf(each)));
+    const byId = Map.groupBy(others, ({ nodeId }) => nodeId);
+    const gone: LostLink[] = [];
+    for (const [nodeId, lost] of moved) {
+      const there = byId.get(nodeId);
+      if (there === undefined) gone.push(...lost);
+      else found.push(...matched(lost, there));
+    }
+    found.push(
+      ...others.filter(
+        ({ nodeId, link }) =>
+          !moved.has(nodeId) && gone.some((each) => sameTarget(each.link, link)),
+      ),
     );
-    return lost.flatMap((each, index) => {
-      const now =
-        same[index] ?? take((one) => fieldOf(one) === fieldOf(each) && one.at === each.at);
-      const [rule] = now === undefined ? [] : judge(each.on, now.link);
-      return now === undefined || rule === undefined
-        ? []
-        : [{ on: each.on, nodeId: each.nodeId, ...now, rule }];
-    });
+  }
+  return found.flatMap((each) => {
+    const [rule] = judge(each.on, each.link);
+    return rule === undefined ? [] : [{ ...each, rule }];
   });
 }

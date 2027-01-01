@@ -8,7 +8,6 @@ import {
 } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { type EditorSession, textSessionOpen } from "../editor/editor-session.js";
-import { linksLeft } from "../editor/lost-links-notice.js";
 import type { SiteWideAction, SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 
@@ -36,7 +35,8 @@ function shownPictures(
  * window's site-wide question (D7), which an AI app's change to more than one page asks; and
  * whether the site has been published, so a page an AI app renames keeps its old address (#925).
  * Its catalogue is the session's list of components as data, asked on each call (#2158).
- * `checkComponent` is the check of code an app wrote (#2169).
+ * `checkComponent` is the check of code an app wrote (#2169), and `linksLeft` finds the links a
+ * removal leaves behind (#2873).
  */
 export function commandHost(
   session: Pick<
@@ -48,7 +48,11 @@ export function commandHost(
     SiteWideConfirm,
     "confirmSiteWide" | "current" | "busy" | "answer" | "beforeUnaskedChange"
   >,
-  { published, checkComponent }: Pick<CommandHost, "published" | "checkComponent">,
+  {
+    published,
+    checkComponent,
+    linksLeft,
+  }: Pick<CommandHost, "published" | "checkComponent" | "linksLeft">,
 ): CommandHost {
   return {
     history: session.history,

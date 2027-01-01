@@ -1,6 +1,7 @@
 import type { HistoryEntry } from "@webforge/history";
 import { t } from "@webforge/i18n";
-import type { Announcement, EditKind, SiteBefore } from "./editor-session.js";
+import type { SiteDoc } from "@webforge/model";
+import type { Announcement, EditKind } from "./editor-session.js";
 import { isApplied, isCurrent, type UndoableHistory, undoEntry } from "./undo-entry.js";
 
 /** How long a toast offers Undo before it goes; Undo stays in the title bar and Ctrl/Cmd+Z. */
@@ -55,7 +56,7 @@ type ToastSession = {
       entry: Pick<HistoryEntry<unknown>, "id" | "label">,
       kind: EditKind,
       announced: Announcement,
-      before: SiteBefore | undefined,
+      before: SiteDoc | undefined,
     ) => void,
   ): () => void;
 };
@@ -67,7 +68,7 @@ type ToastSession = {
 export type LinksNotice = (
   entry: Pick<HistoryEntry<unknown>, "id">,
   title: string,
-  before: SiteBefore,
+  before: SiteDoc,
 ) => boolean;
 
 /**

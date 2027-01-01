@@ -3,9 +3,9 @@ import { UNTIL_CLOSED } from "@webforge/editor-ui";
 import { formatList, plural, t } from "@webforge/i18n";
 import { designAt, isPageIn, type SiteDoc, sharedSectionOf, shortened } from "@webforge/model";
 import { type LostLink, linksLeftBehind, stillLost } from "@webforge/site-check";
-import { catalogueOf } from "@webforge/site-components";
 import type { EditorSession } from "./editor-session.js";
 import { quotablePageName } from "./element-place.js";
+import type { OwnDrawings } from "./own-drawings.js";
 import { isCurrent, undoEntry } from "./undo-entry.js";
 import { installUndoToasts, type Toasts } from "./undo-toasts.js";
 
@@ -47,13 +47,19 @@ function placesOf(site: SiteDoc, links: readonly LostLink[]): string {
   );
 }
 
-/** What an AI app is told of the links its removal left behind (`CommandHost.linksLeft`). */
-export const linksLeft: CommandHost["linksLeft"] = (before, after) => {
-  const links = linksLeftBehind(before, after);
-  return links.length === 0
-    ? undefined
-    : { count: links.length, places: placesOf(after.site, links) };
-};
+/**
+ * What an AI app is told of the links its removal left behind (`CommandHost.linksLeft`), by what
+ * `drawings` know is left out of the website, as Site Check is.
+ */
+export const linksLeftBy =
+  ({ catalogueOf }: Pick<OwnDrawings, "catalogueOf">): CommandHost["linksLeft"] =>
+  (before, after) => {
+    const links = linksLeftBehind(
+      { site: before, catalogue: catalogueOf(before) },
+      { site: after, catalogue: catalogueOf(after) },
+    );
+    return links.length === 0 ? undefined : { count: links.length, places: placesOf(after, links) };
+  };
 
 /**
  * What the notice says of `links` (#2873): how many, where they are, and the rule of Site Check's
@@ -68,7 +74,7 @@ function lostLinksMessage(site: SiteDoc, links: readonly LostLink[]): string {
 }
 
 /** What the notices need of an editor session. */
-type NoticeSession = Pick<EditorSession, "history" | "onEntryAdded" | "catalogue">;
+type NoticeSession = Pick<EditorSession, "history" | "onEntryAdded">;
 
 /**
  * Shows each step's notice: a delete's Undo ({@link installUndoToasts}), or, for a step that leaves
@@ -76,10 +82,12 @@ type NoticeSession = Pick<EditorSession, "history" | "onEntryAdded" | "catalogue
  * lists them. That one stays until it's closed, as nothing else says so until the site is checked:
  * while the person works, it follows the links, and it closes once none is listed any more, or its
  * step is undone. Its Undo is there only while its step is the newest, so it never undoes later work
- * too. Only the next such notice takes its place. Returns what stops them.
+ * too. Only the next such notice takes its place. What a build leaves out is what `drawings` say, as
+ * Site Check has it, so the two agree. Returns what stops them.
  */
 export function installStepNotices(
   session: NoticeSession,
+  drawings: Pick<OwnDrawings, "catalogueOf" | "count">,
   toasts: Toasts,
   flush: () => void = () => undefined,
 ): () => void {
@@ -87,7 +95,8 @@ export function installStepNotices(
   /** What closes the notice showing, if one is. */
   let close: (() => void) | undefined;
   let shown = 0;
-  const seen = () => ({ site: history.document.getState(), catalogue: session.catalogue() });
+  const seenAs = (site: SiteDoc) => ({ site, catalogue: drawings.catalogueOf(site) });
+  const seen = () => seenAs(history.document.getState());
 
   const showLinks = (entryId: string, title: string, links: readonly LostLink[]) => {
     close?.();
@@ -152,21 +161,24 @@ export function installStepNotices(
       offersUndo = offers;
       show();
     });
-    const stopDocument = history.document.subscribe(() => {
+    const lookSoon = () => {
       clearTimeout(timer);
       timer = setTimeout(lookAgain, LOOK_AGAIN_MS);
-    });
+    };
+    const stopDocument = history.document.subscribe(lookSoon);
+    // A drawing that comes can say one of the site's own components is left out, or isn't any more.
+    const stopDrawings = drawings.count.subscribe(lookSoon);
     stopWatching = () => {
       stopState();
       stopDocument();
+      stopDrawings();
     };
     close = closeThis;
     show();
   };
 
   const stopToasts = installUndoToasts(session, toasts, flush, (entry, title, before) => {
-    const was = { site: before.site, catalogue: catalogueOf(before.library) };
-    const links = linksLeftBehind(was, seen());
+    const links = linksLeftBehind(seenAs(before), seen());
     if (links.length === 0) return false;
     showLinks(entry.id, title, links);
     return true;

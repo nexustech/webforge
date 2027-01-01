@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Toaster, toast } from "@webforge/editor-ui";
 import { StoryToaster } from "@webforge/editor-ui/stories";
+import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { useEffect } from "react";
 import { screen } from "storybook/test";
 import { deletePage, setDraftPage } from "../site/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { LINKED, linkedSite } from "../testing/linked-site.js";
+import { ASK_FIRST_OFF_DURATION_MS } from "./ask-first.js";
 import { deleteSelected } from "./bulk-layers.js";
 import type { EditorSession } from "./editor-session.js";
 import { installStepNotices } from "./lost-links-notice.js";
@@ -22,7 +24,7 @@ function Acted({
   // biome-ignore lint/correctness/useExhaustiveDependencies: done once, as the story opens
   useEffect(() => {
     const session = sessionWith(site);
-    const stop = installStepNotices(session, {
+    const stop = installStepNotices(session, ownDrawingsForTest(session), {
       show: (message, options) => toast(message, options),
       dismiss: (id) => toast.dismiss(id),
     });
@@ -95,6 +97,28 @@ export const AfterAnotherStep: Story = {
   ),
   play: async () => {
     await screen.findByText(/^6 links no longer go/);
+  },
+};
+
+/**
+ * Opening in front of a notice that goes by itself, whose edge shows behind it: that one's time waits
+ * until this is closed, so it can still be read (`sonner.test.tsx`).
+ */
+export const InFrontOfAnother: Story = {
+  render: (_args, { globals }) => (
+    <div className="h-60">
+      <StoryToaster globals={globals} />
+      <Acted
+        act={(session) => {
+          toast(t("confirm.askFirstOff"), { duration: ASK_FIRST_OFF_DURATION_MS });
+          deletePrices(session);
+        }}
+      />
+    </div>
+  ),
+  play: async () => {
+    await screen.findByText(/^6 links no longer go/);
+    await screen.findByText(t("confirm.askFirstOff"));
   },
 };
 
