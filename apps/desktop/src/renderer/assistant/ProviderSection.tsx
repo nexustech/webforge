@@ -1,6 +1,6 @@
 import { Button, ErrorText, Input, RoomFor, useUnsavedChanges } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { callMain } from "../call-main.js";
 import { useOpeningState } from "../shell/command-dialog.js";
@@ -64,6 +64,13 @@ export function ProviderSection({
   const [address, setAddress] = useState(
     status.provider.kind === "server" ? status.provider.baseUrl : "",
   );
+  // In view as it's said, and again once the provider's own form is drawn: an OpenRouter key is pasted
+  // at the foot of the settings, which can be scrolled past this (#3135).
+  const changedSaid = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another provider draws another form above it
+  useEffect(() => {
+    if (providerChanged) changedSaid.current?.scrollIntoView?.({ block: "nearest" });
+  }, [providerChanged, status.provider.kind]);
   const [pressCancel] = useState(createLatestPress);
   const [waiting, setWaiting] = useState<SignIn | undefined>(undefined);
   /** The sign-in under way, as an answer finds it. */
@@ -298,7 +305,9 @@ export function ProviderSection({
         </div>
       ) : null}
       {providerChanged ? (
-        <ErrorText role="alert" message={t("assistant.signIn.provider-changed")} />
+        <div ref={changedSaid}>
+          <ErrorText role="alert" message={t("assistant.signIn.provider-changed")} />
+        </div>
       ) : null}
       <SignInOutcome said={said} />
     </section>

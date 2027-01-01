@@ -380,6 +380,47 @@ export const KeyProviderChanged: Story = {
   },
 };
 
+/**
+ * The same for an OpenRouter key, pasted at the foot of the settings, as another server is chosen:
+ * its form goes, and what's said comes into view at the top (#3135).
+ */
+export const OpenRouterKeyProviderChanged: Story = {
+  tags: ["short-window"],
+  render: () => {
+    const api = createFakeAssistant(SIGNING_IN);
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{
+          ...api,
+          setKey: async () => {
+            api.emit({ type: "status", status: serverStatus("ai.example.org") });
+            return { status: "provider-changed" };
+          },
+        }}
+      />
+    );
+  },
+  play: async () => {
+    const { dialog } = await openedDialog();
+    await userEvent.click(await takingClicks(screen.findByText("Advanced")));
+    const field = screen.getByLabelText("An OpenRouter key, instead of signing in");
+    await userEvent.type(field, "sample-key");
+    const save = screen.getByRole("button", { name: "Save Key" });
+    save.scrollIntoView({ block: "end" });
+    await userEvent.click(save);
+    const said = await screen.findByText(/^The provider changed before/);
+    await waitFor(() => {
+      const { top, bottom } = said.getBoundingClientRect();
+      const around = dialog.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(around.top);
+      expect(bottom).toBeLessThanOrEqual(around.bottom);
+    });
+    await scrollToTop(said);
+  },
+};
+
 /** Save Key pressed (#3085): it says Saving… in the width it had, so the field keeps its own. */
 export const SavingKey: Story = {
   tags: ["short-window"],

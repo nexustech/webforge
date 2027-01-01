@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Toaster } from "@webforge/editor-ui";
 import type { RewriteAnswer, RewriteRequest, TextRewriter } from "@webforge/engine";
@@ -274,6 +274,20 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     expect(draft).not.toHaveBeenCalled();
     await user.click(allow);
     await within(next).findByText("Open daily.");
+  });
+
+  it("takes a double-click's second click on Try Again for no answer to the question (#3212)", async () => {
+    const { api, ask, draft, user } = setUp({ siteConsent: { asked: true, allowed: false } });
+    const answer = vi.spyOn(api, "setSiteConsent");
+    void ask();
+    const dialog = within(await screen.findByRole("dialog", { name: "Rewrite Text" }));
+    await user.click(await dialog.findByRole("button", { name: "Try Again" }));
+    const allow = await dialog.findByRole("button", { name: "Use on This Site" });
+    fireEvent.click(allow, { detail: 2 });
+    expect(answer).not.toHaveBeenCalled();
+    expect(draft).not.toHaveBeenCalled();
+    fireEvent.click(allow, { detail: 1 });
+    await waitFor(() => expect(answer).toHaveBeenCalledWith(SESSION, true));
   });
 
   it("sends nothing for more text than a draft takes", async () => {
