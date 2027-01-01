@@ -66,7 +66,7 @@ What each one builds, checks and writes, and how CI runs it, is in `docs/command
   - `pnpm behaviours`: after adding or renaming a behaviour file.
   - `pnpm font-catalogue`: after editing the bundled family list in `tools/src/build-font-catalogue.ts`.
   - `pnpm catalogue-data`: after changing a component's fields or defaults.
-  - `pnpm help-index`: after changing a help page's title, summary or headings, or the components it covers, or after adding a **?** button. `pnpm scaffold` and `pnpm new-component` run it themselves.
+  - `pnpm help-index`: after adding a help page, after changing a help page's title, summary or headings, or the components it covers, after changing the order of the contents in `docs/help/README.md`, or after adding a **?** button. `pnpm scaffold` and `pnpm new-component` run it themselves.
   - `pnpm main-strings`: after adding or changing a string main shows.
   - `pnpm app-icons`: after changing one of the logo's masters in `apps/desktop/branding`.
   - `pnpm templates-upgrade`: after a change to the site format (a new migration), so the templates are stored at it.
