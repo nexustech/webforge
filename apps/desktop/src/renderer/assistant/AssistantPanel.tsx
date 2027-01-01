@@ -427,13 +427,16 @@ function OpenPanel(
                 />
               );
             })();
-            // Under the last reply that wrote it: an earlier one's row moves there.
+            // Under the last whole reply that wrote it: an earlier one's row moves there. One that
+            // failed shows none, so what it changed stays said where it was.
             const written = shown.steps
               .flatMap(({ component }) => component ?? [])
               .filter(
                 (type) =>
-                  turns.findLast(({ steps }) => steps.some((step) => step.component === type))
-                    ?.replyId === turn.replyId,
+                  turns.findLast(
+                    ({ state, steps }) =>
+                      state === "done" && steps.some((step) => step.component === type),
+                  )?.replyId === turn.replyId,
               );
             return (
               <>

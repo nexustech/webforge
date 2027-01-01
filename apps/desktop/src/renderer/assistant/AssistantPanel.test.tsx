@@ -263,6 +263,28 @@ describe("the assistant's panel (6.9c)", () => {
       expect(screen.getAllByText(KEEP)).toHaveLength(1);
     });
 
+    it("stays where it was when a later reply that changed it fails (#3222)", async () => {
+      const { user, api, session, untrustedComponents } = await changed(true);
+      session.writtenCode.add({ component: card, losing: [], by: { app: "Assistant" } });
+      act(() => untrustedComponents.setState(new Set([card.id]), true));
+      vi.spyOn(api, "send").mockImplementationOnce(async (site) => {
+        const replyId = crypto.randomUUID();
+        const steps = [{ entryId: "e2", label: "Changed", component: card.type }];
+        setTimeout(() =>
+          api.emit({ session: site, type: "reply-failed", replyId, error: "offline", steps }),
+        );
+        return { status: "sending", replyId };
+      });
+      await user.type(
+        screen.getByRole("textbox", { name: "Message the assistant" }),
+        "Again{Enter}",
+      );
+      await screen.findByText(/^Again$/);
+      await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1));
+      expect(screen.getByText(KEEP)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Review “Price card”…" })).toBeDefined();
+    });
+
     it("isn't said of one that's on no page", async () => {
       await changed(false);
       expect(screen.queryByText(KEEP)).toBeNull();

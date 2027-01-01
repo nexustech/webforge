@@ -584,11 +584,11 @@ describe("the code of the site's own components (C7, #2165)", () => {
     });
   });
 
-  it("says which sources aren't trusted, and all of them when main can't", async () => {
+  it("says which sources aren't trusted, and nothing when main can't", async () => {
     const { codeTrust, api } = setUp(withOwn(), [keyOf(component("mine"))]);
     expect(await codeTrust.untrustedSources(["mine", "theirs"])).toEqual(new Set(["theirs"]));
     api.untrusted.mockRejectedValueOnce(new Error("gone"));
-    expect(await codeTrust.untrustedSources(["mine"])).toEqual(new Set(["mine"]));
+    expect(await codeTrust.untrustedSources(["mine"])).toBeUndefined();
   });
 
   it("says when its code couldn't be trusted", async () => {

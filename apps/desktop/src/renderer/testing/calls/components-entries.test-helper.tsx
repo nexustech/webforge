@@ -69,7 +69,7 @@ const drawReview: CallEntry["draw"] = (give) => {
     cancelCheck: async () => null,
   };
   give(api);
-  const { session, controller, trust, id } = reviewForTest({
+  const { session, preferences, controller, trust, id } = reviewForTest({
     drawDraft: (...asked) => api.drawDraft(...asked),
     cancelCheck: (operationId) => api.cancelCheck(operationId),
   });
@@ -78,7 +78,11 @@ const drawReview: CallEntry["draw"] = (give) => {
       <Button type="button" onClick={() => void trust.confirmComponent(id)}>
         Review “Price card”…
       </Button>
-      <ReviewComponentDialog controller={controller} previews={draftPreviewsForTest} />
+      <ReviewComponentDialog
+        controller={controller}
+        previews={draftPreviewsForTest}
+        preferences={preferences}
+      />
     </>,
   );
   return { site: () => session.history.document.getState() };

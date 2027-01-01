@@ -221,10 +221,10 @@ An AI can change the code of one your site has, whoever made it. It changes on e
 You see it as a computer and a phone show it: with what's in it where your site first uses it, or with its starting words. {appName} says which AI wrote it, and whether you'd kept the code it had before. It also tells you what to check first, such as a form, which your website leaves out, or a part that's past the edge of a phone's screen.
 
 - **Keep the Code** keeps the code you were shown, and it shows on your pages and your website. Only do this if you trust it. It isn't a step in Undo History.
-- **Discard** deletes one the AI made, and asks first if a page has it. For one the AI changed, it brings back the code from before the change. What your pages had in a part the new code had no place for doesn't come back with it: to get that back, go to before the change in [Undo History](undo-and-history.md).
+- **Discard** deletes one the AI made, and asks first if a page has it. For one the AI changed, it brings back the code from before the change. What your pages had in a part the new code had no place for doesn't come back with it: to get that back, go to before the change in [Undo History](undo-and-history.md). What your pages had in a part only the new code had goes with it, and **Undo** brings it back. **Discard** is off in Content mode.
 - **Not Now** leaves it as it is, to review later.
 
-If the AI changes it again while you're looking, you're shown the new one. If {appName} can't draw it, you can't keep it: ask the AI to fix it, or discard it.
+If the AI changes it again while you're looking, you're shown the new one. If {appName} can't draw it, you can't keep it: choose **Try Again** if it's there, ask the AI to fix it, or discard it.
 
 Once you close the site, {appName} no longer knows that an AI wrote it. You can still keep its code, as in [On another computer](#on-another-computer), without seeing it first.
 

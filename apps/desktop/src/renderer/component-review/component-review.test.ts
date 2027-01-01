@@ -4,8 +4,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftDrawn } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { setFailureLog } from "../log.js";
-import { CARD, DRAWN, reviewForTest, writeByAi } from "../testing/component-review.test-helper.js";
+import {
+  CARD,
+  DRAWN,
+  reviewForTest as reviewUnseen,
+  writeByAi,
+} from "../testing/component-review.test-helper.js";
 import { whoseCodeText } from "./whose-code.js";
+
+/** The review, with a dialog that has each drawing there to be seen at once. */
+function reviewForTest(...options: Parameters<typeof reviewUnseen>) {
+  const review = reviewUnseen(...options);
+  review.controller.state.subscribe((now) => {
+    if (now.step !== "open" || now.picture.status !== "drawn") return;
+    review.controller.pictured(now.picture.drawing, true);
+  });
+  return review;
+}
 
 /** {@link CARD} with other code. */
 const version = (source: string, more: Partial<StoredComponent> = {}): StoredComponent => ({
@@ -45,7 +60,7 @@ describe("the review of an AI's component (C12, #2170)", () => {
       CARD.descriptor.defaults,
     );
     expect(shownBy(review).picture).toMatchObject({
-      status: "drawn",
+      status: "shown",
       drawing: { html: "<p>Large tin</p>" },
     });
     expect(review.trust.trustSource).not.toHaveBeenCalled();
@@ -91,6 +106,66 @@ describe("the review of an AI's component (C12, #2170)", () => {
       drawing: { html: "<p>Large tin</p>" },
       node: undefined,
     });
+  });
+
+  it("shows the person's own rich text, which main leaves a place for (#3222)", async () => {
+    const card = version("the card's code", {
+      descriptor: {
+        ...CARD.descriptor,
+        fields: { body: { kind: "richtext", label: "Body" } },
+        defaults: { body: "<p>Sample</p>" },
+      },
+    });
+    const html = '<div data-wf-field="body"></div>';
+    const review = reviewForTest({
+      drawDraft: async () => ({ ...DRAWN, drawing: { status: "drawn", html } }),
+    });
+    writeByAi(review.session, card);
+    const props = { id: "one", body: "<p>Closed on Monday</p>" };
+    review.session.edit("props", "Added", (draft) => {
+      draft.pages[draft.homePageId]?.doc.content.push({ type: card.type, props });
+    });
+    void review.open();
+    await settled();
+    expect(review.api.drawDraft).toHaveBeenCalledOnce();
+    expect(shownBy(review).picture).toMatchObject({ node: { props } });
+  });
+
+  it("keeps nothing until its picture is there to be seen, which can fail", async () => {
+    const review = reviewUnseen();
+    void review.open();
+    await settled();
+    const { picture } = shownBy(review);
+    if (picture.status !== "drawn") throw new Error("It isn't drawn.");
+    await review.controller.keep();
+    expect(review.trust.trustSource).not.toHaveBeenCalled();
+    // Another drawing's answer says nothing of this one.
+    review.controller.pictured({ html: "<p>Large tin</p>" }, true);
+    expect(shownBy(review).picture.status).toBe("drawn");
+    review.controller.pictured(picture.drawing, false);
+    expect(shownBy(review).picture).toEqual({ status: "failed", again: "now" });
+    review.controller.drawAgain();
+    await settled();
+    const again = shownBy(review).picture;
+    if (again.status !== "drawn") throw new Error("It isn't drawn again.");
+    review.controller.pictured(again.drawing, true);
+    // Its styles made again later, as the site's look changes, take nothing away.
+    review.controller.pictured(again.drawing, false);
+    await review.controller.keep();
+    expect(review.trust.trustSource).toHaveBeenCalledExactlyOnceWith(CARD.source);
+  });
+
+  it("offers to try again after a hang or a crash, which a busy computer can cause", async () => {
+    const answers: DraftDrawn[] = [
+      { drawing: { status: "failed", reason: "failing" }, warnings: [] },
+    ];
+    const review = reviewForTest({ drawDraft: async () => answers.shift() ?? DRAWN });
+    void review.open();
+    await settled();
+    expect(shownBy(review).picture).toEqual({ status: "failed", again: "perhaps" });
+    review.controller.drawAgain();
+    await settled();
+    expect(shownBy(review).picture.status).toBe("shown");
   });
 
   it("keeps exactly what was shown, with no undo step", async () => {
@@ -156,13 +231,13 @@ describe("the review of an AI's component (C12, #2170)", () => {
     });
     void review.open();
     await settled();
-    expect(shownBy(review).picture).toEqual({ status: "failed", again: true });
+    expect(shownBy(review).picture).toEqual({ status: "failed", again: "now" });
     review.controller.drawAgain();
     await settled();
-    expect(shownBy(review).picture).toEqual({ status: "failed", again: true });
+    expect(shownBy(review).picture).toEqual({ status: "failed", again: "now" });
     review.controller.drawAgain();
     await settled();
-    expect(shownBy(review).picture).toEqual({ status: "failed", again: false });
+    expect(shownBy(review).picture).toEqual({ status: "failed", again: "no" });
     await review.controller.keep();
     expect(review.trust.trustSource).not.toHaveBeenCalled();
   });
@@ -251,7 +326,8 @@ describe("the review of an AI's component (C12, #2170)", () => {
       void review.open();
       await settled();
       const { whose } = shownBy(review);
-      if (whose === undefined) throw new Error("Nothing was said of whose it is.");
+      if (whose === undefined || whose === "unknown")
+        throw new Error("Nothing was said of whose it is.");
       return { text: whoseCodeText(whose), whose };
     };
 
@@ -292,6 +368,12 @@ describe("the review of an AI's component (C12, #2170)", () => {
       const site = { ...starterSite(), components: { [other.id]: other } };
       expect((await says(reviewForTest({}, site))).whose.besideTheirs).toBe(true);
       expect((await says(reviewForTest({}, site, ["theirs"]))).whose.besideTheirs).toBe(false);
+      // Once that code is gone from the site, there's nothing to say of it.
+      const removed = reviewForTest({}, site);
+      removed.session.edit("props", "Deleted", (draft) => {
+        delete draft.components[other.id];
+      });
+      expect((await says(removed)).whose.besideTheirs).toBe(false);
       const both = reviewForTest();
       writeByAi(both.session, other);
       expect((await says(both)).whose.besideTheirs).toBe(false);
@@ -349,6 +431,67 @@ describe("the review of an AI's component (C12, #2170)", () => {
       await review.controller.discard();
       expect(announced).toHaveBeenCalledExactlyOnceWith("“Price card” has its earlier code back.");
       expect(review.own()?.source).toBe("came with it");
+    });
+
+    it("names what it takes out itself: words put in a part only the newer code has", async () => {
+      const review = reviewForTest({}, withCard("came with it"), ["came with it"]);
+      const note = { kind: "text", label: "Opening note" } as const;
+      const { descriptor } = CARD;
+      const newer = version("newer code", {
+        descriptor: { ...descriptor, fields: { ...descriptor.fields, note } },
+      });
+      writeByAi(review.session, newer, { losing: ["Photo"] });
+      // Typed since, and still being sent as Discard is pressed.
+      vi.spyOn(review.session, "sendHeldText").mockImplementationOnce(async () => {
+        review.session.edit("props", "Typed", (draft) => {
+          const props = { id: "one", note: "Closed on Monday" };
+          draft.pages[draft.homePageId]?.doc.content.push({ type: CARD.type, props });
+        });
+      });
+      const announced = vi.fn();
+      void review.open();
+      await settled();
+      review.session.onEntryAdded((_entry, _kind, announcement) => announced(announcement));
+      await review.controller.discard();
+      expect(announced).toHaveBeenLastCalledWith(
+        "“Price card” has its earlier code back. What your pages had in “Photo” didn't come back: to get it back, go to before the change in Undo History. What your pages had in “Opening note” went with the newer code: Undo brings it back.",
+      );
+      const noteNow = () => {
+        const { pages, homePageId } = review.session.history.document.getState();
+        return pages[homePageId]?.doc.content.find(({ props }) => props.id === "one")?.props.note;
+      };
+      expect(noteNow()).toBeUndefined();
+      review.session.history.undo();
+      expect(noteNow()).toBe("Closed on Monday");
+    });
+
+    it("does nothing in Content mode, where nothing is deleted", async () => {
+      const review = reviewForTest({}, starterSite(), [], "content");
+      void review.open();
+      await settled();
+      await review.controller.discard();
+      expect(review.remove).not.toHaveBeenCalled();
+      expect(shownBy(review).failed).toBeUndefined();
+      await review.controller.keep();
+      expect(review.trust.trustSource).toHaveBeenCalledOnce();
+    });
+
+    it("does nothing while it isn't known what was kept, or can't be", async () => {
+      setFailureLog(async () => undefined);
+      const review = reviewForTest({}, withCard("came with it"), ["came with it"]);
+      let answer: (untrusted: undefined) => void = () => undefined;
+      vi.spyOn(review.trust, "untrustedSources").mockReturnValue(
+        new Promise((resolve) => (answer = resolve)),
+      );
+      void review.open();
+      await settled();
+      await review.controller.discard();
+      answer(undefined);
+      await settled();
+      expect(shownBy(review).whose).toBe("unknown");
+      await review.controller.discard();
+      expect(review.remove).not.toHaveBeenCalled();
+      expect(review.own()?.source).toBe(CARD.source);
     });
   });
 });

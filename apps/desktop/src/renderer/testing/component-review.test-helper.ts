@@ -8,7 +8,7 @@ import { createComponentReview } from "../component-review/component-review.js";
 import type { DraftPreviewSource } from "../component-review/draft-previews.js";
 import { createCodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import { sessionWith } from "./fixtures.js";
+import { preferencesForTest, sessionWith } from "./fixtures.js";
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 
@@ -62,7 +62,9 @@ export function reviewForTest(
   calls: Partial<Pick<ComponentsApi, "drawDraft" | "cancelCheck">> = {},
   site: SiteDoc = starterSite(),
   trusted: Iterable<string> = [],
+  mode: "design" | "content" = "design",
 ) {
+  const preferences = preferencesForTest({ mode });
   const session = sessionWith(site);
   writeByAi(session, CARD);
   const kept = new Set(trusted);
@@ -98,9 +100,22 @@ export function reviewForTest(
     sessionId: () => SESSION,
     trust,
     remove,
+    isLayoutLocked: () => preferences.getState().mode !== "design",
   });
   const open = () => trust.confirmComponent(CARD.id);
   const state = () => controller.state.getState();
   const own = () => session.history.document.getState().components[CARD.id];
-  return { session, controller, trust, api, remove, kept, open, state, own, id: CARD.id };
+  return {
+    session,
+    preferences,
+    controller,
+    trust,
+    api,
+    remove,
+    kept,
+    open,
+    state,
+    own,
+    id: CARD.id,
+  };
 }

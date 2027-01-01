@@ -11,17 +11,17 @@ import {
   withoutGonePictures,
 } from "@webforge/model";
 import { shownComponentName } from "@webforge/site-components";
-import { componentOf } from "@webforge/site-components/catalogue-data";
+import { componentOf, fieldsLosing } from "@webforge/site-components/catalogue-data";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ComponentsApi } from "../../shared/ipc/components.js";
-import { drawingOf } from "../../shared/own-drawing-answers.js";
-import { showsAnything } from "../add/index.js";
+import { drawingOf, hasDied } from "../../shared/own-drawing-answers.js";
 import { callMain } from "../call-main.js";
 import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
 import { changeComponent } from "../editor/site-components.js";
 import { reportFailure } from "../log.js";
+import { showsSomething } from "./draft-previews.js";
 import { type WhoseCode, whoseCode } from "./whose-code.js";
 
 /** The most names a notice gives, so the longest still fits: the rest are counted. */
@@ -31,14 +31,22 @@ const NAMES_MAX = 3;
 export type DraftPicture =
   | { readonly status: "drawing" }
   | {
-      readonly status: "drawn";
+      /** Drawn, and `shown` once the person can see it: its styles are made in this window. */
+      readonly status: "drawn" | "shown";
       readonly drawing: OwnDrawing;
       /** The element it's drawn as: its first use, or none for its starting words. */
       readonly node: NodeDoc | undefined;
       readonly warnings: readonly ComponentProblem[];
     }
-  /** `again`: Webforge couldn't just then, which says nothing of the component. */
-  | { readonly status: "failed"; readonly again: boolean };
+  | {
+      readonly status: "failed";
+      /**
+       * What trying again can do: everything (`now`: Webforge couldn't just then, which says nothing
+       * of the component), perhaps something (`perhaps`: it hung or crashed, as a busy computer can
+       * make a sound one do), or nothing (`no`).
+       */
+      readonly again: "now" | "perhaps" | "no";
+    };
 
 /** What the dialog shows, or `closed`. */
 export type ReviewState =
@@ -49,8 +57,8 @@ export type ReviewState =
       readonly component: StoredComponent;
       /** An AI wrote this one while the dialog was open. */
       readonly changed: boolean;
-      /** Undefined until main has said what's kept here. */
-      readonly whose: WhoseCode | undefined;
+      /** Undefined until main has said what's kept here; `unknown` when it can't. */
+      readonly whose: WhoseCode | "unknown" | undefined;
       readonly picture: DraftPicture;
       readonly busy?: "keep" | "discard" | undefined;
       /** What didn't work: the site is as it was. */
@@ -68,6 +76,8 @@ export type ComponentReviewDeps = {
   readonly trust: Pick<CodeTrust, "draftQuestion" | "trustSource" | "untrustedSources">;
   /** Deletes one of the site's own components, asking first when a page has it. */
   readonly remove: (id: ComponentId) => Promise<void>;
+  /** Content mode, where nothing is deleted or has its design changed: so nothing is discarded. */
+  readonly isLayoutLocked: () => boolean;
 };
 
 /** The dialog's controller; see {@link createComponentReview}. */
@@ -77,8 +87,10 @@ export type ComponentReview = {
   keep(): Promise<void>;
   /** *Discard*: deletes a new one, or puts back the code from before an AI changed it. */
   discard(): Promise<void>;
-  /** *Try Again*, for one Webforge couldn't draw just then. */
+  /** *Try Again*, for one that may be drawn the next time. */
   drawAgain(): void;
+  /** The dialog has `drawing` there to be seen, or couldn't make its styles. */
+  pictured(drawing: OwnDrawing, isShown: boolean): void;
   /** *Not Now*: closes the dialog, with nothing changed. */
   close(): void;
   /** Stops following the question and the site. */
@@ -108,6 +120,7 @@ export function createComponentReview({
   sessionId,
   trust,
   remove,
+  isLayoutLocked,
 }: ComponentReviewDeps): ComponentReview {
   const state = createStore<ReviewState>(() => ({ step: "closed" }));
   const generations = createGenerations(state);
@@ -156,18 +169,21 @@ export function createComponentReview({
         use !== undefined &&
         asUsed.drawn !== undefined &&
         "html" in asUsed.drawn &&
-        !showsAnything(asUsed.drawn.html);
+        !showsSomething(component, asUsed.drawn, use);
       const { node, result, drawn } =
         isEmpty && set.live() && drawing === operationId ? await drawWith(undefined) : asUsed;
       show(
         drawn !== undefined && "html" in drawn
           ? { status: "drawn", drawing: drawn, node, warnings: result.warnings }
-          : { status: "failed", again: drawn === undefined },
+          : {
+              status: "failed",
+              again: drawn === undefined ? "now" : hasDied(result.drawing) ? "perhaps" : "no",
+            },
       );
     } catch (error) {
       // said: componentReview.notDrawn.again
       reportFailure("componentReview.draw", error);
-      show({ status: "failed", again: true });
+      show({ status: "failed", again: "now" });
     } finally {
       if (drawing === operationId) drawing = undefined;
     }
@@ -186,8 +202,8 @@ export function createComponentReview({
       const now = open();
       if (now === undefined || !set.live()) return;
       // An Undo went back to one that's kept, or it was kept some other way.
-      if (whose.isKept) return answer(true);
-      set.replace({ ...now, whose });
+      if (whose?.isKept === true) return answer(true);
+      set.replace({ ...now, whose: whose ?? "unknown" });
     });
   };
 
@@ -249,7 +265,7 @@ export function createComponentReview({
     keep: () =>
       busyWith("keep", async ({ component, picture }) => {
         // Only what was shown, while it's what the site has.
-        if (picture.status !== "drawn" || asked()?.source !== component.source) return true;
+        if (picture.status !== "shown" || asked()?.source !== component.source) return true;
         if (!(await trust.trustSource(component.source))) return false;
         // Another version may have come meanwhile, which nobody has kept: the dialog stays for it.
         if (open()?.component === component) answer(true);
@@ -257,24 +273,31 @@ export function createComponentReview({
       }),
     discard: () =>
       busyWith("discard", async ({ component, whose }) => {
-        if (whose === undefined) return true;
+        // Never by a guess: one that was kept would be deleted for one that wasn't.
+        if (whose === undefined || whose === "unknown" || isLayoutLocked()) return true;
         const { earlier, losing } = whose;
         if (earlier === undefined) {
           await remove(component.id);
           return true;
         }
         const name = shownComponentName(earlier.descriptor);
+        // What's being typed is in the site first, as it's part of what goes with the newer code.
+        await session.sendHeldText();
+        const going = fieldsLosing(site(), component, earlier.descriptor);
+        const listed = (fields: readonly string[]) => formatNames(fields, { max: NAMES_MAX });
+        const said = [
+          losing.length === 0
+            ? t("componentReview.putBack", { name })
+            : t("componentReview.putBack.losing", { name, fields: listed(losing) }),
+          ...(going.length === 0
+            ? []
+            : [t("componentReview.putBack.going", { fields: listed(going) })]),
+        ];
         const done = await changeComponent(session, component.id, earlier, {
           kept: earlier.kept,
           fits: (latest) => componentOf(latest, component.id)?.source === component.source,
           label: t("history.putBackComponent", { name }),
-          announce:
-            losing.length === 0
-              ? t("componentReview.putBack", { name })
-              : t("componentReview.putBack.losing", {
-                  name,
-                  fields: formatNames(losing, { max: NAMES_MAX }),
-                }),
+          announce: said.join(" "),
         });
         if (done) answer(false);
         return done;
@@ -282,6 +305,14 @@ export function createComponentReview({
     drawAgain() {
       const now = open();
       if (now?.picture.status === "failed") void draw(now.component);
+    },
+    pictured(drawn, isShown) {
+      const now = open();
+      if (now?.picture.status !== "drawn" || now.picture.drawing !== drawn) return;
+      const picture: DraftPicture = isShown
+        ? { ...now.picture, status: "shown" }
+        : { status: "failed", again: "now" };
+      state.setState({ ...now, picture }, true);
     },
     close: () => answer(false),
     dispose() {

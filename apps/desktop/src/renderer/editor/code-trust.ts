@@ -115,8 +115,8 @@ export type CodeTrust = {
   readonly componentQuestion: StoreApi<{ readonly question: ComponentQuestion }>;
   /** {@link confirmComponent}'s question for an AI's component, for its dialog. */
   readonly draftQuestion: StoreApi<{ readonly question: DraftQuestion }>;
-  /** Which of `sources`, components' code, aren't trusted here: all of them when main can't say. */
-  untrustedSources(sources: readonly string[]): Promise<ReadonlySet<string>>;
+  /** Which of `sources`, components' code, aren't trusted here; nothing when main can't say. */
+  untrustedSources(sources: readonly string[]): Promise<ReadonlySet<string> | undefined>;
   /** The site's own components whose code isn't trusted here, as far as main has said. */
   readonly untrustedComponents: StoreApi<ReadonlySet<ComponentId>>;
   /** The prompt's question, for its dialog. */
@@ -174,8 +174,8 @@ export function createCodeTrust({
   const untrustedComponents = createStore<ReadonlySet<ComponentId>>(() => new Set());
   const trustedListeners = emitter();
 
-  /** Which of `pieces` main doesn't trust, by position; all of them when it can't say. */
-  const untrustedAt = async (pieces: readonly Asking[]): Promise<ReadonlySet<number>> => {
+  /** Which of `pieces` main doesn't trust, by position; nothing when it can't say. */
+  const askMain = async (pieces: readonly Asking[]): Promise<ReadonlySet<number> | undefined> => {
     if (pieces.length === 0) return new Set();
     try {
       const result = await api.untrusted(sessionId(), pieces);
@@ -184,8 +184,12 @@ export function createCodeTrust({
       // silent: none of it counts as trusted then, so the person is asked about it.
       reportFailure("codeTrust.check", error);
     }
-    return new Set(pieces.keys());
+    return undefined;
   };
+
+  /** Which of `pieces` main doesn't trust, by position; all of them when it can't say. */
+  const untrustedAt = async (pieces: readonly Asking[]): Promise<ReadonlySet<number>> =>
+    (await askMain(pieces)) ?? new Set(pieces.keys());
 
   /** Which of `pieces` main doesn't trust; all of them when it can't say. */
   const untrustedOf = async (pieces: readonly SiteCodePiece[]): Promise<SiteCodePiece[]> => {
@@ -317,8 +321,8 @@ export function createCodeTrust({
     componentQuestion: component.store,
     draftQuestion: draft.store,
     async untrustedSources(sources) {
-      const untrusted = await untrustedAt(sources.map(sourceOf));
-      return new Set(sources.filter((_, at) => untrusted.has(at)));
+      const untrusted = await askMain(sources.map(sourceOf));
+      return untrusted && new Set(sources.filter((_, at) => untrusted.has(at)));
     },
     untrustedComponents,
     trustSource: (source) => trust([sourceOf(source)]),

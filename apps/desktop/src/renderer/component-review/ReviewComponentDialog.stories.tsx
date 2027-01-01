@@ -3,12 +3,12 @@ import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { componentProblem } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { useState } from "react";
-import { expect, screen, waitFor } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
 import { DEFAULT_ITEM_CONTEXT } from "../add/index.js";
 import { HelpProvider } from "../help/index.js";
-import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
+import { LONGEST_COMPONENT_NAME, preferencesForTest } from "../testing/fixtures.js";
 import type { DraftPicture, ReviewState } from "./component-review.js";
 import type { DraftPreviewSource } from "./draft-previews.js";
 import { ReviewComponentDialog } from "./ReviewComponentDialog.js";
@@ -47,7 +47,7 @@ const TIMES = `<div class="times"><h2>Opening times</h2><table><tbody><tr>${[
   .join("")}</tr></tbody></table></div>`;
 
 const drawn = (html: string, more: Partial<DraftPicture> = {}): DraftPicture =>
-  ({ status: "drawn", drawing: { html }, node: undefined, warnings: [], ...more }) as DraftPicture;
+  ({ status: "shown", drawing: { html }, node: undefined, warnings: [], ...more }) as DraftPicture;
 
 const made: WhoseCode = {
   from: "made",
@@ -59,6 +59,7 @@ const made: WhoseCode = {
 
 /** The dialog with `shown`, whose buttons do nothing. */
 function Shown({ shown }: { readonly shown: Partial<Open> }) {
+  const [preferences] = useState(() => preferencesForTest());
   const [controller] = useState(() => ({
     state: createStore<ReviewState>(() => ({
       step: "open",
@@ -71,12 +72,17 @@ function Shown({ shown }: { readonly shown: Partial<Open> }) {
     keep: async () => undefined,
     discard: async () => undefined,
     drawAgain: () => undefined,
+    pictured: () => undefined,
     close: () => undefined,
     dispose: () => undefined,
   }));
   return (
     <HelpProvider open={() => undefined}>
-      <ReviewComponentDialog controller={controller} previews={previews} />
+      <ReviewComponentDialog
+        controller={controller}
+        previews={previews}
+        preferences={preferences}
+      />
     </HelpProvider>
   );
 }
@@ -130,23 +136,25 @@ export const ToLookAt: Story = {
   play: previewed,
 };
 
-/** One that doesn't fit a phone: measured, whichever device is shown. */
+/** One that doesn't fit a phone, as a phone shows it: its last day is past the edge. */
 export const PastAPhonesEdge: Story = {
   args: { shown: { picture: drawn(TIMES) } },
   play: async () => {
     await previewed();
     expect(await screen.findByText(/past the edge of the screen/)).toBeVisible();
+    await userEvent.click(screen.getByRole("radio", { name: "Mobile" }));
+    await previewed();
   },
 };
 
 /** One it couldn't draw, which can't be kept. */
 export const NotDrawn: Story = {
-  args: { shown: { picture: { status: "failed", again: false } } },
+  args: { shown: { picture: { status: "failed", again: "no" } } },
 };
 
 /** One it couldn't draw just then. */
 export const NotDrawnJustNow: Story = {
-  args: { shown: { picture: { status: "failed", again: true } } },
+  args: { shown: { picture: { status: "failed", again: "now" } } },
 };
 
 /** One whose code was kept before an AI changed it, which an AI then changed again. */

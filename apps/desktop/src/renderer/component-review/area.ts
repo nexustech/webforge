@@ -19,7 +19,7 @@ import { ReviewComponentDialog } from "./ReviewComponentDialog.js";
 export const componentReviewArea: Area<WindowContext> = {
   id: "componentReview",
   uses: [TrustedCode, SiteWide],
-  register: ({ api, session, windowDialogs, use }) => {
+  register: ({ api, session, windowDialogs, preferences, use }) => {
     const siteWide = use(SiteWide);
     const controller = createComponentReview({
       api: api.components,
@@ -27,6 +27,7 @@ export const componentReviewArea: Area<WindowContext> = {
       sessionId: siteSession,
       trust: use(TrustedCode),
       remove: (id) => removeOwnComponent(session, id, siteWide),
+      isLayoutLocked: () => preferences.getState().mode !== "design",
     });
     const contexts = ownItemContexts({
       siteNow: () => session.history.document.getState(),
@@ -43,7 +44,7 @@ export const componentReviewArea: Area<WindowContext> = {
     };
     const removeDialog = windowDialogs.register({
       id: "componentReview",
-      component: () => createElement(ReviewComponentDialog, { controller, previews }),
+      component: () => createElement(ReviewComponentDialog, { controller, previews, preferences }),
       close: () => controller.close(),
     });
     return disposers(() => controller.dispose(), removeDialog).dispose;

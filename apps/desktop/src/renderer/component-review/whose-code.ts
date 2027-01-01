@@ -43,15 +43,15 @@ function originOf(
 
 /**
  * Whose code `component` is, as far as `trust` says what's kept on this computer: its versions are
- * followed back to the first that is, or to where they began. When main can't say, none counts as
- * kept.
+ * followed back to the first that is, or to where they began. Nothing when main can't say: what
+ * Discard would go back to isn't known then.
  */
 export async function whoseCode(
   component: StoredComponent,
   site: SiteDoc,
   versionsOf: WrittenCodeRecord["versionsOf"],
   trust: Pick<CodeTrust, "untrustedSources">,
-): Promise<WhoseCode> {
+): Promise<WhoseCode | undefined> {
   const versions = versionsOf(component);
   const others = Object.values(site.components).flatMap((each) => {
     const origin = each.id === component.id ? undefined : originOf(each, versionsOf);
@@ -63,6 +63,7 @@ export async function whoseCode(
     ...before.map((each) => each.source),
     ...others,
   ]);
+  if (untrusted === undefined) return undefined;
   const kept = versions.findIndex(
     (version) => version.before !== undefined && !untrusted.has(version.before.source),
   );

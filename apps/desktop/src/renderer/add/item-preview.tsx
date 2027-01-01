@@ -126,11 +126,14 @@ function ItemFrame({
   device,
   fit,
   themePreview,
+  onShown,
 }: {
   readonly drawn: Drawn;
   readonly device: ItemDevice;
   readonly fit: ItemFit;
   readonly themePreview?: ThemePreviewStore | undefined;
+  /** Told once its page is in its frame. */
+  readonly onShown?: (() => void) | undefined;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const preview = useSyncExternalStore(
@@ -201,7 +204,10 @@ function ItemFrame({
           tabIndex={-1}
           sandbox="allow-same-origin"
           srcDoc={page}
-          onLoad={measure}
+          onLoad={() => {
+            measure();
+            onShown?.();
+          }}
           style={{
             width,
             height: height || ITEM_PLACEHOLDER_HEIGHT / scale,
@@ -271,6 +277,7 @@ function ItemPreview({
   library,
   subscribe,
   note,
+  onShown,
 }: {
   readonly draw: ItemDrawer;
   readonly node: NodeDoc;
@@ -285,6 +292,8 @@ function ItemPreview({
   readonly subscribe?: ((listener: () => void) => () => void) | undefined;
   /** Whether it says what the previews show, under it: the first of them shown does (#1785). */
   readonly note: boolean;
+  /** Told that it's there to be seen, or that it couldn't be drawn; the same function each time. */
+  readonly onShown?: ((isShown: boolean) => void) | undefined;
 }) {
   // Drawn again once what it's drawn with changes while it's shown: a contact detail typed in Site
   // Settings with Style This… open (#1772).
@@ -302,7 +311,11 @@ function ItemPreview({
     const timer = setTimeout(
       () => {
         void draw(node, shownLibrary, theme, shownContext).then((result) => {
-          if (!current || result === undefined) return;
+          if (!current) return;
+          if (result === undefined) {
+            onShown?.(false);
+            return;
+          }
           drawnOnce.current = true;
           setDrawn({ drawn: result, fit });
         });
@@ -313,7 +326,7 @@ function ItemPreview({
       current = false;
       clearTimeout(timer);
     };
-  }, [draw, node, theme, fit, shownContext, shownLibrary]);
+  }, [draw, node, theme, fit, shownContext, shownLibrary, onShown]);
   // The space it takes until it's drawn, then hidden, not removed: a node removed from a dialog
   // while a Tab moves the focus threw the focus back to the dialog (#1672). The focus trap's patch
   // covers that too; this keeps it from resting on the patch alone.
@@ -332,6 +345,7 @@ function ItemPreview({
             device={device}
             fit={drawn.fit}
             themePreview={themePreview}
+            onShown={() => onShown?.(true)}
           />
         ) : (
           // Nothing to draw: its place kept, so the previews don't jump (#1785), and on the first
@@ -371,11 +385,13 @@ function ItemPreview({
  * (`ownItemContexts` there, #1772), a getter that gives a new context once Site Settings, Media,
  * the site's posts or the post shown change, drawing the preview shown again; or, without one, the editor's context. With `note` (unless false), a
  * preview says under it what the previews show of the samples, or why an item shows nothing
- * (#1785): the first device shown does, once for all.
+ * (#1785): the first device shown does, once for all. `onShown` is told each time one is there to be
+ * seen, or couldn't be drawn (C12).
  */
 export function createItemPreviews(
   source: Omit<PreviewSource, "sharedSection" | "sharedContext">,
   context?: RenderContext | (() => ItemContext),
+  onShown?: (isShown: boolean) => void,
 ): (node: NodeDoc, device: ItemDevice, theme?: Theme, note?: boolean) => ReactNode {
   const contextNow =
     typeof context === "function" ? context : fixedContext(context ?? DEFAULT_ITEM_CONTEXT);
@@ -428,6 +444,7 @@ export function createItemPreviews(
       context={contextNow}
       library={source.library}
       subscribe={source.subscribe}
+      onShown={onShown}
     />
   );
 }

@@ -1,4 +1,5 @@
 import { Button, Dialog, DialogCancel, Loading } from "@webforge/editor-ui";
+import type { ReadonlyStore } from "@webforge/history";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { shownComponentName } from "@webforge/site-components";
 import { TriangleAlertIcon } from "lucide-react";
@@ -8,6 +9,7 @@ import { Problem, problemText } from "../component-problems/index.js";
 import { HelpButton } from "../help/index.js";
 import { ignoreSecondClick } from "../shell/double-click.js";
 import { useLastShown } from "../shell/last-shown.js";
+import { type EditorPreferences, usePreferences } from "../shell/preferences-store.js";
 import { PreviewStrip, StylingFrame } from "../theme/index.js";
 import type { ComponentReview, ReviewState } from "./component-review.js";
 import { createDraftPreviews, type DraftPreviewSource } from "./draft-previews.js";
@@ -28,7 +30,7 @@ function Warning({ children }: { readonly children: ReactNode }) {
 /** Whose code it is, what keeping it means, and what to look at first: one region that scrolls. */
 function About({ shown, isPastEdge }: { readonly shown: Open; readonly isPastEdge: boolean }) {
   const { whose, picture, changed } = shown;
-  const warnings = picture.status === "drawn" ? picture.warnings : [];
+  const warnings = "warnings" in picture ? picture.warnings : [];
   return (
     <section
       aria-label={t("componentImport.keep.title", {
@@ -43,12 +45,10 @@ function About({ shown, isPastEdge }: { readonly shown: Open; readonly isPastEdg
           {t("componentReview.changed")}
         </p>
       ) : null}
-      {whose?.besideTheirs === true ? (
-        <Warning>
-          <p className="m-0">{t("componentReview.besideTheirs")}</p>
-        </Warning>
-      ) : null}
       <p className="m-0">{t("componentImport.trust")}</p>
+      {whose !== undefined && whose !== "unknown" && whose.besideTheirs ? (
+        <p className="m-0">{t("componentReview.besideTheirs")}</p>
+      ) : null}
       {isPastEdge ? (
         <Warning>
           <p className="m-0">{t("componentReview.pastEdge")}</p>
@@ -82,36 +82,59 @@ function NoPicture({ children }: { readonly children: ReactNode }) {
 function keepOff({ picture, busy }: Open): DisabledReasonText | false {
   if (busy === "keep") return reason("componentReview.keep.reason");
   if (busy === "discard") return reason("componentReview.discard.reason");
-  if (picture.status === "drawing") return reason("componentReview.drawing.reason");
-  return picture.status === "failed" && reason("componentReview.notDrawn.reason");
+  if (picture.status === "shown") return false;
+  if (picture.status !== "failed") return reason("componentReview.drawing.reason");
+  return reason(
+    picture.again === "no"
+      ? "componentReview.notDrawn.reason"
+      : "componentReview.notDrawn.again.reason",
+  );
 }
 
 /** Why *Discard* is off, or `false`. */
-function discardOff({ whose, busy }: Open): DisabledReasonText | false {
+function discardOff({ whose, busy }: Open, isLocked: boolean): DisabledReasonText | false {
   if (busy === "keep") return reason("componentReview.keep.reason");
   if (busy === "discard") return reason("componentReview.discard.reason");
+  if (isLocked) return reason("shell.disabled.layoutLocked");
+  if (whose === "unknown") return reason("componentReview.unknown.reason");
   return whose === undefined && reason("componentReview.checking.reason");
 }
+
+/** What a picture that isn't drawn has to show. */
+const NO_DRAWING = { drawing: undefined, node: undefined } as const;
+
+/** What's said where there's no picture, by what trying again can do. */
+const NOT_DRAWN = {
+  now: "componentReview.notDrawn.again",
+  perhaps: "componentReview.notDrawn.perhaps",
+  no: "componentReview.notDrawn",
+} as const;
 
 /** The dialog while it's open, or as it was while it fades out. */
 function Review({
   shown,
   controller,
   previews: source,
+  preferences,
 }: {
   readonly shown: Open;
   readonly controller: ComponentReview;
   readonly previews: DraftPreviewSource;
+  readonly preferences: ReadonlyStore<EditorPreferences>;
 }) {
-  const { component, picture, failed } = shown;
+  const { component, picture, failed, whose } = shown;
+  const isLocked = usePreferences(preferences, ({ mode }) => mode !== "design");
   const name = shownComponentName(component.descriptor);
-  // One for each picture: another version's are its own.
+  const { drawing, node } = "drawing" in picture ? picture : NO_DRAWING;
+  // One for each drawing: another version's are its own.
   const previews = useMemo(
     () =>
-      picture.status === "drawn"
-        ? createDraftPreviews(source, component, picture.drawing, picture.node)
-        : undefined,
-    [source, component, picture],
+      drawing === undefined
+        ? undefined
+        : createDraftPreviews(source, component, drawing, node, (isShown) =>
+            controller.pictured(drawing, isShown),
+          ),
+    [source, component, drawing, node, controller],
   );
   const [pastEdge, setPastEdge] = useState<typeof previews>();
   return (
@@ -119,29 +142,39 @@ function Review({
       // A long name wraps before it reaches the **?** beside the X.
       title={<span className="block pr-8">{t("componentImport.keep.title", { name })}</span>}
       // Its line is there before its words, so nothing under it moves.
-      description={shown.whose === undefined ? "\u00A0" : whoseCodeText(shown.whose)}
-      aria-busy={picture.status === "drawing"}
+      description={whose === undefined || whose === "unknown" ? "\u00A0" : whoseCodeText(whose)}
+      aria-busy={picture.status === "drawing" || picture.status === "drawn"}
       preview={
-        picture.status === "drawing" ? (
-          <NoPicture>
-            <Loading>{t("componentReview.drawing", { name })}</Loading>
-          </NoPicture>
-        ) : picture.status === "failed" ? (
+        picture.status === "failed" ? (
           <NoPicture>
             <p role="alert" className="m-0">
-              {t(picture.again ? "componentReview.notDrawn.again" : "componentReview.notDrawn")}
+              {t(NOT_DRAWN[picture.again])}
             </p>
-            {picture.again ? (
+            {picture.again === "no" ? null : (
               <Button type="button" variant="outline" onClick={() => controller.drawAgain()}>
                 {t("componentReview.tryAgain")}
               </Button>
-            ) : null}
+            )}
           </NoPicture>
         ) : (
-          <PreviewStrip
-            label={t("componentReview.preview")}
-            draw={(device) => previews?.draw(device)}
-          />
+          <div className="relative h-full min-h-0">
+            {picture.status === "shown" ? null : (
+              <div className="absolute inset-0">
+                <NoPicture>
+                  <Loading>{t("componentReview.drawing", { name })}</Loading>
+                </NoPicture>
+              </div>
+            )}
+            {previews === undefined ? null : (
+              // There, at its own size, while its styles are made: unseen, never `hidden`.
+              <div className={picture.status === "shown" ? "h-full" : "invisible h-full"}>
+                <PreviewStrip
+                  label={t("componentReview.preview")}
+                  draw={(device) => previews.draw(device)}
+                />
+              </div>
+            )}
+          </div>
         )
       }
       actions={
@@ -154,7 +187,7 @@ function Review({
           <Button
             type="button"
             variant="outline"
-            unavailable={discardOff(shown)}
+            unavailable={discardOff(shown, isLocked)}
             onClick={() => void controller.discard()}
           >
             {t("componentReview.discard")}
@@ -187,9 +220,12 @@ function Review({
 export function ReviewComponentDialog({
   controller,
   previews,
+  preferences,
 }: {
   readonly controller: ComponentReview;
   readonly previews: DraftPreviewSource;
+  /** Whether it's Content mode, where nothing is discarded. */
+  readonly preferences: ReadonlyStore<EditorPreferences>;
 }) {
   const now = useStore(controller.state);
   const shown = useLastShown(now.step === "open" ? now : null);
@@ -200,7 +236,14 @@ export function ReviewComponentDialog({
         if (!open) controller.close();
       }}
     >
-      {shown === null ? null : <Review shown={shown} controller={controller} previews={previews} />}
+      {shown === null ? null : (
+        <Review
+          shown={shown}
+          controller={controller}
+          previews={previews}
+          preferences={preferences}
+        />
+      )}
     </Dialog>
   );
 }
