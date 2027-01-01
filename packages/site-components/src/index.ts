@@ -45,7 +45,6 @@ export {
 } from "./catalogue/index.js";
 export { POSTS_PER_PAGE } from "./catalogue/latest-posts.js";
 export { catalogueOf } from "./catalogue-of.js";
-export { hasElementRoot } from "./column-form.js";
 export type { ComponentDef, ComponentLibrary, SaidBy, ThemeControl } from "./component-def.js";
 export { fieldsHiddenBy, libraryFields, undrawnFields } from "./component-def.js";
 export { componentIcon, componentLabel } from "./component-label.js";
@@ -87,6 +86,7 @@ export {
   pageLinksFor,
 } from "./navigation.js";
 export { joinedButtonClasses } from "./on-ground.js";
+export { onRoot } from "./on-root.js";
 export { BACKGROUND_DEFAULTS, OVERLAYS } from "./overlay.js";
 export {
   cleanedDrawing,

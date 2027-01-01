@@ -83,8 +83,8 @@ export const UNSEEN_LIST_ITEM = `ol :is(${UNSEEN}) > li`;
  * (`themeCss`'s `canvasChild`), which counts such children to have them take turns: cards in the
  * theme's colours (#1641), rows with a picture (#1635). It's Puck's wrapper of one that a visitor
  * would see, so one set to *Don't Publish* leaves those after it as the export has them. That's
- * told by {@link UNPUBLISHED_WRAPPER_ATTRIBUTE}, which the wrapper of any card has, as
- * {@link HIDDEN_ATTRIBUTE} is only on one whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
+ * told by {@link UNPUBLISHED_WRAPPER_ATTRIBUTE}, on the wrapper, as CSS takes no `:has()` for
+ * {@link HIDDEN_ATTRIBUTE} inside a wall's own. Nor does dnd-kit's placeholder count, which is beside the card
  * being dragged: so while it's held, that card and the rest are as they'd drop.
  */
 export const canvasChild = (className: string) => `:has(> .${className})${SEEN}`;

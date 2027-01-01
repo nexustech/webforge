@@ -3,12 +3,13 @@ import { t } from "@webforge/i18n";
 import {
   copiedNodeId,
   eachNode,
+  findNode,
   type NodeDoc,
   SHARED_COPY_TYPE,
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { testImage } from "@webforge/model/testing";
+import { testImage, testNode } from "@webforge/model/testing";
 import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -300,7 +301,7 @@ describe("moveLookToCss (CT-8)", () => {
       const done = await moveLookToCss(session, drawing);
       const site = session.history.document.getState();
       const content = site.pages[site.homePageId]?.doc.content ?? [];
-      const node = [...eachNode(content)].find((each) => each.node.props.id === id)?.node;
+      const node = findNode(content, (each) => each.props.id === id);
       return {
         done,
         rule: [...css().matchAll(/--was: "([^"]+)"/g)].map((match) => match[1]),
@@ -577,5 +578,66 @@ describe("moveLookToCss (CT-8)", () => {
 
     expect(await moveLookToCss(session, api(""))).toMatchObject({ refused: expect.any(String) });
     expect(labels()).toEqual([]);
+  });
+});
+
+describe("a class given to an element whose root is drawn by something else (#3202)", () => {
+  const LOOK = ["shadow-lg!", "rounded-box!"];
+  /** The element `id` of the site's home page, as the export draws it, not a made-up one. */
+  const drawn = (site: SiteDoc, id: string) => {
+    const content = site.pages[site.homePageId]?.doc.content ?? [];
+    const node = findNode(content, (each) => each.props.id === id);
+    return node === undefined ? "" : renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT);
+  };
+  const real = (session: ReturnType<typeof setUp>["session"]): ItemCssApi => ({
+    ...worker("", LOOK),
+    itemHtml: async ({ nodeId }) => ({
+      status: "html",
+      html: drawn(session.history.document.getState(), nodeId),
+    }),
+  });
+  /** The classes the export writes on the element `id`. */
+  const exported = (session: ReturnType<typeof setUp>["session"], id: string) =>
+    drawn(session.history.document.getState(), id)
+      .match(/^<[a-z][^>]* class="([^"]*)"/)?.[1]
+      ?.split(" ") ?? [];
+  const list = (props: Record<string, unknown> = {}) =>
+    testNode("List", "list", {
+      items: [testNode("ListItem", "first", { text: "Bread" })],
+      ...props,
+    });
+
+  it("moves a List's look to a rule whose class its exported list has", async () => {
+    const { session, css, node } = setUp([list({ lookShadow: "large", lookCorners: "large" })]);
+    session.select("list");
+    expect(exported(session, "list")).toEqual(expect.arrayContaining(LOOK));
+
+    expect(await moveLookToCss(session, real(session))).toMatchObject({ moved: 2, kept: 0 });
+
+    expect(node("list")?.props.lookShadow).toBeUndefined();
+    expect(css()).toContain(".list {\n  --set: 1;\n}");
+    expect(exported(session, "list")).toContain("list");
+    expect(exported(session, "list")).not.toContain("shadow-lg!");
+  });
+
+  it("targets a List's item with a class the exported item has", async () => {
+    const { session, css } = setUp([list()]);
+    session.select("first");
+
+    expect(await targetSelected(session, real(session))).toHaveProperty("caret");
+
+    const [, name = ""] = css().match(/^\.([a-z0-9-]+) \{/) ?? [];
+    expect(name).not.toBe("");
+    expect(exported(session, "first")).toContain(name);
+  });
+
+  it("gives back a look moved before, when the class never reached the list", () => {
+    // What a site has where the look was moved and lost: its settings gone, the rule and class kept.
+    const { session, css } = setUp(
+      [list({ advanced: { className: "list" } })],
+      ".list {\n  box-shadow: 0 1px 2px #000;\n}\n",
+    );
+    expect(css()).toContain(".list {");
+    expect(exported(session, "list")).toContain("list");
   });
 });

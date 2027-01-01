@@ -9,7 +9,7 @@ import {
   responsiveBoxOf,
   type TextStyle,
 } from "@webforge/model";
-import { cloneElement, createElement, Fragment, isValidElement, type ReactNode } from "react";
+import { cloneElement, createElement, isValidElement, type ReactNode } from "react";
 import {
   APPEARANCE_FIELDS,
   appearanceBoxClasses,
@@ -30,6 +30,7 @@ import type {
 import type { BusinessFact, When } from "./component-facts.js";
 import { TOKEN_KINDS } from "./field-values.js";
 import { iconNameOf, isIconName } from "./icons.js";
+import { throughWrappers } from "./on-root.js";
 import type { OwnSurface } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
@@ -252,13 +253,6 @@ function valueReader(field: FieldDef, initial: unknown): (value: unknown) => unk
   return field.responsive === true ? (value) => eachDevice(value, one) : one;
 }
 
-/** Whether `type` only passes its one child through: a fragment, or a context's provider. */
-function passesThrough(type: unknown): boolean {
-  if (type === Fragment) return true;
-  const kind = (type as { readonly $$typeof?: unknown } | null)?.$$typeof;
-  return kind === Symbol.for("react.context") || kind === Symbol.for("react.provider");
-}
-
 /**
  * The attribute an element puts on the part of it its Appearance belongs on, when that isn't its
  * root: a Button's link, inside the row that aligns it; an Icon's drawing (2.22b). Never drawn: the
@@ -326,45 +320,41 @@ function withAppearance(
   classes: string,
   lookTarget: boolean,
 ): ReactNode {
-  if (!isValidElement(output)) return output;
-  if (typeof output.type !== "string") {
-    const { children } = output.props as { readonly children?: ReactNode };
-    return passesThrough(output.type) && isValidElement(children)
-      ? cloneElement(output, {}, withAppearance(children, values, classes, lookTarget))
-      : output;
-  }
-  // Only the components that mark a part are searched for one (Button, Icon).
-  const [marked, found] = lookTarget ? onTarget(output, classes) : [output, false];
-  const root = isValidElement(marked) ? marked : output;
-  const { className, children } = root.props as {
-    readonly className?: unknown;
-    readonly children?: ReactNode;
-  };
-  const changed = (
-    classes === "" || found ? {} : { className: joined(className, classes) }
-  ) as Record<string, unknown>;
-  // An element with nothing inside (an `<hr>`, HTML set as it is) has no title to keep it from.
-  return children === undefined
-    ? cloneElement(root, changed)
-    : cloneElement(
-        root,
-        changed,
-        // Spread, so several children stay a list React keys by position, as they were. Nor is a
-        // title it holds the page's main heading (#1173).
-        createElement(
-          SectionTitleAppearance.Provider,
-          { value: "" },
+  return throughWrappers(output, (element) => {
+    if (typeof element.type !== "string") return element;
+    // Only the components that mark a part are searched for one (Button, Icon).
+    const [marked, found] = lookTarget ? onTarget(element, classes) : [element, false];
+    const root = isValidElement(marked) ? marked : element;
+    const { className, children } = root.props as {
+      readonly className?: unknown;
+      readonly children?: ReactNode;
+    };
+    const changed = (
+      classes === "" || found ? {} : { className: joined(className, classes) }
+    ) as Record<string, unknown>;
+    // An element with nothing inside (an `<hr>`, HTML set as it is) has no title to keep it from.
+    return children === undefined
+      ? cloneElement(root, changed)
+      : cloneElement(
+          root,
+          changed,
+          // Spread, so several children stay a list React keys by position, as they were. Nor is a
+          // title it holds the page's main heading (#1173).
           createElement(
-            PageHeadingHere.Provider,
-            { value: false },
+            SectionTitleAppearance.Provider,
+            { value: "" },
             createElement(
-              ElementBoxText,
-              { values },
-              ...(Array.isArray(children) ? children : [children]),
+              PageHeadingHere.Provider,
+              { value: false },
+              createElement(
+                ElementBoxText,
+                { values },
+                ...(Array.isArray(children) ? children : [children]),
+              ),
             ),
           ),
-        ),
-      );
+        );
+  });
 }
 
 /**

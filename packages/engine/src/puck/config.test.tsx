@@ -418,7 +418,7 @@ describe("toPuckConfig", () => {
 
     expect(html).toMatch(
       new RegExp(
-        `^<section class="site-contact [^>]*id="contact" ${HIDDEN_ATTRIBUTE}="" ${NOTE_ATTRIBUTE}="">`,
+        `^<section class="site-contact [^>]*${HIDDEN_ATTRIBUTE}="" ${NOTE_ATTRIBUTE}="" id="contact">`,
       ),
     );
   });

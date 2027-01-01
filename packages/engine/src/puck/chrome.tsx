@@ -175,6 +175,15 @@ ${EMPTY_TABLE_BODY}::after {
   }
 }
 /*
+ * The row's own element can't draw its background colour, from a class, without a box (#3202): its
+ * cells do. With no weight and in the site's lowest layer of styles, so any a cell has wins.
+ */
+@layer base {
+  :where(${TABLE_ROW_WRAPPER} > tr > *) {
+    background-color: inherit;
+  }
+}
+/*
  * An element in a row that wraps (#1511): as tall as its wrapper, which the row stretches as the
  * site's row stretches the element itself. With no weight (:where), so an element's own height,
  * or a row that doesn't stretch (Features' Fit the text), still wins.
@@ -182,8 +191,10 @@ ${EMPTY_TABLE_BODY}::after {
 :where(${WRAPPING_ROW_ELEMENT}) {
   height: 100%;
 }
-/* A hidden element (Layers' Hide): dimmed, still there to select and show again. */
-[${HIDDEN_ATTRIBUTE}] {
+/* A hidden element (Layers' Hide): dimmed, still there to select and show again. A table's row by
+   its cells, as it has no box of its own. */
+[${HIDDEN_ATTRIBUTE}],
+${TABLE_ROW_WRAPPER} > tr[${HIDDEN_ATTRIBUTE}] > * {
   opacity: 0.35;
 }
 /*
@@ -260,15 +271,16 @@ ${UNSEEN_LIST_ITEM} {
 ${UNSEEN_LIST_ITEM}::marker {
   color: transparent;
 }
-/* An element with a note (UX-17): a dashed amber outline, inside it, so nothing moves. */
-[${NOTE_ATTRIBUTE}] {
+/* An element with a note (UX-17): a dashed amber outline, inside it, so nothing moves. On Puck's
+   wrapper for a table's row, which has no box of its own. */
+[${NOTE_ATTRIBUTE}],
+${TABLE_ROW_WRAPPER}:has(> [${NOTE_ATTRIBUTE}]) {
   outline: calc(2px / var(--wf-zoom, 1)) dashed ${CHROME_COLOURS.note};
   outline-offset: calc(-2px / var(--wf-zoom, 1));
 }
-/* An element with a text that holds an example (#1228): a dotted violet outline, inside it; on
-   Puck's wrapper for one drawn by a component of its own, which a hidden marker follows. */
-[${EXAMPLE_ATTRIBUTE}]:not([hidden]),
-${COMPONENT}:has(> [${EXAMPLE_ATTRIBUTE}][hidden]) {
+/* An element with a text that holds an example (#1228): a dotted violet outline, inside it. */
+[${EXAMPLE_ATTRIBUTE}],
+${TABLE_ROW_WRAPPER}:has(> [${EXAMPLE_ATTRIBUTE}]) {
   outline: calc(2px / var(--wf-zoom, 1)) dotted ${CHROME_COLOURS.example};
   outline-offset: calc(-2px / var(--wf-zoom, 1));
 }

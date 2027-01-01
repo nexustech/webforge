@@ -1,6 +1,9 @@
 import type { Page } from "@playwright/test";
+import { testNode } from "@webforge/model/testing";
+import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
+import { openPreview, previewAddress } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // The Stylesheet panel (CT-8, 6.8): in Advanced mode, the site's custom.css in the bottom drawer,
@@ -69,4 +72,56 @@ test("gives the selected element a rule of its own with Target This Element", as
     Math.abs(top - (levels.lines[index] ?? Number.POSITIVE_INFINITY)),
   );
   expect(Math.max(...apart)).toBeLessThanOrEqual(1);
+});
+
+test.describe("on a List and its items, whose root is drawn by something else (#3202)", () => {
+  test.use({
+    siteFile: {
+      name: "Bread",
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        const items = ["White", "Rye"].map((text) =>
+          testNode("ListItem", text.toLowerCase(), { text }),
+        );
+        const list = testNode("List", "breads", { lookOpacity: "50", items });
+        home.doc.content = [testNode("Section", "band", { content: [list] })];
+      },
+    },
+  });
+
+  test("moves a look to CSS, and targets an item, and both show on the canvas and in Preview", async ({
+    app,
+    page,
+    context,
+  }) => {
+    const { canvas, drawer, right, layersRow } = editor(page);
+    const list = canvas.locator("ul").first();
+    const item = list.locator("li").first();
+    await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+    await chooseFromMenu(app, page, "Site", "Stylesheet");
+    await expect(list).toHaveCSS("opacity", "0.5");
+
+    // Numbered, as daisyUI has a `list` of its own.
+    await (await layersRow(/^List(?! item)/)).click();
+    await drawer.getByRole("button", { name: "Move This Look to CSS" }).click();
+    await expect(stylesheet(page)).toContainText(".list-2 {");
+    await expect(list).toHaveClass(/(^| )list-2( |$)/);
+    await expect(list).not.toHaveClass(/opacity-50/);
+    await expect(list).toHaveCSS("opacity", "0.5");
+
+    // On the canvas, as an item isn't in Layers.
+    await clickOnCanvas(item);
+    await expect(right.getByRole("heading", { name: "List item", exact: true })).toBeVisible();
+    await drawer.getByRole("button", { name: "Target This Element" }).click();
+    await expect(stylesheet(page)).toBeFocused();
+    await page.keyboard.type("color: rgb(4, 5, 6);");
+    await expect(item).toHaveCSS("color", "rgb(4, 5, 6)");
+
+    const site = await context.newPage();
+    await openPreview(site, await previewAddress(app, page));
+    const shown = site.locator("main ul").first();
+    await expect(shown).toHaveCSS("opacity", "0.5");
+    await expect(shown.locator("li").first()).toHaveCSS("color", "rgb(4, 5, 6)");
+  });
 });
