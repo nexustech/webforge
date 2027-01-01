@@ -70,7 +70,7 @@ export const VersionSaved: Story = { args: { shown: "versionSaved" } };
 export const PostsImported: Story = { args: { shown: "postsImported" } };
 
 /**
- * After a crash, on the next start (#1733): it happened, the work was saved, and the report's
+ * After a crash, on the next start (#1733): it happened, what to check, and the report's
  * folder, until it's closed.
  */
 export const Crashed: Story = { args: { shown: "crashed" } };

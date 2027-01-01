@@ -207,7 +207,7 @@ describe("StartScreen", () => {
       await render(api([]));
       await vi.waitFor(() =>
         expect(document.body.textContent).toContain(
-          "Webforge closed unexpectedly. Your work was saved.",
+          "Webforge closed unexpectedly. Check that your latest changes are in your site.",
         ),
       );
       expect(crashNotice.hasCrashNotice).toHaveBeenCalledOnce();
