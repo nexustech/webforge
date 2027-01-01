@@ -1625,6 +1625,40 @@ describe("where visitors' money and details go (S18, #658)", () => {
   });
 });
 
+describe("the links a removal leaves behind (#2873)", () => {
+  it("are told to the app that removed what they went to, from the site before and after", async () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    const before = history.document.getState();
+    const nodeId = content(history)[0]?.props.id ?? "";
+    host.linksLeft.mockReturnValueOnce({ count: 2, places: "the menu and “About”" });
+
+    const input = { location: home(history), nodeId };
+    expect(await api.run("removeNode", input, app)).toMatchObject({
+      status: "done",
+      note: "This left 2 links on the website going to what was removed, from the menu and “About”: runSiteCheck lists them. Tell the person, or point them somewhere else.",
+    });
+    expect(host.linksLeft.mock.calls).toEqual([[before, history.document.getState()]]);
+    expect(content(history).some(({ props }) => props.id === nodeId)).toBe(false);
+  });
+
+  it("are told of a page's removal as one, and aren't looked for after another change", async () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    host.linksLeft.mockReturnValue({ count: 1, places: "“Home”" });
+    const { id } = about(history.document.getState());
+
+    const renamed = await api.run("renamePage", { pageId: id, title: "Us" }, app);
+    expect(renamed.status).toBe("done");
+    expect(renamed).not.toHaveProperty("note");
+    expect(host.linksLeft).not.toHaveBeenCalled();
+
+    expect(await api.run("removePage", { pageId: id }, app)).toMatchObject({
+      note: "This left 1 link on the website going to what was removed, from “Home”: runSiteCheck lists it. Tell the person, or point it somewhere else.",
+    });
+  });
+});
+
 describe("an app working without asking (5.35, UA-2)", () => {
   const tokens = { tokens: { spacing: "roomy" } };
   const unasked = { ...app, unasked: true };

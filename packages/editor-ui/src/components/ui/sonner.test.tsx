@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Toaster, ToastsStayInStories, toast } from "./sonner.js";
+import { Toaster, ToastsStayInStories, toast, UNTIL_CLOSED } from "./sonner.js";
 
 // A notice holds while the keyboard's focus is in it, as it does under the pointer (#1807): Sonner,
 // as patched (pnpm-workspace.yaml), expands its list while the focus is inside, which pauses every
@@ -79,6 +79,64 @@ describe("A notice under the keyboard's focus (#1807)", () => {
     });
 
     expect(notice()).toBeNull();
+  });
+});
+
+describe("A notice behind another (#2873)", () => {
+  const pass = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  const shown = (text: string) => screen.queryByText(text) !== null;
+  /** Shows each, the last in front. */
+  const showAll = (...each: (() => unknown)[]) => {
+    render(<Toaster theme="light" />);
+    for (const show of each) {
+      act(() => void show());
+      pass(0);
+    }
+  };
+  const closeLinks = () => {
+    act(() => void toast.dismiss("links"));
+    // Sonner closes it on the next frame, then fades it out, each drawn before time goes on.
+    pass(50);
+    pass(250);
+  };
+  const links = () => toast("Deleted Section", { ...UNTIL_CLOSED, id: "links" });
+
+  it("keeps its time while one that stays is in front, as the one that says a question is off does", () => {
+    showAll(() => toast("Won't ask again", { duration: 16_000 }), links);
+    pass(60_000);
+    expect(shown("Won't ask again")).toBe(true);
+
+    closeLinks();
+    pass(15_000);
+    expect(shown("Won't ask again")).toBe(true);
+    pass(2000);
+    expect(shown("Won't ask again")).toBe(false);
+  });
+
+  it("keeps a failure that takes a progress notice's place behind it", () => {
+    showAll(() => toast.loading("Publishing…", { id: "publish" }), links);
+    act(() => void toast.error("It couldn't be published.", { id: "publish" }));
+    pass(60_000);
+    expect(shown("It couldn't be published.")).toBe(true);
+
+    closeLinks();
+    pass(3000);
+    expect(shown("It couldn't be published.")).toBe(true);
+    pass(2000);
+    expect(shown("It couldn't be published.")).toBe(false);
+  });
+
+  it("goes in its time behind one that goes by itself, as before", () => {
+    showAll(
+      () => toast("Deleted Heading", { duration: DURATION_MS }),
+      () => toast("Deleted Button", { duration: DURATION_MS * 3 }),
+    );
+    pass(DURATION_MS + 1000);
+    expect(shown("Deleted Heading")).toBe(false);
+    expect(shown("Deleted Button")).toBe(true);
   });
 });
 

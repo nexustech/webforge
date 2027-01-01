@@ -370,6 +370,8 @@ function editNode(
   select: boolean,
   label: string,
   change: (node: NodeDoc, place: { list: NodeDoc[]; index: number }) => void,
+  /** Whether it takes the layer off the website, so links to it may be left behind (#2873). */
+  takesAway = false,
 ): void {
   const current = session.ui.getState();
   const { pageId } = current;
@@ -390,7 +392,7 @@ function editNode(
         change(node, place);
       }
     },
-    { selectionAfter, apply: true },
+    { selectionAfter, apply: true, ...(takesAway ? { takesAway } : {}) },
   );
 }
 
@@ -529,7 +531,7 @@ export function setLayerHidden(session: LayersSession, id: string, hidden: boole
   }
   const key = hidden ? "layers.history.hid" : "layers.history.showed";
   const at = { id, own: found.own, home: found.home };
-  editNode(session, at, "props", false, t(key, { item: layerItem(found.layer) }), (node) => {
+  const change = (node: NodeDoc) => {
     if (hidden) {
       node.props.hidden = true;
     } else {
@@ -537,7 +539,9 @@ export function setLayerHidden(session: LayersSession, id: string, hidden: boole
     }
     // Neither is hidden while editing as well (UX-23): not published is drawn dimmed, shown is drawn.
     delete node.props.editorHidden;
-  });
+  };
+  const label = t(key, { item: layerItem(found.layer) });
+  editNode(session, at, "props", false, label, change, hidden);
 }
 
 /** The layer `id` in `layers` or among their children. */

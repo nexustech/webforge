@@ -745,8 +745,8 @@ describe("registerExportCommand", () => {
 
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining("That folder already contains other files."),
-      { id: "progress", description: null, action: null },
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("treats a rejected export as a failed build, and logs it by its code (R12)", async () => {
@@ -764,7 +764,7 @@ describe("registerExportCommand", () => {
     expect(failures).toHaveBeenCalledExactlyOnceWith("export", "Error");
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining("Something went wrong preparing your site"),
-      { id: "progress", description: null, action: null },
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 });

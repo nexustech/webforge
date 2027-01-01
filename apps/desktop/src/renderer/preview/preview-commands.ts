@@ -283,7 +283,7 @@ export function registerPreviewCommands(
   /**
    * Saves the page shown as `kind`; both saves are off while one runs. Once a file is chosen, and
    * after the editor's one delay, a notice says how far it has come, with Cancel, which writes no
-   * file (#2909); the outcome takes its place. No question about the
+   * file (#2909); it goes before the outcome is said. No question about the
    * site's code first (#649): none of it runs in the window that draws the page, which loads
    * nothing but the preview's own server, and the build has only the code that's trusted.
    */
@@ -297,7 +297,7 @@ export function registerPreviewCommands(
     const { pageId } = session.ui.getState();
     // As it's sent: an image may have gone from Media by the time the build names it.
     const sent = site();
-    // The notice, once there may be one: what the outcome replaces.
+    // The notice, once there may be one: what the outcome closes.
     let notice: string | number | undefined;
     const save = (operationId: string) =>
       // said: preview.save.drawFailed
@@ -331,17 +331,17 @@ export function registerPreviewCommands(
       },
     })
       .then(({ result }) => {
-        // A notice updated in place keeps what it isn't given: the progress line and Cancel go.
-        const inPlace = notice === undefined ? {} : { id: notice, action: null };
+        // The outcome is a notice of its own, not the progress's changed in place: it opens in front
+        // of any that came since and stays (#2873).
+        if (notice !== undefined) toast.dismiss(notice);
         const words =
           result === undefined
             ? t("preview.save.drawFailed")
             : savedWords(result, width, kind, sent);
         if (typeof words !== "string") {
           const [message, description] = words;
-          toast.success(message, { ...inPlace, description });
-        } else if (words !== "") toast.error(words, { ...inPlace, description: null });
-        else if (notice !== undefined) toast.dismiss(notice);
+          toast.success(message, { description });
+        } else if (words !== "") toast.error(words);
       })
       .finally(() => {
         for (const id of ids) registry.update(id, { enabled: true });

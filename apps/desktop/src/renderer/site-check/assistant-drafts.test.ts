@@ -139,6 +139,21 @@ describe("Site Check's drafts by the assistant (#873)", () => {
     expect(text(true)).toBe("Kind words\nSince 2015.");
   });
 
+  it("leaves out the cells of a Table's row past its Columns, which no visitor reads (#3032)", () => {
+    const { site, home } = bakery();
+    const text = (columns: string) => {
+      const page = site.pages[home];
+      if (page === undefined) throw new Error("no home page");
+      const row = { id: "row", cell1: "Sourdough", cell2: "£4", cell3: "Old price" };
+      const rows = [{ type: "TableRow", props: row }];
+      page.doc.content = [{ type: "Table", props: { id: "prices", columns, rows } }];
+      const request = draftRequestFor({ kind: "description", pageId: home }, site, siteLibrary);
+      return request?.kind === "description" ? request.page.text : undefined;
+    };
+    expect(text("2")).toBe("Sourdough\n£4");
+    expect(text("3")).toBe("Sourdough\n£4\nOld price");
+  });
+
   it("reads the texts of a list's items, but not of a list that isn't drawn (#2942)", () => {
     const { site, home } = bakery();
     const team = teamComponent();

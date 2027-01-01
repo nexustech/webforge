@@ -8,6 +8,7 @@ import type {
   CommandHost,
   CommandTarget,
   Confirmation,
+  LinksLeft,
   Refusal,
   StartingWords,
   WrittenCode,
@@ -76,17 +77,25 @@ function nowSaidNote(elements: readonly string[]): string {
   return `The words and names of the slides in ${places} are now marked as examples, as they're shown as customers' words: tell the person to check them.`;
 }
 
-/** What the app should tell the person, or ask them, once `plan` has run: none for most. */
-export function noteOf({
-  clearedAlt = [],
-  lateFlags = [],
-  nowSaid = [],
-  notes: more = [],
-}: Plan): string | undefined {
+/** What an app is told of the links its removal left going to something that's gone (#2873). */
+function linksLeftNote({ count, places }: LinksLeft): string {
+  const [links, them] = count === 1 ? ["1 link", "it"] : [`${count} links`, "them"];
+  return `This left ${links} on the website going to what was removed, from ${places}: runSiteCheck lists ${them}. Tell the person, or point ${them} somewhere else.`;
+}
+
+/**
+ * What the app should tell the person, or ask them, once `plan` has run: none for most. `linksLeft`
+ * is what it left behind.
+ */
+export function noteOf(
+  { clearedAlt = [], lateFlags = [], nowSaid = [], notes: more = [] }: Plan,
+  linksLeft?: LinksLeft,
+): string | undefined {
   const notes = [
     ...(clearedAlt.length === 0 ? [] : [clearedAltNote(clearedAlt)]),
     ...(lateFlags.length === 0 ? [] : [lateFlagsNote(lateFlags)]),
     ...(nowSaid.length === 0 ? [] : [nowSaidNote(nowSaid)]),
+    ...(linksLeft === undefined ? [] : [linksLeftNote(linksLeft)]),
     ...more,
   ];
   return notes.length === 0 ? undefined : notes.join(" ");

@@ -181,10 +181,7 @@ describe("Publish's controller (#2007)", () => {
       finish({ status: "sign-in-needed" });
       // Once the flow has said it needs the password: what would open it for the version.
       await vi.waitFor(() =>
-        expect(failed).toHaveBeenCalledWith(
-          t("publish.failed.republishSignInNeeded"),
-          expect.anything(),
-        ),
+        expect(failed).toHaveBeenCalledWith(t("publish.failed.republishSignInNeeded")),
       );
       expect(controller.state.getState()).toMatchObject({ open: true, version: undefined });
     });

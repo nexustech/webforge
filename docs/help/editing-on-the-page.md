@@ -25,16 +25,16 @@ The bar sits just above the item, or below it when there's no room above. For an
 
 Hover over a button on the bar, the + beside a section, a handle or a button on the text toolbar to see what it does. When a button is greyed out, that also says why: **Move up** is off on the first item, for example.
 
-| Button                         | What it does                                                                                                            |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Select the surrounding element | Selects what contains this item                                                                                         |
-| Drag to reorder                | Drag it somewhere else on the page                                                                                      |
-| Move up · Move down            | Moves it before or after its neighbour                                                                                  |
-| Edit                           | Starts typing in its text, or chooses another image for an Image                                                        |
-| Style                          | Opens [Style this…](styling.md#style-this)                                                                              |
-| Don't publish · Show           | Keeps it off your website without deleting it, dimmed here. To hide it only while you edit, use [Layers](layers.md)     |
-| Duplicate                      | Places a copy just after it                                                                                             |
-| Delete                         | Removes it. _Undo_ appears for a few seconds. On a Mac the key is Cmd+Delete; the delete key on its own clears the text |
+| Button                         | What it does                                                                                                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Select the surrounding element | Selects what contains this item                                                                                                                                                      |
+| Drag to reorder                | Drag it somewhere else on the page                                                                                                                                                   |
+| Move up · Move down            | Moves it before or after its neighbour                                                                                                                                               |
+| Edit                           | Starts typing in its text, or chooses another image for an Image                                                                                                                     |
+| Style                          | Opens [Style this…](styling.md#style-this)                                                                                                                                           |
+| Don't publish · Show           | Keeps it off your website without deleting it, dimmed here. To hide it only while you edit, use [Layers](layers.md)                                                                  |
+| Duplicate                      | Places a copy just after it                                                                                                                                                          |
+| Delete                         | Removes it. _Undo_ appears for a few seconds, or longer if [links went to it](links.md#links-left-behind). On a Mac the key is Cmd+Delete; the delete key on its own clears the text |
 
 ## Changing text
 

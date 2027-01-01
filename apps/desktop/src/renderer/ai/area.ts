@@ -7,6 +7,7 @@ import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { setUnasked } from "../ai-apps/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { textSessionOpen } from "../editor/editor-session.js";
+import { linksLeftBy } from "../editor/lost-links-notice.js";
 import {
   OnNetlify,
   OwnDrawings,
@@ -51,6 +52,8 @@ export const aiRequestsArea: Area<WindowContext> = {
   ],
   register: ({ api, session, preferences, commands, windowDialogs, use }) => {
     const siteWide = use(SiteWide);
+    // What a build leaves out is what the panel and a publish say it is (#2163).
+    const drawings = use(OwnDrawings);
     const publishedYear = use(PublishedYear);
     const onNetlify = use(OnNetlify);
     const codeTrust = use(TrustedCode);
@@ -74,6 +77,7 @@ export const aiRequestsArea: Area<WindowContext> = {
     const host = commandHost(session, preferences, siteWide, {
       published: () => publishedYear.getState() !== undefined,
       checkComponent: componentChecker(api.components, siteSession),
+      linksLeft: linksLeftBy(drawings),
     });
     const commandApi = createCommandApi(host);
     // The assistant's held changes (6.9e): a draft of the site, never the site itself.
@@ -83,8 +87,7 @@ export const aiRequestsArea: Area<WindowContext> = {
       site: (stage) =>
         (stage === undefined ? undefined : stages.site(stage)) ??
         session.history.document.getState(),
-      // What a build leaves out is what the panel and a publish say it is (#2163).
-      drawings: use(OwnDrawings),
+      drawings,
       allowListConfirmed: () => codeTrust.allowListConfirmed.getState(),
       onNetlify: () => onNetlify.getState(),
       ignored: () => [...siteCheckIgnored.now.getState()],

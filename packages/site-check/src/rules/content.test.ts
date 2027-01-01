@@ -364,6 +364,93 @@ describe("placeholders", () => {
     ).toEqual(["sentence/details", "one/details", "two/details", "three/details"]);
   });
 
+  /** The starter texts in ordinary words, each with the one field it starts in. */
+  const ORDINARY = [
+    ["starter.teamMemberName", "TeamMember", "name"],
+    ["starter.teamMemberRole", "TeamMember", "role"],
+    ["starter.testimonialName", "Testimonial", "name"],
+    ["starter.testimonialRole", "Testimonial", "role"],
+    ["starter.quoteName", "Quote", "name"],
+    ["starter.listItem", "ListItem", "text"],
+  ] as const;
+
+  it.each(ORDINARY)(
+    "finds %s only where it's still its field's own starter text (#3101)",
+    (key, type, field) => {
+      const text = t(key);
+      // In every text field there is, of every kind of section and element.
+      const found: string[] = [];
+      let asked = 0;
+      for (const [each, component] of Object.entries(CATALOGUE)) {
+        for (const [name, { kind }] of Object.entries(component.fields)) {
+          if (kind !== "text" && kind !== "richtext") continue;
+          asked += 1;
+          const value = kind === "richtext" ? `<p>${text}</p>` : text;
+          if (keys([testNode(each, "one", { [name]: value })]).includes(`one/${name}`)) {
+            found.push(`${each}.${name}`);
+          }
+        }
+      }
+      expect(asked).toBeGreaterThan(50);
+      expect(found).toEqual([`${type}.${field}`]);
+    },
+  );
+
+  it("finds a starter text that is an instruction wherever it is (#3101)", () => {
+    for (const key of [
+      "starter.slideText",
+      "starter.testimonialQuote",
+      "legalPage.note",
+    ] as const) {
+      expect(keys([testNode("FormField", "field", { label: t(key) })])).toEqual(["field/label"]);
+    }
+  });
+
+  it("takes a form field labelled Your name for a label, not a placeholder (#3101)", () => {
+    expect(keys([testNode("FormField", "field", { label: "Your name" })])).toEqual([]);
+  });
+
+  describe("in one of the site's own components (#3133)", () => {
+    const own = (title: string) =>
+      testComponent("lunchmenu0000000", {
+        label: "Lunch menu",
+        place: "section",
+        fields: {
+          title: { kind: "text", label: "Title" },
+          text: { kind: "richtext", label: "Words" },
+          link: { kind: "link", label: "Link" },
+        },
+        defaults: { title },
+      });
+    const found = (title: string, props: Readonly<Record<string, unknown>> = {}) => {
+      const component = own(title);
+      const site = testSite([testNode(component.type, "menu", { title, ...props })]);
+      return findIn(placeholdersRule, site, { catalogue: catalogueWith([component]) }).map(
+        ({ key }) => key.slice(`${site.homePageId}/menu/`.length),
+      );
+    };
+
+    it("takes its name for a good title", () => {
+      expect(found("Lunch menu")).toEqual([]);
+    });
+
+    it("finds a text that only repeats its field's label", () => {
+      expect(found("Title")).toEqual(["title"]);
+    });
+
+    it("takes its starting words as written for the site, ordinary ones too", () => {
+      expect(found("Your name")).toEqual([]);
+    });
+
+    it("finds dummy Latin, an instruction and an example link as anywhere", () => {
+      expect(found("Lorem ipsum dolor")).toEqual(["title"]);
+      expect(found("Add your opening hours")).toEqual(["title"]);
+      expect(found("Soup", { link: { kind: "url", href: "https://example.com" } })).toEqual([
+        "link",
+      ]);
+    });
+  });
+
   it("finds a default that only names its element, dummy Latin and example links", () => {
     expect(
       keys([

@@ -65,6 +65,7 @@ describe("security review ai-1: AI apps repointing money and data destinations",
         checkComponent: vi.fn<CommandHost["checkComponent"]>(async () => ({ status: "failed" })),
         madeUp: madeUpRecord(),
         codeWritten: () => undefined,
+        linksLeft: () => undefined,
       };
       const api = createCommandApi(host);
       const location = { kind: "page" as const, pageId: history.document.getState().homePageId };
@@ -113,6 +114,7 @@ describe("security review ai-2: AI apps and Custom Code", () => {
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
       codeWritten: () => undefined,
+      linksLeft: () => undefined,
     };
     const home = { kind: "page" as const, pageId: history.document.getState().homePageId };
     return { history, host, api: createCommandApi(host), home };

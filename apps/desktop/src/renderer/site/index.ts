@@ -4,10 +4,13 @@
  */
 
 // A Blog and its posts (6.10a), for other areas' tests of what reads the Blog's design (#936).
-export { addBlog, addPost, insertBlog, insertPost } from "./blog-actions.js";
+export { addBlog, addPost, deleteBlog, insertBlog, insertPost } from "./blog-actions.js";
 export {
   addPage,
   addPolicyPage,
+  changePageSettings,
+  deletePage,
+  type PageSettingsChange,
   renamePage,
   setDraftPage,
   setHiddenFromNavigation,

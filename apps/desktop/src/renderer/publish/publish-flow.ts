@@ -172,25 +172,33 @@ function websiteOf(destination: PublishDestination): string {
   return `${protocol}://${user}@${host.toLowerCase()}:${port ?? DEFAULT_PORTS[protocol]}${folder}`;
 }
 
-/** The one notice that a publish to `destination`'s `website` that stopped may have changed it. */
-const mayHaveChangedId = (destination: PublishDestination) =>
-  `publish.run.mayHaveChanged.${destination.id}.${websiteOf(destination)}`;
+/** The notice up for each website that a publish which stopped may have changed it. */
+const mayHaveChanged = new Map<string, string | number>();
+
+/** What {@link mayHaveChanged} knows `destination`'s website by. */
+const placeOf = (destination: PublishDestination) => `${destination.id}.${websiteOf(destination)}`;
+
+/** Closes the notice that a publish to `destination`'s website may have changed it, if it's up. */
+function closeMayHaveChanged(destination: PublishDestination): void {
+  const notice = mayHaveChanged.get(placeOf(destination));
+  if (notice === undefined) return;
+  mayHaveChanged.delete(placeOf(destination));
+  toast.dismiss(notice);
+}
 
 /**
  * Says that a publish to `destination` that stopped may have changed the website (#3144, #3177).
  * It's all the person hears of it, so it stays until they close it or a publish there is live.
+ * Said again, it's a new notice, which opens in front of any that came since and stays (#2873).
  */
 function sayMayHaveChanged(
   destination: PublishDestination,
   message: string,
   description?: string,
 ): void {
-  toast.error(message, {
-    id: mayHaveChangedId(destination),
-    // One already there keeps what it isn't given.
-    description: description ?? null,
-    ...UNTIL_CLOSED,
-  });
+  closeMayHaveChanged(destination);
+  const notice = toast.error(message, { description: description ?? null, ...UNTIL_CLOSED });
+  mayHaveChanged.set(placeOf(destination), notice);
 }
 
 /**
@@ -259,15 +267,17 @@ async function publishChecked(
       failed: { status: "failed", reason: "unknown" },
       failureKey: "publish",
     });
-    // A toast updated in place keeps what it isn't given: the outcome drops the progress line
-    // and the Cancel button.
-    const fail = (message: string) =>
-      toast.error(message, { id: progress, description: null, action: null });
+    // A notice of its own, not the progress's changed in place: it opens in front of any that came
+    // since and stays, such as the links a delete left behind (#2873).
+    const fail = (message: string) => {
+      toast.dismiss(progress);
+      toast.error(message);
+    };
     switch (result.status) {
       case "published": {
         toast.dismiss(progress);
         // What's live there is known now, whatever a stopped publish before it did.
-        toast.dismiss(mayHaveChangedId(destination));
+        closeMayHaveChanged(destination);
         const { status: _published, leftOut, sizes, ...live } = result;
         // The open site's only: a saved version isn't what Site Check is about.
         if (sizes !== undefined && versionId === undefined) {

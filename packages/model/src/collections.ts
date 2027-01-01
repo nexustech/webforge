@@ -96,13 +96,21 @@ export type CollectionDesign = {
 export const PICTURE_LINK_TYPES: ReadonlySet<string> = new Set(["Image", "GalleryImage"]);
 
 /**
+ * Whether `field` of `node` is one a collection's design doesn't use: a picture's link (#1541). The
+ * one rule for it: the export leaves it out of a design ({@link withoutPictureLinks}), and what
+ * reads a site passes over it there, as it's on no page (#3032).
+ */
+export const unusedInDesign = (node: Pick<NodeDoc, "type">, field: string): boolean =>
+  field === "link" && PICTURE_LINK_TYPES.has(node.type);
+
+/**
  * A design's `nodes` with no picture's link (#1541): in a design, one link would be every post's
  * (product owner, 27 Nov 2026). The Edit panel doesn't offer it there; this leaves out one that got
  * there anyway (an AI app, a paste, an older file), as every post's page is drawn.
  */
 export function withoutPictureLinks(nodes: readonly NodeDoc[]): readonly NodeDoc[] {
   return mapNodes(nodes, (node) => {
-    if (!PICTURE_LINK_TYPES.has(node.type) || !Object.hasOwn(node.props, "link")) return node;
+    if (!unusedInDesign(node, "link") || !Object.hasOwn(node.props, "link")) return node;
     const { link: _link, ...props } = node.props as NodeDoc["props"] & { link?: unknown };
     return { ...node, props };
   });
