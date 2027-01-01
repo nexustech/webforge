@@ -60,6 +60,9 @@ function newSiteContext(): RenderContext {
     ...EDITOR_RENDER_CONTEXT,
     ...canvasSettingsContext(starterSite().settings),
     emptyImage: () => "Choose an image",
+    // Whether a Footer's columns show anything (#2983), which the canvas always says: without it,
+    // a Footer without columns is the site's own, which the canvas never draws.
+    footerColumns: "none",
   };
 }
 
@@ -107,9 +110,8 @@ function canvasContexts(): Readonly<Record<string, RenderContext>> {
       joinedHeader: { ...joined, inverse: true, grounds: [] },
     },
     "above a section that fills the window": { ...full, belowHeader: "first" },
-    // Whether a Footer's columns show anything (#2983), which changes what is under them.
+    // Which changes what is under them.
     "with something in the Footer's columns": { ...full, footerColumns: "shown" },
-    "with nothing in the Footer's columns": { ...full, footerColumns: "none" },
     "on a post": { ...full, ...shownPostContext(post) },
     "on a post with nothing filled in": {
       ...full,

@@ -1477,11 +1477,10 @@ describe("a Footer's two forms on the canvas (#2983)", () => {
     };
     const ruled = ["site-footer-columns", "site-footer-line", "border-t", "pt-6"];
 
-    expect(classesOf("columns")).toEqual(
-      expect.arrayContaining([...ruled, "sm:footer-horizontal"]),
-    );
+    // To the sides, the other form has nothing of its own: its text and links, as the site has them.
+    expect(classesOf("columns")).toEqual(expect.arrayContaining(ruled));
     expect(classesOf("centred")).toEqual(
-      expect.arrayContaining([...ruled, "footer-center", "grid-flow-row"]),
+      expect.arrayContaining([...ruled, "footer-center", "grid-flow-row", "grid-flow-col-dense"]),
     );
   });
 });

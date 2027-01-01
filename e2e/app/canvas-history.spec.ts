@@ -1,5 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
-import { DRAWER_ITEM, RICH_TEXT } from "@webforge/engine/puck-dom";
+import type { Page } from "@playwright/test";
+import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { COALESCE_WINDOW_MS } from "@webforge/history";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
@@ -66,16 +66,6 @@ async function pauseTyping(): Promise<void> {
 
 const left = () => editor(page).left;
 
-/** The Add panel's element `name`, on its Elements tab (1.13), to drag onto the canvas. */
-async function addPanelElement(name: string): Promise<Locator> {
-  await left().getByRole("tab", { name: "Add" }).click();
-  await left().getByRole("tab", { name: "Elements" }).click();
-  const item = left().getByRole("button", { name, exact: true });
-  // The canvas adds its drag handle to a newly shown item a moment later.
-  await expect(item.locator(DRAWER_ITEM).first()).toBeAttached();
-  return item;
-}
-
 /** Brings Undo History, the left column's second tab, back to the front. */
 async function showUndoHistory(): Promise<void> {
   await left().getByRole("tab", { name: "Undo History" }).click();
@@ -98,7 +88,7 @@ test.describe("Puck canvas with Webforge history", () => {
   test("adding an element by drag is one step; Ctrl+Z and Ctrl+Shift+Z undo and redo it", async () => {
     await drag(
       page,
-      await addPanelElement("Heading"),
+      await editor(page).addPanelElement("Heading"),
       await lowerHalf(canvas().getByText(STARTER_TEXT)),
     );
     await showUndoHistory();
@@ -347,11 +337,15 @@ test.describe("Puck canvas with Webforge history", () => {
   test("clicking a step in Undo History jumps there", async () => {
     await drag(
       page,
-      await addPanelElement("Heading"),
+      await editor(page).addPanelElement("Heading"),
       await lowerHalf(canvas().getByText(STARTER_TEXT)),
     );
     await expect(canvas().locator("h2")).toHaveCount(1);
-    await drag(page, await addPanelElement("Text"), await lowerHalf(canvas().locator("h2")));
+    await drag(
+      page,
+      await editor(page).addPanelElement("Text"),
+      await lowerHalf(canvas().locator("h2")),
+    );
     await showUndoHistory();
     await expectSteps(["Added Text", "Added Heading"], "Added Text");
 
