@@ -16,9 +16,8 @@ beforeEach(() => {
     return rects((this as HTMLElement).dataset.right) as unknown as DOMRectList;
   };
   Range.prototype.getClientRects = function () {
-    return rects(
-      this.commonAncestorContainer.parentElement?.dataset.right,
-    ) as unknown as DOMRectList;
+    const { right, words } = this.commonAncestorContainer.parentElement?.dataset ?? {};
+    return rects(words ?? right) as unknown as DOMRectList;
   };
   Element.prototype.checkVisibility = function () {
     return !(this as HTMLElement).classList.contains("unseen");
@@ -33,6 +32,17 @@ it.each([
   ["words that fit", '<p data-right="375">Large tin</p>', false],
   ["words a rounding past it", '<p data-right="376">Large tin</p>', false],
   ["words past it", '<p data-right="377">Large tin</p>', true],
+  [
+    "a badge past it whose words fit",
+    '<b style="background-color: red" data-right="377" data-words="365">Easy</b>',
+    true,
+  ],
+  [
+    "a badge past it with an edge alone",
+    '<b style="border-right: 1px solid red" data-right="377" data-words="365">Easy</b>',
+    true,
+  ],
+  ["room round words that fit", '<p data-right="393" data-words="365">Easy</p>', false],
   ["a picture past it", '<img alt="A tin" data-right="500">', true],
   ["a control past it", '<button data-right="500"></button>', true],
   ["a box past it with nothing in it", '<div data-right="500"></div>', false],

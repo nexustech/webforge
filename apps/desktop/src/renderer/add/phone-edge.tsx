@@ -36,8 +36,19 @@ const isShown = (element: Element): boolean =>
   element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
   element.closest('[aria-hidden="true"], img[alt=""]') === null;
 
+/** Whether `element` is drawn as a box of its own round its words, as a badge is. */
+function isDrawnAsBox(element: Element, view: Window): boolean {
+  const { backgroundColor, backgroundImage, borderRightWidth, borderRightStyle } =
+    view.getComputedStyle(element);
+  return (
+    !/^(transparent|rgba\(.*, 0\)|)$/.test(backgroundColor) ||
+    !/^(none|)$/.test(backgroundImage) ||
+    (borderRightStyle !== "none" && Number.parseFloat(borderRightWidth) > 0)
+  );
+}
+
 /**
- * Whether words, a picture or a control in `document` end past its right edge with nothing round
+ * Whether words (with the badge they're in), a picture or a control in `document` end past its right edge with nothing round
  * them that scrolls sideways (C12, #2170): on a phone, a visitor can't reach that part.
  */
 export function pastEdge(document: Document): boolean {
@@ -58,6 +69,7 @@ export function pastEdge(document: Document): boolean {
     if (element === null || (node.textContent ?? "").trim() === "") continue;
     range.selectNodeContents(node);
     if (isPast(element, range.getClientRects())) return true;
+    if (isDrawnAsBox(element, view) && isPast(element, element.getClientRects())) return true;
   }
   return false;
 }
