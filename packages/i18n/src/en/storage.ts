@@ -25,7 +25,7 @@ export const storage = {
   // {appName}'s own (#3164).
   "storage.recovery.refused.message": "This version of {appName} can't open this site",
   "storage.recovery.refused.detail":
-    "The site's file hasn't been changed, and an update to {appName} may open it. {appName} also has a backup from {when}, that it can open. Restoring it keeps the file you have now next to it, so nothing is deleted.",
+    "The site's file hasn't been changed. Update {appName} if you can, as a newer version may open it. {appName} also has a backup from {when} that it can open. Restoring it keeps the file you have now next to it, so nothing is deleted.",
   // Comes first when the box returns after a choice that didn't work.
   "storage.recovery.chosenUnreadable":
     "The backup you chose can't be opened either, so nothing was changed.",

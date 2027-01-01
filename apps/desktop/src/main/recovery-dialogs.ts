@@ -10,11 +10,13 @@ import { PROJECT_EXTENSION } from "./site/site-paths.js";
 
 /** The native dialogs of one opening's recovery (1.7, #3164). */
 export function recoveryDialogs(): RecoveryDialogs {
-  let noted: BrowserWindow | undefined;
-  // Noted once there is one: none may have the focus just after one of the system's windows closes,
-  // and the box that comes back after Choose a Backup… would show over nothing (#3208).
+  const focused = () => BrowserWindow.getFocusedWindow() ?? undefined;
+  // Noted as the site's opening starts, or once there is one: the person may look at another
+  // program while the backups are checked, and none may have the focus just after one of the
+  // system's windows closes (#3208). The box would show over nothing.
+  let noted = focused();
   const parent = () => {
-    noted ??= BrowserWindow.getFocusedWindow() ?? undefined;
+    noted ??= focused();
     return noted?.isDestroyed() === true ? undefined : noted;
   };
   return {

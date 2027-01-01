@@ -130,7 +130,7 @@ test.describe("a site this version can't read (#3164)", () => {
 
     await expect.poll(() => box.asked()).toHaveLength(1);
     expect((await box.asked())[0]?.message).toContain(
-      "This version of Webforge can't open this site, and has no backup of it that it can open.",
+      "This version of Webforge can't open this site, and found no backup of it that it can open.",
     );
     const open = await page.evaluate(() =>
       (window as unknown as RendererWindow).webforge.project.getCurrent(),

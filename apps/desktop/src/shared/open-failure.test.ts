@@ -19,7 +19,7 @@ describe("openFailureMessage", () => {
     ],
     [
       "unreadable",
-      "This version of Webforge can't open this site, and has no backup of it that it can open. The site's file hasn't been changed. Update Webforge if you can, or report it from Help › Report a Problem.",
+      "This version of Webforge can't open this site, and found no backup of it that it can open. The site's file hasn't been changed. Update Webforge if you can, or report it from Help › Report a Problem.",
     ],
     [
       "newer-format",

@@ -148,7 +148,7 @@ export const main = {
   "site.openFailed.older":
     "This site was saved by an early version of {appName}, which this one can't open. In {appName} {release}, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
   "site.openFailed.refused":
-    "This version of {appName} can't open this site, and has no backup of it that it can open. The site's file hasn't been changed. Update {appName} if you can, or report it from Help › Report a Problem.",
+    "This version of {appName} can't open this site, and found no backup of it that it can open. The site's file hasn't been changed. Update {appName} if you can, or report it from Help › Report a Problem.",
   "site.openFailed.unknown":
     "{appName} couldn't open the site. Try again, or restart {appName} first.",
   "site.replaceFile.another": "Choose Another Name…",
@@ -215,7 +215,7 @@ export const main = {
   "storage.recovery.notPutBack.message": "{appName} couldn't put your site's file back",
   "storage.recovery.notPutBack.showInFolder": "Show in Folder",
   "storage.recovery.refused.detail":
-    "The site's file hasn't been changed, and an update to {appName} may open it. {appName} also has a backup from {when}, that it can open. Restoring it keeps the file you have now next to it, so nothing is deleted.",
+    "The site's file hasn't been changed. Update {appName} if you can, as a newer version may open it. {appName} also has a backup from {when} that it can open. Restoring it keeps the file you have now next to it, so nothing is deleted.",
   "storage.recovery.refused.message": "This version of {appName} can't open this site",
   "storage.recovery.restoreLatest": "Restore Latest Backup",
   "storage.recovery.restoreThis": "Restore This Backup",

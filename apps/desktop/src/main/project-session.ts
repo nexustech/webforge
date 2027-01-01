@@ -611,6 +611,8 @@ export class ProjectSession {
             site = readAsOpened(opened);
           }
         } catch (error) {
+          // Not read, if the writer couldn't be stopped; closing it twice does nothing.
+          if (!("site" in opened)) opened.close();
           return failure(error);
         }
         await this.#closeNow();

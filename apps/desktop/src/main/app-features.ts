@@ -6,7 +6,6 @@ import type { AppFeature, NamedFeature } from "./app-feature.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import type { helpWindowsFor } from "./app-setup.js";
-import type { BackupCheck } from "./backup-check.js";
 import type { createBackupSchedule } from "./backup-schedule.js";
 import type { createBackups, createKeptCopies } from "./backups.js";
 import { canvasStylesFeature, type createCanvasStyles } from "./canvas-css.js";
@@ -24,6 +23,7 @@ import { computerCountry } from "./new-site.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
+import type { RecoveryParts } from "./recovery.js";
 import { sendEvent } from "./send-event.js";
 import { siteCallsFeature } from "./site/site-calls.js";
 import type { siteFontsOf } from "./site/site-fonts.js";
@@ -43,7 +43,8 @@ import { usageFeatureFor } from "./usage/usage-feature.js";
 /** What `startApp` has made that its features are built from. */
 export type AppFeatureParts = {
   readonly electron: AppElectron;
-  readonly parts: Pick<AppParts, "recoveryDialogs">;
+  /** What a site that won't open has its backups offered with (#3164). */
+  readonly recovery: RecoveryParts;
   readonly devServerUrl: string | undefined;
   readonly lifecycle: AppLifecycle;
   /** Whether this launch holds the single-instance lock: a second launch only quits. */
@@ -53,7 +54,6 @@ export type AppFeatureParts = {
   readonly flushOnClose: ReturnType<typeof createFlushOnClose>;
   readonly projectSession: ProjectSession;
   readonly backups: ReturnType<typeof createBackups>;
-  readonly checkBackups: BackupCheck;
   readonly backupSchedule: ReturnType<typeof createBackupSchedule>;
   readonly keptCopies: ReturnType<typeof createKeptCopies>;
   readonly recentSites: ReturnType<typeof createRecentSites>;
@@ -136,7 +136,7 @@ type AppFeatureName = (typeof APP_FEATURE_ORDER)[number];
 export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeature[] {
   const {
     electron,
-    parts,
+    recovery,
     devServerUrl,
     lifecycle,
     primaryInstance,
@@ -145,7 +145,6 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     flushOnClose,
     projectSession,
     backups,
-    checkBackups,
     backupSchedule,
     keptCopies,
     recentSites,
@@ -236,7 +235,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
       session: projectSession,
       dialogs: dialogs.project,
       options: {
-        recovery: { backups, check: checkBackups, dialogs: parts.recoveryDialogs },
+        recovery,
         recent: recentSites,
         ...siteSwitch.switches,
         template: templates.template,

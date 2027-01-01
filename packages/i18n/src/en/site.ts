@@ -602,7 +602,7 @@ export const site = {
     "This site file is damaged, and none of the backups {appName} has of it can be opened. The file hasn't been changed. Choose another file, or a copy of the site you saved.",
   // The site's file is whole, so never "damaged": the fault may be {appName}'s own (#3164).
   "site.openFailed.refused":
-    "This version of {appName} can't open this site, and has no backup of it that it can open. The site's file hasn't been changed. Update {appName} if you can, or report it from Help › Report a Problem.",
+    "This version of {appName} can't open this site, and found no backup of it that it can open. The site's file hasn't been changed. Update {appName} if you can, or report it from Help › Report a Problem.",
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
   // A site from a prerelease before the site format's floor (5.53); {release} is 0.6.0.

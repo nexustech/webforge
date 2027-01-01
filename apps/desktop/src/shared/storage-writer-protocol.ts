@@ -14,7 +14,8 @@ import { FILE_REFUSALS } from "./file-refusals.js";
 // process goes on using the site's file, then stores it while the main process waits at the store
 // gate. Pasted and downloaded files are stored in one step, and so is the clean-up as a site
 // closes (#664), each with the gate's exclusive side. A site's ZIP and a version are opened as a new
-// site in two steps too (#2751): read, then built. A backup is checked in one (#3164). Both sides parse what they receive.
+// site in two steps too (#2751): read, then built. A backup is checked in one (#3164). Both sides
+// parse what they receive.
 
 /** Where an import's bytes come from: a file the main process found (never the renderer), or bytes. */
 const importSourceSchema = z.union([

@@ -2,11 +2,12 @@ import { dirname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import type { MessageBoxOptions } from "electron";
 import type { ProjectResult } from "../shared/ipc-contract.js";
-import type { BackupCheck } from "./backup-check.js";
+import { type BackupCheck, createBackupCheck } from "./backup-check.js";
 import { type BackupInfo, type Backups, NotPutBackError, type Restored } from "./backups.js";
 import { failure } from "./project-results.js";
 import type { ProjectSession } from "./project-session.js";
 import { samePath } from "./site/site-paths.js";
+import type { SiteReaders } from "./site/site-readers.js";
 import type { LeaveAnswer } from "./site/site-switch.js";
 
 /** What the user chose for a site that won't open. */
@@ -96,6 +97,38 @@ export type Recovery = {
    */
   readonly saveAgain: () => Promise<LeaveAnswer>;
 };
+
+/** What every opening offers a site's backups with; the boxes are made anew for each. */
+export type RecoveryParts = Pick<Recovery, "backups" | "check"> & {
+  readonly dialogs: () => RecoveryDialogs;
+};
+
+/** The app's {@link RecoveryParts}: its backups, checked in threads `readers` gives. */
+export function recoveryParts(
+  readers: Pick<SiteReaders, "withReader">,
+  backups: RecoveryParts["backups"],
+  dialogs: RecoveryParts["dialogs"],
+): RecoveryParts {
+  return { backups, check: createBackupCheck(readers), dialogs };
+}
+
+/**
+ * Opens sites with {@link openOrRecover}: `left` is what leaving the open site answered, given to
+ * `saveAgain` before a backup is restored.
+ */
+export function siteOpener(
+  session: Pick<ProjectSession, "open">,
+  { backups, check, dialogs }: RecoveryParts,
+  saveAgain: (left: LeaveAnswer) => Promise<LeaveAnswer>,
+): (path: string, left: LeaveAnswer) => Promise<ProjectResult> {
+  return (path, left) =>
+    openOrRecover(session, path, {
+      backups,
+      check,
+      dialogs: dialogs(),
+      saveAgain: () => saveAgain(left),
+    });
+}
 
 /**
  * Opens the site at `path`, and offers its backups instead of failing when they could help:

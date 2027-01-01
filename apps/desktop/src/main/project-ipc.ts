@@ -16,10 +16,10 @@ import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import {
-  openOrRecover,
-  type Recovery,
   type RecoveryDialogs,
+  type RecoveryParts,
   type RecoveryQuestion,
+  siteOpener,
 } from "./recovery.js";
 import { openReadSite } from "./site/open-read-site.js";
 import { samePath } from "./site/site-paths.js";
@@ -88,10 +88,7 @@ export type ProjectDeps = {
   /** The native dialogs the person chooses a site's file in: never a path the renderer sends. */
   readonly dialogs: ProjectDialogs;
   /** Offers a site's backups when it won't open and they could help (1.7, #3164). */
-  readonly recovery: Pick<Recovery, "backups" | "check"> & {
-    /** The boxes of one opening. */
-    readonly dialogs: () => RecoveryDialogs;
-  };
+  readonly recovery: RecoveryParts;
   /** The start screen's Recent list (1.8). */
   readonly recent: Pick<RecentSites, "list" | "pathOf" | "remove" | "setPinned" | "clearUnpinned">;
   /**
@@ -201,18 +198,14 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
           notPutBack: asked((file: string) => boxes.notPutBack(file)),
         };
       };
+      const openSite = siteOpener(session, { ...recovery, dialogs: recoveryAsked }, deps.saveAgain);
       const open = (path: string) =>
         queue.run(async () => {
           const left = await beforeSwitch();
           if (left === "stay") return canceled();
           about = undefined;
           const began = performance.now();
-          const result = await openOrRecover(session, path, {
-            backups: recovery.backups,
-            check: recovery.check,
-            dialogs: recoveryAsked(),
-            saveAgain: () => deps.saveAgain(left),
-          });
+          const result = await openSite(path, left);
           if (result.status === "opened") {
             recordUsage({ kind: "siteOpened", ms: performance.now() - began });
           }

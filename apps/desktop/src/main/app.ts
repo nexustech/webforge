@@ -9,7 +9,6 @@ import { AppLifecycle, handleQuitting } from "./app-lifecycle.js";
 import { type AppElectron, type AppParts, testDialogAnswer } from "./app-parts.js";
 import { appPageUrl } from "./app-scheme.js";
 import { claimInstance, helpWindowsFor, prepareRenderers, prepareSession } from "./app-setup.js";
-import { createBackupCheck } from "./backup-check.js";
 import { createBackupSchedule } from "./backup-schedule.js";
 import { createBackups, createKeptCopies } from "./backups.js";
 import { createCanvasStyles } from "./canvas-css.js";
@@ -29,14 +28,14 @@ import { createMyThemes } from "./my-themes.js";
 import { openPreferencesStore } from "./preferences.js";
 import { ProjectSession } from "./project-session.js";
 import { createRecentSites } from "./recent-sites.js";
-import { openOrRecover } from "./recovery.js";
+import { recoveryParts, siteOpener } from "./recovery.js";
 import { isAppUrl } from "./security.js";
 import { sendEvent } from "./send-event.js";
 import { siteFontsOf } from "./site/site-fonts.js";
 import { siteOutput } from "./site/site-output.js";
 import { findProjectArgument } from "./site/site-paths.js";
 import { createSitePicture } from "./site/site-picture.js";
-import { createSiteSwitch, type LeaveAnswer } from "./site/site-switch.js";
+import { createSiteSwitch } from "./site/site-switch.js";
 import { logStartupTimes, markStartup } from "./startup-timing.js";
 import { createTemplatesFeature } from "./templates-ipc.js";
 import { createUnsavedQuestion } from "./unsaved-question.js";
@@ -156,14 +155,8 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
     pageReplaced: (result) => handOff.answered(result),
   });
-  const checkBackups = createBackupCheck(siteReaders);
-  const openSite = (path: string, left: LeaveAnswer) =>
-    openOrRecover(projectSession, path, {
-      backups,
-      check: checkBackups,
-      dialogs: parts.recoveryDialogs(),
-      saveAgain: () => siteSwitch.switches.saveAgain(left),
-    });
+  const recovery = recoveryParts(siteReaders, backups, parts.recoveryDialogs);
+  const openSite = siteOpener(projectSession, recovery, siteSwitch.switches.saveAgain);
 
   // Sites handed over while Webforge runs: saved, then replaced in the same window (1.8).
   const handOff = createHandOff({
@@ -285,7 +278,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   // The app's features (A12), in their order (`app-features.ts`, #2365).
   const features = appFeatures({
     electron,
-    parts,
+    recovery,
     devServerUrl,
     lifecycle,
     primaryInstance,
@@ -294,7 +287,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     flushOnClose,
     projectSession,
     backups,
-    checkBackups,
     backupSchedule,
     keptCopies,
     recentSites,
