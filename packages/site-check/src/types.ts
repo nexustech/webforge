@@ -138,7 +138,7 @@ export type CheckInput = {
  * A group of rules with a part of the panel of its own: *Being found* (3.17, SEO-7), what stops
  * people finding the site, and *Page size on a phone* (#2286), what a finished build weighs.
  */
-export type RuleGroup = "found" | "pageSize";
+type RuleGroup = "found" | "pageSize";
 
 /** One Site Check rule (F-CHK-1): its level, and what it finds in a site. */
 export type CheckRule = {
