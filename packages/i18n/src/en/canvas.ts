@@ -4,7 +4,7 @@ export const canvas = {
   // The page's frame, as a screen reader names it (5.5).
   "canvas.frame": "Page you're editing: {site}",
   // The canvas ran into an error (R3): it shows this instead, and the panels keep working.
-  "canvas.error.message": "Something went wrong showing this page. Your work is saved.",
+  "canvas.error.message": "Something went wrong showing this page.",
   "canvas.error.reload": "Reload Page",
   // An empty page's next step, where its sections would go (#1012).
   "canvas.addFirstSection": "Add Your First Section…",
@@ -14,9 +14,10 @@ export const canvas = {
   // never shows unstyled: "yet" is true either way, as a try may still be running. Try again asks
   // for them once more.
   "canvas.stylesFailed.message":
-    "This page can't be shown with its theme yet, but your work is saved. Try again, or close the site and open it again.",
+    "This page can't be shown with its theme yet. Try again, or close the site and open it again.",
   "canvas.stylesFailed.retry": "Try Again",
-  // The page shows with styles from before the last changes, as newer ones couldn't be had (#3162).
+  // The page shows with styles, or what the site's own components drew, from before the last
+  // changes, as newer ones couldn't be had (#3162).
   // It says nothing of whether they're saved: the title bar does, and they may not be.
   "canvas.stylesOutdated.message": "Some of your last changes may not look right here yet.",
   // Quick actions on the selected element (1.12).

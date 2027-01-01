@@ -4,7 +4,7 @@ id: getting-started
 title: Getting started
 summary: Make your first site, with the quick start, a template or an example.
 related: [the-editor, templates, pages, themes, preview, publish, export, what-you-get, moving-from-another-builder]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Getting started
@@ -17,7 +17,7 @@ A site is made of **pages**. Each page is a stack of **sections**, such as a Her
 
 Open {appName} from its icon, the letters **WF** in front of a flame on an anvil: in the Start menu on Windows, or in Applications on a Mac. Double-clicking a site's `.wforge` file opens {appName} too.
 
-While {appName} starts, its window says **Starting {appName}…**. Then you see the site you opened, such as one you double-clicked, or the start screen. If something goes wrong while it starts, the window says so: choose **Try Again**. Your work is saved.
+While {appName} starts, its window says **Starting {appName}…**. Then you see the site you opened, such as one you double-clicked, or the start screen. If something goes wrong while it starts, the window says so: choose **Try Again**.
 
 ## The start screen
 

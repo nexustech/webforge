@@ -134,6 +134,13 @@ describe("My themes (2.23)", () => {
       expect(logged.join()).not.toMatch(/Rosa|themes\.json|webforge-my-themes/);
     });
 
+    it("says nothing of it once the new list is empty again", async () => {
+      const themes = createMyThemes({ dir, now: at });
+      expect(await themes.keep(own("theme0000000000a", "Bakery"))).toBe("new-list");
+      await themes.remove("theme0000000000a");
+      expect(await themes.list()).toEqual({ themes: [], damaged: false });
+    });
+
     it("says it of a save that was the first to read the file", async () => {
       const themes = createMyThemes({ dir, now: at });
       expect(await themes.keep(own("theme0000000000a", "Bakery"))).toBe("new-list");

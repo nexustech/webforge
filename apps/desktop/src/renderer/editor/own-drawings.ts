@@ -1,4 +1,5 @@
 import type { CanvasEngine } from "@webforge/engine";
+import type { ReadonlyStore } from "@webforge/history";
 import {
   createRecentlyUsed,
   hasPicture,
@@ -119,6 +120,13 @@ export type OwnDrawings = DrawnClasses & {
     StoreApi<ReadonlySet<string>>,
     "getState" | "getInitialState" | "subscribe"
   >;
+  /**
+   * `true` once an element on the page shown keeps what it drew before its last change, as drawing it
+   * again has failed twice (#3213); `false` once none does. One never drawn says so in its place.
+   */
+  readonly outdated: ReadonlyStore<boolean>;
+  /** Draws those again now. */
+  readonly retry: () => void;
   /** How many drawings have come: `drawnOn` and `catalogue` may say more each time it changes. */
   readonly count: Pick<StoreApi<number>, "getState" | "getInitialState" | "subscribe">;
 };
@@ -234,6 +242,8 @@ function wantedFor(
  * - **No drawing is kept once main says some no longer holds,** nor shown if it still waits, as
  *   another component broke the view it was drawn in: what's shown stays while it's asked for again.
  *   Nor is it kept that one hung or crashed, as a build may have drawn it since.
+ * - **One that couldn't be drawn just then is asked for once more, after a minute.** After that, what
+ *   it drew before its last change stays, and {@link OwnDrawings.outdated} says so (#3213).
  */
 export function createOwnDrawings({
   draw,
@@ -246,6 +256,9 @@ export function createOwnDrawings({
   const styled = createStore<ReadonlySet<string>>(() => new Set());
   const count = createStore<number>(() => 0);
   const unstyled = createStore<ReadonlySet<string>>(() => new Set());
+  const outdated = createStore<boolean>(() => false);
+  /** Asks the canvas connected last for what it gave up on. */
+  let retryShown: () => void = () => undefined;
 
   /** A number for each version of a component, which the document keeps while it's unchanged. */
   const names = new WeakMap<StoredComponent, number>();
@@ -337,6 +350,16 @@ export function createOwnDrawings({
     let stopped = false;
     /** Asks once more for what couldn't be drawn just then: one time until the page changes. */
     let again: ReturnType<typeof setTimeout> | undefined;
+    /** Whether that one time has come since the page changed: what fails now isn't asked for again. */
+    let askedAgain = false;
+    const askLater = () => {
+      again ??= setTimeout(() => {
+        askedAgain = true;
+        askAll();
+      }, DRAW_AGAIN_MS);
+    };
+    /** The elements given up on, until they're drawn, changed back or gone. */
+    const gaveUp = new Set<string>();
     /** Whether what no longer held was asked for again already since the page changed. */
     let askedSpoiled = false;
 
@@ -356,6 +379,19 @@ export function createOwnDrawings({
         [...shown.values(), ...held.values()].flatMap(({ drawing }) => classesOf(drawing)),
       );
       if (canCompile(all)) classes.setState([...all], true);
+    };
+
+    /** Works out {@link OwnDrawings.outdated}: what's shown of them was drawn from other values. */
+    const noteOutdated = () => {
+      for (const nodeId of gaveUp) {
+        const one = wanted.get(nodeId);
+        const isOld = one !== undefined && known(one) === undefined;
+        if (!isOld || shown.get(nodeId)?.key === one.key) gaveUp.delete(nodeId);
+      }
+      outdated.setState(
+        [...gaveUp].some((nodeId) => shown.has(nodeId)),
+        true,
+      );
     };
 
     const tell = () => {
@@ -407,7 +443,7 @@ export function createOwnDrawings({
         const drawing = drawingOf(result);
         return drawing === undefined ? undefined : { drawing, isDead: hasDied(result) };
       } catch (error) {
-        // silent: it is drawn again once, after a minute, and the canvas keeps what it shows.
+        // silent: it's drawn again once, after a minute; the canvas's notice says so if that fails.
         reportFailure("canvas.ownComponents", error);
         return undefined;
       }
@@ -426,7 +462,10 @@ export function createOwnDrawings({
         const answer = await ask(one);
         drawing.delete(id);
         if (stopped) return;
-        if (answer === undefined) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
+        if (answer === undefined) {
+          if (askedAgain) gaveUp.add(nodeId);
+          else askLater();
+        }
         // Else it was trusted while it was asked for: that answer is out of date, and it waits again.
         else if (answer.drawing !== UNTRUSTED || trust === untrusted) {
           keep(one, answer);
@@ -459,6 +498,7 @@ export function createOwnDrawings({
         changed = show(one, drawn) || changed;
       }
       if (changed) tell();
+      noteOutdated();
     };
 
     /** Asks for every element whose drawing isn't known. */
@@ -495,6 +535,7 @@ export function createOwnDrawings({
       if (gone) tell();
       clearTimeout(again);
       again = undefined;
+      askedAgain = false;
       askedSpoiled = false;
       askAll();
     };
@@ -523,17 +564,25 @@ export function createOwnDrawings({
         if ([...held.keys()].some((nodeId) => !shown.has(nodeId)) && askedSpoiled) {
           clearTimeout(again);
           again = undefined;
+          askedAgain = false;
         }
         for (const nodeId of held.keys()) drop(nodeId);
         // At once the first time: two that break each other's view would go on and on.
-        if (askedSpoiled) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
+        if (askedSpoiled) askLater();
         else askAll();
         askedSpoiled = true;
       }),
     ];
     update();
+    const retryHere = () => {
+      gaveUp.clear();
+      askAll();
+    };
+    retryShown = retryHere;
     return () => {
       stopped = true;
+      if (retryShown === retryHere) retryShown = () => undefined;
+      outdated.setState(false, true);
       clearTimeout(again);
       for (const nodeId of held.keys()) drop(nodeId);
       for (const each of stop) each();
@@ -630,6 +679,8 @@ export function createOwnDrawings({
     catalogueForPublish,
     told,
     unstyled,
+    outdated,
+    retry: () => retryShown(),
     count,
   };
 }

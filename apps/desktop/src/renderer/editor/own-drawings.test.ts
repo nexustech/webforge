@@ -567,6 +567,90 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     },
   );
 
+  it("says it shows an older drawing once drawing it again has failed twice, until it's drawn (#3213)", async () => {
+    const { asks, drawings, setTitle, session } = setUp([of(card, "a", { title: "1" })]);
+    const { outdated } = drawings;
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(failed("stopped"));
+    expect(outdated.getState()).toBe(false);
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[2]?.answer(failed("stopped"));
+    expect(outdated.getState()).toBe(true);
+
+    // Try Again: asked for at once, and said again at once if it fails.
+    drawings.retry();
+    expect(outdated.getState()).toBe(false);
+    await asks[3]?.answer(failed("stopped"));
+    expect(outdated.getState()).toBe(true);
+    drawings.retry();
+    await asks[4]?.answer(drawn("<p>2</p>"));
+    expect(outdated.getState()).toBe(false);
+
+    // An Undo to what's shown leaves nothing older.
+    setTitle("a", "3");
+    await asks[5]?.answer(failed("stopped"));
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[6]?.answer(failed("stopped"));
+    expect(outdated.getState()).toBe(true);
+    session.history.undo();
+    expect(outdated.getState()).toBe(false);
+  });
+
+  it("stops saying so as the newer drawing comes, though that waits for its CSS (#3213)", async () => {
+    const { asks, drawings, setTitle, shown } = setUp([of(card, "a", { title: "1" })], {
+      noCss: true,
+    });
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(failed("stopped"));
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[2]?.answer(failed("stopped"));
+    expect(drawings.outdated.getState()).toBe(true);
+
+    drawings.retry();
+    await asks[3]?.answer(failed("stopped"));
+    setTitle("a", "3");
+    expect(drawings.outdated.getState()).toBe(true);
+    await asks[4]?.answer(drawn('<p class="p-4">3</p>'));
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    expect(drawings.outdated.getState()).toBe(false);
+  });
+
+  it("says nothing of one never drawn, one drawn from the same values, or once it has gone (#3213)", async () => {
+    const { asks, drawings, setTitle, edit, spoil, stop } = setUp([of(card, "a", { title: "1" })]);
+    const { outdated } = drawings;
+    const failTwice = async (from: number) => {
+      await asks[from]?.answer(failed("stopped"));
+      await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+      await asks[from + 1]?.answer(failed("stopped"));
+    };
+    await failTwice(0);
+    expect(asks).toHaveLength(2);
+    expect(outdated.getState()).toBe(false);
+
+    setTitle("a", "2");
+    await asks[2]?.answer(drawn("<p>2</p>"));
+    spoil();
+    await failTwice(3);
+    expect(asks).toHaveLength(5);
+    expect(outdated.getState()).toBe(false);
+
+    setTitle("a", "3");
+    await failTwice(5);
+    expect(outdated.getState()).toBe(true);
+    edit((content) => void content.pop());
+    expect(outdated.getState()).toBe(false);
+
+    edit((content) => void content.push(of(card, "c", { title: "4" })));
+    await asks[7]?.answer(drawn("<p>4</p>"));
+    setTitle("c", "5");
+    await failTwice(8);
+    expect(outdated.getState()).toBe(true);
+    stop();
+    expect(outdated.getState()).toBe(false);
+  });
+
   it("asks again for one of several elements that couldn't be drawn just then, once the next is", async () => {
     // Main answers a component's first slow compile so, for the element that asked: its second is
     // asked for by the next, and draws both.

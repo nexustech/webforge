@@ -4,9 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { Toaster, toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import { siteCssArea } from "./area.js";
 import type { EditorContext } from "./areas.js";
-import { tellStylesOutdated } from "./canvas-styles-notice.js";
+import { tellCanvasOutdated } from "./canvas-styles-notice.js";
 import { createSiteCssStatus } from "./site-css.js";
 import { CanvasStylesStatus } from "./window-services.js";
 
@@ -24,7 +25,7 @@ describe("the notice that the canvas shows older styles (#3162)", () => {
     const said = vi.spyOn(toast, "error");
     status.connect(again);
     render(<Toaster theme="light" />);
-    const stop = tellStylesOutdated(status);
+    const stop = tellCanvasOutdated(status);
     act(() => status.outdated.setState(true, true));
     act(() => status.outdated.setState(true, true));
     expect(await screen.findAllByText(WORDS)).toHaveLength(1);
@@ -46,15 +47,41 @@ describe("the notice that the canvas shows older styles (#3162)", () => {
     await waitFor(() => expect(screen.queryByText(WORDS)).toBeNull());
   });
 
+  it("is one notice for both, until neither is outdated, and Try Again asks for what is", async () => {
+    const source = () => {
+      const outdated = createStore<boolean>(() => false);
+      return { outdated, retry: vi.fn(() => outdated.setState(false, true)) };
+    };
+    const [styles, drawings] = [source(), source()];
+    render(<Toaster theme="light" />);
+    const stop = tellCanvasOutdated(styles, drawings);
+    act(() => drawings.outdated.setState(true, true));
+    act(() => styles.outdated.setState(true, true));
+    expect(await screen.findAllByText(WORDS)).toHaveLength(1);
+
+    act(() => styles.outdated.setState(false, true));
+    expect(screen.getAllByText(WORDS)).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(styles.retry).not.toHaveBeenCalled();
+    expect(drawings.retry).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByText(WORDS)).toBeNull());
+    act(stop);
+  });
+
   it("is what the editor's area says, until the editor goes", async () => {
     const status = createSiteCssStatus();
+    const drawings = { outdated: createStore<boolean>(() => false), retry: vi.fn() };
     render(<Toaster theme="light" />);
     // Only what the area uses of the editor before its canvas is there.
     const remove = siteCssArea.register({
       engine: { whileMounted: () => () => undefined },
-      use: (service: unknown) => (service === CanvasStylesStatus ? status : undefined),
+      use: (service: unknown) => (service === CanvasStylesStatus ? status : drawings),
     } as unknown as EditorContext);
 
+    act(() => drawings.outdated.setState(true, true));
+    expect(await screen.findByText(WORDS)).toBeTruthy();
+    act(() => drawings.outdated.setState(false, true));
+    await waitFor(() => expect(screen.queryByText(WORDS)).toBeNull());
     act(() => status.outdated.setState(true, true));
     expect(await screen.findByText(WORDS)).toBeTruthy();
     act(() => remove?.());
