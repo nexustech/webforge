@@ -9,7 +9,7 @@ import { defaultTimers, type Timers } from "./timers.js";
 export const CHECK_LIMIT_MS = 5_000;
 
 /** What came of a check: see {@link BackupCheck}. */
-export type BackupsChecked = {
+type BackupsChecked = {
   /** What's known of each backup looked at, by its path; one not looked at is missing. */
   readonly states: ReadonlyMap<string, BackupState>;
   /** Webforge is quitting, which stopped it. */

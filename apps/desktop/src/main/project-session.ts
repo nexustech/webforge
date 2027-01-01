@@ -406,7 +406,8 @@ export class ProjectSession {
       "shared",
       sessionId,
       (store) => {
-        // Changes build on the stored site, read as it opened: none yet for a new, empty one. Only the changed documents are parsed: the rest passed when it was read or saved.
+        // Changes build on the stored site, read as it opened: none yet for a new, empty one. Only
+        // the changed documents are parsed: the rest passed when it was read or saved.
         const next = validateSiteChanges(this.#site, changes);
         if (!next.success) {
           log.error("Webforge refused changes that would break the site");
