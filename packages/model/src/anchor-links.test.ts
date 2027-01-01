@@ -518,6 +518,15 @@ describe("anchorTaken (F-ED-11, #3225)", () => {
     expect(free("root", "hours")).toBe(true);
   });
 
+  it("refuses a long anchor that two copies on a page would shorten to the same one", () => {
+    const site = siteOf({ one: [copy("c1"), copy("c2", "2")], shared: section("root") });
+    const element = { on: SHARED, nodeId: "root" };
+    const alike = `${"a".repeat(62)}-2`;
+
+    expect(anchorTaken(site, element, alike)).toEqual({ on: SHARED, pageId: ONE });
+    expect(anchorTaken(site, element, "a".repeat(64))).toBeUndefined();
+  });
+
   it("knows a shared section's own anchors, and a design's, on no page", () => {
     const site = siteOf({
       shared: section("root", "hours", { content: [section("t")] }),

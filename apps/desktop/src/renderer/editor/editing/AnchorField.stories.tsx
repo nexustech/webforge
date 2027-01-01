@@ -33,14 +33,14 @@ function site(): SiteDoc {
   return made;
 }
 
-/** The Edit panel on `nodeId`'s Advanced tab, `anchor` typed as its Anchor ID. */
-const typed = (nodeId: string, anchor: string): Story => ({
+/** The Edit panel on `nodeId`'s Advanced tab, `anchor` typed as its Anchor ID, at `zoom`. */
+const typed = (nodeId: string, anchor: string, zoom = 1): Story => ({
   ...dialogStory(
     (session) => {
       if (session.ui.getState().nodeId !== nodeId) session.select(nodeId);
       return (
         <EditorLevelProvider level="advanced">
-          <div className="h-[420px] w-80 bg-panel text-foreground">
+          <div className="h-[420px] w-80 bg-panel text-foreground" style={{ zoom }}>
             <EditPanelHost session={session} flush={() => undefined} />
           </div>
         </EditorLevelProvider>
@@ -61,8 +61,8 @@ const typed = (nodeId: string, anchor: string): Story => ({
 /** Another element on the page shown has it. */
 export const OnThisPage: Story = typed("prices", "team");
 
-/** The Header's, which something on another page has: a long name is shown whole, over lines. */
-export const OnAnotherPage: Story = typed("header", "elsewhere");
+/** The Header's, which something on another page has: a long name is shown whole, at 125% text. */
+export const OnAnotherPage: Story = typed("header", "elsewhere", 1.25);
 
 /** The Header's, which something in a Blog's design has. */
 export const InABlogsDesign: Story = typed("header", "latest");
