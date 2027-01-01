@@ -36,7 +36,7 @@ function About({ shown, isPastEdge }: { readonly shown: Open; readonly isPastEdg
       })}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls
       tabIndex={0}
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-sm text-sm [overflow-wrap:anywhere] outline-none focus-visible:focus-ring-inset"
+      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-sm p-2 text-sm [overflow-wrap:anywhere] outline-none focus-visible:focus-ring-inset"
     >
       {changed ? (
         <p role="status" className="m-0 font-medium">
