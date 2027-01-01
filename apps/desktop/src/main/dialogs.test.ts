@@ -16,7 +16,6 @@ function setUp(
     readonly save?: { canceled: boolean; filePath: string };
     readonly open?: { canceled: boolean; filePaths: string[] };
     readonly test?: { path: string | undefined };
-    readonly focused?: BaseWindow | null;
     readonly focusedWindow?: () => BaseWindow | null;
     /** What the save dialog gives back each time it's shown, in order: a path, or a cancel. */
     readonly saves?: readonly (string | undefined)[];
@@ -47,8 +46,7 @@ function setUp(
   };
   const parts: DialogParts = {
     dialog: dialog as unknown as DialogParts["dialog"],
-    focusedWindow:
-      answers.focusedWindow ?? (() => (answers.focused === undefined ? parent : answers.focused)),
+    focusedWindow: answers.focusedWindow ?? (() => parent),
     testAnswer: async () => answers.test,
   };
   return { dialogs: createNativeDialogs(parts), dialog };
@@ -83,7 +81,7 @@ describe("createNativeDialogs", () => {
       setUp({ save: { canceled: false, filePath: "" } }).dialogs.project.chooseNewProjectPath(""),
     ).resolves.toBeUndefined();
 
-    const { dialogs, dialog } = setUp({ focused: null });
+    const { dialogs, dialog } = setUp({ focusedWindow: () => null });
     await dialogs.project.chooseProjectToOpen();
     expect(dialog.showOpenDialog).toHaveBeenCalledWith(
       expect.objectContaining({ properties: ["openFile"] }),
