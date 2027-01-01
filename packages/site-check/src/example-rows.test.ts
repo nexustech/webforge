@@ -57,6 +57,18 @@ const choices = (labels: readonly string[], more: object = {}): NodeDoc =>
     ...more,
   });
 
+describe("a row's names (PR 3238's review)", () => {
+  it("name a price beside a text whose same number is a weight here, so none is cleared unseen", () => {
+    const node = team([{ id: "dog", name: "Dogs under 30 pounds", bio: "<p>$30</p>" }]);
+    const site = siteOf(node);
+    site.settings = { ...site.settings, general: { ...site.settings.general, language: "en-US" } };
+    const found = findIn(sampleDetailsRule, site, { catalogue });
+    expect(found.map(({ examples }) => examples?.named)).toEqual([
+      [{ text: "Dogs under 30 pounds", words: true }, { text: "$30" }],
+    ]);
+  });
+});
+
 const PRICES = Array.from({ length: 10 }, (_, index) => `£${index + 10}`);
 
 describe("a site's own component's items", () => {

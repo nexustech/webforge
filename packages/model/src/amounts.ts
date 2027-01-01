@@ -12,7 +12,7 @@ import {
   SIGN_AFTER_ONLY,
   SIGN_BEFORE,
 } from "./currencies.js";
-import { numbersInWords, penceSaid, withPlainDigits } from "./number-words.js";
+import { type NumberInWords, numbersInWords, penceSaid, withPlainDigits } from "./number-words.js";
 
 /** An amount found in a text: what it comes to, and whether a currency is written beside it. */
 type Amount = {
@@ -26,8 +26,8 @@ type Amount = {
   readonly signAfter: number;
   /** Whether it shares the currency of the amount before it or after it, having none of its own. */
   readonly shares?: "before" | "after" | undefined;
-  /** Whether it's written in words: "two hundred" (#3117). */
-  readonly words: boolean;
+  /** The words it's written in, if it is: "two hundred" (#3117). */
+  readonly words: NumberInWords | undefined;
   /** Whether a letter touches it, as in "A4" or "2nd": part of a word, not a number of its own. */
   readonly inWord: boolean;
   /** How many decimals it's written with: two in "4.50". */
@@ -38,10 +38,10 @@ type Amount = {
 
 /**
  * A number: thousands grouped by a comma, dot, space or apostrophe with three digits after each, or
- * none; then a comma or dot and one or two digits, its decimals.
+ * none; then a comma or dot and one or two digits, its decimals. The 250 of "£3 250ml" is another.
  */
 const NUMBER =
-  /(?<!\d)(?:(?<grouped>[1-9]\d{0,2}(?<by>[ \u00a0\u202f'’.,])\d{3}(?:\k<by>\d{3})*)|(?<whole>\d+))(?:[.,](?<decimals>\d{1,2}))?(?!\d)/gu;
+  /(?<!\d)(?:(?<grouped>[1-9]\d{0,2}(?<by>[ \u00a0\u202f'’.,])\d{3}(?:\k<by>\d{3})*(?!(?<=[ \u00a0\u202f]\d{3})\s?(?:[mc]?l|k?g|[mc]m|k?cal)\b))|(?<whole>\d+))(?:[.,](?<decimals>\d{1,2}))?(?!\d)/gu;
 
 /** "85p", "85 pence" and "85 cents", but not the "p" of "9 p.m." or "9pm". */
 const PENCE = /^(?:p(?!\p{L}|\.?m)|\s?(?:pence|cents)\b)/u;
@@ -61,6 +61,21 @@ const PER = String.raw`(?:pp|pppn|pn|ph|pd|pw|pm|pcm|pa)(?!\p{L})`;
 const LETTER_AFTER = new RegExp(String.raw`^(?!${PER})\p{L}`, "iu");
 /** A unit of time in the singular, as in "250 day rate": what a price is for, not how many. */
 const RATE = /^\s(?:year|month|week|day|night|hour)\b/i;
+
+/**
+ * A word straight after a number that says what it counts, so it isn't the end of a range or the
+ * pence of a price: "40 Euro – 30 Minuten", "ten pounds twenty guests". Any word but those that
+ * follow a price in the languages sites are often in: "£45 to 60 a visit", "40 bis 60 Euro je".
+ */
+const DESCRIBED =
+  /^(?:\s+|-)(?!(?:an?|the|per|each|every|for|and|or|to|from|plus|inc|incl|including|exc?|excl|excluding|depending|is|are|at|on|in|with|without|if|when|but|by|as|all|only|apiece|off|more|less|upwards|total|altogether|minimum|maximum|vat|je|pro|für|und|oder|inkl|zzgl|mit|ohne|nach|par|pour|et|ou|selon|avec|por|para|y|o|e|con|según|al|voor|en|of|för|och|og)(?!\p{L}))\p{L}/iu;
+/** What comes before a number that says what it's for: "dinner for two – ninety pounds". */
+const FOR_BEFORE =
+  /\b(?:for|phase|package|stage|step|option|level|menu|paket|menü|für|pour|para|per|voor)\s+$/iu;
+/** How far before a number that's looked for. */
+const FOR_ROOM = 16;
+/** How many times its start a range's end is at most, with spaces round its dash: "2 – 45 €" is none. */
+const SPACED_RANGE_MAX = 5;
 
 /** The most characters a currency beside a number takes, its space included. */
 const CURRENCY_ROOM = 6;
@@ -91,7 +106,7 @@ const numbersInFigures = (text: string): readonly Found[] =>
       start: index,
       end: index + number.length,
       decimals: decimals?.length ?? 0,
-      words: false,
+      words: undefined,
     };
   });
 
@@ -100,13 +115,15 @@ function amountOf(text: string, number: Found, language: string | undefined): Am
   const { start, words } = number;
   let { value, end, decimals } = number;
   const beside = text.slice(end, end + CURRENCY_ROOM);
-  if (!words && /^k(?!\p{L})/iu.test(beside)) {
+  if (words === undefined && /^k(?!\p{L})/iu.test(beside)) {
     value *= 1000;
     end += 1;
   }
   // Not a video's "1080p".
   const pence =
-    value < PENCE_MAX ? (words ? PENCE_AFTER_WORDS : PENCE).exec(beside)?.[0] : undefined;
+    value < PENCE_MAX
+      ? (words === undefined ? PENCE : PENCE_AFTER_WORDS).exec(beside)?.[0]
+      : undefined;
   if (pence !== undefined) {
     value /= 100;
     end += pence.length;
@@ -119,8 +136,11 @@ function amountOf(text: string, number: Found, language: string | undefined): Am
   let signAfter = word || (SIGN_AFTER.exec(rest)?.[0].length ?? 0);
   const currency = pence !== undefined || signBefore > 0 || signAfter > 0;
   const said =
-    words && word > 0 ? penceSaid(text.slice(end + word, end + word + AFTER_ROOM)) : undefined;
-  if (said !== undefined && !COUNTS.test(text.slice(end + word + said.length))) {
+    words !== undefined && word > 0
+      ? penceSaid(text.slice(end + word, end + word + AFTER_ROOM))
+      : undefined;
+  // Not the twenty of "ten pounds twenty guests".
+  if (said !== undefined && !(said.bare && DESCRIBED.test(text.slice(end + word + said.length)))) {
     // "Four pounds fifty": its currency is within it.
     value += said.pence / 100;
     decimals = 2;
@@ -142,6 +162,47 @@ function amountOf(text: string, number: Found, language: string | undefined): Am
   };
 }
 
+/** What joins two numbers in words that are counted in the same: "two to three hundred". */
+const TO_WORDS = /^(?:\sto\s|[-–—])$/iu;
+
+/**
+ * `number`, counted in what `next` is where that's said once for both: the two of "two to three
+ * hundred pounds" is two hundred. Not the fifty of "fifty to two hundred".
+ */
+function scaledAs(text: string, number: Found, next: Found | undefined): Found {
+  const [first, second] = [number.words, next?.words];
+  return first?.scale === 1 &&
+    second !== undefined &&
+    first.value < second.head &&
+    TO_WORDS.test(text.slice(first.end, second.start))
+    ? { ...number, value: first.value * second.scale }
+    : number;
+}
+
+/** What's between the two ends of a range whose dash has spaces round it. */
+const SPACED_DASH = /\s[-–—]\s+$/u;
+const DASH = /[-–—]\s*$/u;
+
+/**
+ * Whether `first` and `second`, with a range's dash or "to" between them and a currency at one, are
+ * its two ends: "£45–60", "850 to 1,200 €". Both are in figures or both in words, and the second is
+ * the greater. Where the dash has spaces, or it's a "to", what's round them may say that one of them
+ * is another number: "£10 to one person", "dinner for two – ninety pounds".
+ */
+function isRange(text: string, first: Amount, second: Amount): boolean {
+  if (second.value <= first.value) return false;
+  const between = text.slice(first.end, second.start);
+  const isSpaced = SPACED_DASH.test(between);
+  if (DASH.test(between) && !isSpaced) return true;
+  if (!second.currency && DESCRIBED.test(text.slice(second.end))) return false;
+  return !(
+    isSpaced &&
+    (second.value > first.value * SPACED_RANGE_MAX ||
+      (!first.currency &&
+        FOR_BEFORE.test(text.slice(Math.max(0, first.start - FOR_ROOM), first.start))))
+  );
+}
+
 /**
  * Every amount in `written`, in its order, its currencies' words read as `language` has them
  * (`moneyWordsIn`). Numbers in words are among them where there may be a currency beside one, and
@@ -156,10 +217,17 @@ function amountsIn(
   const inWords = bare || MAY_BE_MONEY.test(text) ? numbersInWords(text) : [];
   const numbers = [
     ...numbersInFigures(text),
-    ...inWords.map((number) => ({ ...number, decimals: 0, words: true })),
+    ...inWords.map((words) => ({
+      value: words.value,
+      start: words.start,
+      end: words.end,
+      decimals: 0,
+      words,
+    })),
   ];
   const found = numbers
     .toSorted((a, b) => a.start - b.start)
+    .map((number, at, all) => scaledAs(text, number, all[at + 1]))
     .map((number) => amountOf(text, number, language))
     // Not the "fifty" of "four pounds fifty" again.
     .filter(({ start }, at, all) =>
@@ -167,11 +235,13 @@ function amountsIn(
     );
   const { range, either } = moneyWordsIn(language);
   // Both ends of a range with a currency at either. Of two prices, only if both have decimals, as
-  // "£45/60 mins" gives one.
+  // "£45/60 mins" gives one. Never one in figures and one in words: "two – £45".
   const sharesCurrency = (first: Amount, second: Amount) => {
+    if ((first.words === undefined) !== (second.words === undefined)) return false;
     const between = text.slice(first.end, second.start);
     return (
-      range.test(between) || (first.decimals > 0 && second.decimals > 0 && either.test(between))
+      (range.test(between) && isRange(text, first, second)) ||
+      (first.decimals > 0 && second.decimals > 0 && either.test(between))
     );
   };
   return found.map((amount, at) => {
@@ -233,7 +303,7 @@ const ALONE =
  */
 export function priceAmountKeys(text: string): readonly string[] {
   const all = amountsIn(text, undefined, { bare: true });
-  const isBareWords = ({ words, currency }: Amount) => words && !currency;
+  const isBareWords = ({ words, currency }: Amount) => words !== undefined && !currency;
   const rest = all
     .filter(isBareWords)
     .reduceRight((left, { start, end }) => `${left.slice(0, start)} ${left.slice(end)}`, text);
@@ -270,7 +340,7 @@ function bareAmountsIn(
   return amountsIn(said, language, { bare }).filter(
     ({ value, currency, counts, inWord, words, start, end }) => {
       if (currency) return false;
-      if (words) return bare && value >= WORDS_MIN && !counts;
+      if (words !== undefined) return bare && value >= WORDS_MIN && !counts;
       const year = YEAR.test(said.slice(start, end)) && YEAR_AFTER.test(said.slice(0, start));
       return !(inWord || year || (counts && !RATE.test(said.slice(end))));
     },

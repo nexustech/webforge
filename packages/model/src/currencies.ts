@@ -33,7 +33,7 @@ export type MoneyWords = {
   /** After an amount, its space or hyphen included; `one` after an amount of one. */
   readonly after: RegExp;
   readonly afterOne: RegExp;
-  /** What joins the two ends of a range, "£45–60" and "850 to 1,200", with a currency or without. */
+  /** What joins the two ends of a range, "£45–60" and "850 € to 1,200": no sign is before the second. */
   readonly range: RegExp;
   /** What joins two prices that share a currency, "3.50 / 4.50 €" and "£3.50 or 4.50". */
   readonly either: RegExp;
@@ -45,8 +45,8 @@ function moneyWords(plurals: string, { any, one }: Singular): MoneyWords {
   return {
     after: new RegExp(String.raw`^[\s-]?${word}`, "iu"),
     afterOne: new RegExp(String.raw`^[\s-]?(?:${word}|(?:${one})${NOT_MONEY})`, "iu"),
-    range: new RegExp(String.raw`^\s*${beside}\s*(?:[-–—]|to)\s*${SIGN}?\s*$`, "iu"),
-    either: new RegExp(String.raw`^\s*${beside}\s*(?:/|or)\s*${SIGN}?\s*$`, "iu"),
+    range: new RegExp(String.raw`^\s*${beside}\s*(?:[-–—]|to)\s*$`, "iu"),
+    either: new RegExp(String.raw`^\s*${beside}\s*(?:/|or)\s*$`, "iu"),
   };
 }
 

@@ -405,6 +405,39 @@ describe("a number beside a price (#3123)", () => {
   });
 });
 
+describe("a number joined to a price, which isn't another price (#3117, #3123)", () => {
+  it.each<[string, string, readonly string[]]>([
+    // In words beside one in figures.
+    ["Afternoon tea for two – £45", "en-GB", ["£45"]],
+    ["Dinner for two – $80", "en", ["$80"]],
+    ["Package one – £45; Phase two – £45", "en-GB", ["£45"]],
+    ["£10 to one person", "en-GB", ["£10"]],
+    ["Manicure £30 – two coats", "en-GB", ["£30"]],
+    // The sign before the second is its own.
+    ["Service 2026 – £45", "en-GB", ["£45"]],
+    ["Lunch for 2 – £45", "en-GB", ["£45"]],
+    // What's round it says what it is, or it's the lesser.
+    ["40 Euro – 30 Minuten", "de", ["40 Euro"]],
+    ["30 Euro – 45 Minuten", "de", ["30 Euro"]],
+    ["£30 to 45 guests", "en-GB", ["£30"]],
+    ["Dinner for two – ninety pounds", "en-GB", ["ninety pounds"]],
+    ["Dinner for ten – forty pounds each", "en-GB", ["forty pounds"]],
+    ["Menu 2 – 45 €", "de", ["45 €"]],
+    ["Kurs 2 – 45 €", "de", ["45 €"]],
+    ["We gave £10 to thirty in need", "en-GB", ["£10"]],
+    ["We gave £10 to 2 in need", "en-GB", ["£10"]],
+    // But a range is one, however it's joined and whatever's after it.
+    ["£45–60 visits", "en-GB", ["£45–60"]],
+    ["£45 – 60 a visit", "en-GB", ["£45 – 60"]],
+    ["45 – 60 Euro je Schnitt", "de", ["45 – 60 Euro"]],
+    ["850 to 1,200 euros", "en-GB", ["850 to 1,200 euros"]],
+    ["twenty to thirty pounds a head", "en-GB", ["twenty to thirty pounds"]],
+  ])("%s, in %s: the prices are %j", (text, language, expected) => {
+    const prices = factDetailsIn(text, language).filter(({ kind }) => kind === "price");
+    expect([...new Set(prices.map(({ text: named }) => named))]).toEqual(expected);
+  });
+});
+
 describe("a price in words, or beside a currency's word (#3117)", () => {
   it.each<[string, readonly number[]]>([
     ["Our full service is two hundred pounds", [200]],
@@ -432,8 +465,27 @@ describe("a price in words, or beside a currency's word (#3117)", () => {
     ["A 20 pound call-out fee", [20]],
     ["A fifty-pound gift voucher", [50]],
     ["Only one pound", [1]],
-    // The minutes are no pence.
+    // The minutes and the guests are no pence.
     ["Ten pounds thirty minutes", [10]],
+    ["Ten pounds twenty guests", [10]],
+    ["Nine pounds fifty a head", [9.5]],
+    ["Four pounds and five pence", [4.05]],
+    // Two prices joined by "and" are two.
+    ["Between twenty pounds and thirty pounds", [20, 30]],
+    ["Between twenty pounds and thirty", [20]],
+    ["Between one hundred and two hundred pounds", [200]],
+    ["Between one hundred and two thousand pounds", [2000]],
+    ["One hundred and two thousand pounds", [102_000]],
+    // What a range is counted in, said once for both ends.
+    ["Weddings from two to three hundred pounds", [200, 300]],
+    ["Five to six thousand pounds", [5000, 6000]],
+    ["Fifty to two hundred pounds", [50, 200]],
+    ["Dinner for two – three hundred pounds", [300]],
+    // Other ways a number's written.
+    ["Two-hundred pounds", [200]],
+    ["One hundred & fifty pounds", [150]],
+    ["One thousand, two hundred pounds", [1200]],
+    ["Two hundred and fifty thousand pounds", [250_000]],
     // No currency, or a weight, or another thing that's described.
     ["Two for one, three courses, and our two chairs", []],
     ["One of our hundred years of baking", []],
@@ -507,6 +559,8 @@ describe("a price in words, or beside a currency's word (#3117)", () => {
     ["45 CHF 60 CHF", ["45 CHF", "60 CHF"]],
     ["45 to 60 euros", ["45 to 60 euros"]],
     ["£45 to £60", ["£45", "£60"]],
+    ["Espresso £3 250ml", ["£3"]],
+    ["£1 200 a month", ["£1 200"]],
   ])("%s is named whole, as %j", (text, expected) => {
     const prices = factDetailsIn(text, "en-GB").filter(({ kind }) => kind === "price");
     expect(prices.map(({ text: named }) => named)).toEqual(expected);
