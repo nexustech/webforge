@@ -9,13 +9,13 @@ import { type Hiding, hiddenFieldsOf } from "./hidden-fields.js";
 import { hasWords } from "./main-heading.js";
 import { ownSurfaceOf } from "./own-surface.js";
 import {
+  drawsTint,
   followsGround,
   isMainMark,
   isSurface,
   type PlaceFacts,
   type TextThere,
   THEMES,
-  takesTint,
   textDownTo,
 } from "./text-around.js";
 import { type ColourUse, colourUseOf } from "./text-colour-fields.js";
@@ -257,8 +257,7 @@ export function textsByColour(
     if (
       typeof surface === "object" &&
       "tint" in surface &&
-      backgroundColourOn(own, "desktop") === undefined &&
-      takesTint(textDownTo(nodes.slice(0, at), facts))
+      drawsTint(own, textDownTo(nodes.slice(0, at), facts), "desktop")
     ) {
       [behind, hover, box] = [undefined, undefined, at];
     }

@@ -299,6 +299,10 @@ export function isMainMark(values: Values, around: TextAround, device: Breakpoin
 export const takesTint = ({ rest, hovered }: Pick<TextAround, "rest" | "hovered">): boolean =>
   isSurface(rest) && isSurface(hovered);
 
+/** Whether it does with `values` of its own: a Background chosen for it takes the tint's place. */
+export const drawsTint = (values: Values, around: TextAround, device: Breakpoint): boolean =>
+  backgroundColourOn(values, device) === undefined && takesTint(around);
+
 /** Whether `asks` is a role: the text's colour is the theme's, or the page's again inside it. */
 const isPaired = (asks: Asks | undefined) => typeof asks === "object" && "role" in asks;
 
@@ -703,12 +707,8 @@ export function drawnDownTo(
       const on: TextOn = { text, on: own.ground, by: "background" };
       around = { ...givenText(on), colour: text === "base-content" ? "page" : "background" };
     }
-    // A tint is drawn as a Background is, which one chosen for the item takes the place of.
-    const tinted =
-      typeof own === "object" &&
-      "tint" in own &&
-      backgroundColourOn(values, device) === undefined &&
-      takesTint(around);
+    // A tint is drawn as a Background is.
+    const tinted = typeof own === "object" && "tint" in own && drawsTint(values, around, device);
     drawn = drawnOn(tinted ? { ...values, lookBackground: own.tint } : values, around, device);
     around = drawn.inside;
     if (typeof own === "object" && "box" in own) around = inBox(around, own.box, striped);

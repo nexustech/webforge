@@ -4,11 +4,13 @@ import { useFaded } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import {
   CARD_COLORS_FIELD,
+  CARDS_SURFACE,
   CardTurns,
   TurnedCardGround,
   takesTurns,
   turnsRow,
   useCard,
+  withCardColors,
 } from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -54,9 +56,7 @@ const steps = defineSection({
   icon: "list-ordered",
   name: "steps",
   category: t("category.features"),
-  variants: optionsOf("field.stepsLayout.", STEPS_LAYOUTS).map((layout) =>
-    layout.value === "cards" ? layout : { ...layout, hides: ["cardColors"] as const },
-  ),
+  variants: optionsOf("field.stepsLayout.", STEPS_LAYOUTS).map(withCardColors),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
@@ -81,7 +81,7 @@ const steps = defineSection({
       <StepsItems layout={layout}>
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
           <SectionHeader title={values.title} text={values.text} align="narrow" />
-          <CardTurns turned={turned}>
+          <CardTurns value={turned}>
             <Items as="ol" className={turnsRow(LIST_CLASSES[layout], turned)} />
           </CardTurns>
         </div>
@@ -139,10 +139,7 @@ const step = defineComponent({
   icon: "footprints",
   place: "child",
   // Its card, in its turn's colour or as `useBox` fills it (#1571): what its text is measured on.
-  ownSurface: [
-    { draws: "turns", whenParent: { variant: "cards", cardColors: "turns" } },
-    { draws: { box: "card" }, whenParent: { variant: "cards" } },
-  ],
+  ownSurface: CARDS_SURFACE,
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,

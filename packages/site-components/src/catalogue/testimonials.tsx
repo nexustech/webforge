@@ -136,7 +136,7 @@ const testimonials = defineSection({
           layout={layout}
           hover={layout === "single" ? "" : hoverClasses(values, "card")}
         >
-          <CardTurns turned={turned}>
+          <CardTurns value={turned}>
             {layout === "single" ? (
               carouselFrame({
                 // The canvas has an editor for a title, not its text.

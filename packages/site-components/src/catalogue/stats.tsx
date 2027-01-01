@@ -4,11 +4,13 @@ import { useFaded } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import {
   CARD_COLORS_FIELD,
+  CARDS_SURFACE,
   CardTurns,
   TurnedCardGround,
   takesTurns,
   turnsRow,
   useCard,
+  withCardColors,
 } from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -40,9 +42,7 @@ const stats = defineSection({
   icon: "chart-column",
   name: "stats",
   category: t("category.stats"),
-  variants: optionsOf("field.statsLayout.", STATS_LAYOUTS).map((layout) =>
-    layout.value === "cards" ? layout : { ...layout, hides: ["cardColors"] as const },
-  ),
+  variants: optionsOf("field.statsLayout.", STATS_LAYOUTS).map(withCardColors),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
@@ -65,7 +65,7 @@ const stats = defineSection({
     const turned = layout === "cards" && takesTurns(values.cardColors);
     return (
       <StatsItems layout={layout}>
-        <CardTurns turned={turned}>
+        <CardTurns value={turned}>
           {layout === "split" ? (
             <div
               className={`mx-auto grid ${contentWidthClass(values.contentWidth)} items-center gap-10 md:grid-cols-2`}
@@ -121,10 +121,7 @@ const stat = defineComponent({
   icon: "percent",
   place: "child",
   // Its card, in its turn's colour (#1571) or as `useBox` fills it: what its text is measured on (#3026).
-  ownSurface: [
-    { draws: "turns", whenParent: { variant: "cards", cardColors: "turns" } },
-    { draws: { box: "card" }, whenParent: { variant: "cards" } },
-  ],
+  ownSurface: CARDS_SURFACE,
   fields: {
     number: { kind: "text", label: t("field.statNumber"), inline: true },
     label: { kind: "text", label: t("field.statLabel"), inline: true },

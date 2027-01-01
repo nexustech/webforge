@@ -1,8 +1,8 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
-import { type ImageValue, nodesIn, ONE_PLAN_CLASS } from "@webforge/model";
+import { type ImageValue, nodesIn, ONE_PLAN_CLASS, TURNED_CARD_CLASS } from "@webforge/model";
 import { type ReactNode, useContext } from "react";
 import { useBox, useFaded } from "../box-text.js";
-import { cardColours, flippedCard } from "../card-colours.js";
+import { flippedCard } from "../card-colours.js";
 import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
 import {
   CARD_COLORS_FIELD,
@@ -11,6 +11,7 @@ import {
   takesTurns,
   turnsRow,
   useTurned,
+  withCardColors,
 } from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -104,9 +105,7 @@ const pricing = defineSection({
   listsPrices: true,
   name: "pricing",
   category: t("category.pricing"),
-  variants: optionsOf("field.pricingLayout.", PRICING_LAYOUTS).map((layout) =>
-    layout.value === "cards" ? layout : { ...layout, hides: ["cardColors"] as const },
-  ),
+  variants: optionsOf("field.pricingLayout.", PRICING_LAYOUTS).map(withCardColors),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
@@ -181,7 +180,7 @@ const pricing = defineSection({
               colors: values.colors,
             }}
           >
-            <CardTurns turned={turned}>
+            <CardTurns value={turned}>
               <Items
                 className={turnsRow(
                   `${GRID_CLASS[values.variant]}${onePlanWide ? ` ${ONE_PLAN_CLASS}` : ""}`,
@@ -336,7 +335,7 @@ function PricingPlanView({
     // Faint, in its own text's colour: on a Background as dark as the plan it still has an edge.
     if (reversed !== undefined) return `border border-current/30 ${reversed.card}`;
     // In its turn's colour (#1571), it keeps the edge's room, so the plans still line up.
-    if (turned) return `border border-transparent ${cardColours(true, "other").card}`;
+    if (turned) return `border border-transparent ${TURNED_CARD_CLASS}`;
     return featured ? box(highlighted) : "border border-base-300";
   };
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour

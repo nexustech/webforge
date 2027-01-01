@@ -1,8 +1,8 @@
 import { optionsOf, t } from "@webforge/i18n/components";
+import { TURNED_CARD_CLASS } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { perDevice } from "../appearance.js";
 import { useByText } from "../box-text.js";
-import { cardColours } from "../card-colours.js";
 import { CardTurns, TAG_COLORS_FIELD, takesTurns, turnsRow, useTurned } from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -17,6 +17,7 @@ import {
 import { starterItems } from "../section-items.js";
 import { takesTint } from "../text-around.js";
 import { BODY_TEXT_CLASSES, RUNNING_TEXT_CLASSES, useMark } from "../typography.js";
+import { BUTTON_ALIGN_CLASS } from "./button.js";
 
 const LIST_STYLES = ["bullets", "numbers", "plain", "tags"] as const;
 /** The styles of a List with an icon, which takes the markers' place. */
@@ -35,11 +36,7 @@ const LIST_CLASS = {
 const TAGS_CLASS = "inline-flex max-w-full flex-wrap gap-2 align-top";
 
 /** The List's own *Align*, for tags that wrap: where each line of them sits. */
-const TAGS_ALIGN: Readonly<Record<string, string>> = {
-  left: "justify-start",
-  centre: "justify-center",
-  right: "justify-end",
-};
+const TAGS_ALIGN: Readonly<Record<string, string>> = BUTTON_ALIGN_CLASS;
 const tagsAlign = ({ lookAlign }: Readonly<Record<string, unknown>>): string =>
   ` ${perDevice(lookAlign, (one) => TAGS_ALIGN[String(one)] ?? "")}`.trimEnd();
 
@@ -68,7 +65,7 @@ function Tag({ text }: { readonly text: ReactNode }) {
   const edge = turned ? "border-current/30" : "border-current";
   const ownEdge = turned ? "border-transparent" : TAG_TINT_CLASS;
   const drawn = useByText((around) => (takesTint(around) ? ownEdge : edge));
-  const colours = turned ? `${drawn} ${cardColours(true, "other").card}` : drawn;
+  const colours = turned ? `${drawn} ${TURNED_CARD_CLASS}` : drawn;
   return (
     <li
       className={`site-list-item flex max-w-full items-center gap-2 rounded-selector border px-3 py-1 wrap-anywhere ${colours}`}
@@ -145,7 +142,7 @@ const list = defineComponent({
         <ListIconContext value={values.icon}>
           <TagsContext value={true}>
             <div className={`site-list text-body${placed}`} {...entrance}>
-              <CardTurns turned={turned}>
+              <CardTurns value={turned}>
                 <Items
                   as="ul"
                   role="list"

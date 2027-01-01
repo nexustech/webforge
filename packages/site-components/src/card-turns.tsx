@@ -3,6 +3,7 @@ import { CARD_TURNS_CLASS } from "@webforge/model";
 import { createContext, type ReactNode, use } from "react";
 import { useBox } from "./box-text.js";
 import { type CardColours, cardColours } from "./card-colours.js";
+import type { ComponentDef } from "./component-def.js";
 import { OwnGround } from "./on-ground.js";
 import type { FieldDef } from "./schema.js";
 import { TextGroundContext } from "./typography.js";
@@ -34,21 +35,23 @@ export const TAG_COLORS_FIELD = {
   help: t("field.tagColors.help"),
 } as const satisfies FieldDef;
 
-const Turns = createContext(false);
+/**
+ * `layout` of a section that draws cards in _Cards_ alone, with *Card colours* hidden in the others.
+ */
+export const withCardColors = <Layout extends { readonly value: string }>(layout: Layout) =>
+  layout.value === "cards" ? layout : { ...layout, hides: ["cardColors"] as const };
+
+/** What such a section's card draws itself on: its turn's colour, or the theme's card. */
+export const CARDS_SURFACE = [
+  { draws: "turns", whenParent: { variant: "cards", cardColors: "turns" } },
+  { draws: { box: "card" }, whenParent: { variant: "cards" } },
+] as const satisfies ComponentDef["ownSurface"];
 
 /**
- * Round a row whose cards take turns while `colours` says so and the layout draws them as cards
- * (`where`): tells each card. Always drawn, so the canvas's texts aren't mounted again.
+ * Round a row, whether its cards take turns: tells each card ({@link useTurned}). Always drawn, so
+ * the canvas's texts aren't mounted again.
  */
-export function CardTurns({
-  turned,
-  children,
-}: {
-  readonly turned: boolean;
-  readonly children: ReactNode;
-}) {
-  return <Turns value={turned}>{children}</Turns>;
-}
+export const CardTurns = createContext(false);
 
 /** Whether `colours` has the cards take turns. */
 export const takesTurns = (colours: Colours): boolean => colours === "turns";
@@ -58,7 +61,7 @@ export const turnsRow = (classes: string, turned: boolean): string =>
   turned ? `${classes} ${CARD_TURNS_CLASS}` : classes;
 
 /** Whether the card being drawn takes its turn, by its row ({@link CardTurns}). */
-export const useTurned = (): boolean => use(Turns);
+export const useTurned = (): boolean => use(CardTurns);
 
 /**
  * Round all a card draws, its root included: what's in a turned card is on the card's own colour, so

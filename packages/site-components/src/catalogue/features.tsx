@@ -10,6 +10,7 @@ import { type ReactNode, useContext } from "react";
 import { CARD_ROWS } from "../card-rows.js";
 import {
   CARD_COLORS_FIELD,
+  CARDS_SURFACE,
   CardTurns,
   TurnedCardGround,
   takesTurns,
@@ -180,7 +181,7 @@ const features = defineSection({
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
         <FeaturesItems layout={values.variant} hover={hoverClasses(values, "card")}>
-          <CardTurns turned={turned}>{items}</CardTurns>
+          <CardTurns value={turned}>{items}</CardTurns>
         </FeaturesItems>
       </div>
     );
@@ -330,10 +331,7 @@ const feature = defineComponent({
   icon: "badge-check",
   place: "child",
   // Its card, in its turn's colour (#1571) or as `useBox` fills it: what its text is measured on (#3026).
-  ownSurface: [
-    { draws: "turns", whenParent: { variant: "cards", cardColors: "turns" } },
-    { draws: { box: "card" }, whenParent: { variant: "cards" } },
-  ],
+  ownSurface: CARDS_SURFACE,
   fields: {
     icon: { kind: "icon", label: t("field.icon") },
     title: TITLE_FIELD,

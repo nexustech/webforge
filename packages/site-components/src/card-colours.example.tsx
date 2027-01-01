@@ -26,7 +26,8 @@ import {
 } from "./typography.js";
 
 // A section whose cards take the theme's colours in turn (#1641), for the tests and stories of
-// `cardColours` and `ownSurface` until a section of Webforge's has them: a mark, a small line,
+// `cardColours` and `ownSurface`. Webforge's own sections have them through `card-turns.tsx`; this
+// one has on a card what no single one of theirs does: a mark, a small line,
 // running text with a link and an outlined button on each card, and a card that stands out in the
 // other palette's colours and takes no turn. Two settings of the section's that aren't its layout
 // do the same to every card, as a section's own may. Its words are other sections', as it's in no library.

@@ -1,11 +1,9 @@
-import { CARD_TURNS_CLASS, type NodeDoc, TURNED_CARD_CLASS } from "@webforge/model";
+import { CARD_TURNS_CLASS, TURNED_CARD_CLASS } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { fieldsHiddenBy } from "./component-def.js";
-import { openWindow } from "./component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
-import { renderNodesToHtml } from "./render-static.js";
+import { drawnPage, siteNode } from "./component-test-kit.test-helper.js";
 
 // Every section's *Card colours* (#1571), and a List's *Tag colours* (#1574): which layouts take
 // them, and what's drawn on the row and its cards.
@@ -29,10 +27,7 @@ const layoutsOf = (type: string): readonly string[] => {
 
 /** `type` as placed, with `props`, drawn: its row, and the cards in it. */
 function drawn(type: string, props: Readonly<Record<string, unknown>>) {
-  const { document } = openWindow();
-  const root = document.createElement("div");
-  const node: NodeDoc = testNode(type, "it", { ...defaultsOf(type), ...props });
-  root.innerHTML = renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT);
+  const root = drawnPage([siteNode(type, props)]).body;
   return {
     row: root.querySelector(`.${CARD_TURNS_CLASS}`),
     cards: [...root.querySelectorAll(`.${TURNED_CARD_CLASS}`)],
