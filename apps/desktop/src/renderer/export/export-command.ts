@@ -1,6 +1,11 @@
 import { toast } from "@webforge/editor-ui";
 import { formatFileSize, pluralRefusal, reason, t } from "@webforge/i18n";
-import { DEFAULT_EXPORT_CHOICES, type SiteDoc, withKeptCode } from "@webforge/model";
+import {
+  DEFAULT_EXPORT_CHOICES,
+  type KeepsCode,
+  type SiteDoc,
+  withKeptCode,
+} from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ExportChoices, ExportProgress, ExportRequest } from "../../shared/ipc/site.js";
@@ -10,8 +15,10 @@ import { buildProgressText, gateOnSiteCheck, runWithProgress } from "../editor/b
 import { reportLines } from "../editor/build-report.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
+import type { MeasuredSite } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
+import { codeLeftOut, pageSizeLines } from "../site-check/index.js";
 import type { ExportDialogs, ExportReport } from "./export-dialogs.js";
 import { exportRequestFor } from "./export-request.js";
 
@@ -57,12 +64,15 @@ export function progressText(progress: ExportProgress): string {
 /** Whether `site` has its web address in Site Settings (X3). */
 const hasWebAddress = (site: SiteDoc) => (site.settings.address.url ?? "") !== "";
 
-/** The report of `result`, an export of `site` (07): each warning by the title of its page, or
- * as the Header's or Footer's. */
+/**
+ * The report of `result`, an export of `site` (07): each warning by the title of its page, or as the
+ * Header's or Footer's. `keeps` is which of the site's code it had.
+ */
 export function exportReport(
   result: Extract<ExportResult, { status: "exported" }>,
   site: SiteDoc,
   toFix = 0,
+  keeps: KeepsCode = () => true,
 ): ExportReport {
   return {
     format: result.format,
@@ -76,6 +86,9 @@ export function exportReport(
     }),
     ...reportLines(result, site),
     noWebAddress: !hasWebAddress(site),
+    ...(result.sizes === undefined
+      ? {}
+      : { pageSizes: pageSizeLines(result.sizes, site, codeLeftOut(site, keeps)) }),
   };
 }
 
@@ -113,6 +126,8 @@ export type ExportFlow = {
   readonly showSiteCheck: () => void;
   /** How many things Site Check lists to fix now, for the report (#1171). */
   readonly toFix: () => number;
+  /** Gives Site Check what a phone downloads for each page of the site exported (#2286). */
+  readonly measured: (measured: MeasuredSite) => void;
   /** Asks about the site's code its owner hasn't written here or confirmed (#649). */
   readonly confirmCode: (site: SiteDoc) => Promise<CodeDecision>;
 };
@@ -211,7 +226,8 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
           const { result, progress } = await exportWithProgress(flow, site, library, chosen, keep);
           if (result.status === "exported") {
             toast.dismiss(progress);
-            flow.dialogs.showReport(exportReport(result, site, flow.toFix()));
+            if (result.sizes !== undefined) flow.measured({ sizes: result.sizes, site });
+            flow.dialogs.showReport(exportReport(result, site, flow.toFix(), code.keeps));
             return;
           }
           const failure = exportFailure(result, site);

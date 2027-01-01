@@ -1,4 +1,4 @@
-import { createSite, type MediaId, type SiteDoc } from "@webforge/model";
+import { createSite, type MediaId, type SiteDoc, type SiteWeights } from "@webforge/model";
 import { OWN_CLASSES_MAX, siteLibrary } from "@webforge/site-components";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -317,6 +317,32 @@ describe("exportReport", () => {
   });
 });
 
+describe("page sizes in the export's report (#2286)", () => {
+  const page = { kind: "html", bytes: 90_000 } as const;
+  const sizes: SiteWeights = {
+    pages: [
+      {
+        path: "index",
+        total: 90_000,
+        later: 0,
+        largest: page,
+        firstView: { bytes: 90_000, largest: page },
+        fonts: [],
+      },
+    ],
+    leftOut: { untrusted: 0, other: 0 },
+  };
+  it("lists them, with the code it left out", () => {
+    const site = bakery();
+    site.code.js = "skim()";
+    expect(exportReport({ ...exported, sizes }, site, 0, () => false).pageSizes).toEqual({
+      pages: ["“Home”: 90 KB"],
+      notMeasured: ["1 item wasn't measured, as you haven't chosen to keep its code."],
+    });
+    expect(exportReport(exported, site).pageSizes).toBeUndefined();
+  });
+});
+
 describe("registerExportCommand", () => {
   /** A flow over `site`, with the real dialogs; the test answers them as the person would. */
   function setUp(overrides: Partial<ExportFlow> = {}, site = bakery()) {
@@ -335,6 +361,7 @@ describe("registerExportCommand", () => {
       saveChoices: vi.fn(async () => null),
       showSiteCheck: vi.fn(),
       toFix: () => 0,
+      measured: vi.fn(),
       confirmCode: vi.fn(async (): Promise<CodeDecision> => GO),
       ...overrides,
     } satisfies ExportFlow;
@@ -459,7 +486,10 @@ describe("registerExportCommand", () => {
   });
 
   it("asks for the web address, exports with the chosen options, and shows the report", async () => {
-    const { registry, flow, shown, finished, dialogs } = setUp();
+    const sizes = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+    const { registry, flow, shown, finished, dialogs } = setUp({
+      exportSite: vi.fn(async () => ({ ...exported, sizes })),
+    });
     expect(registry.get(EXPORT_COMMAND_ID)).toMatchObject({ menu: "file", shortcut: "Mod+E" });
 
     registry.run(EXPORT_COMMAND_ID);
@@ -488,6 +518,8 @@ describe("registerExportCommand", () => {
     });
     expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(dialogs.shown()).toMatchObject({ kind: "report", report: { name: "my-site" } });
+    // And Site Check has what a phone downloads for each page (#2286).
+    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({ sizes, site: flow.site() });
   });
 
   it("remembers at once not to ask for the web address, even if the export is cancelled", async () => {

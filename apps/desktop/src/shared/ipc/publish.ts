@@ -8,6 +8,7 @@ import {
   publishCheckSchema,
   publishDestinationSchema,
   SECRET_MAX,
+  siteWeightsSchema,
 } from "@webforge/model";
 import { PUBLISH_ERROR_CODES } from "@webforge/publish/codes";
 import { z } from "zod";
@@ -230,6 +231,8 @@ const publishResultSchema = z.discriminatedUnion("status", [
     restored: z.literal(true).optional(),
     /** The items the build left out, if any (#2937), for *Your site is live* to name. */
     leftOut: reportedWarningsSchema.optional(),
+    /** What a phone downloads for each page (#2286): only for the open site, built for this. */
+    sizes: siteWeightsSchema.optional(),
     versionSaved: z.boolean(),
     /** It was cancelled, too late to stop it (#3144): live, and recorded as any other. */
     tooLate: z.literal(true).optional(),

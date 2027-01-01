@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { Socket } from "node:net";
 import { join } from "node:path";
+import { BUILT_PAGE_RULES } from "@webforge/site-check";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -240,7 +241,9 @@ describe("createUsageSummary", () => {
 
   it("counts Webforge's own components only, never a site's own (#2158)", async () => {
     // The lists the app loads are the built-in catalogue's, whatever the open site holds.
-    const { components } = await loadUsageLists();
+    const { components, rules } = await loadUsageLists();
+    // Nor Site Check's page-size rules (#2286): what's counted is the check that runs by itself.
+    for (const { id } of BUILT_PAGE_RULES) expect(rules).not.toContain(id);
     expect(components).toEqual(Object.keys(CATALOGUE));
     const dir = tempDir();
     const { summary, flush } = summaryIn(dir, { lists: async () => ({ ...LISTS, components }) });

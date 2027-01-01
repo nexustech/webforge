@@ -14,6 +14,7 @@
     "@tailwindcss/oxide": "4.3.5",
     "@types/js-beautify": "1.14.3",
     "@types/node": "catalog:",
+    "@webforge/site-check": "workspace:*",
     "@webforge/templates": "workspace:*",
     "@webforge/test-utils": "workspace:*",
     "fast-check": "4.10.2",

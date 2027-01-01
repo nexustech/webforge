@@ -350,6 +350,12 @@ export {
   toOwnColor,
 } from "./own-colors.js";
 export {
+  type PagePart,
+  type PageWeight,
+  type SiteWeights,
+  siteWeightsSchema,
+} from "./page-weights.js";
+export {
   canDeletePage,
   deletePageFrom,
   insertPage,

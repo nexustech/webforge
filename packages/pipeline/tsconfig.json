@@ -10,6 +10,7 @@
   "references": [
     { "path": "../i18n" },
     { "path": "../model" },
+    { "path": "../site-check" },
     { "path": "../site-components" },
     { "path": "../test-utils" }
   ]

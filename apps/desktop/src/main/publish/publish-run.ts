@@ -296,6 +296,10 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 removed: outcome.removed,
                 ...(outcome.restored === true ? { restored: true } : {}),
                 ...(outcome.leftOut === undefined ? {} : { leftOut: outcome.leftOut }),
+                // Of the open site only: Site Check is about that, not a saved version (#2286).
+                ...(outcome.sizes === undefined || versionId !== undefined
+                  ? {}
+                  : { sizes: outcome.sizes }),
                 versionSaved,
                 ...(signal.aborted ? { tooLate: true } : {}),
               };

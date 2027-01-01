@@ -1,7 +1,11 @@
 import { basename } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
-import type { ExportJob, ExportOutcome } from "../../shared/export-worker-protocol.js";
-import type { ExportProgress, SiteContent } from "../../shared/ipc/site.js";
+import type {
+  ExportJob,
+  ExportOutcome,
+  PageSizesOutcome,
+} from "../../shared/export-worker-protocol.js";
+import type { ExportProgress, PageSizesResult, SiteContent } from "../../shared/ipc/site.js";
 import { siteChannels } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
@@ -25,7 +29,7 @@ export type ExportDialogs = {
  * How one export runs: where its images' and documents' bytes come from (the site it is of, #663),
  * a signal that cancels it, and what to tell of its progress (3.1).
  */
-type RunExportOptions = {
+export type RunExportOptions = {
   readonly readMedia: SessionSite["readMedia"];
   readonly signal: AbortSignal;
   readonly onProgress: (progress: ExportProgress) => void;
@@ -48,10 +52,18 @@ export type RunExport = (
   options: RunExportOptions,
 ) => Promise<ExportOutcome>;
 
+/** Builds the site to weigh its pages (#2286), writing nothing; in the app, in the same process. */
+export type CheckPageSizes = (
+  snapshot: SiteSnapshot,
+  sources: OwnSources,
+  options: RunExportOptions,
+) => Promise<PageSizesOutcome>;
+
 /** What the export handlers reach outside this module; injected for tests. */
 export type ExportDeps = {
   readonly dialogs: ExportDialogs;
   readonly runExport: RunExport;
+  readonly checkPageSizes: CheckPageSizes;
   /** Tells the window how far export `operationId` has come (3.1). */
   readonly sendProgress: (operationId: string, progress: ExportProgress) => void;
   /**
@@ -103,6 +115,7 @@ export function toExportResult(
     // The renderer has the site: its pages' paths and links are no news to it. Never logged.
     warnings: outcome.warnings,
     warningCount: outcome.warningCount,
+    ...(outcome.sizes === undefined ? {} : { sizes: outcome.sizes }),
   };
 }
 
@@ -149,6 +162,7 @@ export function exportFeature(deps: ExportDeps): CallsFeature {
         isTrustedSender,
         {
           export: siteChannels.export,
+          pageSizes: siteChannels.pageSizes,
           exportChoices: siteChannels.exportChoices,
           setExportChoices: siteChannels.setExportChoices,
         },
@@ -224,6 +238,36 @@ export function exportFeature(deps: ExportDeps): CallsFeature {
                   recordUsage({ kind: "exportFailed", reason: result.reason });
                 }
                 return result;
+              },
+            );
+          },
+          pageSizes: async (sessionId, content, operationId) => {
+            const site = deps.site(sessionId);
+            const canceled: PageSizesResult = { status: "canceled" };
+            if (site.staleReason() !== undefined) return canceled;
+            return operations.run(
+              operationId,
+              () => canceled,
+              async (signal, abort): Promise<PageSizesResult> => {
+                const outcome = await deps.checkPageSizes(
+                  snapshotOf(content),
+                  content.sources ?? {},
+                  {
+                    // As an export's: a site replaced meanwhile cancels it (#663).
+                    readMedia: readMediaOrAbort(site, abort),
+                    signal,
+                    onProgress: (progress) => deps.sendProgress(operationId, progress),
+                  },
+                );
+                if (outcome.type === "measured")
+                  return { status: "measured", sizes: outcome.sizes };
+                if (outcome.type === "cancelled") return canceled;
+                // Codes only: never paths or site content (standards §4).
+                log.error("Webforge could not check the pages' sizes", {
+                  code: outcome.code,
+                  detail: outcome.detail,
+                });
+                return failedRunResult(outcome);
               },
             );
           },

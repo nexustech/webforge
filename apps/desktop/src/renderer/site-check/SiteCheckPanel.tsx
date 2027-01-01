@@ -1,5 +1,12 @@
 import { Button, cn, ScrollArea } from "@webforge/editor-ui";
-import { formatFacts, isMessageKey, isPluralKey, plural, t } from "@webforge/i18n";
+import {
+  type DisabledReasonText,
+  formatFacts,
+  isMessageKey,
+  isPluralKey,
+  plural,
+  t,
+} from "@webforge/i18n";
 import type { CheckReport, Finding, RuleResult } from "@webforge/site-check";
 import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -9,9 +16,23 @@ import { countsByLevel, LEVELS } from "./counts.js";
 /** A finding as the panel writes it: where it is, and anything else worth saying. */
 type DescribedFinding = { readonly place: string; readonly detail?: string | undefined };
 
+/** *Page size on a phone* (#2286): what the latest build's pages weigh, for the panel. */
+export type PageSizesShown = {
+  /** What its rules found, what's ignored left out; `undefined` until a build has been weighed. */
+  readonly results: readonly RuleResult[] | undefined;
+  /** The site has changed since in a way that could change them. */
+  readonly changed: boolean;
+  /** What wasn't measured and why, a line for each reason. */
+  readonly notMeasured: readonly string[];
+  /** Why *Check Page Sizes* is off, if it is. */
+  readonly off: DisabledReasonText | undefined;
+  readonly onCheck: () => void;
+};
+
 /** What the panel shows and does. */
 export type SiteCheckPanelProps = {
   readonly report: CheckReport;
+  readonly pageSizes: PageSizesShown;
   /** How many findings the person ignored. */
   readonly ignored: number;
   readonly describe: (finding: Finding) => DescribedFinding;
@@ -213,12 +234,15 @@ function RuleRow({
   props,
   names,
   badge = false,
+  topic = helpTopicOf(result),
 }: {
   readonly result: RuleResult;
   readonly props: SiteCheckPanelProps;
   /** What each finding's buttons call it, by {@link findingKey} ({@link namesOf}). */
   readonly names: ReadonlyMap<string, string>;
   readonly badge?: boolean;
+  /** The part of the help that explains it; its level's, left out. */
+  readonly topic?: HelpTopic;
 }) {
   const status = statusOf(result);
   const count = result.findings.length;
@@ -242,11 +266,7 @@ function RuleRow({
           </span>
         ) : null}
         <span className="text-muted-foreground">{verdict}</span>
-        <HelpButton
-          topic={helpTopicOf(result)}
-          about={ruleText(name)}
-          className="ml-auto size-7 self-center"
-        />
+        <HelpButton topic={topic} about={ruleText(name)} className="ml-auto size-7 self-center" />
       </div>
       {count === 0 ? null : (
         <ul>
@@ -289,15 +309,81 @@ function RuleSection({
 }
 
 /**
+ * *Page size on a phone* (#2286): a button that checks it, and what the latest check, export or
+ * publish found, each a tip. It counts in nothing above it, as it's only as fresh as its last check.
+ */
+function PageSizeSection({
+  pageSizes: { results, changed, notMeasured, off, onCheck },
+  props,
+  names,
+}: {
+  readonly pageSizes: PageSizesShown;
+  readonly props: SiteCheckPanelProps;
+  readonly names: ReadonlyMap<string, string>;
+}) {
+  const id = "site-check-page-size";
+  const found = results?.filter((result) => result.findings.length > 0) ?? [];
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-2">
+        <h3 id={id} className="text-xs font-semibold uppercase text-muted-foreground">
+          {t("siteCheck.group.pageSize")}
+        </h3>
+        <Button
+          size="sm"
+          variant="outline"
+          className="ml-auto"
+          unavailable={off ?? false}
+          onClick={onCheck}
+        >
+          {t("siteCheck.pageSize.check")}
+        </Button>
+        <HelpButton
+          topic="siteCheck.pageSize"
+          about={t("siteCheck.group.pageSize")}
+          className="size-7"
+        />
+      </div>
+      {/* Said as it comes: the button's answer shows here, the notice only going. */}
+      <div aria-live="polite" className="flex flex-col gap-1 text-muted-foreground">
+        {results === undefined ? <p>{t("siteCheck.pageSize.never")}</p> : null}
+        {changed ? <p>{t("siteCheck.pageSize.changed")}</p> : null}
+        {results !== undefined && found.length === 0 ? (
+          <p>{t("siteCheck.pageSize.allGood")}</p>
+        ) : null}
+        {notMeasured.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
+      {found.length === 0 ? null : (
+        <ul className="flex flex-col gap-1">
+          {found.map((result) => (
+            <RuleRow
+              key={result.rule}
+              result={result}
+              props={props}
+              names={names}
+              badge
+              topic="siteCheck.pageSize"
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
  * The Site Check panel (F-CHK-1, SP-13): a summary, then what it found, under *Must fix*, *Should
  * fix* and *Tips*, each rule with an amber or red dot, its verdict and its findings, then *Being
  * found*'s (3.17), each with its level; then every rule that passed, in one *Passed* group at the
  * end, folded until opened, so no passed rule sits among the problems (#1164). A finding jumps to
  * where it is; some have a *Fix*; all but a *Must fix* can be ignored. A one-time tip is listed only
- * while it has something to say.
+ * while it has something to say. Below them all, *Page size on a phone* (#2286), checked only when
+ * the site is built.
  */
 export function SiteCheckPanel(props: SiteCheckPanelProps) {
-  const { report, ignored, onRestore } = props;
+  const { report, ignored, onRestore, pageSizes } = props;
   const problem = (result: RuleResult) => result.findings.length > 0;
   const found = report.results.filter((result) => result.group === "found" && problem(result));
   const passed = report.results.filter(
@@ -309,7 +395,10 @@ export function SiteCheckPanel(props: SiteCheckPanelProps) {
       (result) => result.group === undefined && result.level === level && problem(result),
     ),
   }));
-  const names = namesOf([...levels.flatMap((each) => each.results), ...found], props.describe);
+  const names = namesOf(
+    [...levels.flatMap((each) => each.results), ...found, ...(pageSizes.results ?? [])],
+    props.describe,
+  );
   return (
     <ScrollArea className="h-full">
       <div className="flex flex-col gap-3 p-3 text-sm">
@@ -367,6 +456,7 @@ export function SiteCheckPanel(props: SiteCheckPanelProps) {
             </ul>
           </details>
         )}
+        <PageSizeSection pageSizes={pageSizes} props={props} names={names} />
       </div>
     </ScrollArea>
   );

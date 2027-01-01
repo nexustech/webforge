@@ -45,6 +45,15 @@ describe("sameJson (A18)", () => {
     expect(sameJson({ a: undefined }, { a: null })).toBe(false);
   });
 
+  it("leaves out the properties named, at any depth (#2286)", () => {
+    const ignored = new Set(["layerName"]);
+    const named = { content: [{ props: { id: "a", layerName: "Top" } }] };
+    const unnamed = { content: [{ props: { id: "a" } }] };
+    expect(sameJson(named, unnamed, ignored)).toBe(true);
+    expect(sameJson(named, unnamed)).toBe(false);
+    expect(sameJson(named, { content: [{ props: { id: "b" } }] }, ignored)).toBe(false);
+  });
+
   it("tells arrays from objects, and their lengths and order apart", () => {
     expect(sameJson([1, 2], [2, 1])).toBe(false);
     expect(sameJson([1], [1, 2])).toBe(false);

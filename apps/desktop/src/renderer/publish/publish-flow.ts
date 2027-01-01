@@ -21,6 +21,7 @@ import { type ReportLines, reportLines } from "../editor/build-report.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
+import type { MeasuredSite } from "../editor/window-services.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
 export function publishProgressText(progress: PublishProgress): string {
@@ -39,7 +40,7 @@ export function publishProgressText(progress: PublishProgress): string {
 /** A publish that went live, for *Your site is live*. */
 export type LivePublish = Omit<
   Extract<PublishResult, { status: "published" }>,
-  "status" | "leftOut"
+  "status" | "leftOut" | "sizes"
 > & {
   /** The publish's own name, which Open goes by: main opens only where it published. */
   readonly operationId: string;
@@ -127,6 +128,8 @@ export type PublishFlow = {
   readonly askReplace: (destination: string) => Promise<boolean>;
   /** *Your site is live*, at `destination`. */
   readonly showLive: (live: LivePublish, destination: PublishDestination) => void;
+  /** Gives Site Check what a phone downloads for each page of the open site published (#2286). */
+  readonly measured: (measured: MeasuredSite) => void;
   /** The site's destinations again, for one whose password must be typed again. */
   readonly showDestinations: () => void;
 };
@@ -226,6 +229,8 @@ async function publishChecked(
   for (;;) {
     // The open site as the person sees it; a saved version is in the file already.
     if (versionId === undefined) flow.flushCanvas();
+    // What main reads once it's saved: an edit made since is one made after the sizes.
+    const published = flow.site();
     // This publish's own name, which its progress, its Cancel and its Open go by (A14).
     const operationId = crypto.randomUUID();
     const options = { replaceOtherSite, ...(versionId === undefined ? {} : { versionId }) };
@@ -256,7 +261,11 @@ async function publishChecked(
         toast.dismiss(progress);
         // What's live there is known now, whatever a stopped publish before it did.
         toast.dismiss(mayHaveChangedId(destination));
-        const { status: _published, leftOut, ...live } = result;
+        const { status: _published, leftOut, sizes, ...live } = result;
+        // The open site's only: a saved version isn't what Site Check is about.
+        if (sizes !== undefined && versionId === undefined) {
+          flow.measured({ sizes, site: published });
+        }
         const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
         flow.showLive({ ...live, ...lines, operationId }, destination);
         return;

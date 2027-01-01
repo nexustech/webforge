@@ -8,6 +8,7 @@ export { itemHtml } from "./item-html.js";
 export { createMemoryImageCache } from "./memory-image-cache.js";
 export { onceUntilFailure } from "./once.js";
 export { createDrawingsCheck, type DrawingsCheck } from "./own-drawings.js";
+export { siteWeights } from "./page-weight.js";
 export type { Pipeline } from "./pipeline.js";
 export { createPipeline } from "./pipeline.js";
 export { PREVIEW_STYLESHEET } from "./preview-stylesheet.js";
@@ -19,7 +20,7 @@ export type {
 export { compileCodecs } from "./resources.js";
 export { renderKeyOf } from "./site-build/render-stage.js";
 export { buildSite } from "./site-build/run.js";
-export { BuildError } from "./site-build/types.js";
+export { BuildError, type BuiltSite } from "./site-build/types.js";
 export {
   codeHash,
   RUNS_ALL_CODE,

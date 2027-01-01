@@ -1,6 +1,7 @@
 import { emitter } from "@webforge/model/emitter";
 import type { ExportChoices } from "../../shared/ipc/site.js";
 import type { ReportLines } from "../editor/build-report.js";
+import type { PageSizeLines } from "../site-check/index.js";
 
 /** How the person answered "Add your site's web address?" (X3); `cancel` closes it unanswered. */
 type WebAddressAnswer = "add" | "skip" | "skip-always" | "cancel";
@@ -18,6 +19,8 @@ export type ExportReport = ReportLines & {
   readonly noWebAddress: boolean;
   /** How many things Site Check lists to fix, as its title-bar button counts them (#1171). */
   readonly toFix: number;
+  /** What a phone downloads for each page (#2286), where it could be worked out. */
+  readonly pageSizes?: PageSizeLines;
 };
 
 /** The dialog the export flow has open, and how it answers. */

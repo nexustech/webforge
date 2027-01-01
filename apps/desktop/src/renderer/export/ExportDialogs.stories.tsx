@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { DEFAULT_EXPORT_CHOICES } from "@webforge/model";
 import { useState } from "react";
 import { expect, screen, within } from "storybook/test";
@@ -95,6 +95,53 @@ export const ManyToLookAt: Story = {
       ),
       more: 3,
       toFix: 15,
+    },
+  },
+};
+
+/** What a phone downloads for each page, heaviest first (#2286), and what wasn't measured. */
+export const PageSizes: Story = {
+  args: {
+    report: {
+      ...REPORT,
+      pageSizes: {
+        pages: ["Our cakes", "Home", "About us", "Contact us"].map((page, at) =>
+          t("export.report.pageSize", { page, size: `${640 - at * 130} KB` }),
+        ),
+        notMeasured: [plural("siteCheck.pageSize.untrusted", 2)],
+      },
+    },
+  },
+};
+
+/** 50 pages and much to look at, in the smallest window: each list scrolls, not the dialog. */
+export const ManyPageSizes: Story = {
+  tags: ["short-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+    for (const list of within(dialog).getAllByRole("list")) {
+      const box = list.parentElement;
+      await expect(box?.scrollHeight).toBeGreaterThan(box?.clientHeight ?? Infinity);
+    }
+  },
+  args: {
+    report: {
+      ...REPORT,
+      issues: Array.from({ length: 12 }, () =>
+        t("export.report.itemFaulty", { page: "About us", name: LONGEST_COMPONENT_NAME }),
+      ),
+      more: 3,
+      toFix: 15,
+      pageSizes: {
+        pages: Array.from({ length: 50 }, (_, at) =>
+          t("export.report.pageSize", { page: `Cakes made to order, ${at + 1}`, size: "640 KB" }),
+        ),
+        notMeasured: [
+          plural("siteCheck.pageSize.untrusted", 2),
+          plural("siteCheck.pageSize.leftOut", 1),
+        ],
+      },
     },
   },
 };

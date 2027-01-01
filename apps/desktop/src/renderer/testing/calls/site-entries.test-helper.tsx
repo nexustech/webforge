@@ -87,6 +87,30 @@ const loadingFromElsewhere: Draw = (give) => {
   return drawArea({ area: siteCheckArea, api, session: sessionWith(site), panel: "siteCheck" });
 };
 
+/** Site Check, main weighing the site's pages well but for `given`. */
+const weighing =
+  (given: Partial<SiteApi> = {}): Draw =>
+  (give) => {
+    const api = fakePreloadApi({
+      site: {
+        pageSizes: async () => ({
+          status: "measured",
+          sizes: { pages: [], leftOut: { untrusted: 0, other: 0 } },
+        }),
+        cancelExport: async () => null,
+        ...given,
+      },
+      trust: { untrusted: async () => ({ status: "checked", untrusted: [] }) },
+    });
+    give(api.site);
+    return drawArea({
+      area: siteCheckArea,
+      api,
+      session: sessionWith(starterSite()),
+      panel: "siteCheck",
+    });
+  };
+
 const twiceOpened = twice("It opens twice, as any link pressed twice does");
 
 export const siteEntries = {
@@ -96,6 +120,14 @@ export const siteEntries = {
       draw: exporting(),
       before: choosing,
       press: () => button("Export…"),
+      long: { stoppedBy: () => noticeButton("Cancel") },
+    },
+  ],
+  pageSizes: [
+    {
+      name: "Check Page Sizes, in Site Check",
+      draw: weighing(),
+      press: () => button("Check Page Sizes"),
       long: { stoppedBy: () => noticeButton("Cancel") },
     },
   ],
@@ -129,6 +161,15 @@ export const siteEntries = {
       name: "Cancel, in the notice of an export",
       draw: exporting({ export: underWay }),
       before: exported,
+      press: () => noticeButton("Cancel"),
+    },
+    {
+      name: "Cancel, in the notice of a check of page sizes",
+      draw: weighing({ pageSizes: underWay }),
+      before: async () => {
+        await click(button("Check Page Sizes"));
+        await settle();
+      },
       press: () => noticeButton("Cancel"),
     },
   ],

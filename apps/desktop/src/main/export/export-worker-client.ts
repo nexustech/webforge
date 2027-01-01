@@ -3,6 +3,8 @@ import type {
   ExportJob,
   ExportOutcome,
   OutcomeOf,
+  PageSizesJob,
+  PageSizesOutcome,
   PublishJob,
   PublishOutcome,
 } from "../../shared/export-worker-protocol.js";
@@ -34,12 +36,9 @@ export type ExportOptions = {
   readonly onProgress?: ((progress: ExportProgress) => void) | undefined;
 };
 
-/** An export the worker gave no outcome for. */
-const exportFailed = (detail: JobFailure): ExportOutcome => ({
-  type: "failed",
-  code: "build-failed",
-  detail,
-});
+/** An export, or a check of page sizes, the worker gave no outcome for. */
+const exportFailed = (detail: JobFailure) =>
+  ({ type: "failed", code: "build-failed", detail }) as const;
 
 /**
  * A publish the worker gave no outcome for. While files were going to a web host, some of them may
@@ -66,6 +65,11 @@ type DrawingsChecked =
 export type ExportRunner = {
   /** Runs `job` once the exports before it are done, and resolves with its validated outcome. */
   run(job: ExportJob, options: ExportOptions): Promise<ExportOutcome>;
+  /**
+   * Builds `job`'s site in the same worker to weigh its pages (#2286), once the jobs before it are
+   * done: an export after it has its pictures ready.
+   */
+  pageSizes(job: PageSizesJob, options: ExportOptions): Promise<PageSizesOutcome>;
   /**
    * Publishes `job` in the same worker, once the jobs before it are done (ADR 0018 §1): the build
    * it has cached serves a publish too.
@@ -142,21 +146,28 @@ export function createExportRunner(
     );
   };
 
+  /** How a job with an export's options runs, and its own stages: the worker sends nothing else. */
+  const exporting = ({ readMedia, signal, onProgress }: ExportOptions) => ({
+    idleMs,
+    signal,
+    readMedia,
+    onProgress: (progress: unknown) => {
+      const own = exportProgressSchema.safeParse(progress);
+      if (own.success) onProgress?.(own.data);
+    },
+  });
+
   return {
-    run: (job, { readMedia, signal, onProgress }) =>
-      queued(
-        () =>
-          channel.run(job, {
-            idleMs,
-            signal,
-            readMedia,
-            // An export's own stages: the worker sends nothing else for an export.
-            onProgress: (progress) => {
-              const own = exportProgressSchema.safeParse(progress);
-              if (own.success) onProgress?.(own.data);
-            },
-          }),
-        signal,
+    run: (job, options) =>
+      queued<ExportOutcome>(
+        () => channel.run(job, exporting(options)),
+        options.signal,
+        exportFailed,
+      ),
+    pageSizes: (job, options) =>
+      queued<PageSizesOutcome>(
+        () => channel.run(job, exporting(options)),
+        options.signal,
         exportFailed,
       ),
     publish: (job, { readMedia, signal, onProgress }) => {

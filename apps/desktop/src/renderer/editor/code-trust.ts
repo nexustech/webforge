@@ -117,6 +117,11 @@ export type CodeTrust = {
   readonly draftQuestion: StoreApi<{ readonly question: DraftQuestion }>;
   /** Which of `sources`, components' code, aren't trusted here; nothing when main can't say. */
   untrustedSources(sources: readonly string[]): Promise<ReadonlySet<string> | undefined>;
+  /**
+   * The pieces of `site`'s code that aren't trusted here, which a build leaves out; nothing when
+   * main can't say. Asks the person nothing.
+   */
+  untrustedPieces(site: SiteDoc): Promise<readonly SiteCodePiece[] | undefined>;
   /** The site's own components whose code isn't trusted here, as far as main has said. */
   readonly untrustedComponents: StoreApi<ReadonlySet<ComponentId>>;
   /** The prompt's question, for its dialog. */
@@ -323,6 +328,11 @@ export function createCodeTrust({
     async untrustedSources(sources) {
       const untrusted = await askMain(sources.map(sourceOf));
       return untrusted && new Set(sources.filter((_, at) => untrusted.has(at)));
+    },
+    async untrustedPieces(site) {
+      const pieces = siteCodePieces(site);
+      const untrusted = await askMain(pieces.map(askingOf));
+      return untrusted && pieces.filter((_, at) => untrusted.has(at));
     },
     untrustedComponents,
     trustSource: (source) => trust([sourceOf(source)]),

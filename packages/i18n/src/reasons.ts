@@ -60,6 +60,8 @@ export const DISABLED_REASON_KEYS = [
   "add.reason.noSection",
   "add.reason.noHolder",
   "export.running",
+  "siteCheck.pageSize.checking",
+  "siteCheck.pageSize.exporting",
   "notes.resolve.none",
   "stylesheet.target.none",
   "stylesheet.writing",

@@ -277,6 +277,63 @@ export const siteCheck = {
     "Verify your site in Google Search Console to see how people find it, then paste its code in Site Settings",
   "siteCheck.rule.searchConsole.fail.other":
     "Verify your site in Google Search Console to see how people find it, then paste its code in Site Settings",
+
+  // Page size on a phone (SEO-13, #2286): what a build's pages weigh. Sizes only, as nothing was
+  // timed: no text here says a page is slow.
+  "siteCheck.group.pageSize": "Page size on a phone",
+  "siteCheck.pageSize.check": "Check Page Sizes",
+  "siteCheck.pageSize.never":
+    "See how much a phone downloads for each page, and what the largest part is. Exporting or publishing your site checks this too.",
+  "siteCheck.pageSize.changed":
+    "Checked before your latest changes. Check again to see what they made of it.",
+  "siteCheck.pageSize.allGood": "Every page is a reasonable size for a phone.",
+  "siteCheck.pageSize.untrusted.one":
+    "1 item wasn't measured, as you haven't chosen to keep its code.",
+  "siteCheck.pageSize.untrusted.other":
+    "{count} items weren't measured, as you haven't chosen to keep their code.",
+  "siteCheck.pageSize.leftOut.one": "1 item wasn't measured, as it won't be on your website.",
+  "siteCheck.pageSize.leftOut.other":
+    "{count} items weren't measured, as they won't be on your website.",
+  // Why Check Page Sizes is off (#1010).
+  "siteCheck.pageSize.checking": "Page sizes are being checked: wait for that to finish.",
+  "siteCheck.pageSize.exporting":
+    "An export is running, which checks page sizes too: wait for it to finish.",
+  "siteCheck.pageSize.working": "Checking page sizes…",
+  "siteCheck.pageSize.failed.build-failed":
+    "Something went wrong preparing your site, so its page sizes weren't checked. Try again, and if it happens again, report it from Help › Report a Problem.",
+  "siteCheck.pageSize.failed.not-drawn":
+    "{appName} couldn't draw “{item}” {where} just now, so page sizes weren't checked. Try again in a minute, or set it to Don't publish and check without it.",
+  "siteCheck.pageSize.failed.unreadable-image":
+    "Page sizes can't be checked: the image “{image}” is larger than 50 megapixels, or its file is damaged. Replace it in Media and check again.",
+  "siteCheck.pageSize.failed.image-too-tall":
+    "Page sizes can't be checked: the image “{image}” is too tall. An image can be up to {max} pixels tall. Crop it in Media, or replace it with a shorter one, and check again.",
+  "siteCheck.pageSize.failed.reserved-name":
+    "Page sizes can't be checked: Windows keeps the name of the page “{page}”, or its folder's, for itself. Rename it in the Pages panel and check again.",
+  "siteCheck.rule.pageWeight": "Whole pages",
+  "siteCheck.rule.pageWeight.fail.one":
+    "1 page is a lot for a phone to download. Show fewer images on it, or move some to a page of their own",
+  "siteCheck.rule.pageWeight.fail.other":
+    "{count} pages are a lot for a phone to download. Show fewer images on them, or move some to a page of their own",
+  "siteCheck.rule.firstView": "Top of the page",
+  "siteCheck.rule.firstView.fail.one":
+    "1 page needs a lot downloaded before a phone can show its top. Choose a simpler first image, or lighter fonts",
+  "siteCheck.rule.firstView.fail.other":
+    "{count} pages need a lot downloaded before a phone can show their top. Choose a simpler first image, or lighter fonts",
+  "siteCheck.rule.fontsWeight": "Fonts",
+  "siteCheck.rule.fontsWeight.fail.one":
+    "Your fonts are a lot for a phone to download. Choose a lighter one in the Theme tab",
+  "siteCheck.rule.fontsWeight.fail.other":
+    "Your fonts are a lot for a phone to download. Choose a lighter one in the Theme tab",
+  "siteCheck.place.fonts": "Theme › Fonts",
+  "siteCheck.detail.pageSize": "{size}. The largest part is {part}, {partSize}",
+  "siteCheck.detail.fontsSize": "{size} on one page. The largest is {font}, {fontSize}",
+  "siteCheck.pageSize.part.html": "the page's words and layout",
+  "siteCheck.pageSize.part.styles": "your site's styles",
+  "siteCheck.pageSize.part.scripts": "scripts",
+  "siteCheck.pageSize.part.fonts": "fonts",
+  "siteCheck.pageSize.part.picture": "an image",
+  "siteCheck.pageSize.part.other": "a file your Custom Code loads",
+
   "siteCheck.done": "Done",
   "siteCheck.done.label": "Done: {item}",
   "siteCheck.guide.failed": "Your web browser didn't open. Try again in a moment.",

@@ -57,6 +57,7 @@ export function describePlace(
     case "media":
       return String(values.name ?? imageFileName(place.mediaId, site));
     case "theme":
+      if (place.setting.startsWith("fonts.")) return t("siteCheck.place.fonts");
       // In the Theme tab's words (#1174): "Brand is hard to read on Third surface".
       return t(
         String(values.palette) === "inverse"
@@ -144,6 +145,41 @@ const LEFT_OUT_WORDS = {
   unknown: "siteCheck.detail.leftOut.unknown",
 } as const satisfies Record<Exclude<LeftOutReason, "untrusted">, string>;
 
+/** What each part of a page's weight is called (#2286), in a sentence. */
+const PART_WORDS = {
+  html: "siteCheck.pageSize.part.html",
+  styles: "siteCheck.pageSize.part.styles",
+  scripts: "siteCheck.pageSize.part.scripts",
+  fonts: "siteCheck.pageSize.part.fonts",
+  picture: "siteCheck.pageSize.part.picture",
+  other: "siteCheck.pageSize.part.other",
+} as const;
+
+/** The size a page-size finding is about, and its largest part (#2286); none for any other. */
+function pageSizeDetail({
+  pageBytes,
+  largest,
+  largestBytes,
+  fontsBytes,
+  font,
+  fontBytes,
+}: NonNullable<Finding["values"]> = {}): string | undefined {
+  if (typeof pageBytes === "number" && typeof largest === "string") {
+    if (!isKeyOf(PART_WORDS, largest)) return formatFileSize(pageBytes);
+    return t("siteCheck.detail.pageSize", {
+      size: formatFileSize(pageBytes),
+      part: t(PART_WORDS[largest]),
+      partSize: formatFileSize(Number(largestBytes)),
+    });
+  }
+  if (typeof fontsBytes !== "number") return undefined;
+  return t("siteCheck.detail.fontsSize", {
+    size: formatFileSize(fontsBytes),
+    font: String(font),
+    fontSize: formatFileSize(Number(fontBytes)),
+  });
+}
+
 /**
  * What else the panel says of `finding`, in `site`, whose components are `library`: a ratio (in Advanced mode), a size; `undefined`
  * when nothing. Simple mode shows no ratio and no file name (UI rules §8.3, #1738).
@@ -155,6 +191,8 @@ export function describeDetail(
   advanced: boolean,
 ): string | undefined {
   const { values, examples } = finding;
+  const size = pageSizeDetail(values);
+  if (size !== undefined) return size;
   // What a row about a list's items asks to have confirmed: all of it (#2942).
   if (examples?.named !== undefined) {
     const { named, more = 0 } = examples;

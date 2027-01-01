@@ -8,6 +8,7 @@ import {
   SHARED_COPY_TYPE,
   type SharedSectionId,
   type SiteDoc,
+  type SiteWeights,
 } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
@@ -18,10 +19,11 @@ import { componentsFor } from "../../shared/component-list.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
+import type { MeasuredSite } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { createPanelRegistry, panelsInSlot } from "../shell/panels.js";
-import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
+import { ownDrawingsForTest, pageSizesForTest, sessionWith } from "../testing/fixtures.js";
 import { registerSiteCheckPanel, SITE_CHECK_PANEL_ID } from "./register-site-check-panel.js";
 
 afterEach(() => {
@@ -90,6 +92,7 @@ function setUp(
   ignored: readonly string[] = [],
   publishedYear?: StoreApi<number | undefined>,
   library: ComponentLibrary = siteLibrary,
+  pageSizes = pageSizesForTest(),
 ) {
   const session = createEditorSession(() => library, site, site.homePageId);
   const drawings = ownDrawingsForTest(session);
@@ -113,6 +116,7 @@ function setUp(
     ignored: ignoredNow,
     saveIgnored,
     ...(publishedYear === undefined ? {} : { publishedYear }),
+    pageSizes,
   });
   const panel = panels.list()[0];
   if (panel === undefined) throw new Error("not registered");
@@ -175,6 +179,7 @@ describe("Site Check's first-time tip (5.4a, OB-4)", () => {
     const onMustFixSeen = vi.fn();
     const panels = createPanelRegistry();
     const remove = registerSiteCheckPanel(panels, {
+      pageSizes: pageSizesForTest(),
       session: sessionWith(site),
       drawings: ownDrawingsForTest(sessionWith(site)),
       settings: createSettingsRegistry(),
@@ -645,6 +650,103 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
   });
 });
 
+describe("Page size on a phone (#2286)", () => {
+  /** About, 2 MB of which 1.9 is its picture; the home page, small. */
+  const weight = (path: string, total: number): SiteWeights["pages"][number] => {
+    const largest = { kind: "picture", bytes: total - 100_000, mediaId: "photo" } as const;
+    return {
+      path,
+      total,
+      later: 0,
+      largest,
+      firstView: { bytes: 100_000, largest: { kind: "html", bytes: 60_000 } },
+      fonts: [],
+    };
+  };
+  const SIZES: SiteWeights = {
+    pages: [weight("index", 200_000), weight("about", 2_000_000)],
+    leftOut: { untrusted: 0, other: 0 },
+  };
+  const PHOTO = testNode("Image", "shopfront", { image: { mediaId: "photo", alt: "Our shop" } });
+
+  function withSizes(ignored: readonly string[] = [], site = siteWith({ content: [PHOTO] })) {
+    const { recheck } = driveRecheck();
+    const measured = createStore<MeasuredSite | undefined>()(() => undefined);
+    const run = vi.fn(async () => undefined);
+    const panel = setUp(site, ignored, undefined, siteLibrary, pageSizesForTest({ measured, run }));
+    const weigh = (sizes = SIZES) =>
+      act(async () =>
+        measured.setState({ sizes, site: panel.session.history.document.getState() }, true),
+      );
+    const section = () => within(screen.getByRole("region", { name: "Page size on a phone" }));
+    return { ...panel, recheck, run, weigh, section };
+  }
+
+  it("offers the check before there has been one, and runs it", () => {
+    const { section, run } = withSizes();
+    expect(section().getByText(/See how much a phone downloads/)).toBeTruthy();
+    fireEvent.click(section().getByRole("button", { name: "Check Page Sizes" }));
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("lists a heavy page, counted in none of what's to fix, and its Fix selects its image", async () => {
+    const { section, weigh, session, rule } = withSizes();
+    const summary = () => screen.getAllByText(/to fix|No problems|tip/i)[0]?.textContent;
+    const before = summary();
+    await weigh();
+    expect(rule("pageWeight").textContent).toContain("2 MB. The largest part is an image, 1.9 MB");
+    expect(summary()).toBe(before);
+    fireEvent.click(section().getByRole("button", { name: /^Fix/ }));
+    expect(session.ui.getState()).toMatchObject({ pageId: ABOUT, nodeId: "shopfront" });
+  });
+
+  it("says every page is a reasonable size, or that the site has changed since", async () => {
+    const { section, weigh, session, recheck } = withSizes();
+    await weigh({ ...SIZES, pages: [weight("about", 200_000)] });
+    expect(section().getByText("Every page is a reasonable size for a phone.")).toBeTruthy();
+    act(() =>
+      session.edit("props", "Edited the title", (draft) => {
+        const about = draft.pages[ABOUT];
+        if (about !== undefined) about.title = "Our story";
+      }),
+    );
+    recheck();
+    expect(section().getByText(/^Checked before your latest changes/)).toBeTruthy();
+  });
+
+  it("shows nothing of a page that has gone, until it's back", async () => {
+    const { section, weigh, session, recheck } = withSizes();
+    await weigh();
+    act(() =>
+      session.edit("props", "Deleted About", (draft) => {
+        delete draft.pages[ABOUT];
+        draft.pageOrder = draft.pageOrder.filter((id) => id !== ABOUT);
+      }),
+    );
+    recheck();
+    expect(section().queryByRole("listitem")).toBeNull();
+    act(() => void session.history.undo());
+    recheck();
+    expect(section().getAllByRole("listitem").length).toBeGreaterThan(0);
+  });
+
+  it("keeps a finding ignored for the site, and brings it back", async () => {
+    const { section, weigh, saveIgnored } = withSizes();
+    await weigh();
+    fireEvent.click(section().getByRole("button", { name: /^Ignore/ }));
+    expect(saveIgnored).toHaveBeenCalledWith([`pageWeight:${ABOUT}`]);
+    expect(section().queryByRole("listitem")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /ignored/i }));
+    expect(section().getAllByRole("listitem").length).toBeGreaterThan(0);
+  });
+
+  it("says what wasn't measured", async () => {
+    const { section, weigh } = withSizes();
+    await weigh({ ...SIZES, leftOut: { untrusted: 2, other: 0 } });
+    expect(section().getByText(/^2 items weren't measured/)).toBeTruthy();
+  });
+});
+
 describe("Site Check's title-bar button (#1009)", () => {
   it("is a command that opens the panel, saying what the check found, gone with the panel", () => {
     const { recheck } = driveRecheck();
@@ -653,6 +755,7 @@ describe("Site Check's title-bar button (#1009)", () => {
     const showPanel = vi.spyOn(panels, "show");
     const titleBar = createCommandRegistry();
     const remove = registerSiteCheckPanel(panels, {
+      pageSizes: pageSizesForTest(),
       session,
       drawings: ownDrawingsForTest(session),
       settings: createSettingsRegistry(),
@@ -690,6 +793,7 @@ describe("Site Check's title-bar button (#1009)", () => {
     const titleBar = createCommandRegistry();
     const toFix = createStore<number>(() => -1);
     const remove = registerSiteCheckPanel(createPanelRegistry(), {
+      pageSizes: pageSizesForTest(),
       session,
       drawings: ownDrawingsForTest(session),
       settings: createSettingsRegistry(),

@@ -8,6 +8,7 @@ import { createStore } from "zustand/vanilla";
 import type { PublishDrawings, PublishResult } from "../../shared/ipc/publish.js";
 import type { ReadVersionSiteResult } from "../../shared/ipc/versions.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
+import type { MeasuredSite } from "../editor/window-services.js";
 import { setFailureLog } from "../log.js";
 import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
@@ -70,6 +71,7 @@ function setUp({
   const session = sessionWith(site);
   const drawings = ownDrawingsForTest(session);
   const told = vi.spyOn(drawings, "told");
+  const pageSizes = createStore<MeasuredSite | undefined>()(() => undefined);
   const controller = createPublishController({
     api,
     session,
@@ -80,13 +82,24 @@ function setUp({
     publishedYear: createStore<number | undefined>(() => undefined),
     requests,
     toFix: createStore<number>(() => 0),
+    pageSizes,
     showSiteCheck: vi.fn(),
     sessionId: () => "session",
   });
-  return { api, requests, controller, told };
+  return { api, requests, controller, told, site, pageSizes };
 }
 
 describe("Publish's controller (#2007)", () => {
+  it("gives Site Check the page sizes of the open site it published (#2286)", async () => {
+    const { api, controller, site, pageSizes } = setUp();
+    const sizes = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+    vi.mocked(api.publish.publish).mockResolvedValue({ ...LIVE, sizes });
+    expect(pageSizes.getState()).toBeUndefined();
+    controller.publish(ROSAS);
+    await vi.waitFor(() => expect(pageSizes.getState()).toBeDefined());
+    expect(pageSizes.getState()).toEqual({ sizes, site });
+  });
+
   it("reads whether Netlify's sign-in is offered: loading, then ready", async () => {
     const { controller } = setUp();
     expect(controller.state.getState().canSignIn).toEqual({ status: "loading" });

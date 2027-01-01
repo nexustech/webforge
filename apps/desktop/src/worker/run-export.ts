@@ -11,6 +11,7 @@ import type { ExportJob, ExportOutcome } from "../shared/export-worker-protocol.
 import type { ExportProgress } from "../shared/ipc/site.js";
 import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
+import { measured } from "./measured.js";
 import { reportedWarnings } from "./reported-warnings.js";
 
 /** What an export reaches outside the worker: the site's stored bytes, a cancel, its pipeline. */
@@ -58,6 +59,7 @@ export async function runExport(
         files: built.report.files,
         bytes: built.report.bytes,
         ...reportedWarnings(built.report.warnings),
+        ...measured(built, job.snapshot),
         durationMs: Math.round(performance.now() - started),
       };
     }

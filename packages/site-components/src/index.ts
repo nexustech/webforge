@@ -140,7 +140,7 @@ export type {
 } from "./schema.js";
 export { FirstShownItem } from "./section-items.js";
 export { shownHeaderIn } from "./shown-header.js";
-export { siteContentFor, siteSnapshotFor } from "./site-content.js";
+export { type SiteContent, siteContentFor, siteSnapshotFor } from "./site-content.js";
 export { holdsOverfullSlot, overfillsSlots, slotComponent } from "./slots.js";
 export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { withoutUndrawn, withStoredComponents } from "./stored-component.js";

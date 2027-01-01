@@ -1,0 +1,225 @@
+import { reason } from "@webforge/i18n";
+import type { MediaId, SiteCodePiece, SiteDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
+import { siteLibrary } from "@webforge/site-components";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
+import { starterSite } from "../../shared/starter-site.js";
+import type { MeasuredSite } from "../editor/window-services.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
+import { createCommandRegistry } from "../shell/commands.js";
+import { sessionWith } from "../testing/fixtures.js";
+import { createPageSizes } from "./page-sizes-store.js";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("requestIdleCallback", (work: IdleRequestCallback) => {
+    work({ didTimeout: false, timeRemaining: () => 50 });
+    return 0;
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const SIZES = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+const TEXT = testNode("Text", "words", { text: "Bread" });
+
+function setUp({ weighed = true }: { weighed?: boolean } = {}) {
+  const site = starterSite();
+  site.pages[site.homePageId]?.doc.content.push(TEXT);
+  const session = sessionWith(site);
+  const open = () => session.history.document.getState();
+  const measured = createStore<MeasuredSite | undefined>()(() => undefined);
+  const commands = createCommandRegistry();
+  let untrusted: SiteCodePiece[] | undefined = [];
+  let kept = () => {};
+  let finish = () => {};
+  const run = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const check = createPageSizes(session.history.document, () => siteLibrary, {
+    measured,
+    run,
+    commands,
+    untrustedPieces: async () => untrusted,
+    onTrusted: (listener) => {
+      kept = listener;
+      return () => {
+        kept = () => {};
+      };
+    },
+  });
+  const weigh = () => measured.setState({ sizes: SIZES, site: open() }, true);
+  if (weighed) weigh();
+  /** Waits for the pause after an edit, and for main's answers. */
+  const settled = () => vi.advanceTimersByTimeAsync(5_000);
+  const edit = (label: string, change: (draft: SiteDoc) => void) =>
+    session.edit("props", label, change);
+  return {
+    session,
+    open,
+    measured,
+    commands,
+    run,
+    check,
+    weigh,
+    settled,
+    edit,
+    finish: async () => {
+      finish();
+      await settled();
+    },
+    trustAll: async () => {
+      untrusted = [];
+      kept();
+      await settled();
+    },
+    untrustedIs: (pieces: SiteCodePiece[] | undefined) => {
+      untrusted = pieces;
+    },
+    now: () => check.state.getState(),
+  };
+}
+
+const homeOf = (site: SiteDoc) => {
+  const home = site.pages[site.homePageId];
+  if (home === undefined) throw new Error("no home page");
+  return home;
+};
+const writeText = (text: string) => (draft: SiteDoc) => {
+  for (const node of homeOf(draft).doc.content)
+    if (node.props.id === "words") node.props.text = text;
+};
+
+describe("whether the page sizes are still the site's (#2286)", () => {
+  it("says the site has changed since once it has, and not once that's undone", async () => {
+    const { edit, settled, now, session, run } = setUp();
+    await settled();
+    expect(now().changed).toBe(false);
+
+    edit("Edited Text", writeText("Cakes"));
+    await settled();
+    expect(now().changed).toBe(true);
+
+    session.history.undo();
+    await settled();
+    expect(now().changed).toBe(false);
+    // And it never builds the site by itself.
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("isn't changed by what no build has: a name in Layers, hidden in the editor, an unused image", async () => {
+    const { edit, settled, now } = setUp();
+    edit("Renamed a layer", (draft) => {
+      for (const node of homeOf(draft).doc.content) node.props.layerName = "Opening words";
+    });
+    edit("Hid while editing", (draft) => {
+      for (const node of homeOf(draft).doc.content) node.props.editorHidden = true;
+    });
+    edit("Added an image", (draft) => {
+      draft.media["spare" as MediaId] = {
+        id: "spare" as MediaId,
+        kind: "image",
+        hash: "a".repeat(64),
+        name: "spare",
+        fileName: "Spare.png",
+        mimeType: "image/png",
+        width: 300,
+        height: 300,
+        alt: "",
+      };
+    });
+    await settled();
+    expect(now().changed).toBe(false);
+  });
+
+  it("says so of an edit made while the site was built", async () => {
+    const { edit, settled, now, measured, open } = setUp({ weighed: false });
+    const built = open();
+    edit("Edited Text", writeText("Cakes"));
+    measured.setState({ sizes: SIZES, site: built }, true);
+    await settled();
+    expect(now()).toMatchObject({ measured: { site: built }, changed: true });
+  });
+
+  it("is so once code it left out is kept, and counts the code left out", async () => {
+    const pieces: SiteCodePiece[] = [{ kind: "code", part: "js", text: "skim()" }];
+    const { untrustedIs, weigh, settled, now, trustAll } = setUp({ weighed: false });
+    untrustedIs(pieces);
+    weigh();
+    await settled();
+    expect(now()).toMatchObject({ code: 1, changed: false });
+
+    await trustAll();
+    expect(now().changed).toBe(true);
+
+    weigh();
+    await settled();
+    expect(now()).toMatchObject({ code: 0, changed: false });
+  });
+
+  it("isn't when the code kept is none it left out, or main can't say", async () => {
+    const { untrustedIs, weigh, settled, now, trustAll } = setUp();
+    await settled();
+    await trustAll();
+    expect(now().changed).toBe(false);
+
+    untrustedIs(undefined);
+    weigh();
+    await settled();
+    expect(now()).toMatchObject({ code: 0, changed: false });
+  });
+
+  it("compares nothing before there are sizes, or once it's gone", async () => {
+    const { edit, settled, now, weigh, check } = setUp({ weighed: false });
+    const before = now().now;
+    edit("Edited Text", writeText("Cakes"));
+    await settled();
+    expect(now()).toMatchObject({ measured: undefined, changed: false, now: before });
+
+    weigh();
+    await settled();
+    edit("Edited Text", writeText("Pies"));
+    check.dispose();
+    await settled();
+    expect(now().changed).toBe(false);
+  });
+});
+
+describe("Check Page Sizes' button (#2286)", () => {
+  it("is off while it's checking, and runs one check at a time", async () => {
+    const { check, run, now, finish } = setUp();
+    expect(now().off).toBeUndefined();
+    check.check();
+    check.check();
+    expect(run).toHaveBeenCalledOnce();
+    expect(now().off).toBe("Page sizes are being checked: wait for that to finish.");
+    await finish();
+    expect(now().off).toBeUndefined();
+  });
+
+  it("is off while an export runs", () => {
+    const { check, run, now, commands } = setUp();
+    const exporting = (enabled: boolean) =>
+      commands.register({
+        id: COMMAND_IDS.exportSite,
+        label: "Export Site…",
+        ...(enabled ? {} : { enabled: false, disabledReason: reason("export.running") }),
+        run: () => undefined,
+      });
+    const removeBusy = exporting(false);
+    expect(now().off).toBe(
+      "An export is running, which checks page sizes too: wait for it to finish.",
+    );
+    check.check();
+    expect(run).not.toHaveBeenCalled();
+    removeBusy();
+    exporting(true);
+    expect(now().off).toBeUndefined();
+  });
+});
