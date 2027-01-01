@@ -129,7 +129,7 @@ function filled(components: Components, type: string, own: Props = {}): NodeDoc 
   return { type, props };
 }
 
-/** Every kind filled in, in each of its layouts, and a few more that have gone wrong before. */
+/** Every kind filled in, in each of its layouts, and what they don't have between them. */
 export function filledIn(components: Components): Drawing[] {
   return [
     ...added(components).flatMap(([type, def]) =>
@@ -142,6 +142,23 @@ export function filledIn(components: Components): Drawing[] {
         }),
       })),
     ),
+    // Cards on a Background, in a Section and in a section of their own.
+    {
+      name: "Features on a Background",
+      type: "Features",
+      node: filled(components, "Features", { lookBackground: "primary" }),
+    },
+    {
+      name: "Quote on a Background",
+      type: "Quote",
+      node: filled(components, "Quote", { lookBackground: "base-200" }),
+    },
+    // A picture cut to a Shape, which is also cropped in Media and keeps a focal point in view.
+    ...["square", "portrait"].map((shape) => ({
+      name: `Image, ${shape}`,
+      type: "Image",
+      node: filled(components, "Image", { shape }),
+    })),
   ];
 }
 
@@ -183,6 +200,14 @@ export const drawnSite = (
   build: (site, store) => {
     // A Blog with a post, for Latest posts, and the shop's picture.
     blogSite(site, store);
+    const photo = site.media[SHOP];
+    if (settings === "filled" && photo?.kind === "image") {
+      site.media[SHOP] = {
+        ...photo,
+        focal: { x: 0.3, y: 0.3 },
+        crop: { x: 0.1875, y: 0, width: 0.625, height: 1 },
+      };
+    }
     const home = site.pages[site.homePageId];
     if (home === undefined) throw new Error("no home page");
     home.doc.content = [...content()];

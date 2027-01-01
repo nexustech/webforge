@@ -37,26 +37,34 @@ const draw = (node: NodeDoc, more: Partial<RenderContext> = {}) =>
 
 describe("a Footer with nothing in its columns, as the canvas draws it (#2983)", () => {
   it.each([
-    ["columns", "footer", "footer sm:footer-horizontal"],
-    ["centred", "footer footer-center grid-flow-row", "footer footer-center"],
-  ])("has the site's own %s layout, whole, under the place for columns", (variant, outer, grid) => {
-    const node = footer([], { variant });
-    const site = draw(node);
-    const inner = site.match(
-      /^<footer class="site-footer ([^"]*) bg-base-200[^>]*>(.*)<\/footer>$/,
-    );
-    expect(inner?.[1]).toBe(grid);
-    expect(inner?.[2]).toContain("Terms");
+    ["columns", "footer", "footer sm:footer-horizontal", ["", ""]],
+    [
+      "centred",
+      "footer footer-center grid-flow-row",
+      "footer footer-center",
+      ['<div class="w-full grid-flow-col-dense gap-x-4 gap-y-10">', "</div>"],
+    ],
+  ])(
+    "has what the site's %s layout has, whole, under the place for columns",
+    (variant, outer, grid, row) => {
+      const node = footer([], { variant });
+      const site = draw(node);
+      const inner = site.match(
+        /^<footer class="site-footer ([^"]*) bg-base-200[^>]*>(.*)<\/footer>$/,
+      );
+      expect(inner?.[1]).toBe(grid);
+      expect(inner?.[2]).toContain("Terms");
 
-    const canvas = draw(node, { footerColumns: "none" });
+      const canvas = draw(node, { footerColumns: "none" });
 
-    const start = `<footer class="site-footer ${outer} bg-base-200 p-8 text-base-content"><div class="site-footer-columns `;
-    expect(canvas.slice(0, start.length)).toBe(start);
-    expect(canvas).toContain(
-      `</div><div class="w-full"><div class="${grid}">${inner?.[2] ?? "nothing"}</div></div></footer>`,
-    );
-    expect(canvas).not.toContain("site-footer-line");
-  });
+      const start = `<footer class="site-footer ${outer} bg-base-200 p-8 text-base-content"><div class="site-footer-columns `;
+      expect(canvas.slice(0, start.length)).toBe(start);
+      expect(canvas).toContain(`</div>${row[0]}${inner?.[2] ?? "nothing"}${row[1]}</footer>`);
+      // Once, as on the site: a site's own CSS for it would reach a second one too (#3052).
+      expect(canvas.match(/class="[^"]*(?<![\w-])footer(?![\w-])/g)).toHaveLength(1);
+      expect(canvas).not.toContain("site-footer-line");
+    },
+  );
 
   it("has nothing under the place for columns with no text or links", () => {
     const canvas = draw(
@@ -66,7 +74,7 @@ describe("a Footer with nothing in its columns, as the canvas draws it (#2983)",
     );
 
     expect(canvas).toContain("site-footer-columns");
-    expect(canvas).not.toContain('w-full"><div');
+    expect(canvas).toMatch(/<\/div><\/footer>$/);
   });
 
   it("keeps a column with nothing in it, to drop into", () => {

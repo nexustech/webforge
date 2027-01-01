@@ -323,14 +323,12 @@ const footer = defineComponent({
     /** What goes under the columns: nothing, where the Footer has only them. */
     const under = () => {
       if (text === null && links === null && cookies === null) return null;
-      // Nothing in them yet, on the canvas: what the site draws, whole, in a box of its own, as
-      // daisyUI lays out a footer's children as grids themselves (#2983).
+      // Nothing in them yet, on the canvas: what the site draws, whole (#2983). daisyUI lays out a
+      // footer's children as grids themselves, so to the sides it's the site's own, and centred it's
+      // a row of the Footer's. Never a second `footer` in it, which a site's own CSS would reach too.
       if (!shown) {
-        return (
-          <div className="w-full">
-            <div className={plainGrid}>{plain}</div>
-          </div>
-        );
+        if (!centred) return plain;
+        return <div className="w-full grid-flow-col-dense gap-x-4 gap-y-10">{own}</div>;
       }
       // Its bottom line (#1368, HF-5), over a rule: its text, links and Cookie settings side by
       // side, wrapping on a phone.

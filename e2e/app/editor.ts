@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
-import { componentSelector, RICH_TEXT } from "@webforge/engine/puck-dom";
+import { componentSelector, DRAWER_ITEM, RICH_TEXT } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { boxOf } from "./drag.js";
 import { CANVAS_FRAME, UNDO_STEP } from "./selectors.js";
@@ -60,6 +60,16 @@ export function editor(page: Page) {
       await left.getByRole("tab", { name: "Add", exact: true }).click();
       await left.getByRole("tab", { name: group, exact: true }).click();
       await left.getByRole("button", { name, exact: true }).first().click();
+    },
+
+    /** The Add panel's element `name`, on its Elements tab (1.13), to drag onto the canvas. */
+    async addPanelElement(name: string): Promise<Locator> {
+      await left.getByRole("tab", { name: "Add", exact: true }).click();
+      await left.getByRole("tab", { name: "Elements", exact: true }).click();
+      const item = left.getByRole("button", { name, exact: true });
+      // The canvas adds its drag handle to a newly shown item a moment later.
+      await expect(item.locator(DRAWER_ITEM).first()).toBeAttached();
+      return item;
     },
 
     /** The Layers panel's row for `name` (its start, as "FAQ" or "Hero"), the panel shown first. */

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { COMPONENT_DROP_ZONE } from "@webforge/engine/puck-dom";
+import { EMPTY_DROP_ZONE } from "@webforge/engine/puck-dom";
 import { MARK } from "./canvas-drawings.js";
 
 // Reads what a page draws, on the canvas or on the site, and says where the two differ, for
@@ -166,16 +166,23 @@ export function differencesOf(canvas: readonly Part[], site: readonly Part[]): s
   });
 }
 
-/** The places to drop into on the canvas, empty now, that are less than a pixel wide or high. */
-export const tooSmallToDropInto = (body: Locator, emptyPlace: string): Promise<string[]> =>
-  body.locator(emptyPlace).evaluateAll(
-    (places, zone) =>
-      places.flatMap((place) => {
-        const { width, height } = place.getBoundingClientRect();
-        const name = `${place.parentElement?.closest("[class*='site-']")?.className} ${place.matches(zone)}`;
-        return width >= 1 && height >= 1 ? [] : [`${name}: ${width} × ${height}`];
-      }),
-    COMPONENT_DROP_ZONE,
+/** Adds a `<style>` with `css` to the page whose head is `head`; `remove()` it to take it out. */
+export const styled = (head: Locator, css: string) =>
+  head.evaluateHandle((element, text) => {
+    const style = element.ownerDocument.createElement("style");
+    style.textContent = text;
+    element.append(style);
+    return style;
+  }, css);
+
+/** The empty places on the canvas with no room to see them or drop into them, each by its element. */
+export const tooSmallToDropInto = (body: Locator): Promise<string[]> =>
+  body.locator(EMPTY_DROP_ZONE).evaluateAll((places) =>
+    places.flatMap((place) => {
+      const { width, height } = place.getBoundingClientRect();
+      if (width >= 24 && height >= 24) return [];
+      return [`${place.parentElement?.className}: ${width} × ${height}`];
+    }),
   );
 
 /** The part of Chromium's accessibility tree this reads. */
@@ -206,8 +213,8 @@ export async function numbersIn(
       ...(child === undefined ? {} : { frameId: child.frame.id }),
     })) as { nodes: readonly AxNode[] };
     const byId = new Map(nodes.map((node) => [node.nodeId, node]));
-    const shown: Record<string, string[]> = {};
     let numbers: string[] = [];
+    const shown: Record<string, string[]> = { header: numbers };
     const walk = (node: AxNode) => {
       const text = String(node.name?.value ?? "").trim();
       const role = node.role?.value;

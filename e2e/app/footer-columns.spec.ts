@@ -1,6 +1,7 @@
 import type { FrameLocator, Page } from "@playwright/test";
 import type { NodeDoc, PageId } from "@webforge/model";
 import { canvasPageWidth, clickOnCanvas, showDevice } from "./canvas-click.js";
+import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { openPreview, previewAddress } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
@@ -164,3 +165,59 @@ test.describe("a Footer with no columns", () => {
     await expect(footer.locator(".site-footer-links a")).toHaveCount(2);
   });
 });
+
+// An empty column was 0 px wide, with nothing to see or to drop into (#3052).
+for (const variant of ["columns", "centred"]) {
+  test.describe(`an empty column beside a filled one, in the ${variant} layout`, () => {
+    test.use({
+      siteFile: siteWith(variant, [
+        EMPTY_COLUMN,
+        {
+          type: "FooterColumn",
+          props: {
+            id: "filled",
+            content: [
+              { type: "Heading", props: { id: "title", text: "Visit us" } },
+              { type: "Text", props: { id: "hours", text: "<p>Open daily</p>" } },
+            ],
+          },
+        },
+      ]),
+    });
+
+    test("has a width, and takes what's dragged into it", async ({ page }) => {
+      const { canvas, addPanelElement } = editor(page);
+      const columns = canvas.locator(".site-footer-column");
+      const [empty, filled] = [columns.first(), columns.last()];
+      const middle = async () => {
+        const box = await boxOf(empty, "the empty column");
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      await expect(columns).toHaveCount(2);
+      for (const device of ["Mobile", "Tablet", "Desktop"] as const) {
+        await showDevice(page, device);
+        const row = canvas.locator(".site-footer-columns");
+        await expect
+          .poll(async () => {
+            const width = await row.evaluate((each) => each.getBoundingClientRect().width);
+            const own = await empty.evaluate((each) => each.getBoundingClientRect().width);
+            // Its share of the row: all of it on a phone, and half, less the gap, from there up.
+            return own / (device === "Mobile" ? width : width / 2 - 16);
+          }, device)
+          .toBeCloseTo(1, 2);
+      }
+
+      // From the other column, by the end of its line, as a press on its words would select them.
+      const title = filled.locator(".site-heading");
+      await drag(page, title, middle, 0.97, 0.5, empty);
+      await expect(empty.locator(".site-heading")).toHaveText("Visit us");
+      await expect(filled.locator(".site-heading")).toHaveCount(0);
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(filled.locator(".site-heading")).toHaveText("Visit us");
+
+      // And from the Add panel.
+      await drag(page, await addPanelElement("Text"), middle, 0.5, 0.5, empty);
+      await expect(empty.locator(".site-text")).toHaveCount(1);
+    });
+  });
+}

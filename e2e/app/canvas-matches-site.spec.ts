@@ -5,6 +5,7 @@ import {
   INLINE_TEXT,
   UNPUBLISHED_WRAPPER_ATTRIBUTE,
 } from "@webforge/engine/puck-dom";
+import { CUSTOM_CODE_CLASS } from "@webforge/model";
 import { siteComponents } from "../export/sites/site.js";
 import { timeForRun } from "./budget.js";
 import { showDevice } from "./canvas-click.js";
@@ -14,6 +15,7 @@ import {
   differencesOf,
   drawnBy,
   numbersIn,
+  styled,
   tooSmallToDropInto,
 } from "./canvas-parts.js";
 import { editor } from "./editor.js";
@@ -22,28 +24,53 @@ import type { WebforgeApp } from "./launch.js";
 import { openPreview, previewAddress } from "./sites.js";
 import { expect, test } from "./test.js";
 
-// The canvas lays every section and element out as the site does (#3028): each kind is drawn on the
-// canvas and opened in Preview, and the two are compared, text by text and box by box.
+// The canvas lays every section and element out as the site does (#3028). Each kind is drawn on the
+// canvas and in Preview, at Desktop and Mobile, and the two are compared, text by text and box by
+// box: where each is, how big it is and how it looks. The kinds come from the component library, so
+// a new one joins by itself. docs/components.md says what to do when one differs.
 
-/** What only the canvas draws, hidden there before the two are compared, and why it's drawn. */
-const ONLY_ON_THE_CANVAS: Readonly<Record<string, string>> = {
-  [`[${UNPUBLISHED_WRAPPER_ATTRIBUTE}]`]: "an item that isn't published, shown to publish again",
+/** Each thing meant to differ, with why. */
+type Reasons = Readonly<Record<string, string>>;
+
+/** What only the canvas draws, by its selector: hidden there, so the rest closes up as on the site. */
+const ONLY_ON_THE_CANVAS: Reasons = {
+  [`[${UNPUBLISHED_WRAPPER_ATTRIBUTE}]`]: "an item that isn't published, there to publish again",
   [`:has(> [${CANVAS_HINT_ATTRIBUTE}])`]: "what to fill in, and where",
   ".btn-disabled": "a button without a link, which the site leaves out",
   [EMPTY_DROP_ZONE]: "a place to drop something into",
   [`:has(> ${INLINE_TEXT}:empty)`]: "an empty text's line, to click and type in",
+  [`.${CUSTOM_CODE_CLASS} > :is(span, p)`]: "the label on the person's own code, and its hint",
 };
 
-/** What only a script draws on the site, hidden there. */
-const ONLY_ON_THE_SITE: Readonly<Record<string, string>> = {
+/** What only a script draws on the site, by its selector: hidden there. */
+const ONLY_ON_THE_SITE: Reasons = {
   "[data-wf-embed-controls]": "the button that loads a video or a map, which the canvas never does",
   "[data-wf-announcement-close]": "the button that closes the Announcement bar",
 };
 
-const hiding = (parts: Readonly<Record<string, string>>) =>
-  `${Object.keys(parts).join(", ")} { display: none !important; }
-   * { text-rendering: geometricPrecision !important; }
-   html { scrollbar-width: none !important; }`;
+const TABS = "every tab is open on the canvas, to edit; the site shows one at a time";
+const SLIDES = "the slides are one under another on the canvas, to edit";
+
+/** The drawings meant to differ as they're first added, and those that draw nothing on the site. */
+const ADDED = {
+  meant: {
+    Image: "the place for its picture",
+    Logos: "the places for its logos",
+    "Logos, its first item not published": "the places for its logos",
+    ContactDetails: "its parts' titles, over hints for the details Site Settings hasn't got",
+    "Features, its first item not published":
+      "its rows are centred by counting the cards, and the unpublished one is there to count",
+    Tabs: TABS,
+    "Tabs, its first item not published": TABS,
+  },
+  nothing: {},
+} satisfies Record<string, Reasons>;
+
+/** The drawings meant to differ once they're filled in, and those that draw nothing. */
+const FILLED = { meant: { Tabs: TABS }, nothing: {} } satisfies Record<string, Reasons>;
+
+/** Differences that are faults, by the drawing's name, each with its open issue. */
+const KNOWN_FAULTS: Reasons = {};
 
 let components: Awaited<ReturnType<typeof siteComponents>>;
 let drawings: readonly Drawing[];
@@ -52,61 +79,93 @@ test.beforeAll(async () => {
   components = await siteComponents();
 });
 
-async function compare(
+/** The same letters on both sides, and no scroll bar taking the page's width on one. */
+const ALIKE = `
+  * { text-rendering: geometricPrecision !important; }
+  html { scrollbar-width: none !important; }
+`;
+const hiding = (parts: Reasons) =>
+  `${ALIKE} ${Object.keys(parts).join(", ")} { display: none !important; }`;
+
+/** The canvas's page and the site's, open side by side. */
+type Sides = { readonly canvas: FrameLocator; readonly site: Page };
+
+/** Opens the site in Preview beside the canvas, for `check`. */
+async function besidePreview(
   { app, page, browser }: { app: WebforgeApp; page: Page; browser: Browser },
-  before: (canvas: FrameLocator, site: Page) => Promise<void>,
-) {
+  code: "Keep the code" | undefined,
+  check: (sides: Sides) => Promise<void>,
+): Promise<void> {
   await sizeWindow(app, page, { width: 1366, height: 768 });
   const { canvas } = editor(page);
   await expect(canvas.getByText(END)).toBeAttached({ timeout: timeForRun(60_000) });
-  const address = await previewAddress(app, page);
+  const address = await previewAddress(app, page, code);
   const preview = await browser.newContext({ reducedMotion: "reduce" });
   try {
     const site = await preview.newPage();
     await openPreview(site, address);
-    await before(canvas, site);
-    await canvas.locator("head").evaluate((head, css) => {
-      const style = head.ownerDocument.createElement("style");
-      style.textContent = css;
-      head.append(style);
-    }, hiding(ONLY_ON_THE_CANVAS));
-    await site.addStyleTag({ content: hiding(ONLY_ON_THE_SITE) });
     await site.evaluate(() => {
       for (const image of document.images) image.loading = "eager";
     });
-    const nameOf = (key: string) =>
-      drawings[Number(key)]?.name ?? (key === "end" ? "Footer" : "Header");
-    for (const device of ["Desktop", "Mobile"] as const) {
-      await showDevice(page, device);
-      let read: { canvas: Drawn; site: Drawn } | undefined;
-      await expect
-        .poll(
-          async () => {
-            const size = await canvas.locator("html").evaluate((html) => ({
-              width: html.clientWidth,
-              height: html.ownerDocument.defaultView?.innerHeight ?? 0,
-            }));
-            if (device === "Mobile" && size.width > 600) return [`${size.width} px wide still`];
-            await site.setViewportSize(size);
-            read = {
-              canvas: await drawnBy(canvas.locator("body")),
-              site: await drawnBy(site.locator("body")),
-            };
-            const { canvas: here, site: there } = read;
-            return Object.keys(here).flatMap((key) => {
-              const found = differencesOf(here[key] ?? [], there[key] ?? []);
-              return found.length === 0
-                ? []
-                : [`${nameOf(key)} at ${device}: ${found.slice(0, 4).join(" | ")}`];
-            });
-          },
-          { timeout: timeForRun(20_000), intervals: [500] },
-        )
-        .toEqual([]);
-    }
+    await check({ canvas, site });
   } finally {
     await preview.close();
   }
+}
+
+/** Checks that every drawing is the same on both sides, but for those `lists` names. */
+async function expectTheSame(
+  page: Page,
+  { canvas, site }: Sides,
+  lists: { readonly meant: Reasons; readonly nothing: Reasons },
+): Promise<void> {
+  await styled(canvas.locator("head"), hiding(ONLY_ON_THE_CANVAS));
+  await styled(site.locator("head"), hiding(ONLY_ON_THE_SITE));
+  const nameOf = (key: string) =>
+    drawings[Number(key)]?.name ?? (key === "header" ? "Header" : "Footer");
+  const excused = { ...lists.meant, ...KNOWN_FAULTS };
+  const differed = new Set<string>();
+  let empty: string[] = [];
+  for (const device of ["Desktop", "Mobile"] as const) {
+    await showDevice(page, device);
+    let seen = new Map<string, readonly string[]>();
+    // Softly, so a run says what differs at both widths.
+    await expect
+      .configure({ soft: true })
+      .poll(
+        async () => {
+          const size = await canvas.locator("html").evaluate((html) => ({
+            width: html.clientWidth,
+            height: html.ownerDocument.defaultView?.innerHeight ?? 0,
+          }));
+          if (device === "Mobile" && size.width > 600) return [`${size.width} px wide still`];
+          await site.setViewportSize(size);
+          const [here, there]: Drawn[] = [
+            await drawnBy(canvas.locator("body")),
+            await drawnBy(site.locator("body")),
+          ];
+          if (here === undefined || there === undefined) return ["not read"];
+          const keys = Object.keys(here);
+          seen = new Map(
+            keys.map((key) => [nameOf(key), differencesOf(here[key] ?? [], there[key] ?? [])]),
+          );
+          empty = keys
+            .filter((key) => [here, there].every((side) => (side[key] ?? []).length === 0))
+            .map(nameOf);
+          return [...seen].flatMap(([name, found]) =>
+            found.length === 0 || name in excused
+              ? []
+              : [`${name}: ${found.slice(0, 4).join(" | ")}`],
+          );
+        },
+        { message: `at ${device}`, timeout: timeForRun(20_000), intervals: [500] },
+      )
+      .toEqual([]);
+    for (const [name, found] of seen) if (found.length > 0) differed.add(name);
+  }
+  // A list with something in it that no longer needs to be there would hide the next fault.
+  expect(Object.keys(excused).filter((name) => !differed.has(name))).toEqual([]);
+  expect(empty).toEqual(Object.keys(lists.nothing));
 }
 
 test.describe("everything as it's first added", () => {
@@ -123,16 +182,25 @@ test.describe("everything as it's first added", () => {
 
   test("is on the canvas as on the site", async ({ app, page, browser }) => {
     test.setTimeout(timeForRun(180_000));
-    await compare({ app, page, browser }, async (canvas, site) => {
-      expect.soft(await tooSmallToDropInto(canvas.locator("body"), EMPTY_DROP_ZONE)).toEqual([]);
-      const style = await canvas.locator("head").evaluateHandle((head, css) => {
-        const made = head.ownerDocument.createElement("style");
-        made.textContent = css;
-        head.append(made);
-        return made;
-      }, `[${UNPUBLISHED_WRAPPER_ATTRIBUTE}] { visibility: hidden !important; }`);
-      expect.soft(await numbersIn(page, "its canvas")).toEqual(await numbersIn(site));
-      await style.evaluate((made) => made.remove());
+    await besidePreview({ app, page, browser }, undefined, async (sides) => {
+      const body = sides.canvas.locator("body");
+      // Each thing hidden is there to hide, or its name has changed and it hides nothing.
+      for (const part of Object.keys(ONLY_ON_THE_CANVAS)) {
+        await expect(sides.canvas.locator(part), part).not.toHaveCount(0);
+      }
+      // A place to drop into has no match on the site to compare it with (#3052).
+      expect(await tooSmallToDropInto(body)).toEqual([]);
+
+      // The numbers a visitor sees (#3048), before the items that aren't published are hidden:
+      // a list doesn't count an item with no box.
+      const unseen = await styled(
+        sides.canvas.locator("head"),
+        `[${UNPUBLISHED_WRAPPER_ATTRIBUTE}] { visibility: hidden !important; }`,
+      );
+      expect(await numbersIn(page, "its canvas")).toEqual(await numbersIn(sides.site));
+      await unseen.evaluate((style) => style.remove());
+
+      await expectTheSame(page, sides, ADDED);
     });
   });
 });
@@ -151,10 +219,41 @@ test.describe("everything filled in, in each layout", () => {
 
   test("is on the canvas as on the site", async ({ app, page, browser }) => {
     test.setTimeout(timeForRun(180_000));
-    await compare({ app, page, browser }, async (canvas) => {
-      await expect.soft(canvas.locator(EMPTY_DROP_ZONE)).toHaveCount(0);
-      await expect.soft(canvas.locator(".btn-disabled")).toHaveCount(0);
-      await expect.soft(canvas.locator(`[${CANVAS_HINT_ATTRIBUTE}]`)).toHaveCount(0);
+    await besidePreview({ app, page, browser }, "Keep the code", async (sides) => {
+      // Nothing left to fill in, or what's missing would be left out of the comparison.
+      for (const part of [EMPTY_DROP_ZONE, ".btn-disabled", `[${CANVAS_HINT_ATTRIBUTE}]`]) {
+        await expect(sides.canvas.locator(part), part).toHaveCount(0);
+      }
+      for (const part of Object.keys(ONLY_ON_THE_SITE)) {
+        await expect(sides.site.locator(part), part).not.toHaveCount(0);
+      }
+      if (process.env.PROBE !== undefined) {
+        for (const [side, root] of [
+          ["canvas", sides.canvas],
+          ["site", sides.site],
+        ] as const) {
+          const images = root.locator(".site-image img");
+          const n = await images.count();
+          for (let i = 0; i < n; i++) {
+            await images.nth(i).screenshot({ path: `${process.env.PROBE}/${side}-${i}.png` });
+            console.log(
+              side,
+              i,
+              await images.nth(i).evaluate((e) => {
+                const c = getComputedStyle(e);
+                return [
+                  c.objectFit,
+                  c.objectPosition,
+                  c.aspectRatio,
+                  e.getBoundingClientRect().width,
+                  e.getBoundingClientRect().height,
+                ].join(" ");
+              }),
+            );
+          }
+        }
+      }
+      await expectTheSame(page, sides, FILLED);
     });
   });
 });
