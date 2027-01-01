@@ -27,6 +27,17 @@ export const OPEN_SITE = {
   syncService: null,
 };
 
+/**
+ * A new site saved but not opened, as the person kept working on the open one (#2751): a cancel, by
+ * its kind, that they must be told of all the same.
+ */
+export const SAVED_NOT_OPENED = {
+  "canceled, once saved": {
+    status: "canceled",
+    made: { fileName: "Bakery.wforge", folder: "Sites" },
+  },
+} as const satisfies Readonly<Record<string, ProjectResult>>;
+
 const OPENED: ProjectResult = { status: "opened", project: OPEN_SITE };
 
 const BAKERY: RecentSite = {

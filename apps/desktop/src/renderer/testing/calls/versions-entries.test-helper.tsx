@@ -17,7 +17,7 @@ import {
   twice,
   type,
 } from "./call-judge.test-helper.js";
-import { chosen, OPEN_SITE, resetStart, told } from "./start.test-helper.js";
+import { chosen, OPEN_SITE, resetStart, SAVED_NOT_OPENED, told } from "./start.test-helper.js";
 
 // Version History's calls (#3162): from its panel, and File › Save Version….
 
@@ -162,6 +162,7 @@ export const versionsEntries = {
       draw: history(),
       before: more,
       reasons: ["not-made", "not-found"],
+      answers: SAVED_NOT_OPENED,
       press: () => menuItem(t("versionHistory.openAsNewSite")),
       meanwhileSent: chosen,
       long: SECONDS,
