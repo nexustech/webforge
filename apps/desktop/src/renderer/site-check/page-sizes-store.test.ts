@@ -1,5 +1,5 @@
 import { reason } from "@webforge/i18n";
-import type { MediaId, PageId, SiteCodePiece, SiteDoc } from "@webforge/model";
+import type { ImageMeta, MediaId, PageId, SiteCodePiece, SiteDoc } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { siteContentFor } from "@webforge/site-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,6 +97,18 @@ function setUp({ weighed = true }: { weighed?: boolean } = {}) {
   };
 }
 
+const PHOTO: ImageMeta = {
+  id: "spare-photo" as MediaId,
+  kind: "image",
+  hash: "a".repeat(64),
+  name: "spare",
+  fileName: "Spare.png",
+  mimeType: "image/png",
+  width: 300,
+  height: 300,
+  alt: "",
+};
+
 const homeOf = (site: SiteDoc) => {
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("no home page");
@@ -135,21 +147,27 @@ describe("whether the page sizes are still the site's (#2286)", () => {
     edit("Hid while editing", (draft) => {
       for (const node of homeOf(draft).doc.content) node.props.editorHidden = true;
     });
-    edit("Added an image", (draft) => {
-      draft.media["spare" as MediaId] = {
-        id: "spare" as MediaId,
-        kind: "image",
-        hash: "a".repeat(64),
-        name: "spare",
-        fileName: "Spare.png",
-        mimeType: "image/png",
-        width: 300,
-        height: 300,
-        alt: "",
-      };
-    });
+    edit("Added an image", (draft) => void Object.assign(draft.media, { [PHOTO.id]: PHOTO }));
     await settled();
     expect(now().changed).toBe(false);
+  });
+
+  it("is so once an image deleted from Media while on a page is put back", async () => {
+    const { edit, weigh, settled, now, session } = setUp({ weighed: false });
+    edit("Added an image", (draft) => {
+      Object.assign(draft.media, { [PHOTO.id]: PHOTO });
+      homeOf(draft).doc.content.push(
+        testNode("Image", "photo", { image: { mediaId: PHOTO.id, alt: "" } }),
+      );
+    });
+    edit("Deleted an image", (draft) => void delete draft.media[PHOTO.id]);
+    weigh();
+    await settled();
+    expect(now().changed).toBe(false);
+
+    session.history.undo();
+    await settled();
+    expect(now().changed).toBe(true);
   });
 
   it("isn't changed by a draft, which no build has, and works out nothing slow for it", async () => {

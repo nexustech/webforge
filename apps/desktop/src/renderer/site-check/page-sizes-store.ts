@@ -42,10 +42,26 @@ function sized(site: SiteDoc): SiteDoc {
   return { ...mapped, pages: Object.fromEntries(pages) as SiteDoc["pages"] };
 }
 
-/** Whether `now` is published as `then` was. An image added since is none of it until it's used. */
-function isSameSite(now: SiteDoc, then: SiteDoc): boolean {
-  const media = Object.entries(now.media).filter(([id]) => Object.hasOwn(then.media, id));
-  return sameJson({ ...now, media: Object.fromEntries(media) }, then);
+/** A site to compare others with. */
+type Compared = {
+  readonly site: SiteDoc;
+  /** All of it as text, to look for an image's id in: made once, and only if it's needed. */
+  text?: string;
+};
+
+/**
+ * Whether `now` is published as `then` was. An image added since is no change until it's used,
+ * unless `then` has it in use already: one deleted from Media while on a page, and put back.
+ */
+function isSameSite(now: SiteDoc, then: Compared): boolean {
+  const isUnused = (id: string) => {
+    then.text ??= JSON.stringify(then.site);
+    return !then.text.includes(id);
+  };
+  const media = Object.entries(now.media).filter(
+    ([id]) => Object.hasOwn(then.site.media, id) || !isUnused(id),
+  );
+  return sameJson({ ...now, media: Object.fromEntries(media) }, then.site);
 }
 
 /** What Site Check's *Page size on a phone* shows (#2286). */
@@ -113,7 +129,7 @@ export function createPageSizes(
 
   let disposed = false;
   /** The sizes' site, {@link sized}. */
-  let then: SiteDoc | undefined;
+  let then: Compared | undefined;
   /** More of its code is trusted than when it was built. */
   let codeKept = false;
   const compare = () => {
@@ -147,7 +163,7 @@ export function createPageSizes(
   const taken = () => {
     codeKept = false;
     const latest = measured.getState();
-    then = latest && sized(latest.site);
+    then = latest && { site: sized(latest.site) };
     state.setState({ measured: latest, now: document.getState(), changed: false });
     // The site may have been edited, or its code kept, while it was built.
     later();
