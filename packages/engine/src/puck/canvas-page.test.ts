@@ -176,8 +176,8 @@ describe("CanvasPage (R8)", () => {
     const { page, sync } = canvasPage(true, HEADINGS);
     const id = "shared-hours" as SharedSectionId;
     const copy: NodeDoc = { type: SHARED_COPY_TYPE, props: { id: "c0", sharedSectionId: id } };
-    const docs = (examples?: Record<string, true>) => {
-      const section = heading("s");
+    const docs = (examples?: Record<string, true>, text = "s") => {
+      const section = heading("s", text);
       if (examples !== undefined) section.props.examples = examples;
       const shared = { [id]: { id, name: "Hours", section } };
       return { page: pageOf(copy), layout: NO_LAYOUT, shared };
@@ -201,9 +201,7 @@ describe("CanvasPage (R8)", () => {
     const edits: EngineEdit[] = [];
     page.onEdit((edit) => {
       edits.push(edit);
-      const cleared = docs();
-      cleared.shared[id].section.props.text = "Typed";
-      page.apply(cleared);
+      page.apply(docs(undefined, "Typed"));
     });
     const place = { destinationIndex: 0, destinationZone: "root:default-zone" };
     page.handleAction(
