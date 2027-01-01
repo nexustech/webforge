@@ -66,11 +66,9 @@ export async function checkPageSizes(flow: PageSizesFlow): Promise<void> {
     failed: { status: "failed", reason: "build-failed" },
     failureKey: "siteCheck.pageSizes",
   });
-  if (result.status === "failed") {
-    toast.error(failure(result, site), { id: progress, description: null, action: null });
-    return;
-  }
   toast.dismiss(progress);
+  // A notice of its own, which opens in front of any that came since and stays (#2873).
+  if (result.status === "failed") toast.error(failure(result, site));
   if (result.status === "measured") {
     flow.measured({ sizes: result.sizes, site, codeLeftOut, at: new Date().toISOString() });
   }
