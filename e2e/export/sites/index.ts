@@ -27,6 +27,7 @@ import { NO_BANNER_SITE } from "./no-banner.js";
 import { OWN_COMPONENT_SITE } from "./own-component.js";
 import { PAGE_FOOT_SITE } from "./page-foot.js";
 import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
+import { PLAYFUL_SITE } from "./playful.js";
 import { PRICING_SITE } from "./pricing.js";
 import { QUOTE_SITE } from "./quote.js";
 import { RINGS_SITE } from "./rings.js";
@@ -64,6 +65,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   PICTURE_WIDTHS_SITE,
   QUOTE_SITE,
   PRICING_SITE,
+  PLAYFUL_SITE,
   FAQ_SITE,
   CAROUSEL_SITE,
   HIDING_HEADER_SITE,

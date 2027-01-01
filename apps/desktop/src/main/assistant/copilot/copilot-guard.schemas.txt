@@ -1207,7 +1207,8 @@
           "studio",
           "playground",
           "neon",
-          "ember"
+          "ember",
+          "pop"
         ]
       },
       "pairing": {
@@ -1228,7 +1229,8 @@
           "handmade",
           "strong",
           "luxury",
-          "electric"
+          "electric",
+          "chunky"
         ]
       }
     },

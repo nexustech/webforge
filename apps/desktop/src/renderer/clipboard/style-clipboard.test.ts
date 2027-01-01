@@ -348,6 +348,16 @@ describe("Paste Style and fields a target can't use (2.9b)", () => {
     expect(labels()).toEqual([]);
   });
 
+  it("gives a List with an icon the tags it offers then, and cards their turns (#1574, #1571)", () => {
+    const tags = { style: "tags", tagColors: "turns" };
+    expect(pasted("List", { ...tags, items: [] }, { icon: "check", items: [] })).toMatchObject(
+      tags,
+    );
+    const turns = { variant: "cards", cardColors: "turns", items: [] };
+    expect(pasted("Features", turns, { variant: "cards", items: [] })?.cardColors).toBe("turns");
+    expect(pasted("Icon", { lookTilt: "left" }, {})?.lookTilt).toBe("left");
+  });
+
   /** Pastes `from`'s style on `to`, both of `type`, and gives what `to` then stores. */
   const pasted = (
     type: string,
