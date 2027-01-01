@@ -81,6 +81,8 @@ test("adds Scrolling text and changes its phrases, each one undo step (#1573)", 
   ]);
 
   const list = right.getByRole("group", { name: "Phrases" });
+  // It stands still here, so its help says where it moves.
+  await expect(list).toHaveAccessibleDescription(/use Preview to see it/);
   await list.getByRole("button", { name: "Add Phrase" }).click();
   await expect(phrases).toHaveCount(4);
   await list.getByRole("textbox", { name: "Text" }).last().fill("Open till late");
