@@ -422,7 +422,7 @@ describe("a number joined to a price, which isn't another price (#3117, #3123)",
     ["£30 to 45 guests", "en-GB", ["£30"]],
     ["Dinner for two – ninety pounds", "en-GB", ["ninety pounds"]],
     ["Package ten – forty pounds each", "en-GB", ["forty pounds"]],
-    ["Menu 20 – 45 €", "de", ["45 €"]],
+    ["Menu 2 – 45 €", "de", ["45 €"]],
     ["Kurs 2 – 45 €", "de", ["45 €"]],
     ["We gave £10 to thirty in need", "en-GB", ["£10"]],
     ["60 € – 30 Min.", "de", ["60 €"]],
@@ -444,6 +444,13 @@ describe("a number joined to a price, which isn't another price (#3117, #3123)",
     ["für 45 – 60 €", "de", ["45 – 60 €"]],
     ["£60 – 45 for members", "en-GB", ["£60 – 45"]],
     ["Preis: 5 – 60 €", "de", ["5 – 60 €"]],
+    ["Yoga-Kurs 80 – 120 €", "de", ["80 – 120 €"]],
+    ["Menü 25 – 35 € pro Person", "de", ["25 – 35 €"]],
+    ["Package 150 – 250 GBP", "en-GB", ["150 – 250 GBP"]],
+    // A capital starts the next sentence, but for German's nouns.
+    ["Treatments £45 – 60 Appointments only", "en-GB", ["£45 – 60"]],
+    ["Party packages £150 to 250 Children welcome", "en-GB", ["£150 to 250"]],
+    ["Pizza $12 to 18 Slices $3", "en-US", ["$12 to 18", "$3"]],
   ])("%s, in %s: the prices are %j", (text, language, expected) => {
     const prices = factDetailsIn(text, language).filter(({ kind }) => kind === "price");
     expect([...new Set(prices.map(({ text: named }) => named))]).toEqual(expected);

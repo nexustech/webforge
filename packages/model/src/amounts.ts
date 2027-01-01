@@ -69,9 +69,17 @@ const RATE = /^\s(?:year|month|week|day|night|hour)\b/i;
  * and one too many costs a click (PR 3238's review).
  */
 const COUNTED =
-  /^(?:\s+|-)(?:persons?|guests|adults|children|kids|students|pupils|players|coats|photos|prints|images|lessons|classes|sessions|visits|appointments|treatments|courses|dogs|cats|cupcakes|cakes|slices|bottles|glasses|portions|servings|items|pieces|places|spaces|tables|chairs|beds|bedrooms|min|minuten|std|stunden|tage|nächte|wochen|monate|jahre|personen|gäste|kinder|plätze|fotos|bilder|zimmer|stück|sitzungen|termine|personnes|heures|jours|nuits|semaines|mois|ans|séances|chambres|minutos|personas|horas|días|noches|semanas|meses|años|sesiones|minuti|persone|ore|giorni|uur|dagen|weken|pessoas)(?!\p{L})/iu;
+  /^(?:\s+|-)(?:persons?|guests|adults|children|kids|students|pupils|players|coats|photos|prints|images|lessons|classes|sessions|visits|appointments|treatments|courses|dogs|cats|cupcakes|cakes|slices|bottles|glasses|portions|servings|items|pieces|places|spaces|tables|chairs|beds|bedrooms|personnes|heures|jours|nuits|semaines|mois|ans|séances|chambres|minutos|personas|horas|días|noches|semanas|meses|años|sesiones|minuti|persone|ore|giorni|uur|dagen|weken|pessoas)(?!\p{L})/u;
+/**
+ * The same in German, whose nouns have a capital. One in {@link COUNTED} starts the next sentence:
+ * "Massages £40 – 65 Sessions last an hour".
+ */
+const COUNTED_IN_GERMAN =
+  /^(?:\s+|-)(?:min|minuten|std|stunden|tage|nächte|wochen|monate|jahre|personen|gäste|kinder|plätze|fotos|bilder|zimmer|stück|sitzungen|termine)(?!\p{L})/iu;
 /** A word that numbers what's after it, "Phase two – nine pounds". Not "for": "für 45 – 60 €". */
 const NUMBERS_IT = /\b(?:phase|package|stage|step|option|level|menu|paket|menü|kurs)\s+$/iu;
+/** The most such a word numbers: "Kurs 2 – 45 €", but "Yoga-Kurs 80 – 120 €" is a range. */
+const NUMBERED_MAX = 10;
 /** How far before a number that's looked for. */
 const NUMBERS_ROOM = 16;
 /**
@@ -88,7 +96,7 @@ const AFTER_ROOM = 32;
 /** Whether what's after `end` in `text` says the number there counts something. */
 function isCounted(text: string, end: number): boolean {
   const after = text.slice(end, end + AFTER_ROOM);
-  return COUNTS.test(after) || COUNTED.test(after);
+  return COUNTS.test(after) || COUNTED.test(after) || COUNTED_IN_GERMAN.test(after);
 }
 
 /** What's just before `start` in `text`, where a currency would be. */
@@ -212,7 +220,7 @@ function isRange(text: string, first: Amount, second: Amount): boolean {
   const before = text.slice(Math.max(0, first.start - NUMBERS_ROOM), first.start);
   const isSigned = SIGN_AFTER.test(text.slice(second.end, second.end + AFTER_ROOM));
   const isWide = !isSigned && second.value > first.value * SPACED_RANGE_MAX;
-  return !isWide && !NUMBERS_IT.test(before);
+  return !isWide && !(first.value <= NUMBERED_MAX && NUMBERS_IT.test(before));
 }
 
 /**
