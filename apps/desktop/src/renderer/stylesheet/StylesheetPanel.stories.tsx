@@ -1,9 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { DEFAULT_THEME } from "@webforge/model";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { fn } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
-import { themeVariables } from "./css-language.js";
 import { StylesheetPanel } from "./StylesheetPanel.js";
 
 const CSS = `/* Opening times stand out. */
@@ -34,14 +32,14 @@ const meta = {
   args: {
     css: CSS,
     onChange: fn(),
-    siteData: () => ({
-      variables: themeVariables(DEFAULT_THEME),
+    names: () => ({
+      variables: ["--color-primary"],
       classes: ["opening-times", "site-hero"],
       ids: ["hours"],
     }),
-    lintData: () => ({
+    checks: () => ({
       site,
-      variables: themeVariables(DEFAULT_THEME),
+      variables: ["--color-primary"],
       used: { classes: new Set(["opening-times"]), ids: new Set(["hours"]) },
       allowListConfirmed: false,
       components: CATALOGUE,

@@ -67,6 +67,9 @@ const HELP_PAGES = /(?:^|\/)(?:docs|packages)\/help\//;
 /** What reads Markdown: the editor draws the assistant's replies with it, the start screen nothing. */
 const MARKDOWN_READER = /\bnode_modules\/marked\//;
 
+/** The code editor's library: it loads when a code editor is first drawn (#1223), never as a window opens. */
+const CODE_EDITOR = /\bnode_modules\/@codemirror\//;
+
 /**
  * `files` of the renderer's build and every script they name, at once or later, by path under
  * `built`: all the window that starts with them can load.
@@ -383,6 +386,18 @@ test("the start screen draws without the editor's code, then loads it while idle
     .soft(
       modulesLike(MARKDOWN_READER, builds),
       "What reads Markdown, in the start screen's first load, which shows none",
+    )
+    .toEqual([]);
+  expect
+    .soft(
+      modulesLike(CODE_EDITOR, editors.values()).length,
+      `Nothing the window can load matches ${CODE_EDITOR}, so the check after this finds nothing`,
+    )
+    .toBeGreaterThan(0);
+  expect
+    .soft(
+      modulesLike(CODE_EDITOR, builds),
+      "CodeMirror in the start screen's first load: import the editor from `code-editor/index.js`",
     )
     .toEqual([]);
   const preloads = join(desktopDir, "out/preload");

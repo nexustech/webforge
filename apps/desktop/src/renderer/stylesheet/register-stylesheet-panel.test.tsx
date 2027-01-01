@@ -6,6 +6,7 @@ import { describedText } from "@webforge/test-utils";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
+import { CodeEditor } from "../code-editor/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
@@ -16,8 +17,19 @@ afterEach(cleanup);
 // CodeMirror loads with the panel. Loaded once here, so no test waits on the import, which a busy
 // run can take seconds over; the editor is still drawn after the panel, so each test waits for it.
 beforeAll(async () => {
-  await import("./css-editor.js");
-});
+  const nothing = { variables: [], classes: [], ids: [] };
+  render(
+    <CodeEditor
+      code=""
+      language="css"
+      label="First"
+      onChange={() => undefined}
+      names={() => nothing}
+    />,
+  );
+  await screen.findByRole("textbox", { name: "First" }, { timeout: 30_000 });
+  cleanup();
+}, 40_000);
 
 /** The panel's editor, once CodeMirror has drawn it. */
 const findEditor = () => screen.findByRole("textbox", { name: "Stylesheet (custom.css)" });

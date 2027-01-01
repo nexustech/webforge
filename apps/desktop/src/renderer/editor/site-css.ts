@@ -488,19 +488,27 @@ const BLOG_PAGES: readonly NodeDoc[] = [
   { type: "LatestPosts", props: { id: "blog-pages", page: 1 } },
 ];
 
+/** The lists of nodes {@link siteSelectors} reads: the site's, and the pages written for a Blog. */
+const selectorLists = (site: SiteDoc): readonly (readonly NodeDoc[])[] => [
+  ...siteLists(site),
+  ...(Object.keys(site.collections).length === 0 ? [] : [BLOG_PAGES]),
+];
+
 /**
  * The classes and ids the site's pages, Header, Footer and shared sections have (6.8), the pages
  * the export writes for a Blog (#2955), and the page template's, for Site Check's rules of
- * `custom.css` that match nothing. Renders what isn't collected yet, as {@link siteClasses} does.
+ * `custom.css` that match nothing. Renders what isn't collected yet, as {@link siteClasses} does,
+ * or leaves it out with `collectedOnly`.
  */
 export function siteSelectors(
   site: SiteDoc,
   session: Pick<EditorSession, "library">,
+  { collectedOnly = false }: { readonly collectedOnly?: boolean } = {},
 ): UsedSelectors {
   const classes = new Set<string>([...PAGE_SHELL.classes, ...SPARE_HEIGHT_CLASSES]);
   const ids = new Set<string>(PAGE_SHELL.ids);
-  const blogPages = Object.keys(site.collections).length === 0 ? [] : [BLOG_PAGES];
-  for (const nodes of [...siteLists(site), ...blogPages]) {
+  for (const nodes of selectorLists(site)) {
+    if (collectedOnly && !listCollected(nodes, session, site.theme.looks)) continue;
     const collected = listCollect(nodes, session, site.theme.looks);
     for (const name of collected.classes) classes.add(name);
     for (const id of collected.ids) ids.add(id);
@@ -510,6 +518,24 @@ export function siteSelectors(
     anchorsIn(expandSharedCopies(page.doc.content, site.sharedSections), ids);
   }
   return { classes, ids };
+}
+
+/** The first of `site`'s lists whose classes and ids aren't collected yet, or none. */
+const notCollected = (site: SiteDoc, session: Pick<EditorSession, "library">) =>
+  selectorLists(site).find((nodes) => !listCollected(nodes, session, site.theme.looks));
+
+/** Whether {@link siteSelectors} has nothing left to render, and so takes no time. */
+export const selectorsCollected = (
+  site: SiteDoc,
+  session: Pick<EditorSession, "library">,
+): boolean => notCollected(site, session) === undefined;
+
+/** Collects one more list for {@link siteSelectors}, such as a page; answers whether there was one. */
+export function collectSelectors(site: SiteDoc, session: Pick<EditorSession, "library">): boolean {
+  const next = notCollected(site, session);
+  if (next === undefined) return false;
+  listCollect(next, session, site.theme.looks);
+  return true;
 }
 
 /**
