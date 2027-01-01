@@ -136,6 +136,7 @@ export const CODE_COMMANDS = {
             madeUp: madeUpIn(component, input.examples ?? [], givenBy(site, context)),
             notKnown: [],
           },
+          losing: [],
         },
         notes: [
           `Its type is "${component.type}": place it with addNode, with values for the facts you were given. The person keeps its code ${keptWith()}, once it's on a page and selected. Until then the page shows a placeholder and it's left off the website: tell them so.`,
@@ -200,7 +201,12 @@ export const CODE_COMMANDS = {
         kind: "props",
         id: old.type,
         recipe: changed.recipe,
-        madeUp: { component: changed.component, words: { madeUp, notKnown } },
+        madeUp: {
+          component: changed.component,
+          before: old,
+          losing,
+          words: { madeUp, notKnown },
+        },
         ...(pages <= 1
           ? {}
           : {

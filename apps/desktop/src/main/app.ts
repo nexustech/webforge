@@ -275,6 +275,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     templates: () => templates.briefTemplates(),
     shell: () => electron.shell,
     electron: () => electron,
+    codeSent: componentView.sent,
   });
   // The app's features (A12), in their order (`app-features.ts`, #2365).
   const features = appFeatures({

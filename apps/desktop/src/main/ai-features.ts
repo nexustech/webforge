@@ -10,7 +10,7 @@ import { e2eSlowSaveMs, type VersionsOptions, versionsFeature } from "./versions
 /** What Version History, AI apps and the assistant work with (#985). */
 export type AiFeaturesDeps = Pick<
   AiAppsFeatureDeps,
-  "userData" | "packaged" | "info" | "templates" | "shell"
+  "userData" | "packaged" | "info" | "templates" | "shell" | "codeSent"
 > &
   Pick<
     VersionsOptions,
@@ -65,6 +65,7 @@ export function aiFeatures(deps: AiFeaturesDeps) {
     templates: deps.templates,
     versions,
     shell: deps.shell,
+    codeSent: deps.codeSent,
   });
   const assistant: AppFeature = assistantFeature({
     userData: deps.userData,

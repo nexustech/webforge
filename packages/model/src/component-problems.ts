@@ -87,6 +87,8 @@ export const COMPONENT_PROBLEMS = {
   "option-needed": "warning",
   // It asks for the present date or time, which a website made once doesn't have (#3137).
   clock: "warning",
+  // It waits for the component to be on a page, as React's effects do (#3184).
+  effect: "warning",
 } as const satisfies Readonly<Record<string, "error" | "warning">>;
 
 /** One of {@link COMPONENT_PROBLEMS}. */

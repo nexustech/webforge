@@ -30,7 +30,9 @@ function bridge(options: { window?: AiWindow | undefined; ownLimits?: true } = {
   };
   // The opening of the site that is open now.
   const open = { sessionId: SESSION as string | undefined };
+  const codeSent = vi.fn();
   const ai = aiFeature({
+    codeSent,
     window: () => ("window" in options ? options.window : window),
     site: {
       staleReason: (sessionId) =>
@@ -54,7 +56,7 @@ function bridge(options: { window?: AiWindow | undefined; ownLimits?: true } = {
   // The window's page, as its group passes it on (#2682): which loads count is `watchPage`'s.
   const load = () => ai.pageLoading();
   const gone = () => ai.pageGone();
-  return { ai, sent, crashed, invoke, invokeRaw, invokeFrom, open, load, gone };
+  return { ai, sent, codeSent, crashed, invoke, invokeRaw, invokeFrom, open, load, gone };
 }
 
 /** The opening of the site the window was loaded for. */
@@ -114,6 +116,31 @@ describe("aiFeature", () => {
     // An answer to a request no one waits for any more changes nothing.
     await invoke(aiInternalChannels.answer, 1, { status: "busy", message: "late" });
     expect(await second).toEqual({ status: "done", data: { name: "Rosa's" } });
+  });
+
+  it("tells of the code an AI sends the window for a component, and of nothing else (#2170)", async () => {
+    const { ai, codeSent, invoke } = bridge();
+    const writes = (name: string, input: Record<string, unknown>): AiRequest => ({
+      kind: "command",
+      name,
+      input,
+      app: "Claude",
+    });
+    // Nothing is sent before the window listens.
+    await ai.ask(writes("createComponent", { source: "early" }));
+    await invoke(aiInternalChannels.listening, SESSION, true);
+    const requests = [
+      writes("createComponent", { source: "new" }),
+      writes("changeComponent", { component: "x", source: "changed" }),
+      writes("createComponent", { source: 1 }),
+      writes("addSection", { source: "not code" }),
+    ];
+    for (const [at, request] of requests.entries()) {
+      const answer = ai.ask(request);
+      await invoke(aiInternalChannels.answer, at + 1, { status: "busy", message: "a" });
+      await answer;
+    }
+    expect(codeSent.mock.calls).toEqual([["new"], ["changed"]]);
   });
 
   it("cancels an app's commands waiting for the window, by its id and only its (6.9b)", async () => {

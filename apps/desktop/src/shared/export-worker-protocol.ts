@@ -343,12 +343,14 @@ export type ClassCssOutcome = z.infer<typeof classCssOutcomeSchema>;
 
 /**
  * What else a read of a component's code gives, for its check only (C8, #2166): what's wrong with it
- * though it draws, and the line of each part of its definition. Left out when there's nothing. A
+ * though it draws, the line of each part of its definition, and those of its effects that ask for
+ * the present date or time (#3184). Left out when there's nothing. A
  * problem's `name` is the code's own text: never logged.
  */
 const componentRead = {
   found: z.array(componentProblemSchema).max(COMPONENT_PROBLEMS_MAX).readonly().optional(),
   places: z.array(componentPlaceSchema).max(COMPONENT_PLACES_MAX).readonly().optional(),
+  clockEffects: z.array(z.int().positive()).max(COMPONENT_PLACES_MAX).readonly().optional(),
 };
 
 /**

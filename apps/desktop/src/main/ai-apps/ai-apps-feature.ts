@@ -7,7 +7,7 @@ import { logFailure } from "../log.js";
 import { createSiteBriefs, type SiteBriefsOptions } from "../site/site-brief.js";
 import type { Versions } from "../versions-ipc.js";
 import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
-import { type AiSite, type AiWindow, aiFeature, exposeForE2eTests } from "./ai-ipc.js";
+import { type AiDeps, type AiSite, type AiWindow, aiFeature, exposeForE2eTests } from "./ai-ipc.js";
 import { createClaudeExtensions } from "./claude-extension.js";
 import { mcpFeature } from "./mcp-ipc.js";
 import type { McpServerInfo } from "./mcp-server.js";
@@ -32,6 +32,8 @@ export type AiAppsFeatureDeps = {
     current(): { readonly sessionId: string } | null;
     projectId(): string | undefined;
   };
+  /** Told the code of each component an AI sends the window (C12, #2170). */
+  readonly codeSent: AiDeps["codeSent"];
   /** The keychain's store, for AI apps' own keys only (S2, S38). */
   readonly credentials: Parameters<typeof createAiApps>[1];
   readonly templates: SiteBriefsOptions["templates"];
@@ -58,7 +60,11 @@ export type AiAppsFeature = AppFeature & {
 export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
   // Made with the feature, as its `page` tells them; their calls are registered once Electron is
   // ready. Until then nothing waits on the window, nor is a brief shown.
-  const ai = aiFeature({ window: deps.window, site: deps.site });
+  const ai = aiFeature({
+    window: deps.window,
+    site: deps.site,
+    codeSent: deps.codeSent,
+  });
   const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
   let mcp: McpService | undefined;
   return {
