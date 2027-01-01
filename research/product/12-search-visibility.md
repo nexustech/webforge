@@ -147,11 +147,12 @@ Three tips, _Page size on a phone_, worked out from a build's files for Lighthou
 | --------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Whole pages     | 1.5 MB, an image further down counted at a quarter of its size | Our choice, from HTTP Archive's [2025 Web Almanac](https://almanac.httparchive.org/en/2025/page-weight), where good loading falls away as a page's weight grows. The quarter is our own too: a gallery's images load only as a visitor scrolls to them |
 | Top of the page | 350 KB before the first view is drawn                          | Worked out from [web.dev's 2.5 s](https://web.dev/articles/lcp) on Lighthouse's slow 4G, less five round trips: what fits, not a time measured                                                                                                         |
-| Fonts           | 400 × 1,024 bytes on one page                                  | Our choice: no tested pairing reaches it, and 29 of the catalogue's 2,500 pairs do with every language's characters and italics                                                                                                                        |
+| Fonts           | 400 × 1,024 bytes on one page: 410 KB as the app writes it     | Our choice: no tested pairing reaches it, and 29 of the catalogue's 2,500 pairs do with every language's characters and italics                                                                                                                        |
 
 **Left out:**
 
 - **A first image held back by an entrance animation.** The idea rested on the animation hiding it until a script runs, but the exported script leaves everything already in view as it is, so the advice would have been wrong.
+- **A first image inside something that hides it.** The Hero and a section's background, the only built-in images loaded early, never start hidden. A site's own component can hide its first image on a phone, or in a closed item, and Webforge then loads that one early and the one in view late. That's a fault in which image Webforge picks, not something a tip could have the owner put right.
 - **How long anything takes, and what Custom Code loads from elsewhere:** nothing is requested or timed.
 - **A smaller image size in the export.** The smallest file is 640 px wide. In the Café, Trades and Photographer templates no page would have loaded a 320 px one; a portrait shown at 64 px would save about 21 KB. It isn't worth two more files for every image.
 
