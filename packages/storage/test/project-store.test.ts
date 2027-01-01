@@ -2,12 +2,11 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  createSite,
   DEFAULT_EXPORT_CHOICES,
   type ExportChoices,
   type PublishDestination,
 } from "@webforge/model";
-import { testHash, testSite } from "@webforge/model/testing";
+import { siteNamed, testHash, testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
@@ -32,10 +31,6 @@ function createProject(path = newProjectPath()): string {
   ProjectStore.create(path, { name: "Rosa's Bakery" }).close();
   return path;
 }
-
-/** A site whose settings name it `name`. */
-const siteNamed = (name: string) =>
-  createSite({ name, language: "en", homeTitle: "Home", notFoundTitle: "Not found" });
 
 /** Changes a closed project with a raw connection, as another program could. */
 function tamper(path: string, change: (db: Database.Database) => void): void {

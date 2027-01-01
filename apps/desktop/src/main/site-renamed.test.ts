@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSite, type SiteDoc, siteDocuments } from "@webforge/model";
+import { changedDocuments, siteDocuments } from "@webforge/model";
+import { siteNamed } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import type { MessageBoxOptions } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,19 +26,13 @@ const tempDir = tempDirFactory();
 let dir: string;
 let session: ProjectSession;
 
-const siteNamed = (name: string): SiteDoc =>
-  createSite({ name, language: "en", homeTitle: "Home", notFoundTitle: "Oops" });
 const made = siteNamed("Rosa's Bakery");
 
 /** Saves the open site's settings with `name`, as Site Settings, Undo or a restore does. */
 async function rename(name: string) {
-  const site = {
-    ...made,
-    settings: { ...made.settings, general: { ...made.settings.general, name } },
-  };
-  const document = siteDocuments(site).find(({ id }) => id === "settings");
-  if (document === undefined) throw new Error("No settings document");
-  expect(await session.commit([{ type: "put", ...document }])).toEqual({ status: "saved" });
+  // Against a name no test gives, so the settings are always saved.
+  const changes = changedDocuments(siteNamed("Before", made), siteNamed(name, made));
+  expect(await session.commit(changes)).toEqual({ status: "saved" });
 }
 
 beforeEach(async () => {

@@ -30,14 +30,13 @@ function labelOf(site: RecentSite, shown: readonly RecentSite[]): string {
   if (namesakes.length === 0) return name;
   // Only the files tell these apart, often by a version's name at the end: room for that too.
   const sameFolder = namesakes.some((other) => other.folder === site.folder);
-  return t("command.openRecent.inFolder", {
-    name,
-    // A file's name keeps its .wforge, cut in the middle (#1767); a folder's is cut at its end.
-    folder:
-      sameFolder || site.folder === ""
-        ? clipFileName(site.fileName, sameFolder ? 40 : 25)
-        : clip(site.folder, 25),
-  });
+  // A file's name keeps its .wforge, cut in the middle (#1767); a folder's is cut at its end.
+  const where = sameFolder
+    ? clipFileName(site.fileName, 40)
+    : site.folder === ""
+      ? clipFileName(site.fileName, 25)
+      : clip(site.folder, 25);
+  return t("command.openRecent.inFolder", { name, folder: where });
 }
 
 /** What File › Open Recent works with. */
@@ -154,27 +153,23 @@ export function registerOpenRecent({
     openSite === undefined
       ? undefined
       : shownSiteName(openSite.getState().settings.general.name, t("site.untitledName"));
-  let shownName = openName();
-  const registerShown = () =>
-    registerItems(
+  const registerShown = () => {
+    const name = openName();
+    return registerItems(
       recentSites.sites
         .getState()
-        ?.map((site) =>
-          site.open && shownName !== undefined ? { ...site, name: shownName } : site,
-        ),
+        ?.map((site) => (site.open && name !== undefined ? { ...site, name } : site)),
     );
+  };
   let removeItems = registerShown();
   const redraw = () => {
     removeItems();
     removeItems = registerShown();
   };
   const stopFollowing = recentSites.sites.subscribe(redraw);
-  const stopFollowingName = openSite?.subscribe(() => {
+  const stopFollowingName = openSite?.subscribe((now, before) => {
     // The document changes with every edit; its name seldom does.
-    const name = openName();
-    if (name === shownName) return;
-    shownName = name;
-    redraw();
+    if (now.settings.general.name !== before.settings.general.name) redraw();
   });
   void recentSites.relist();
   return disposers(

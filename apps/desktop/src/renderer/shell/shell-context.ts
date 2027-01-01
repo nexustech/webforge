@@ -1,5 +1,5 @@
+import type { ReadonlyStore } from "@webforge/history";
 import type { SiteDoc } from "@webforge/model";
-import type { StoreApi } from "zustand/vanilla";
 import type { AppInfo } from "../../shared/ipc-contract.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
@@ -42,7 +42,7 @@ export type ShellArea<Context extends ShellContext = ShellContext> = {
 };
 
 /** The document of the site open in the window, to read and follow. */
-export type OpenSite = Pick<StoreApi<SiteDoc>, "getState" | "subscribe">;
+export type OpenSite = ReadonlyStore<SiteDoc>;
 
 /**
  * What the start screen gives its areas (#2008), and the editor's window gives too: the shell's

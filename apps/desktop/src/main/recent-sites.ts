@@ -78,6 +78,8 @@ export function createRecentSites(options: {
   const thumbnailPath = (id: string) => join(thumbnails, `${id}.jpg`);
   /** Each site's edit time written in the last minute, so most saves don't even read the file. */
   const editWritten = createPerMinute(1, () => now().getTime());
+  /** The open site's name as it was last given, once the list has it (#3147): for the same. */
+  let given: { readonly id: string; readonly name: string } | undefined;
 
   // A damaged or unknown file is written over: the list is rebuilt as sites are opened.
   const store = createJsonStore(file, fileSchema, { empty: EMPTY, onDamaged: "reset" });
@@ -117,6 +119,7 @@ export function createRecentSites(options: {
   return {
     /** Puts a site at the top of the list as just opened (or created). */
     opened(path: string, name: string): Promise<void> {
+      given = undefined;
       return update(path, (existing) => ({
         id: recentSiteId(path),
         path: resolve(path),
@@ -127,32 +130,26 @@ export function createRecentSites(options: {
       }));
     },
 
-    /** Records that the open site was saved; written at most once a minute per site. */
-    async edited(path: string): Promise<void> {
+    /**
+     * Records that the open site was saved, its name now `name`: the time at most once a minute per
+     * site, a new name at once (#3147). One taken off the list while it's open isn't put back.
+     */
+    async edited(path: string, name: string): Promise<void> {
       const time = now();
       const id = recentSiteId(path);
-      if (editWritten.full(id)) return;
+      if (editWritten.full(id) && given?.id === id && given.name === name) return;
       await update(path, (existing) => {
         if (existing === undefined) return undefined;
         const last = existing.lastEdited === null ? 0 : Date.parse(existing.lastEdited);
-        if (time.getTime() - last < 60_000) return undefined;
+        if (time.getTime() - last < 60_000) {
+          return existing.name === name ? undefined : { ...existing, name };
+        }
         // Counted from the time written, not when the file was read.
         editWritten.count(id, time.getTime());
-        return { ...existing, lastEdited: time.toISOString() };
+        return { ...existing, name, lastEdited: time.toISOString() };
       });
-    },
-
-    /**
-     * Gives a listed site its new name (#3147), leaving its place, times and pin as they are. One
-     * taken off the list while it's open isn't put back. Not held to {@link edited}'s once a minute.
-     */
-    renamed(path: string, name: string): Promise<void> {
-      const id = recentSiteId(path);
-      return change((sites) =>
-        sites.some((site) => site.id === id && site.name !== name)
-          ? sites.map((site) => (site.id === id ? { ...site, name } : site))
-          : undefined,
-      );
+      // Not before: a name that couldn't be written is tried again at the next save.
+      given = { id, name };
     },
 
     /** Stores the canvas thumbnail of a listed site. */
@@ -239,29 +236,24 @@ const recentFailed = (error: unknown) =>
  * exits.
  */
 export function recentSitesFeature(
-  recent: Pick<RecentSites, "opened" | "edited" | "renamed" | "idle">,
+  recent: Pick<RecentSites, "opened" | "edited" | "idle">,
   /** The open site, as the project session has it. */
   session: {
     current(): { readonly name: string } | null;
     currentPath(): string | undefined;
   },
 ): AppFeature {
-  /** The open site's name as the list was last given it, so most saves write no name. */
-  let given: string | undefined;
   return {
     site: {
       opened: (_access, path) => {
-        given = session.current()?.name;
-        if (given !== undefined) void recent.opened(path, given).catch(recentFailed);
+        const name = session.current()?.name;
+        if (name !== undefined) void recent.opened(path, name).catch(recentFailed);
       },
       committed: () => {
         const path = session.currentPath();
-        if (path === undefined) return;
-        void recent.edited(path).catch(recentFailed);
         const name = session.current()?.name;
-        if (name === undefined || name === given) return;
-        given = name;
-        void recent.renamed(path, name).catch(recentFailed);
+        if (path === undefined || name === undefined) return;
+        void recent.edited(path, name).catch(recentFailed);
       },
     },
     quit: () => recent.idle(),

@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { Toaster, TooltipProvider } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { testSite } from "@webforge/model/testing";
+import { siteNamed } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
@@ -65,12 +65,7 @@ function api(recent: RecentSite[], result: ProjectResult = { status: "opened", p
 }
 
 /** The editor's session with a site named `name` open. */
-function sessionNamed(name: string) {
-  const { settings } = testSite();
-  return sessionWith(
-    testSite([], { settings: { ...settings, general: { ...settings.general, name } } }),
-  );
-}
+const sessionNamed = (name: string) => sessionWith(siteNamed(name));
 
 /** The title bar's menus with the File menu's site commands, File › Open Recent among them. */
 async function setUp(fake: ReturnType<typeof api>, session = sessionWith()) {

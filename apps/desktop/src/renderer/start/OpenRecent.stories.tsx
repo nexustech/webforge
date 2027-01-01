@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { useState } from "react";
-import { screen, userEvent, waitFor, within } from "storybook/test";
+import { screen, waitFor } from "storybook/test";
 import type { RecentSite } from "../../shared/ipc-contract.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
+import { openRecent } from "../testing/open-recent.js";
 import { createRecentList } from "./recent-list.js";
 import { registerOpenRecent } from "./register-open-recent.js";
 
@@ -128,12 +129,8 @@ export const Asking: Story = {
  */
 export const SameNames: Story = {
   args: { sites: NAMESAKES, menus: true },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("menuitem", { name: "File" }));
-    const item = await screen.findByRole("menuitem", { name: "Open Recent" });
-    item.focus();
-    await userEvent.keyboard("{ArrowRight}");
-    const menu = await screen.findByRole("menu", { name: "Open Recent" });
-    await within(menu).findByRole("menuitem", { name: /Old websites/ });
+  play: async (context) => {
+    await openRecent(context);
+    await screen.findByRole("menuitem", { name: /Old websites/ });
   },
 };
