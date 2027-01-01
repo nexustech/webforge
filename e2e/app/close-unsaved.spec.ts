@@ -15,7 +15,7 @@ import {
   type RendererWindow,
   stubFileDialogs,
 } from "./sites.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // The latest changes can't be saved (#3018): before the window closes, or its site closes or gives
 // way to another, the system's box asks "Your latest changes aren't saved. Close anyway?". A copy
@@ -23,11 +23,11 @@ import { expect, test as fixture } from "./test.js";
 
 let bakery: string;
 
-/** The fixture (test.ts), each test's app opening Bakery, a new site in the test's folder. */
+/** The fixture (test.ts), each test's app opening Bakery, a blank site in the test's folder. */
 const test = fixture.extend({
   launch: async ({ launch, folder }, use) => {
     bakery = join(folder, "Bakery.wforge");
-    ProjectStore.create(bakery, { name: "Bakery" }).close();
+    writeSite(bakery, { name: "Bakery", build: () => undefined });
     await use({ ...launch, args: [...(launch.args ?? []), bakery] });
   },
 });
