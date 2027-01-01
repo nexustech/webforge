@@ -20,7 +20,7 @@ export function panelEditor(text: string, options: Partial<TextEditorOptions> = 
 }
 
 /** The box of the text editor in `host`, the canvas's or the Edit panel's, and Tiptap's own editor. */
-export function tiptapIn(host: HTMLElement) {
+function tiptapIn(host: HTMLElement) {
   const box = host.querySelector<HTMLElement & { editor?: Editor }>(".ProseMirror");
   if (box?.editor === undefined) throw new Error("no editor");
   return { box, tiptap: box.editor };
