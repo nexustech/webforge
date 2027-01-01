@@ -52,7 +52,7 @@ const content = (): NodeDoc[] => [
     variant: "cards",
     cardColors: "turns",
     items: ["One", "Highlighted", "Two", "Three"].map((name, at) =>
-      node("PricingPlan", { name, price: "£10", highlighted: at === 1 }),
+      node("PricingPlan", { name, price: "£10", featured: at === 1 }),
     ),
   }),
 ];

@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { sideways } from "./exported-site.js";
+import { boxOf, sideways } from "./exported-site.js";
 import { PLAYFUL_SITE } from "./sites/playful.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -56,6 +56,14 @@ test("gives tags and cards the three colours in turn, a fourth starting again", 
   const plans = page.locator(".wf-card-turns > .wf-turned-card", { hasText: "£10" });
   expect(await coloursOf(plans)).toEqual([one, two, three]);
   await expect(page.getByText("Highlighted")).toBeVisible();
+});
+
+test("starts its tags where its text starts, with no list's indent", async ({ page }) => {
+  await openSite(page, PLAYFUL_SITE, "index.html");
+  const list = page.locator(".site-list").first();
+  const [round, tag] = [await boxOf(list), await boxOf(list.locator("li").first())];
+  expect(tag.x).toBeCloseTo(round.x, 0);
+  expect(tag.y).toBeCloseTo(round.y, 0);
 });
 
 test.describe("as a visitor points at it", () => {

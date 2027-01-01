@@ -16,7 +16,7 @@ import {
 } from "../motion.js";
 import { starterItems } from "../section-items.js";
 import { takesTint } from "../text-around.js";
-import { BODY_TEXT_CLASSES, useMark } from "../typography.js";
+import { BODY_TEXT_CLASSES, RUNNING_TEXT_CLASSES, useMark } from "../typography.js";
 
 const LIST_STYLES = ["bullets", "numbers", "plain", "tags"] as const;
 /** The styles of a List with an icon, which takes the markers' place. */
@@ -137,18 +137,22 @@ const list = defineComponent({
     if (values.style === "tags") {
       const turned = takesTurns(values.tagColors);
       // The slot's own element is the list, so each tag's wrapper on the canvas is a flex item too.
+      // The running text's classes are on it, not round it, or they'd indent it as a text's own list.
       return (
         <ListIconContext value={values.icon}>
           <TagsContext value={true}>
-            <CardTurns turned={turned}>
-              <div className={`site-list ${BODY_TEXT_CLASSES}${placed}`} {...entrance}>
+            <div className={`site-list text-body${placed}`} {...entrance}>
+              <CardTurns turned={turned}>
                 <Items
                   as="ul"
                   role="list"
-                  className={turnsRow(`${TAGS_CLASS}${tagsAlign(values)}`, turned)}
+                  className={turnsRow(
+                    `${TAGS_CLASS}${tagsAlign(values)} ${RUNNING_TEXT_CLASSES}`,
+                    turned,
+                  )}
                 />
-              </div>
-            </CardTurns>
+              </CardTurns>
+            </div>
           </TagsContext>
         </ListIconContext>
       );

@@ -718,7 +718,7 @@ describe("a List's Tags (#1574)", () => {
 
   it("are a list of pills that wrap, a fixed space apart in the theme's spacing", () => {
     expect(tags()).toMatch(
-      /^<div class="site-list [^"]*"><ul class="inline-flex max-w-full flex-wrap gap-2 align-top" role="list"><li class="site-list-item [^"]*rounded-selector border px-3 py-1 wrap-anywhere border-transparent bg-primary\/20">Vegan<\/li><li /,
+      /^<div class="site-list text-body"><ul class="inline-flex max-w-full flex-wrap gap-2 align-top [^"]*" role="list"><li class="site-list-item [^"]*rounded-selector border px-3 py-1 wrap-anywhere border-transparent bg-primary\/20">Vegan<\/li><li /,
     );
   });
 
@@ -730,10 +730,20 @@ describe("a List's Tags (#1574)", () => {
 
   it("sit where the List's own Align puts them, on each device", () => {
     expect(tags()).not.toContain("justify-");
-    expect(tags({ lookAlign: "centre" })).toContain('align-top justify-center"');
+    expect(tags({ lookAlign: "centre" })).toContain("align-top justify-center ");
     expect(tags({ lookAlign: { $responsive: { desktop: "right", mobile: "centre" } } })).toContain(
-      'align-top max-md:justify-center md:justify-end"',
+      "align-top max-md:justify-center md:justify-end ",
     );
+  });
+
+  it("have the List's Appearance on the element round them, as its other styles do", () => {
+    const look = { lookAlign: "centre", lookWeight: "bold", lookBorder: "thin" };
+    const root = (html: string) => /^<\w+ class="([^"]*)"/.exec(html)?.[1]?.split(" ") ?? [];
+    for (const html of [tags(look), tags({ ...look, tagColors: "turns", icon: "check" })]) {
+      expect(root(html)).toEqual(
+        expect.arrayContaining(["site-list", "text-center!", "font-bold!", "border!"]),
+      );
+    }
   });
 
   it("are outlined in the text's colour where a faint Brand can't be told or read", () => {
