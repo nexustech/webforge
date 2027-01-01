@@ -155,7 +155,7 @@ const meta = {
       onCheck: noop,
     },
     describe: (finding) => PLACES[finding.key] ?? { place: finding.key },
-    fixFor: (rule) => (FIXES.has(rule) ? noop : undefined),
+    fixFor: (rule, _finding) => (FIXES.has(rule) ? noop : undefined),
     onJump: noop,
     onIgnore: noop,
     onRestore: noop,
@@ -444,7 +444,8 @@ const withPageSizes = (sizes: PageSizesShown) => ({
   ...AllClear.args,
   pageSizes: sizes,
   describe: (finding: Finding) => WEIGHTS[finding.key] ?? { place: finding.key },
-  fixFor: (rule: string) => (rule === "pageWeight" || rule === "firstView" ? noop : undefined),
+  // Only an image can be shown: not the fonts, nor a file Custom Code loads.
+  fixFor: (_rule: string, { key }: Finding) => (key === "home" ? noop : undefined),
 });
 
 /** Where each page-size finding is, as the panel words it. */
@@ -483,7 +484,7 @@ const HEAVY = {
 /** *Page size on a phone* before a first check: what it's for, and its button. */
 export const PageSizesNotChecked: Story = { args: withPageSizes(pageSizes(undefined)) };
 
-/** With something to say of two pages, the longest title cut to fit, and of the fonts. */
+/** With something to say of two pages, the longest title wrapped, and of the fonts. */
 export const PageSizesFound: Story = {
   args: withPageSizes(pageSizes(HEAVY)),
   render: (args) => (

@@ -24,7 +24,7 @@ function builtFrom(site: SiteDoc, library: ComponentLibrary) {
 }
 
 /** What Site Check's *Page size on a phone* shows (#2286). */
-export type PageSizesState = {
+type PageSizesState = {
   /** The latest sizes, and the site they're of; `undefined` until a build gives some. */
   readonly measured: MeasuredSite | undefined;
   /** The open site, as it last was when it paused: a finding whose place has gone isn't shown. */

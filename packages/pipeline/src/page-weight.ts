@@ -9,7 +9,7 @@ import { isLeftOutWarning } from "./site-build/left-out-codes.js";
 import type { BuiltSite } from "./site-build/types.js";
 
 /** Lighthouse's phone, which the limits' sources measure with: a Moto G Power. */
-export const PHONE: Screen = { width: 412, height: 823, density: 1.75 };
+const PHONE: Screen = { width: 412, height: 823, density: 1.75 };
 
 /** The elements browsers draw in italics by themselves. */
 const ITALIC = new Set(["address", "cite", "dfn", "em", "i", "var"]);
