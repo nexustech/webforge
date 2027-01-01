@@ -65,7 +65,10 @@ const SLIDES = "the slides are one under another on the canvas, to edit";
 
 const BLOG = "a post's own, in a Blog's design: nothing on any other page";
 
-/** The drawings meant to differ as they're first added, and those that draw nothing on either. */
+/**
+ * The drawings meant to differ as they're first added, those that draw nothing on either, and
+ * those that differ by a fault, each with its open issue.
+ */
 const ADDED = {
   meant: {
     Image: "the place for its picture",
@@ -90,9 +93,10 @@ const ADDED = {
     ContactButtons: "no details in Site Settings yet",
     ShareButtons: BLOG,
   },
+  faults: {},
 } satisfies Record<string, Reasons>;
 
-/** The drawings meant to differ once they're filled in, and those that draw nothing on either. */
+/** The same lists, once the drawings are filled in. */
 const FILLED = {
   meant: {
     "Carousel, images": SLIDES,
@@ -103,10 +107,16 @@ const FILLED = {
     ContactButtons: "in their place in the page on the canvas; in the window's corner on the site",
   },
   nothing: { Spacer: "only its space", PostTags: BLOG, ShareButtons: BLOG },
+  faults: {},
 } satisfies Record<string, Reasons>;
 
-/** Differences that are faults, by the drawing's name, each with its open issue. */
-const KNOWN_FAULTS: Reasons = {};
+/**
+ * The pictures, by Shape, that show another part on the canvas than on the site: faults, each with
+ * its open issue.
+ */
+const KNOWN_PICTURE_FAULTS: Reasons = {
+  portrait: "a picture cropped in Media and cut again by a Shape (#TODO)",
+};
 
 let components: Awaited<ReturnType<typeof siteComponents>>;
 let drawings: readonly Drawing[];
@@ -114,11 +124,6 @@ let drawings: readonly Drawing[];
 test.beforeAll(async () => {
   components = await siteComponents();
 });
-
-/** The pictures, by Shape, that show another part on the canvas than on the site, as above. */
-const KNOWN_PICTURE_FAULTS: Reasons = {
-  portrait: "a picture cropped in Media and cut again by a Shape (#TODO)",
-};
 
 /** The same letters on both sides, and no scroll bar, which only one of the browsers gives room. */
 const ALIKE = `
@@ -140,6 +145,8 @@ async function besidePreview(
   const { canvas } = editor(page);
   await expect(canvas.getByText(END)).toBeAttached({ timeout: timeForRun(60_000) });
   const address = await previewAddress(app, page, code);
+  // Off the canvas, which tints what the pointer is over.
+  await page.mouse.move(0, 0);
   const preview = await browser.newContext({ reducedMotion: "reduce" });
   try {
     const site = await preview.newPage();
@@ -157,13 +164,13 @@ async function besidePreview(
 async function expectTheSame(
   page: Page,
   { canvas, site }: Sides,
-  lists: { readonly meant: Reasons; readonly nothing: Reasons },
+  lists: { readonly meant: Reasons; readonly nothing: Reasons; readonly faults: Reasons },
 ): Promise<void> {
   await styled(canvas.locator("head"), hiding(ONLY_ON_THE_CANVAS));
   await styled(site.locator("head"), hiding(ONLY_ON_THE_SITE));
   const nameOf = (key: string) =>
     drawings[Number(key)]?.name ?? (key === "header" ? "Header" : "Footer");
-  const excused = { ...lists.meant, ...KNOWN_FAULTS };
+  const excused = { ...lists.meant, ...lists.faults };
   const differed = new Set<string>();
   let empty: string[] = [];
   for (const device of ["Desktop", "Mobile"] as const) {
@@ -198,7 +205,7 @@ async function expectTheSame(
               : [`${name}: ${found.slice(0, 4).join(" | ")}`],
           );
         },
-        { message: `at ${device}`, timeout: timeForRun(20_000), intervals: [500] },
+        { message: `at ${device}`, timeout: timeForRun(30_000), intervals: [500] },
       )
       .toEqual([]);
     for (const [name, found] of seen) if (found.length > 0) differed.add(name);

@@ -252,7 +252,7 @@ ${COMPONENT}:has(> .site-faq-item):not(${canvasChild("site-faq-item")}) .site-fa
   counter-increment: none;
   visibility: hidden;
 }
-/* Nor is a list's item that a visitor wouldn't see (#3048): its number's room stays, empty. */
+/* Nor is a numbered list's item that a visitor wouldn't see (#3048): its number's room stays, empty. */
 ${UNSEEN_LIST_ITEM} {
   counter-increment: list-item 0;
 }

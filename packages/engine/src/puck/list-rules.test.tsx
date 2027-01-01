@@ -56,7 +56,7 @@ const item = (id: string, props = {}) => testNode("ListItem", id, { text: id, ..
 const step = (id: string, props = {}) =>
   testNode("Step", id, { title: id, text: "<ol><li><p>In its text</p></li></ol>", ...props });
 
-describe("a list's item that a visitor wouldn't see (#3048)", () => {
+describe("a numbered list's item that a visitor wouldn't see (#3048)", () => {
   it("is one that isn't published, and the place of one being dragged, in any numbered list", async () => {
     await draw([
       testNode("Steps", "steps", { items: [step("a", { hidden: true }), step("b"), step("c")] }),
@@ -79,6 +79,14 @@ describe("a list's item that a visitor wouldn't see (#3048)", () => {
       testNode("Steps", "steps", { hidden: true, items: [step("a"), step("b")] }),
       listOf("list", [item("c"), item("d")], { style: "numbers", hidden: true }),
     ]);
+
+    expect(found(UNSEEN_LIST_ITEM)).toEqual([]);
+  });
+});
+
+describe("a bulleted list's item that isn't published (#3048)", () => {
+  it("keeps its bullet, which counts nothing", async () => {
+    await draw([listOf("list", [item("a", { hidden: true }), item("b")], { style: "bullets" })]);
 
     expect(found(UNSEEN_LIST_ITEM)).toEqual([]);
   });

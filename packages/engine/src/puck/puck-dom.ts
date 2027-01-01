@@ -71,11 +71,12 @@ const UNSEEN = `[${UNPUBLISHED_WRAPPER_ATTRIBUTE}], ${DND_PLACEHOLDER}`;
 const SEEN = `:not(${UNSEEN})`;
 
 /**
- * A list's item that a visitor wouldn't see (#3048), which the canvas styles (`chrome.tsx`) leave
- * out of the list's numbers, as the site does. Only an item that is itself unpublished or held, by
- * its own wrapper: a list inside one keeps its numbers.
+ * A numbered list's item that a visitor wouldn't see (#3048), which the canvas styles
+ * (`chrome.tsx`) leave out of its numbers, as the site does. Only an item that is itself
+ * unpublished or held, by its own wrapper: a list inside one keeps its numbers. Nor one with a
+ * bullet, which counts nothing and stays.
  */
-export const UNSEEN_LIST_ITEM = `:is(${UNSEEN}) > li`;
+export const UNSEEN_LIST_ITEM = `ol :is(${UNSEEN}) > li`;
 
 /**
  * A child of a row on the canvas that holds an element with `className`, for the canvas's CSS

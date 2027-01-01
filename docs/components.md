@@ -431,7 +431,7 @@ When it names your component:
 - **A fault:** put it right. The usual cause is Puck's wrapper round each element, or its drop zone round a slot's, coming between two elements that a CSS rule expects to be parent and child (`> li`, `space-y-2`, a grid's `place-items`). Put the class on the slot itself; where that can't be done, add a rule to the canvas's styles (`chrome.tsx`), with its selector in `puck-dom.ts`.
 - **Only the editor or a script draws it** (a hint, a close button): add its selector, with why, to `ONLY_ON_THE_CANVAS` or `ONLY_ON_THE_SITE`. It's hidden on that side and the rest is still compared, so prefer this.
 - **The whole thing is meant to differ** (Tabs, all open on the canvas): add its name to `meant`, with why. One that draws nothing yet goes in `nothing`.
-- **A fault for later:** add its name to `KNOWN_FAULTS`, with its issue. The check fails once it's put right, until its name comes out.
+- **A fault for later:** add its name to `faults`, beside `meant` in the list for how it was drawn (`ADDED` or `FILLED`), with its issue; a picture's Shape goes in `KNOWN_PICTURE_FAULTS`. The check fails once it's put right, until its name comes out.
 - **A setting with no default to fill in** (an address, a payment link): add it to `FILLED` in `canvas-drawings.ts`, or the filled-in page still shows its hint and the check says so.
 
 ## Checklist

@@ -92,7 +92,7 @@ describe("a Footer's columns on the canvas (#2983)", () => {
     const footer = element.querySelector(".site-footer");
     if (footer?.querySelector(".site-footer-columns") == null) return "no Footer with columns";
     const line = footer.querySelector(".site-footer-line p") !== null;
-    const plain = footer.querySelector(".sm\\:footer-horizontal > aside > p") !== null;
+    const plain = footer.querySelector(":scope > aside > p") !== null;
     return line === plain ? "neither" : line ? "ruled" : "plain";
   };
   const place = () => element.querySelector(".site-footer-columns");
