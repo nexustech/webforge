@@ -57,6 +57,18 @@ const choices = (labels: readonly string[], more: object = {}): NodeDoc =>
     ...more,
   });
 
+describe("a row's names (PR 3238's review)", () => {
+  it("name a price beside a text whose same number is a weight here, so none is cleared unseen", () => {
+    const node = team([{ id: "dog", name: "Dogs under 30 pounds", bio: "<p>$30</p>" }]);
+    const site = siteOf(node);
+    site.settings = { ...site.settings, general: { ...site.settings.general, language: "en-US" } };
+    const found = findIn(sampleDetailsRule, site, { catalogue });
+    expect(found.map(({ examples }) => examples?.named)).toEqual([
+      [{ text: "Dogs under 30 pounds", words: true }, { text: "$30" }],
+    ]);
+  });
+});
+
 const PRICES = Array.from({ length: 10 }, (_, index) => `£${index + 10}`);
 
 describe("a site's own component's items", () => {
@@ -225,9 +237,19 @@ describe("a section's prices (#3068)", () => {
       { text: "£160" },
       { text: "£850" },
       { text: "850", words: true },
-      { text: "40 kr", words: true },
+      { text: "40 kr" },
     ]);
     expect(rows(confirmed(node, row))).toEqual([]);
+  });
+
+  it("are named whole, in words, as a range or with their sign after (#3117, #3123)", () => {
+    const node = pricing(["two hundred pounds", "£45–60", "from 850 €", "85p"]);
+    expect(rows(node)[0]?.examples?.named).toEqual([
+      { text: "two hundred pounds" },
+      { text: "£45–60" },
+      { text: "850 €" },
+      { text: "85p" },
+    ]);
   });
 
   it("name the ones left once some are edited, and nothing once all are; ignored, they come back", () => {

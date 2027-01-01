@@ -126,7 +126,7 @@ Adding, changing and resolving a note are each one step you can undo.
 When an AI writes a detail you didn't give it, such as a price, an opening time or a phone number, or when a template's made-up review, person, figure or price comes with your new site, the text is marked as an _example_: it isn't your business's fact yet. It's never marked on your website, but it needs checking before you publish.
 
 - **Where it shows:** the item has a dotted violet outline on the page, unless only its price is an example. Select it, and its bar has an **Example** chip: click it to edit the text. [Site Check](site-check.md) lists every item with examples under **Examples to check**, a section's prices together.
-- **Clearing it:** edit the text, and its mark goes in the same step. If the example happens to be right, click **This Is Correct** in Site Check.
+- **Clearing it:** edit the text, and its mark goes in the same step, in every copy of a shared section too. A rewrite of the assistant's that you use keeps the mark, as the words are still the AI's: edit them, or check them. If the example happens to be right, click **This Is Correct** in Site Check.
 
 ## Toolbars for some elements
 

@@ -49,7 +49,7 @@ describe("typingPauses (#307)", () => {
       Object.defineProperty(event, "timeStamp", { value: timeStamp });
       target.dispatchEvent(event);
     };
-    return { pauses, press, stop: timeKeystrokes(target, pauses) };
+    return { pauses, press, stop: timeKeystrokes(target, pauses.keystroke) };
   };
 
   it("times keys by when they were pressed, until it is stopped", () => {

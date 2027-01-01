@@ -7,6 +7,7 @@ import type { MayBeLeftOut } from "./left-out.js";
 import type { HeadingKind, MainHeading } from "./main-heading.js";
 import type { OwnSurface } from "./own-surface.js";
 import type { PictureBehind } from "./picture-behind.js";
+import type { SaidBy } from "./said-by.js";
 import type {
   BehaviourName,
   ComponentPlace,
@@ -271,17 +272,6 @@ export type ComponentDef = {
   };
 } & MayBeLeftOut &
   Pick<HeadingKind, "drawnHeadings">;
-
-/**
- * The text fields of a component that say what somebody said, and who (#1228, #1533): a testimonial's,
- * a Quote's. One a generated change writes is always marked as an example, whatever it says, as only
- * the person knows whether anybody said it. Published as real, a made-up one is a fake review.
- */
-export type SaidBy = {
-  readonly fields: readonly string[];
-  /** Its own samples read as real ones, so a new one an AI adds has those marked too. */
-  readonly samplesAreExamples?: true | undefined;
-};
 
 /** One of {@link ComponentDef}'s `themeControls`. */
 export type ThemeControl = "buttons" | "cardStyle";

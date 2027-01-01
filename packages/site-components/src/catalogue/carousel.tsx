@@ -176,6 +176,8 @@ const carouselSlide = defineComponent({
   defaults: { text: t("starter.slideText"), name: "", rating: "none" },
   hidesWhen: { rating: { unless: { variant: "testimonials" }, of: "parent" } },
   ratings: ["rating"],
+  // A customer's words in the Testimonials layout, a picture's caption in the others (#3142).
+  saidBy: { fields: ["text", "name"], when: { variant: "testimonials" }, of: "parent" },
   render: ({ values, context }) => {
     // The slide's place in the strip, which the script names "slide, 2 of 5" (role="group"); the
     // figure inside it fills it. A <figure> with a caption may not take that role (#1156).

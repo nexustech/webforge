@@ -37,6 +37,8 @@ export type Plan = {
   readonly clearedAlt?: readonly ClearedAlt[];
   /** The fields flagged as examples whose text came back as it was, so weren't marked (#3081). */
   readonly lateFlags?: readonly LateFlag[];
+  /** The elements whose new layout shows the words in them as somebody's, marked for it (#3142). */
+  readonly nowSaid?: readonly string[];
   /** What else the app is told once it has run, in sentences: of a component it wrote (#2169). */
   readonly notes?: readonly string[];
   /** The component it wrote, and what's known of its starting words (#2169). */
@@ -68,6 +70,13 @@ function lateFlagsNote(late: readonly LateFlag[]): string {
   return `Not marked as holding an example, because the text came back as it was, in ${[...places].join(", ")}. If one does hold a detail you weren't given, tell the person, or write that text anew and flag it.`;
 }
 
+/** What an app is told of the elements {@link Plan.nowSaid} names, each once. */
+function nowSaidNote(elements: readonly string[]): string {
+  // pieces: an answer to an AI app, in English
+  const places = [...new Set(elements)].map((id) => `element "${id}"`).join(", ");
+  return `The words and names of the slides in ${places} are now marked as examples, as they're shown as customers' words: tell the person to check them.`;
+}
+
 /** What an app is told of the links its removal left going to something that's gone (#2873). */
 function linksLeftNote({ count, places }: LinksLeft): string {
   const [links, them] = count === 1 ? ["1 link", "it"] : [`${count} links`, "them"];
@@ -79,12 +88,13 @@ function linksLeftNote({ count, places }: LinksLeft): string {
  * is what it left behind.
  */
 export function noteOf(
-  { clearedAlt = [], lateFlags = [], notes: more = [] }: Plan,
+  { clearedAlt = [], lateFlags = [], nowSaid = [], notes: more = [] }: Plan,
   linksLeft?: LinksLeft,
 ): string | undefined {
   const notes = [
     ...(clearedAlt.length === 0 ? [] : [clearedAltNote(clearedAlt)]),
     ...(lateFlags.length === 0 ? [] : [lateFlagsNote(lateFlags)]),
+    ...(nowSaid.length === 0 ? [] : [nowSaidNote(nowSaid)]),
     ...(linksLeft === undefined ? [] : [linksLeftNote(linksLeft)]),
     ...more,
   ];

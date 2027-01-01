@@ -262,6 +262,44 @@ describe("connectEngine", () => {
     expect(placed()).toBeUndefined();
   });
 
+  it("marks them on a component dropped into a linked copy, in its shared section (#3120)", () => {
+    const { session, engine, doc } = setup();
+    const HOURS = "shared-hours" as SharedSectionId;
+    const line = testComponent("saidline00000000", {
+      place: "element",
+      fields: { text: { kind: "text", label: "Text" } },
+      defaults: { text: "The best cut in town" },
+    });
+    const around = (content: NodeDoc[]): NodeDoc => ({
+      type: "Section",
+      props: { id: "around", content },
+    });
+    session.edit("insert", "Added", (draft) => {
+      draft.components[line.id] = line;
+      draft.sharedSections[HOURS] = { id: HOURS, name: "Hours", section: around([]) };
+      draft.pages[draft.homePageId]?.doc.content.push({
+        type: "SharedSectionCopy",
+        props: { id: "c1", sharedSectionId: HOURS },
+      });
+    });
+    session.madeUp.set(line, { madeUp: ["text"], notKnown: [] });
+    const dropped = { type: line.type, props: { ...line.descriptor.defaults, id: "line" } };
+    engine.edit({
+      kind: "insert",
+      nodeId: copiedNodeId("c1", "line"),
+      componentType: line.type,
+      field: null,
+      page: doc(),
+      selection: copiedNodeId("c1", "line"),
+      sharedSection: { id: HOURS, section: around([dropped]) },
+    });
+    const shared = session.history.document.getState().sharedSections[HOURS]?.section;
+    expect(
+      findNode(shared === undefined ? [] : [shared], ({ props }) => Object.is(props.id, "line"))
+        ?.props.examples,
+    ).toEqual({ text: true });
+  });
+
   it("shows a page without the Header it hides, and keeps that Header for the other pages", () => {
     const { session, engine, about } = setup();
     const layout = session.history.document.getState().layout;
@@ -324,6 +362,94 @@ describe("connectEngine", () => {
       expect.objectContaining({ shared: session.history.document.getState().sharedSections }),
     );
     expect(session.history.document.getState().sharedSections[HOURS]?.section).toEqual(section);
+  });
+
+  it("clears the mark of an example typed over in a linked copy, in its shared section (#3120)", () => {
+    const { session, engine, doc } = setup();
+    const HOURS = "shared-hours" as SharedSectionId;
+    const inner = { id: "hours", text: "Open 9am", examples: { text: true } as const };
+    const section: NodeDoc = {
+      type: "Section",
+      props: { id: "around", content: [{ type: "Heading", props: inner }] },
+    };
+    session.edit("props", "Saved", (draft) => {
+      draft.sharedSections[HOURS] = { id: HOURS, name: "Opening hours", section };
+      draft.pages[draft.homePageId]?.doc.content.push({
+        type: "SharedSectionCopy",
+        props: { id: "c1", sharedSectionId: HOURS },
+      });
+    });
+    const inCopy = copiedNodeId("c1", "hours");
+    const marks = () => {
+      const shared = session.history.document.getState().sharedSections[HOURS];
+      return findNode(shared === undefined ? [] : [shared.section], ({ props }) =>
+        Object.is(props.id, "hours"),
+      )?.props.examples;
+    };
+    const write = (text: string, more: object = {}) =>
+      engine.edit({
+        kind: "text",
+        nodeId: inCopy,
+        componentType: "Heading",
+        field: "text",
+        page: doc(),
+        selection: inCopy,
+        // As the canvas sends it back: the mark still on it.
+        sharedSection: {
+          id: HOURS,
+          section: {
+            ...section,
+            props: {
+              ...section.props,
+              content: [{ type: "Heading", props: { ...inner, text } }],
+            },
+          },
+        },
+        ...more,
+      });
+
+    // A rewrite isn't the person's own words, so it stays marked (#3122).
+    write("We open at 9am", { rewritten: true });
+    expect(marks()).toEqual({ text: true });
+    write("Open 10am");
+    expect(marks()).toBeUndefined();
+    session.history.undo();
+    expect(marks()).toEqual({ text: true });
+  });
+
+  it("keeps the mark of an example the assistant rewrote, until it's typed in (#3122)", () => {
+    const { session, engine, doc, typeHeading } = setup();
+    session.edit("props", "Marked", (draft) => {
+      const heading = findNode(
+        draft.pages[draft.homePageId]?.doc.content ?? [],
+        (node) => node.props.id === "heading-1",
+      );
+      if (heading !== undefined) heading.props.examples = { text: true };
+    });
+    const marks = () =>
+      findNode(doc().content, (node) => node.props.id === "heading-1")?.props.examples;
+    const rewrite = (text: string, more: object = {}) =>
+      engine.edit({
+        kind: "text",
+        nodeId: "heading-1",
+        componentType: "Heading",
+        field: "text",
+        page: withHeadingText(doc(), text),
+        selection: "heading-1",
+        rewritten: true,
+        ...more,
+      });
+    rewrite("Loved by all");
+    expect(marks()).toEqual({ text: true });
+    // As the canvas sends one field's edit, with its value alone.
+    const text = "Loved by everyone";
+    rewrite(text, { patch: { nodeId: "heading-1", field: "text", value: text } });
+    expect(marks()).toEqual({ text: true });
+    session.history.undo();
+    session.history.redo();
+    expect(marks()).toEqual({ text: true });
+    typeHeading("Loved in Leeds");
+    expect(marks()).toBeUndefined();
   });
 
   it("labels another copy placed by duplicating one by its shared section (F-ED-23)", () => {

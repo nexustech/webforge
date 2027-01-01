@@ -608,7 +608,8 @@ export const sampleDetailsRule: CheckRule = {
     const found: (Finding | MarkedInList | MarkedPrices)[] = [];
     const lists = new Map<string, MarkedInList>();
     const sections = new Map<string, MarkedPrices>();
-    const { contact } = input.site.settings;
+    const { contact, general } = input.site.settings;
+    const { language } = general;
     if (contact.email !== undefined && isSampleEmail(contact.email)) {
       found.push({
         key: "contact.email",
@@ -650,6 +651,7 @@ export const sampleDetailsRule: CheckRule = {
                     input.catalogue[placed.node.type],
                     mark,
                     placed.node.props[mark],
+                    language,
                   ),
               ),
             },
@@ -708,7 +710,7 @@ export const sampleDetailsRule: CheckRule = {
           list.texts.push({ placed: { ...placed, item }, plain });
           return;
         }
-        if (isPriceMark(node.type, component, field, value)) {
+        if (isPriceMark(node.type, component, field, value, language)) {
           const section = placed.ancestors[0] ?? node;
           const key = `${placed.on}/${section.props.id}`;
           let prices = sections.get(key);
@@ -720,7 +722,7 @@ export const sampleDetailsRule: CheckRule = {
           prices.prices.push({ placed: { on: placed.on, node, field }, plain });
           return;
         }
-        const [detail] = factDetailsIn(plain);
+        const [detail] = factDetailsIn(plain, language);
         const naming = NAMING_FIELD.test(field);
         const text = shortened(plain, EXAMPLE_TEXT_SHOWN);
         const marked = markedAt.get(elementOf(placed));
@@ -758,8 +760,8 @@ export const sampleDetailsRule: CheckRule = {
       });
     });
     return found.flatMap((each) => {
-      if ("texts" in each) return exampleRows(each);
-      return "prices" in each ? priceRows(each, input.catalogue) : [each];
+      if ("texts" in each) return exampleRows(each, language);
+      return "prices" in each ? priceRows(each, input.catalogue, language) : [each];
     });
   },
 };

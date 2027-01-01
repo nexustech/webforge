@@ -159,6 +159,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
       // Where its steps' new pictures cleared alt text, for one short note (#1371).
       const clearedAlt: ClearedAlt[] = [];
       const lateFlags: LateFlag[] = [];
+      const nowSaid: string[] = [];
       const summary: PlanSummary = {
         pagesAdded: [],
         pagesRemoved: [],
@@ -204,6 +205,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         if (planned.removesPages !== undefined) removesPages.push(...planned.removesPages);
         if (planned.clearedAlt !== undefined) clearedAlt.push(...planned.clearedAlt);
         if (planned.lateFlags !== undefined) lateFlags.push(...planned.lateFlags);
+        if (planned.nowSaid !== undefined) nowSaid.push(...planned.nowSaid);
         recipes.push(planned.recipe);
         // Frozen as each step leaves it, so nothing a recipe keeps from it can change under it.
         working = produce(working, (draft) => {
@@ -239,6 +241,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         ...(removesPages.length === 0 ? {} : { removesPages }),
         ...(clearedAlt.length === 0 ? {} : { clearedAlt }),
         ...(lateFlags.length === 0 ? {} : { lateFlags }),
+        ...(nowSaid.length === 0 ? {} : { nowSaid }),
         ...(contrast === undefined ? {} : { contrast }),
         recipe: (draft) => {
           for (const recipe of recipes) recipe(draft);
