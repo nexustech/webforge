@@ -1,4 +1,4 @@
-import type { FrameLocator, Page } from "@playwright/test";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
 import type { NodeDoc, PageId } from "@webforge/model";
 import { canvasPageWidth, clickOnCanvas, showDevice } from "./canvas-click.js";
 import { boxOf, drag } from "./drag.js";
@@ -62,8 +62,8 @@ const layoutOf = (root: Page | FrameLocator, variant: string) =>
         style.lineHeight,
         style.letterSpacing,
         style.wordSpacing,
-        style.columnGap,
-        style.rowGap,
+        // A text has nothing to keep apart.
+        ...(element === text ? [] : [style.columnGap, style.rowGap]),
         style.padding,
       ].join(" | ");
     };
@@ -178,7 +178,7 @@ for (const variant of ["columns", "centred"]) {
             id: "filled",
             content: [
               { type: "Heading", props: { id: "title", text: "Visit us" } },
-              { type: "Text", props: { id: "hours", text: "<p>Open daily</p>" } },
+              { type: "MenuLinks", props: { id: "menu" } },
             ],
           },
         },
@@ -207,13 +207,13 @@ for (const variant of ["columns", "centred"]) {
           .toBeCloseTo(1, 2);
       }
 
-      // From the other column, by the end of its line, as a press on its words would select them.
-      const title = filled.locator(".site-heading");
-      await drag(page, title, middle, 0.97, 0.5, empty);
-      await expect(empty.locator(".site-heading")).toHaveText("Visit us");
-      await expect(filled.locator(".site-heading")).toHaveCount(0);
+      // From the other column: the menu's links, which a press never starts editing.
+      const links = (column: Locator) => column.locator("nav");
+      await drag(page, links(filled), middle, 0.5, 0.5, empty);
+      await expect(links(empty)).toHaveCount(1);
+      await expect(links(filled)).toHaveCount(0);
       await page.keyboard.press("ControlOrMeta+z");
-      await expect(filled.locator(".site-heading")).toHaveText("Visit us");
+      await expect(links(filled)).toHaveCount(1);
 
       // And from the Add panel.
       await drag(page, await addPanelElement("Text"), middle, 0.5, 0.5, empty);

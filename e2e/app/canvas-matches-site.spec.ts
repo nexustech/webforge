@@ -7,14 +7,24 @@ import {
 } from "@webforge/engine/puck-dom";
 import { CUSTOM_CODE_CLASS } from "@webforge/model";
 import { siteComponents } from "../export/sites/site.js";
+import { colourDistance } from "../screen-colour.js";
 import { timeForRun } from "./budget.js";
 import { showDevice } from "./canvas-click.js";
-import { asAdded, type Drawing, drawnSite, END, filledIn, pageOf } from "./canvas-drawings.js";
+import {
+  asAdded,
+  CUT_PICTURES,
+  type Drawing,
+  drawnSite,
+  END,
+  filledIn,
+  pageOf,
+} from "./canvas-drawings.js";
 import {
   type Drawn,
   differencesOf,
   drawnBy,
   numbersIn,
+  pictureIn,
   styled,
   tooSmallToDropInto,
 } from "./canvas-parts.js";
@@ -45,29 +55,54 @@ const ONLY_ON_THE_CANVAS: Reasons = {
 /** What only a script draws on the site, by its selector: hidden there. */
 const ONLY_ON_THE_SITE: Reasons = {
   "[data-wf-embed-controls]": "the button that loads a video or a map, which the canvas never does",
+  "[data-wf-carousel-controls]": "the arrows of a row of pictures wider than the page",
   "[data-wf-announcement-close]": "the button that closes the Announcement bar",
 };
 
 const TABS = "every tab is open on the canvas, to edit; the site shows one at a time";
 const SLIDES = "the slides are one under another on the canvas, to edit";
 
-/** The drawings meant to differ as they're first added, and those that draw nothing on the site. */
+const BLOG = "a post's own, in a Blog's design: nothing on any other page";
+
+/** The drawings meant to differ as they're first added, and those that draw nothing on either. */
 const ADDED = {
   meant: {
     Image: "the place for its picture",
-    Logos: "the places for its logos",
-    "Logos, its first item not published": "the places for its logos",
     ContactDetails: "its parts' titles, over hints for the details Site Settings hasn't got",
     "Features, its first item not published":
       "its rows are centred by counting the cards, and the unpublished one is there to count",
     Tabs: TABS,
     "Tabs, its first item not published": TABS,
+    Logos: "the places for its logos",
+    "Logos, its first item not published": "the places for its logos",
   },
-  nothing: {},
+  nothing: {
+    Section: "empty",
+    Button: "no link yet",
+    Spacer: "only its space",
+    SocialLinks: "no profiles in Site Settings yet",
+    Carousel: "no slides yet",
+    EmbedVideo: "no address yet",
+    EmbedMap: "no address yet",
+    CustomCode: "no code yet",
+    PostTags: BLOG,
+    ContactButtons: "no details in Site Settings yet",
+    ShareButtons: BLOG,
+  },
 } satisfies Record<string, Reasons>;
 
-/** The drawings meant to differ once they're filled in, and those that draw nothing. */
-const FILLED = { meant: { Tabs: TABS }, nothing: {} } satisfies Record<string, Reasons>;
+/** The drawings meant to differ once they're filled in, and those that draw nothing on either. */
+const FILLED = {
+  meant: {
+    "Carousel, images": SLIDES,
+    "Carousel, testimonials": SLIDES,
+    "Carousel, logos": SLIDES,
+    "Testimonials, single": SLIDES,
+    Tabs: TABS,
+    ContactButtons: "in their place in the page on the canvas; in the window's corner on the site",
+  },
+  nothing: { Spacer: "only its space", PostTags: BLOG, ShareButtons: BLOG },
+} satisfies Record<string, Reasons>;
 
 /** Differences that are faults, by the drawing's name, each with its open issue. */
 const KNOWN_FAULTS: Reasons = {};
@@ -227,33 +262,22 @@ test.describe("everything filled in, in each layout", () => {
       for (const part of Object.keys(ONLY_ON_THE_SITE)) {
         await expect(sides.site.locator(part), part).not.toHaveCount(0);
       }
-      if (process.env.PROBE !== undefined) {
-        for (const [side, root] of [
-          ["canvas", sides.canvas],
-          ["site", sides.site],
-        ] as const) {
-          const images = root.locator(".site-image img");
-          const n = await images.count();
-          for (let i = 0; i < n; i++) {
-            await images.nth(i).screenshot({ path: `${process.env.PROBE}/${side}-${i}.png` });
-            console.log(
-              side,
-              i,
-              await images.nth(i).evaluate((e) => {
-                const c = getComputedStyle(e);
-                return [
-                  c.objectFit,
-                  c.objectPosition,
-                  c.aspectRatio,
-                  e.getBoundingClientRect().width,
-                  e.getBoundingClientRect().height,
-                ].join(" ");
-              }),
-            );
-          }
-        }
-      }
       await expectTheSame(page, sides, FILLED);
+
+      // The same part of a picture that's cropped and then cut to a Shape.
+      await expect(page.getByText("Opened in your browser")).toBeHidden();
+      await showDevice(page, "Desktop");
+      const reader = await sides.site.context().newPage();
+      for (const shape of CUT_PICTURES) {
+        const image = `img[alt="${shape}"]`;
+        const [here, there] = [
+          await pictureIn(sides.canvas.locator(image), reader),
+          await pictureIn(sides.site.locator(image), reader),
+        ];
+        const apart = here.map((colour, at) => colourDistance(colour, there[at] ?? [0, 0, 0]));
+        console.log(shape, apart.join(" "));
+        expect.soft(apart.filter((distance) => distance > 24).length, shape).toBeLessThan(6);
+      }
     });
   });
 });

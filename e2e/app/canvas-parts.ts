@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { EMPTY_DROP_ZONE } from "@webforge/engine/puck-dom";
+import { type Colour, coloursOf, type Point } from "../screen-colour.js";
 import { MARK } from "./canvas-drawings.js";
 
 // Reads what a page draws, on the canvas or on the site, and says where the two differ, for
@@ -37,9 +38,18 @@ function readParts(body: Element, mark: string): Record<string, Part[]> {
     top: box.top + view.scrollY - (fixed ? 0 : start),
     height: box.height,
   });
-  const readText = (text: string, node: Node, style: CSSStyleDeclaration, fixed: boolean) => {
+  const readText = (nodes: Node[], style: CSSStyleDeclaration, fixed: boolean) => {
+    const [first] = nodes;
+    const last = nodes.at(-1);
+    const text = nodes
+      .map((node) => node.textContent ?? "")
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (first === undefined || last === undefined || text === "") return;
     const range = body.ownerDocument.createRange();
-    range.selectNodeContents(node);
+    range.setStartBefore(first);
+    range.setEndAfter(last);
     const box = range.getBoundingClientRect();
     if (box.width * box.height === 0) return;
     if (text.startsWith(mark)) {
@@ -103,12 +113,19 @@ function readParts(body: Element, mark: string): Record<string, Part[]> {
     const seen = style.visibility !== "hidden";
     if (seen) readBox(element, style, fixed);
     if (element.tagName.toLowerCase() === "svg") return;
+    // Texts side by side are one: React keeps apart on the canvas what HTML joins on the site.
+    let texts: Node[] = [];
+    const endText = () => {
+      if (seen) readText(texts, style, fixed);
+      texts = [];
+    };
     for (const child of element.childNodes) {
-      const text =
-        child.nodeType === 3 ? (child.textContent ?? "").replace(/\s+/g, " ").trim() : "";
-      if (child.nodeType === 1) walk(child as Element, fixed);
-      else if (seen && text !== "") readText(text, child, style, fixed);
+      if (child.nodeType === 3) texts.push(child);
+      if (child.nodeType !== 1) continue;
+      endText();
+      walk(child as Element, fixed);
     }
+    endText();
   };
   for (const child of body.children) walk(child, false);
   return drawn;
@@ -174,6 +191,28 @@ export const styled = (head: Locator, css: string) =>
     element.append(style);
     return style;
   }, css);
+
+/** How many points across and down a picture {@link pictureIn} looks at. */
+const POINTS = 12;
+
+/**
+ * The colours of a picture as it's drawn, at {@link POINTS} across and down it: which part of it
+ * shows, which no measurement says. `reader` is an empty page to read its screenshot in.
+ */
+export async function pictureIn(image: Locator, reader: Page): Promise<Colour[]> {
+  const shot = await image.screenshot({ animations: "disabled" });
+  const at = (index: number, size: number) => ((index + 0.5) / POINTS) * size;
+  // A PNG says its size in its first bytes.
+  const [width, height] = [shot.readUInt32BE(16), shot.readUInt32BE(20)];
+  const points = Array.from(
+    { length: POINTS * POINTS },
+    (_, index) => [at(index % POINTS, width), at(Math.floor(index / POINTS), height)] as const,
+  );
+  await reader.setContent(`<img src="data:image/png;base64,${shot.toString("base64")}">`);
+  return reader
+    .locator("img")
+    .evaluate<Colour[], readonly Point[], HTMLImageElement>(coloursOf, points);
+}
 
 /** The empty places on the canvas with no room to see them or drop into them, each by its element. */
 export const tooSmallToDropInto = (body: Locator): Promise<string[]> =>

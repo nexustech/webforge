@@ -31,65 +31,79 @@ test.beforeEach(async ({ app, page: window }) => {
   await sizeWindow(app, page, { width: 1366, height: 768 });
 });
 
-test.use({
-  siteFile: siteOf(
-    testNode("Steps", "steps", {
-      title: "How it works",
-      text: "<p>It's simple.</p>",
-      items: STEPS.map((title, index) =>
-        testNode("Step", `s${index + 1}`, { title, text: "<p>That's all.</p>" }),
-      ),
-    }),
-  ),
-});
-
-/** The steps' titles on the canvas in order, and the numbers it shows. */
+/** What's in the list on the canvas, in order, and the numbers it shows. */
 async function shown(): Promise<string> {
-  const titles = await editor(page)
-    .canvas.locator(".site-step :is(h2, h3)")
-    .evaluateAll((all) => all.map((title) => title.textContent?.trim()));
+  const names = await editor(page)
+    .canvas.locator(".site-step :is(h2, h3), .site-list-item")
+    .evaluateAll((all) => all.map((item) => item.textContent?.trim()));
   const { header = [] } = await numbersIn(page, "its canvas");
-  return `${titles.join(", ")}: ${header.map((number) => Number.parseInt(number, 10)).join(", ")}`;
+  return `${names.join(", ")}: ${header.map((number) => Number.parseInt(number, 10)).join(", ")}`;
 }
 
-test("numbers only the steps a visitor sees, and all of them again on Undo", async () => {
-  await expect.poll(shown).toBe("Call us, We visit, You relax: 1, 2, 3");
+test.describe("How it works", () => {
+  test.use({
+    siteFile: siteOf(
+      testNode("Steps", "steps", {
+        title: "How it works",
+        text: "<p>It's simple.</p>",
+        items: STEPS.map((title, index) =>
+          testNode("Step", `s${index + 1}`, { title, text: "<p>That's all.</p>" }),
+        ),
+      }),
+    ),
+  });
 
-  // Layers names each "Step": the first of them.
-  await dontPublish(page, "Step");
-  // The first step's marker is there, and drawn in no colour: the two after it are 1 and 2.
-  const first = editor(page).canvas.locator(".site-step").first();
-  await expect
-    .poll(() => first.evaluate((step) => getComputedStyle(step, "::marker").color))
-    .toBe("rgba(0, 0, 0, 0)");
-  await expect.poll(shown).toBe("Call us, We visit, You relax: 0, 1, 2");
+  test("numbers only the steps a visitor sees, and all of them again on Undo", async () => {
+    const all = "Call us, We visit, You relax: 1, 2, 3";
+    await expect.poll(shown).toBe(all);
+    const first = editor(page).canvas.locator(".site-step").first();
+    const colour = () => first.evaluate((step) => getComputedStyle(step, "::marker").color);
 
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect.poll(shown).toBe("Call us, We visit, You relax: 1, 2, 3");
-  await expect
-    .poll(() => first.evaluate((step) => getComputedStyle(step, "::marker").color))
-    .not.toBe("rgba(0, 0, 0, 0)");
+    // Layers names each "Step": the first of them.
+    await dontPublish(page, "Step");
+    // The first's own number is still there, and not seen: the two after it are 1 and 2.
+    await expect.poll(shown).toBe("Call us, We visit, You relax: 0, 1, 2");
+    await expect.poll(colour).toBe("rgba(0, 0, 0, 0)");
+
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(shown).toBe(all);
+    await expect.poll(colour).not.toBe("rgba(0, 0, 0, 0)");
+  });
 });
 
-/** A point on `step`, as far down it as `share` says. */
-const on = (step: Locator, share: number) => async () => {
-  const box = await boxOf(step, "a step");
+/** A point on `item`, as far down it as `share` says. */
+const on = (item: Locator, share: number) => async () => {
+  const box = await boxOf(item, "an item");
   return { x: box.x + box.width / 2, y: box.y + box.height * share };
 };
 
-for (const { way, from, to, share, moved } of [
-  { way: "down", from: 0, to: 1, share: 0.9, moved: "We visit, Call us, You relax" },
-  { way: "up", from: 2, to: 1, share: 0.1, moved: "Call us, You relax, We visit" },
-]) {
-  test(`numbers the steps as they'd drop while one is dragged ${way}`, async () => {
-    const step = editor(page).canvas.locator(".site-step");
-    await expect.poll(shown).toBe("Call us, We visit, You relax: 1, 2, 3");
-    let held = "";
-    await drag(page, step.nth(from), on(step.nth(to), share), 0.97, 0.5, undefined, async () => {
-      // The one held is numbered where it would drop; the place it's in is another step there.
-      held = await shown();
-    });
-    await expect.poll(shown).toBe(`${moved}: 1, 2, 3`);
-    expect(held).toBe("?");
+test.describe("a numbered List", () => {
+  test.use({
+    siteFile: siteOf(
+      testNode("Section", "section", {
+        content: [
+          testNode("List", "list", {
+            style: "numbers",
+            items: STEPS.map((text, index) => testNode("ListItem", `i${index + 1}`, { text })),
+          }),
+        ],
+      }),
+    ),
   });
-}
+
+  for (const { way, from, share, moved } of [
+    { way: "down", from: 0, share: 0.8, moved: "We visit, Call us, You relax" },
+    { way: "up", from: 2, share: 0.2, moved: "Call us, You relax, We visit" },
+  ]) {
+    test(`is numbered as it would be once one dragged ${way} is dropped`, async () => {
+      const item = editor(page).canvas.locator(".site-list-item");
+      await expect.poll(shown).toBe("Call us, We visit, You relax: 1, 2, 3");
+      let held = "";
+      await drag(page, item.nth(from), on(item.nth(1), share), 0.9, 0.5, undefined, async () => {
+        held = await shown();
+      });
+      await expect.poll(shown).toBe(`${moved}: 1, 2, 3`);
+      expect(held).toBe("?");
+    });
+  }
+});
