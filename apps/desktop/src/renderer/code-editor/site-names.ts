@@ -41,7 +41,7 @@ export function themeVariables(theme: Theme): readonly string[] {
 const PLAIN_CLASS = /^-?[a-z_][\w-]*$/i;
 
 /** What the editor's suggestions and checks read of the site (6.8). */
-export type SiteFacts = {
+type SiteFacts = {
   /** What it suggests. */
   readonly names: SiteNames;
   /**
