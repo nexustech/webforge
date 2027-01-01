@@ -145,6 +145,8 @@ test.beforeAll(async () => {
 const ALIKE = `
   * { text-rendering: geometricPrecision !important; scrollbar-width: none !important; }
 `;
+/** No tint on the place the pointer was last over, which stays once it has left the canvas. */
+const NO_TINT = `[class*="_DropZone--hoveringOverArea_"] { --puck-slot-color-bg: transparent; }`;
 const hiding = (parts: Reasons) =>
   `${ALIKE} ${Object.keys(parts).join(", ")} { display: none !important; }`;
 
@@ -161,8 +163,6 @@ async function besidePreview(
   const { canvas } = editor(page);
   await expect(canvas.getByText(END)).toBeAttached({ timeout: timeForRun(60_000) });
   const address = await previewAddress(app, page, code);
-  // Off the canvas, which tints what the pointer is over.
-  await page.mouse.move(0, 0);
   const preview = await browser.newContext({ reducedMotion: "reduce" });
   try {
     const site = await preview.newPage();
@@ -182,7 +182,7 @@ async function expectTheSame(
   { canvas, site }: Sides,
   lists: { readonly meant: Reasons; readonly nothing: Reasons; readonly faults: Reasons },
 ): Promise<void> {
-  await styled(canvas.locator("head"), hiding(ONLY_ON_THE_CANVAS));
+  await styled(canvas.locator("head"), NO_TINT + hiding(ONLY_ON_THE_CANVAS));
   await styled(site.locator("head"), hiding(ONLY_ON_THE_SITE));
   const nameOf = (key: string) =>
     drawings[Number(key)]?.name ?? (key === "header" ? "Header" : "Footer");
