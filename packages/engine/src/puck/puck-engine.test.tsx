@@ -34,6 +34,26 @@ vi.mock("./page-actions.js", async (importOriginal) => {
   return { ...actual, pageActions: vi.fn(actual.pageActions) };
 });
 
+/** Told of each key that types on the canvas, which ends the wait for a used rewrite (#3122). */
+const typed = vi.hoisted(() => vi.fn());
+vi.mock("./used-rewrites.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./used-rewrites.js")>();
+  return {
+    ...actual,
+    usedRewrites: () => {
+      const rewrites = actual.usedRewrites();
+      const { typed: end } = rewrites;
+      return {
+        ...rewrites,
+        typed: () => {
+          typed();
+          end();
+        },
+      };
+    },
+  };
+});
+
 /** The elements the canvas was asked to bring into view. */
 const reveals = vi.hoisted(() => vi.fn());
 /** Those it was asked to show in the boxes scrolling around them, once moved. */
@@ -726,6 +746,10 @@ describe("createPuckEngine", () => {
     expect(undo.defaultPrevented).toBe(true);
     expect(later).toHaveLength(1);
     expect(() => later[0]?.()).toThrow(failure);
+    // Undo types nothing; a letter does, and a used rewrite waits no more (#3122).
+    expect(typed).not.toHaveBeenCalled();
+    frame.dispatchEvent(new frame.KeyboardEvent("keydown", { key: "a" }));
+    expect(typed).toHaveBeenCalledOnce();
     framed.destroy();
     await settle();
     host.remove();
@@ -817,7 +841,8 @@ describe("createPuckEngine", () => {
       type: "Dish",
       props: { id, price: "£4.50", text, examples },
     });
-    await act(async () =>
+    await act(async () => {
+      engine.setSettings({ siteText: english, setting: () => undefined, language: "en-GB" });
       engine.applyChange({
         page: {
           ...page,
@@ -827,16 +852,18 @@ describe("createPuckEngine", () => {
             dish("egg", "Voted best in Kendal. Add an egg for £1", { price: true, text: true }),
             dish("cake", "Baked by Nell at 9am", { price: true, text: true }),
             dish("pie", "45–60 € each", { price: true, text: true }),
+            // A price on a British site, by its language (#3117).
+            dish("stew", "Forty pounds each", { price: true, text: true }),
           ],
         },
-      }),
-    );
+      });
+    });
     await settle();
 
     const marked = [...element.querySelectorAll(".t-dish")].map((each) =>
       each.hasAttribute("data-webforge-example"),
     );
-    expect(marked).toEqual([false, false, true, true, false]);
+    expect(marked).toEqual([false, false, true, true, false, false]);
   });
 
   it("shows a bound element's Site Settings value, or the hint, as they change (1.17)", async () => {

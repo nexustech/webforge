@@ -108,6 +108,21 @@ describe("a Carousel an AI gives its Testimonials layout (#3142)", () => {
     const note = JSON.stringify(done);
     expect(note.match(/shown as customers' words/g)).toHaveLength(1);
     expect(note.match(/element \\"pictures\\"/g)).toHaveLength(1);
+
+    // Named once too when a slide written between has its words marked the second time.
+    const again = carousels();
+    const between = {
+      name: "editText",
+      input: { location: again.location, nodeId: "one", field: "text", text: "Our van" },
+    };
+    const turn = (variant: string) => ({
+      name: "updateFields",
+      input: again.layout("pictures", variant),
+    });
+    const commands = [turn("testimonials"), turn("logos"), between, turn("testimonials")];
+    const twice = JSON.stringify(await again.api.run("plan", { title: "Words", commands }, app));
+    expect(again.marks()).toEqual({ one: ["text"], two: ["text", "name"] });
+    expect(twice.match(/element \\"pictures\\"/g)).toHaveLength(1);
   });
 });
 
