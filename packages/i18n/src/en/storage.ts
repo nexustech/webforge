@@ -24,6 +24,9 @@ export const storage = {
   // The newest was saved by a newer version, so an update would open it (#3164).
   "storage.recovery.detailNeedsUpdate":
     "{appName} keeps backups of your site. The newest was saved by a newer version of {appName}: to restore that one, choose Cancel and update {appName} first. This would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
+  // The newest couldn't be read just now, as another program had it, say: it may well open (#3164).
+  "storage.recovery.detailUnchecked":
+    "{appName} keeps backups of your site. The newest couldn't be checked just now: to try it again, choose Cancel and open the site again. This would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
   // A site whose file is whole but this version can't read: never "damaged", as the fault may be
   // {appName}'s own (#3164).
   "storage.recovery.refused.message": "This version of {appName} can't open this site",

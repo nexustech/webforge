@@ -155,9 +155,7 @@ describe("openOrRecover", () => {
     });
 
     await expect(run()).resolves.toEqual(opened);
-    expect(asked()).toEqual([
-      { why: "damaged", backup: latest, newest: true, newestNeedsUpdate: false, again: false },
-    ]);
+    expect(asked()).toEqual([{ why: "damaged", backup: latest, newest: "offered", again: false }]);
     expect(backups.restore).toHaveBeenCalledWith(latest.path, SITE, "damaged");
     // The second save comes once the person has chosen, and before any file is moved (#3164).
     expect(steps).toEqual(["open", "ask", "save", "restore", "open"]);
@@ -210,7 +208,7 @@ describe("openOrRecover with backups that can't be read (#3164)", () => {
 
     await expect(run()).resolves.toEqual(opened);
     expect(asked()).toEqual([
-      { why: "refused", backup: older, newest: false, newestNeedsUpdate: false, again: false },
+      { why: "refused", backup: older, newest: "unreadable", again: false },
     ]);
     expect(looked).toEqual([latest.path, older.path]);
     expect(backups.restore).toHaveBeenCalledWith(older.path, SITE, "refused");
@@ -241,7 +239,7 @@ describe("openOrRecover with backups that can't be read (#3164)", () => {
       const damaged = setUp([corrupt], [latest, older], { states });
       await expect(damaged.run()).resolves.toEqual(canceled);
       expect(damaged.asked()).toEqual([
-        { why: "damaged", backup: older, newest: false, newestNeedsUpdate: false, again: false },
+        { why: "damaged", backup: older, newest: "unreadable", again: false },
       ]);
 
       const refused = setUp([unreadable], [latest, older], { states });
@@ -256,7 +254,7 @@ describe("openOrRecover with backups that can't be read (#3164)", () => {
     });
     await expect(run()).resolves.toEqual(canceled);
     expect(asked().map(({ backup: offered, newest }) => [offered, newest])).toEqual([
-      [older, false],
+      [older, "unchecked"],
     ]);
     expect(looked).toEqual([latest.path, older.path]);
   });
@@ -274,7 +272,7 @@ describe("openOrRecover with backups that can't be read (#3164)", () => {
     const some = setUp([corrupt], [latest, older], { states: [[latest, "newer"]] });
     await expect(some.run()).resolves.toEqual(canceled);
     expect(some.asked()).toEqual([
-      { why: "damaged", backup: older, newest: false, newestNeedsUpdate: true, again: false },
+      { why: "damaged", backup: older, newest: "needs-update", again: false },
     ]);
 
     // As does one only its opening showed, when there was no time to check it.
@@ -297,6 +295,20 @@ describe("openOrRecover with backups that can't be read (#3164)", () => {
       expect(asked()).toHaveLength(1);
     },
   );
+
+  it("leaves the restored copy for trying again when the site's own file had gone", async () => {
+    for (const [reason, undone] of [
+      ["unknown", 0],
+      ["corrupt", 1],
+    ] as const) {
+      const { run, backups, undo } = setUp([corrupt, failed(reason)], [latest], {
+        answers: ["restore"],
+      });
+      backups.restore.mockReturnValue({ aside: undefined, undo } as never);
+      await run();
+      expect(undo).toHaveBeenCalledTimes(undone);
+    }
+  });
 
   it("asks again when the backup picked can't be read, moving nothing", async () => {
     const { run, asked, backups, saveAgain, looked } = setUp([corrupt], [latest, older], {
@@ -326,8 +338,8 @@ describe("openOrRecover with backups that can't be read (#3164)", () => {
       await expect(run()).resolves.toEqual(opened);
       expect(asked().map(({ backup: offered, newest, again }) => [offered, newest, again])).toEqual(
         [
-          [latest, true, false],
-          [older, false, true],
+          [latest, "offered", false],
+          [older, "unreadable", true],
         ],
       );
       expect(steps.slice(2, 7)).toEqual(["save", "restore", "open", "undo", "ask"]);
@@ -405,8 +417,7 @@ describe("recoveryMessage", () => {
   const question: RecoveryQuestion = {
     why: "damaged",
     backup: latest,
-    newest: true,
-    newestNeedsUpdate: false,
+    newest: "offered",
     again: false,
   };
 
@@ -417,25 +428,37 @@ describe("recoveryMessage", () => {
     expect(box.buttons).toEqual(["Restore Latest Backup", "Choose a Backup…", "Cancel"]);
     expect(choices).toEqual(["restore", "choose", "cancel"]);
     expect(box.title).toBe("Site File Damaged");
+    expect(box.defaultId).toBe(0);
   });
 
   it("never calls an older backup the latest (#3164)", () => {
-    const { box } = recoveryMessage({ ...question, backup: older, newest: false }, "en-GB");
+    const { box } = recoveryMessage({ ...question, backup: older, newest: "unreadable" }, "en-GB");
 
     expect(box.detail).toContain("The newest can't be opened, so this would restore the one from");
     expect(box.buttons[0]).toBe("Restore This Backup");
     expect(`${box.detail}${box.buttons.join()}`).not.toMatch(/latest/i);
+    expect(box.defaultId).toBe(0);
   });
 
   it("says to update first for a newest backup that a newer version saved (#3164)", () => {
     const { box } = recoveryMessage(
-      { ...question, backup: older, newest: false, newestNeedsUpdate: true },
+      { ...question, backup: older, newest: "needs-update" },
       "en-GB",
     );
     expect(box.detail).toContain("to restore that one, choose Cancel and update Webforge first");
     expect(box.detail).toContain("the one from 20 Oct 2026");
     expect(box.detail).not.toContain("can't be opened");
     expect(box.buttons[0]).toBe("Restore This Backup");
+    expect(box.buttons[box.defaultId ?? -1]).toBe("Cancel");
+  });
+
+  it("never says a newest backup nobody could check can't be opened (#3164)", () => {
+    const { box } = recoveryMessage({ ...question, backup: older, newest: "unchecked" }, "en-GB");
+    expect(box.detail).toContain(
+      "The newest couldn't be checked just now: to try it again, choose Cancel and open the site again.",
+    );
+    expect(box.detail).not.toContain("can't be opened");
+    expect(box.buttons[box.defaultId ?? -1]).toBe("Cancel");
   });
 
   it("never says a site this version refuses is damaged, and has Cancel as its default (#3164)", () => {

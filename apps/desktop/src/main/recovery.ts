@@ -19,10 +19,11 @@ export type RecoveryQuestion = {
   readonly why: "damaged" | "refused";
   /** The backup offered. */
   readonly backup: BackupInfo;
-  /** Whether it's the newest there is; a newer one can't be opened otherwise. */
-  readonly newest: boolean;
-  /** The newest there is opens only in a newer version, so an update would open it. */
-  readonly newestNeedsUpdate: boolean;
+  /**
+   * The newest there is: the one offered; or why an older one is. It can't be opened, opens only in
+   * a newer version, or couldn't be checked just now, and may well open.
+   */
+  readonly newest: "offered" | "unreadable" | "needs-update" | "unchecked";
   /** Asked again, as the backup just chosen couldn't be opened. */
   readonly again: boolean;
 };
@@ -37,11 +38,13 @@ export type RecoveryDialogs = {
   notPutBack(path: string): Promise<void>;
 };
 
-/** The text under a damaged site's message, by which backup is offered. */
-function damagedDetail({ newest, newestNeedsUpdate }: RecoveryQuestion) {
-  if (newest) return "storage.recovery.detail";
-  return newestNeedsUpdate ? "storage.recovery.detailNeedsUpdate" : "storage.recovery.detailOlder";
-}
+/** The text under a damaged site's message, by what's known of its newest backup. */
+const DAMAGED_DETAIL = {
+  offered: "storage.recovery.detail",
+  unreadable: "storage.recovery.detailOlder",
+  "needs-update": "storage.recovery.detailNeedsUpdate",
+  unchecked: "storage.recovery.detailUnchecked",
+} as const satisfies Record<RecoveryQuestion["newest"], string>;
 
 /** The message box for a site that won't open, and what each of its buttons chooses. */
 export function recoveryMessage(
@@ -77,13 +80,14 @@ export function recoveryMessage(
     box: {
       title: t("storage.recovery.title"),
       message: t("storage.recovery.message"),
-      detail: first + t(damagedDetail(question), { when }),
+      detail: first + t(DAMAGED_DETAIL[newest], { when }),
       buttons: [
-        t(newest ? "storage.recovery.restoreLatest" : "storage.recovery.restoreThis"),
+        t(newest === "offered" ? "storage.recovery.restoreLatest" : "storage.recovery.restoreThis"),
         t("storage.recovery.chooseBackup"),
         cancel,
       ],
-      defaultId: 0,
+      // Cancel when the newest may still open, as the text says: an older one loses newer work.
+      defaultId: newest === "needs-update" || newest === "unchecked" ? 2 : 0,
       cancelId: 2,
     },
     choices: ["restore", "choose", "cancel"],
@@ -193,6 +197,12 @@ export async function openOrRecover(
     ruledOut.add(at);
     if (newer) needUpdate.add(at);
   };
+  /** What to say of the newest, with `offered` offered. */
+  const newestIs = (offered: BackupInfo): RecoveryQuestion["newest"] => {
+    if (offered === newest) return "offered";
+    if (needUpdate.has(newest.path)) return "needs-update";
+    return ruledOut.has(newest.path) ? "unreadable" : "unchecked";
+  };
   /** Checks `these`, and rules out each that can't be read; `undefined` when stopped by a quit. */
   const checked = async (these: readonly BackupInfo[]) => {
     const found = await check(these);
@@ -214,13 +224,7 @@ export async function openOrRecover(
       const reason = needUpdate.size > 0 ? "backup-needs-update" : "no-readable-backup";
       return { status: "failed", reason };
     }
-    const choice = await dialogs.ask({
-      why,
-      backup: offered,
-      newest: offered === newest,
-      newestNeedsUpdate: needUpdate.has(newest.path),
-      again,
-    });
+    const choice = await dialogs.ask({ why, backup: offered, newest: newestIs(offered), again });
     // Declined, having been told why: nothing more to say (#1733), so no caller repeats it.
     if (choice === "cancel") return { status: "canceled" };
     let backup = offered;
@@ -242,10 +246,12 @@ export async function openOrRecover(
       restored = backups.restore(backup.path, path, why);
       const opened = await session.open(path);
       if (opened.status !== "failed") return opened;
-      restored.undo();
+      const passing = !CONTENT_FAILURES.has(opened.reason);
+      // With no file of the site's own to put back, the copy stays, for trying again to open.
+      if (!passing || restored.aside !== undefined) restored.undo();
       // The backup isn't to blame, so it's offered again next time. Never the copy's own reason:
       // "no longer there" would be said of the site's file, which is back.
-      if (!CONTENT_FAILURES.has(opened.reason)) return { status: "failed", reason: "unknown" };
+      if (passing) return { status: "failed", reason: "unknown" };
       ruleOut(backup.path, opened.reason === "newer-format");
     } catch (error) {
       const failed = failure(error);

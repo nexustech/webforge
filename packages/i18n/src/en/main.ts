@@ -213,6 +213,8 @@ export const main = {
     "{appName} keeps backups of your site. The newest was saved by a newer version of {appName}: to restore that one, choose Cancel and update {appName} first. This would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
   "storage.recovery.detailOlder":
     "{appName} keeps backups of your site. The newest can't be opened, so this would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
+  "storage.recovery.detailUnchecked":
+    "{appName} keeps backups of your site. The newest couldn't be checked just now: to try it again, choose Cancel and open the site again. This would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
   "storage.recovery.message": "This site file is damaged and can't be opened.",
   "storage.recovery.notPutBack.detail":
     "The backup couldn't be restored. Your site's own file wasn't deleted: it's in the same folder, named “{file}”. Another program may be using one of the files.",

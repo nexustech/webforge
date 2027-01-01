@@ -124,13 +124,16 @@ function putBack(aside: string, sitePath: string): void {
 
 /** Undoes a restore, whose copy was the file `placed`: see {@link Restored.undo}. */
 function undoRestore(aside: string | undefined, sitePath: string, placed: FileIdentity): void {
-  // Unknown on some network drives, where there's nothing to tell another file by.
-  const another = placed !== undefined && existsSync(sitePath) && fileIdentity(sitePath) !== placed;
+  // Unknown on some network drives, where there's nothing to tell another file by: one is never
+  // deleted there, only moved for the site's own.
+  const known = placed !== undefined;
+  const ours = known && fileIdentity(sitePath) === placed;
   if (aside === undefined) {
-    if (!another) discardCopy(sitePath);
+    if (ours) discardCopy(sitePath);
     return;
   }
-  if (another) throw new NotPutBackError(aside, new Error("Another file has taken its place"));
+  if (known && !ours && existsSync(sitePath))
+    throw new NotPutBackError(aside, new Error("Another file has taken its place"));
   const restored = join(dirname(sitePath), `.${basename(sitePath)}.restored.tmp`);
   // Moved, not deleted, until the site's own file is back: nothing is deleted if that can't be.
   try {

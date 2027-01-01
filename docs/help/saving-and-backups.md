@@ -65,7 +65,7 @@ If your site's file is ever damaged (for example by a sync service such as OneDr
 - **Restore Latest Backup**;
 - **Choose a Backup…**.
 
-The damaged file is kept beside the restored one, so nothing is lost. {appName} checks a backup before it offers it. If the newest can't be opened, the button says **Restore This Backup** and the message says when that one is from. If the newest was saved by a newer version of {appName}, the message says so: choose **Cancel** and update {appName} first if you want that one. If a backup you choose can't be opened, {appName} says so, changes nothing and asks again.
+The damaged file is kept beside the restored one, so nothing is lost. {appName} checks a backup before it offers it. If the newest can't be opened, the button says **Restore This Backup** and the message says when that one is from. If the newest was saved by a newer version of {appName}, the message says so: choose **Cancel** and update {appName} first if you want that one. If the newest couldn't be checked just then, the message says that too: choose **Cancel** and open the site again to try it. If a backup you choose can't be opened, {appName} says so, changes nothing and asks again.
 
 If there's no backup of it yet, or none that can be opened, {appName} says the file is damaged and can't be opened, and what to do: choose another file, or a copy of the site you saved. If the only backup that may open was saved by a newer version of {appName}, it asks you to update first.
 

@@ -23,6 +23,8 @@ const disk = vi.hoisted(() => ({
   full: false,
   /** Whether another program holds a file, so this rename fails (#3164). */
   held: (_from: string, _to: string): boolean => false,
+  /** A network drive that doesn't say which file is which. */
+  nameless: false,
 }));
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
@@ -37,6 +39,12 @@ vi.mock("node:fs", async (importOriginal) => {
       if (!disk.full) return fs.writeSync(fd, bytes, offset, length);
       fs.writeSync(fd, bytes, offset, 1);
       throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+    },
+    statSync: (path: string, options?: Parameters<typeof fs.statSync>[1]) => {
+      const info = fs.statSync(path, options);
+      return disk.nameless && options?.bigint === true
+        ? Object.assign(info ?? {}, { ino: 0n })
+        : info;
     },
     renameSync: (from: string, to: string) => {
       refuseProtected(to);
@@ -230,6 +238,7 @@ describe("createBackups", () => {
     });
     afterEach(() => {
       disk.held = () => false;
+      disk.nameless = false;
       // Whatever became of the restore, the backup is still in its folder.
       expect(readFileSync(backup).equals(whole)).toBe(true);
       store = ProjectStore.create(join(dir, "other.wforge"), { name: "Other" });
@@ -275,6 +284,17 @@ describe("createBackups", () => {
 
       restored.undo();
       expect(sites()).toEqual([]);
+    });
+
+    it("deletes nothing it can't tell is its own copy, on a drive that doesn't say", () => {
+      disk.nameless = true;
+      const kept = backups().restore(backup, sitePath);
+      kept.undo();
+      expect(readFileSync(sitePath, "utf8")).toBe("the site's own file");
+
+      rmSync(sitePath);
+      backups().restore(backup, sitePath).undo();
+      expect(sites()).toEqual(["Bakery.wforge"]);
     });
 
     it("leaves nothing behind when a backup can't take the place of a file that has gone", () => {

@@ -190,7 +190,7 @@ describe("a site opened five times over (#3164)", () => {
         if (reason === "unreadable") {
           expect(result).toEqual({ status: "canceled" });
           expect(asked).toEqual([
-            { why: "refused", backup: good, newest: true, newestNeedsUpdate: false, again: false },
+            { why: "refused", backup: good, newest: "offered", again: false },
           ]);
         } else {
           expect(result).toEqual({ status: "failed", reason });
@@ -239,9 +239,7 @@ describe("restoring a backup of a site this version can't read (#3164)", () => {
     const { result, asked } = await open(["restore"]);
 
     expect(result.status).toBe("opened");
-    expect(asked).toEqual([
-      { why: "refused", backup: good, newest: false, newestNeedsUpdate: false, again: false },
-    ]);
+    expect(asked).toEqual([{ why: "refused", backup: good, newest: "unreadable", again: false }]);
     expect(await session.readSite()).toEqual({ status: "ok", site });
     const aside = readdirSync(join(sitePath, "..")).filter((name) =>
       /\(before restoring /.test(name),
