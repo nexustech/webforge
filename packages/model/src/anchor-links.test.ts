@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type AnchorClash, anchorTaken, changeAnchor, type KeptAt } from "./anchor-links.js";
-import { eachLink, findBrokenLinks } from "./broken-links.js";
+import { type AnchorClash, anchorTaken, changeAnchor } from "./anchor-links.js";
+import { eachLink, findBrokenLinks, type KeptElement } from "./broken-links.js";
 import type { NodeDoc } from "./documents.js";
 import { type CollectionId, newId, type PageId, type SharedSectionId } from "./ids.js";
 import { SHARED_COPY_TYPE } from "./shared-sections.js";
@@ -149,7 +149,7 @@ function sectionLinks(site: SiteDoc): string[] {
 const copied = (site: SiteDoc): SiteDoc => JSON.parse(JSON.stringify(site)) as SiteDoc;
 
 /** `site` with `element`'s anchor as `next`, and whether it changed. */
-function changed(site: SiteDoc, element: KeptAt, next = NEW) {
+function changed(site: SiteDoc, element: KeptElement, next = NEW) {
   const before = copied(site);
   const after = copied(site);
   const done = changeAnchor(after, site, element, next);
@@ -157,7 +157,7 @@ function changed(site: SiteDoc, element: KeptAt, next = NEW) {
   return { done, after };
 }
 
-const anchorAt = (site: SiteDoc, { on, nodeId }: KeptAt) =>
+const anchorAt = (site: SiteDoc, { on, nodeId }: KeptElement) =>
   elementAt(site, on, nodeId)?.props.advanced?.anchorId;
 
 describe("changeAnchor (#3225)", () => {
@@ -165,7 +165,7 @@ describe("changeAnchor (#3225)", () => {
   const cases: readonly {
     readonly name: string;
     readonly places: Places;
-    readonly element: KeptAt;
+    readonly element: KeptElement;
     readonly page?: PageId;
   }[] = [
     {
@@ -353,7 +353,7 @@ describe("changeAnchor (#3225)", () => {
     const anchor = fc.constantFrom("a", "b", "a-2", "b-2", "c");
     const held = fc.record({ anchor: fc.option(anchor, { nil: undefined }), hidden: fc.boolean() });
     const names = ["home", "one", "post", "header", "footer", "before", "shared"] as const;
-    const on: Record<(typeof names)[number], KeptAt["on"]> = {
+    const on: Record<(typeof names)[number], KeptElement["on"]> = {
       home: HOME,
       one: ONE,
       post: POST,

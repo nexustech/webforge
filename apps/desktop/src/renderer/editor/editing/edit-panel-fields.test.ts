@@ -5,7 +5,7 @@ import { DEFINED_FIELD_OPTIONS } from "@webforge/site-components/catalogue-data"
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { fieldTarget } from "../field-target.js";
-import { fieldsFor } from "./edit-panel-fields.js";
+import { fieldsFor, panelSlice, sameSlice } from "./edit-panel-fields.js";
 
 const BLOG = "blog000000000000" as CollectionId;
 const POST = "post000000000000" as PageId;
@@ -79,6 +79,18 @@ describe("fieldsFor in a Blog's design (#1541)", () => {
     expect(shown(site, "in-design")).not.toContain("link");
     expect(shown(site, "in-post")).not.toContain("enlarge");
     expect(shown(site, "in-post")).toContain("link");
+  });
+});
+
+describe("what the panel draws again for (R9)", () => {
+  it("is another element of the same id and values, kept on another page (#3225)", () => {
+    // As two pages made from one template have, where Undo goes straight from one to the other.
+    const site = siteWithPost();
+    site.pages[site.homePageId]?.doc.content.push(picture("in-post"));
+    const at = (pageId: PageId) => panelSlice(site, siteLibrary, { pageId, nodeId: "in-post" });
+
+    expect(sameSlice(at(POST), at(POST), siteLibrary)).toBe(true);
+    expect(sameSlice(at(POST), at(site.homePageId), siteLibrary)).toBe(false);
   });
 });
 

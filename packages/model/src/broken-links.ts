@@ -209,8 +209,8 @@ export function eachLink(
   );
 }
 
-/** An element, by its id, and where it's kept. */
-type KeptElement = { readonly on: ElementPlace; readonly nodeId: string };
+/** An element, by its id where it's kept: in its shared section for one a linked copy shows. */
+export type KeptElement = { readonly on: ElementPlace; readonly nodeId: string };
 
 /** An element off the website: set to Don't publish (`hidden`), or left out of it by a build. */
 type OffElement = KeptElement & { readonly hidden: boolean };

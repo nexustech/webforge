@@ -13,7 +13,7 @@ import {
   BOX_SIDES,
   type Breakpoint,
   designAt,
-  type KeptAt,
+  type KeptElement,
   type NodeDoc,
   type PageId,
   type SiteDoc,
@@ -189,7 +189,7 @@ const NAME_SHOWN = 60;
  */
 export function anchorProblem(
   site: SiteDoc,
-  element: KeptAt,
+  element: KeptElement,
   pageId: PageId,
   anchor: string,
 ): string | undefined {
@@ -207,7 +207,8 @@ export function anchorProblem(
 }
 
 /**
- * What the panel draws of the site: the selected element; with none, whether it is one of a component the site's list lacks (#2158).
+ * What the panel draws of the site: the selected element; with none, whether it is one of a
+ * component the site's list lacks (#2158).
  */
 export type PanelSlice = {
   readonly target: FieldTarget | undefined;
@@ -283,8 +284,7 @@ export function sameSlice(a: PanelSlice, b: PanelSlice, library: ComponentLibrar
   return (
     x.id === y.id &&
     x.component === y.component &&
-    x.region === y.region &&
-    x.design?.collection === y.design?.collection &&
+    x.kept.on === y.kept.on &&
     x.copyLabel === y.copyLabel &&
     samePanelValues(x.node, y.node, x.component, library) &&
     sameParent(x.parent, y.parent, library)

@@ -7,7 +7,7 @@ import {
   findNode,
   findParent,
   isSharedCopy,
-  type KeptAt,
+  type KeptElement,
   type NodeDoc,
   type PageDoc,
   type PageId,
@@ -56,7 +56,7 @@ export type FieldTarget = {
   /** In a Blog's design, the post's fields its elements can show (6.10a). */
   readonly itemFields: readonly CollectionField[] | undefined;
   /** Where it is kept, and its id there: in its shared section for an element of a linked copy. */
-  readonly kept: KeptAt;
+  readonly kept: KeptElement;
   /** Set for an element of a linked copy: its changes go to the shared section. */
   readonly inCopy: CopySelection | undefined;
   /** In a copy, every change is named as the canvas names it: "Edited shared section '…'". */

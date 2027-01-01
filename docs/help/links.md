@@ -42,7 +42,7 @@ When you rename a page or change its file name, {appName} updates the links to i
 
 The links to a section follow it too. In Advanced mode, a section's **Anchor ID** is in the **Advanced** tab of the Edit panel: change it, and every link to the section on your site goes to the new one, in the same step for **Undo**. If you clear it, those links no longer go to the section, and a notice says where they are.
 
-Addresses outside your site can't follow. If you printed a QR code, or gave Google or Facebook an address that ends in the old anchor, such as `about.html#opening-times`, it opens the page at the top instead: change it there too, or keep the anchor as it is.
+Links you wrote yourself in [Custom Code](custom-code.md) don't follow, and neither can addresses outside your site. If you printed a QR code, or gave Google or Facebook an address that ends in the old anchor, such as `about.html#opening-times`, it opens the page at the top instead: change it there too, or keep the anchor as it is.
 
 ## Links left behind
 

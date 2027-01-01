@@ -1,4 +1,4 @@
-import { anchorFinder, eachLink, type SiteTarget } from "./broken-links.js";
+import { anchorFinder, eachLink, type KeptElement, type SiteTarget } from "./broken-links.js";
 import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { PageId } from "./ids.js";
 import { anchorIdSchema, linkValueSchema } from "./link.js";
@@ -65,11 +65,8 @@ export function mapMenuItemLinks<Item extends MenuItem>(item: Item, move: MovePa
   return link === item.link ? item : ({ ...item, link } as Item);
 }
 
-/** An element, by its id where it's kept: in its shared section for one a linked copy shows. */
-export type KeptAt = { readonly on: ElementPlace; readonly nodeId: string };
-
 /** An anchor an element has, as a page shows it. */
-type ShownAnchor = KeptAt & { readonly anchor: string };
+type ShownAnchor = KeptElement & { readonly anchor: string };
 
 const anchorOf = (node: NodeDoc): string | undefined => node.props.advanced?.anchorId || undefined;
 
@@ -139,11 +136,11 @@ export type AnchorClash = { readonly on: ElementPlace; readonly pageId?: PageId 
  */
 export function anchorTaken(
   site: SiteDoc,
-  element: KeptAt,
+  element: KeptElement,
   anchor: string,
   first?: PageId,
 ): AnchorClash | undefined {
-  const isOther = ({ on, nodeId }: KeptAt) => on !== element.on || nodeId !== element.nodeId;
+  const isOther = ({ on, nodeId }: KeptElement) => on !== element.on || nodeId !== element.nodeId;
   const pages = pagesWith(site, element.on);
   const inOrder = [
     ...pages.filter(({ pageId }) => pageId === first),
@@ -216,7 +213,7 @@ function movedWith(site: SiteDoc, on: ElementPlace, node: NodeDoc, next: string)
 export function changeAnchor(
   draft: SiteDoc,
   site: SiteDoc,
-  element: KeptAt,
+  element: KeptElement,
   next: string,
 ): boolean {
   const node = elementAt(site, element.on, element.nodeId);
@@ -225,7 +222,7 @@ export function changeAnchor(
   if (!anchorIdSchema.safeParse(next).success) return false;
   if (anchorTaken(site, element, next) !== undefined) return false;
   const move = movedWith(site, element.on, node, next);
-  const fields = new Map<string, KeptAt & { readonly field: string }>();
+  const fields = new Map<string, KeptElement & { readonly field: string }>();
   eachLink(site, (on, nodeId, link, at) => {
     if (on === "menu" || link.kind !== "page" || move(link) === undefined) return;
     const field = at.slice(0, at.lastIndexOf("#"));

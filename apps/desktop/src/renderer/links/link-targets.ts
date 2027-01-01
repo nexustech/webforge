@@ -6,7 +6,7 @@ import {
   copiedAnchor,
   copyHolding,
   expandSharedCopies,
-  type KeptAt,
+  type KeptElement,
   type LinkValue,
   type NodeDoc,
   nodeIdInShared,
@@ -87,7 +87,7 @@ export function createLinkTargets(
  */
 export function newAnchorFor(site: SiteDoc, pageId: PageId, nodeId: string, label: string): string {
   const copy = copyHolding(site.pages[pageId]?.doc.content ?? [], nodeId);
-  const element: KeptAt =
+  const element: KeptElement =
     copy === undefined
       ? { on: pageId, nodeId }
       : { on: copy.props.sharedSectionId, nodeId: nodeIdInShared(copy.props.id, nodeId) };
