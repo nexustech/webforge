@@ -50,6 +50,8 @@ type PairingState = {
   readonly adding: Adding | null;
   /** Why the app being added wasn't, said by its name. */
   readonly addError: string | undefined;
+  /** Whether main is adding it: its Add waits (#3162). */
+  readonly pairing: boolean;
   /** A pairing just made, with its setup, until *Done*. */
   readonly shown: Shown | null;
   /** What a button of the shown pairing copied last. */
@@ -58,6 +60,8 @@ type PairingState = {
   readonly removing: AppStatus | null;
   /** What installing the shown app came to. */
   readonly installed: McpInstallResult["status"] | null;
+  /** The app being installed, until main answers: its Install waits (#3162). */
+  readonly installing: string | null;
   /**
    * The address under the switch last copied (#1624): apart from a new app's panel, so copying it
    * leaves the panel's state alone, and a new address isn't shown as copied.
@@ -93,6 +97,8 @@ type PairingStateApi = {
   open(): void;
   /** The dialog closed: the polling stops, a read under way changes nothing, and `changed` is said. */
   close(): void;
+  /** Reads the status at once, after a read that failed with none yet (#3162). */
+  readAgain(): void;
   /** Turns AI apps on or off at once. */
   setEnabled(enabled: boolean): void;
   /**
@@ -168,10 +174,12 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     moved: false,
     adding: null,
     addError: undefined,
+    pairing: false,
     shown: null,
     copied: null,
     removing: null,
     installed: null,
+    installing: null,
     copiedLine: null,
     switching: 0,
     withoutAddress: 0,
@@ -227,9 +235,10 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
         // Said once a run: every STATUS_EVERY_MS would toast and log it again (#2502).
         if (failing) return;
         failing = true;
-        // said: aiApps.failed
+        // said: aiApps.failed, aiApps.unread
         reportFailure("aiApps.status", error);
-        failed();
+        // With none yet, the dialog says it in the apps' place.
+        if (state.getState().status.status === "ready") failed();
       },
     );
   };
@@ -239,8 +248,8 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     openings.end();
   };
 
-  // An add under way, which another leaves be (#1744).
-  let addInFlight = false;
+  /** A copy that failed: nothing to do with AI apps, so not in their words (#3162). */
+  const notCopied = () => notify(t("site.clipboard.copyFailed"));
 
   const api: PairingStateApi = {
     state,
@@ -258,6 +267,10 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       isOpen = false;
       stopPolling();
       changed();
+    },
+    readAgain() {
+      state.setState({ status: { status: "loading" } });
+      refresh();
     },
     setEnabled(enabled) {
       const set = setter();
@@ -296,18 +309,16 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       state.setState({ adding: null });
     },
     add() {
-      const { adding } = state.getState();
-      if (adding === null || addInFlight) return;
-      addInFlight = true;
+      const { adding, pairing } = state.getState();
+      if (adding === null || pairing) return;
       const set = setter();
+      set({ pairing: true });
       const run = async () => {
         const result = await mcp
           .add(adding.name, adding.kind)
           // said: failed()
           .catch(() => null)
-          .finally(() => {
-            addInFlight = false;
-          });
+          .finally(() => set({ pairing: false }));
         if (result === null) return failed();
         if (result.status !== "paired") {
           return set({ addError: t(`aiApps.add.failed.${result.status}`) });
@@ -330,21 +341,27 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
     },
     copy(what, text) {
       const set = setter();
-      void copyText(text).then(() => set({ copied: what }), failed);
+      void copyText(text).then(() => set({ copied: what }), notCopied);
     },
     copyLine(address) {
       const set = setter();
-      void copyText(address).then(() => set({ copiedLine: address }), failed);
+      void copyText(address).then(() => set({ copiedLine: address }), notCopied);
     },
     install(id) {
+      if (state.getState().installing === id) return;
       const set = setter();
+      set({ installing: id, installed: null });
+      // Of the app still shown only: *Done* meanwhile, and another added, says nothing of this one.
+      const ended = (installed: McpInstallResult["status"]) =>
+        set((now) => (now.installing === id ? { installing: null, installed } : {}));
       void mcp.install(id).then(
-        (result: McpInstallResult | undefined) => set({ installed: result?.status ?? "failed" }),
-        () => set({ installed: "failed" }),
+        (result: McpInstallResult | undefined) => ended(result?.status ?? "failed"),
+        // said: ended()
+        () => ended("failed"),
       );
     },
     done() {
-      state.setState({ shown: null, copied: null, installed: null });
+      state.setState({ shown: null, copied: null, installed: null, installing: null });
     },
     askRemove(app) {
       state.setState({ removing: app });
@@ -362,6 +379,8 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       lifetime.end();
       // A turning on or off still under way won't count itself answered now: none is waited for.
       if (state.getState().switching !== 0) state.setState({ switching: 0 });
+      // Nor will an add or an install, which would leave its button off once opened again (#3162).
+      state.setState({ pairing: false, installing: null });
     },
   };
   return api;

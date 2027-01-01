@@ -142,7 +142,7 @@ export const startScreen =
  * the editor's own code and what it draws are other entries' to try.
  */
 export const windowStarting =
-  (domain: "project" | "prefs", given: PreloadOverrides = {}): CallEntry["draw"] =>
+  (domain: "project" | "prefs" | "app", given: PreloadOverrides = {}): CallEntry["draw"] =>
   (give) => {
     resetStart();
     const site = createSite({

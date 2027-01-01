@@ -48,7 +48,7 @@ const destination: PublishDestination = {
 };
 
 /** The one notice there's ever of a stopped publish there that may have changed the website. */
-const MAY_HAVE_CHANGED = `publish.run.mayHaveChanged.${destination.id}`;
+const MAY_HAVE_CHANGED = `publish.run.mayHaveChanged.${destination.id}.sftp://rosa@sftp.example.com:22/`;
 
 /** A site Site Check lets publish: it has its web address (X3). */
 const publishable = (): SiteDoc => {
@@ -236,7 +236,7 @@ describe("publishTo (4.5, F-PB-2)", () => {
     const { flow } = flowOf({ results: [{ status: "cancelled", unsure: true }] });
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
-      "Webforge couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",
+      "Webforge couldn't tell whether publishing to “Live” was cancelled in time. Open that website to see whether it has changed.",
       {
         id: MAY_HAVE_CHANGED,
         description: null,
@@ -259,6 +259,47 @@ describe("publishTo (4.5, F-PB-2)", () => {
     expect(toast.dismiss).not.toHaveBeenCalledWith(MAY_HAVE_CHANGED);
     await publishTo(flow, destination);
     expect(toast.dismiss).toHaveBeenCalledWith(MAY_HAVE_CHANGED);
+  });
+
+  it("keeps it when the publish that went live was to another website by then (#3162)", async () => {
+    const netlify = (siteId?: string): PublishDestination => ({
+      id: destination.id,
+      name: "Netlify",
+      kind: "netlify",
+      ...(siteId === undefined ? {} : { siteId }),
+    });
+    const FIRST = "4f9a2c1e-7b3d-4a5e-9c8f-1d2e3f4a5b6c";
+    const OTHER = "5a0b3d2f-8c4e-4b6f-8d90-2e3f4a5b6c7d";
+    /** Whether the notice of an unsure cancel at `unsure` goes once `live` is live. */
+    const goes = async (unsure: PublishDestination, live: PublishDestination) => {
+      vi.clearAllMocks();
+      const { flow } = flowOf({ results: [{ status: "cancelled", unsure: true }, LIVE] });
+      await publishTo(flow, unsure);
+      const [, notice] = toast.error.mock.calls[0] ?? [];
+      await publishTo(flow, live);
+      return toast.dismiss.mock.calls.some(([id]) => id === (notice as { id: string }).id);
+    };
+
+    expect(await goes(netlify(FIRST), netlify(FIRST))).toBe(true);
+    // Edited meanwhile to publish to another of their sites, or another folder.
+    expect(await goes(netlify(FIRST), netlify(OTHER))).toBe(false);
+    const { settings } = destination as Extract<PublishDestination, { kind: "file-transfer" }>;
+    const edited = (change: Partial<typeof settings>) =>
+      ({ ...destination, settings: { ...settings, ...change } }) as PublishDestination;
+    for (const elsewhere of [
+      { folder: "/new" },
+      // On shared hosting, the user decides whose website the folder is in.
+      { user: "rosa-shop" },
+      { host: "other.example.com" },
+      { port: 2222 },
+      { protocol: "ftps" as const },
+    ]) {
+      expect(await goes(destination, edited(elsewhere)), JSON.stringify(elsewhere)).toBe(false);
+    }
+    // The same place, written another way.
+    expect(await goes(destination, edited({ host: "SFTP.example.com", port: 22 }))).toBe(true);
+    // No site was known: the one that's live now may be another.
+    expect(await goes(netlify(), netlify(FIRST))).toBe(false);
   });
 
   it("says that a cancelled publish stopped part-way, and how to put it right (#3177)", async () => {

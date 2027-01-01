@@ -105,6 +105,8 @@ The page list at the right shows the page's name whole, up to about 20 letters, 
 
 You can also drag the canvas's left or right edge to change the width. It snaps to each device's width; hold Alt to place it freely.
 
+If {appName} couldn't bring the page's look up to date, a notice says _Some of your last changes may not look right here yet_. It goes by itself once the page is up to date, or click **Try Again**.
+
 Changes you make while viewing Tablet or Mobile can apply to that device only. See [The Edit panel](edit-panel.md#different-on-each-device).
 
 ## Making everything bigger or smaller

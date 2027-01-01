@@ -339,7 +339,7 @@ The renderer reaches the main process only through `window.webforge`, the preloa
 
 **Every call says when it goes wrong (#3100).** A new call doesn't compile until it has a row in its domain's `renderer/testing/calls/rows/<domain>.test-helper.ts` (an internal call's in `<domain>InternalRows`, another window's in `<domain>WindowRows`; `call-table.test-helper.ts` lists them all), which says one of these:
 
-- **`covered`,** when somebody waits for it: an entry for each place it's made from (below). A new call is covered in the pull request that adds it; `"not covered yet"` is only for the calls from before the check, whose number `call-table.test.ts` holds.
+- **`covered`,** when somebody waits for it: an entry for each place it's made from (below). There is no row for one still to be covered: the pull request that adds a call covers it.
 - **`nobodyWaits`,** for a log, a clean-up, something kept for next time or work behind the scenes: what kind it is, and what happens when it fails. A call that can answer `failed` also says who hears of that.
 - **`notUsed`,** while nothing in the editor makes it, as the scaffold writes it. The test fails once a file of the renderer names it.
 

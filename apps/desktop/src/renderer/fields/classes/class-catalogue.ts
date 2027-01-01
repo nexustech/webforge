@@ -12,8 +12,7 @@ const catalogues = new Map<string, Promise<ClassCatalogue | undefined>>();
 
 /**
  * Every class a site with `theme` supports (#276), asked of the canvas CSS worker once per theme:
- * Tailwind's, daisyUI's and the theme's colours. Undefined when it can't be listed: the field then
- * suggests nothing, and anything can still be typed.
+ * Tailwind's, daisyUI's and the theme's colours. Undefined when it can't be listed.
  */
 function classCatalogue(
   canvas: () => CanvasApi,
@@ -34,7 +33,7 @@ function classCatalogue(
         : undefined,
     )
     .catch((error: unknown) => {
-      // silent: any class can still be typed, and the next field asks again.
+      // said: editPanel.classes.browse.failed
       reportFailure("classes.catalogue", error);
       return undefined;
     })
@@ -50,21 +49,41 @@ function classCatalogue(
   return asked;
 }
 
-/** The catalogue for `theme`, once it's come; undefined until then, or if it can't be listed. */
-export function useClassCatalogue(
-  canvas: () => CanvasApi,
-  theme: ThemeTokens,
-): ClassCatalogue | undefined {
+/** The site's classes, as {@link useClassCatalogue} has them. */
+export type ClassList = {
+  /** Undefined until it's come, or if it can't be listed: anything can still be typed. */
+  readonly catalogue: ClassCatalogue | undefined;
+  /** Whether it couldn't be listed (#3162), with none from before to go by. */
+  readonly failed: boolean;
+  /** Asks for it again. */
+  readonly readAgain: () => void;
+};
+
+/** The catalogue for `theme`, once it's come, or whether it couldn't be listed. */
+export function useClassCatalogue(canvas: () => CanvasApi, theme: ThemeTokens): ClassList {
   const [shown, setShown] = useState<ClassCatalogue>();
+  const [failed, setFailed] = useState(false);
+  // Counts what's been asked again: a new one runs the effect once more.
+  const [tries, setTries] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again.
   useEffect(() => {
     let live = true;
     void classCatalogue(canvas, theme).then((catalogue) => {
-      if (live && catalogue !== undefined) setShown(catalogue);
+      if (!live) return;
+      if (catalogue !== undefined) setShown(catalogue);
+      setFailed(catalogue === undefined);
     });
     return () => {
       live = false;
     };
-  }, [canvas, theme]);
+  }, [canvas, theme, tries]);
   // Another theme's catalogue is still close: its classes are the same but the colours.
-  return shown;
+  return {
+    catalogue: shown,
+    failed: failed && shown === undefined,
+    readAgain: () => {
+      setFailed(false);
+      setTries((count) => count + 1);
+    },
+  };
 }

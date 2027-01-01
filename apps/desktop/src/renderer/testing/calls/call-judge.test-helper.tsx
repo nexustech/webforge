@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { Toaster, toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { vi } from "vitest";
 import {
   answersByKind,
@@ -173,6 +174,9 @@ export const openMenu = async (name: string) => {
 
 /** The item named `name` in the menu that's open. */
 export const menuItem = (name: string) => named(all('[role="menuitem"]'), name);
+
+/** The item named `name` in a picker's list. */
+export const option = (name: string) => named(all('[role="option"]'), name);
 
 /** The radio button, tick box or select whose name starts with `name`. */
 export const control = (name: string) => {
@@ -352,12 +356,16 @@ async function run(entry: CallEntry, call: string, fault: Fault): Promise<Seen> 
 /**
  * What's wrong with a run in which the call failed, beside the `good` one and the `held` one: words
  * also said while the call is under way (*Saving…*), and a button that's there only then (Cancel),
- * say nothing of the failure.
+ * say nothing of the failure. Nor do the command registry's own words for a command that says
+ * nothing itself (#3162): each call needs its own.
  */
 function untold(seen: Seen, good: Seen, held: Seen, pressed: boolean): string[] {
   const lost = [...seen.typedBefore].filter(([name, text]) => seen.typedAfter.get(name) !== text);
   const told = seen.said.some(
-    (words) => !good.said.includes(words) && !held.meanwhile.said.includes(words),
+    (words) =>
+      !good.said.includes(words) &&
+      !held.meanwhile.said.includes(words) &&
+      !words.includes(t("app.commandFailed")),
   );
   const wayOn =
     seen.again || seen.newControls.some((each) => !held.meanwhile.controls.includes(each));
