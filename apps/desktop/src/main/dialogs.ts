@@ -97,9 +97,10 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
    * file's ending, and any file there is one the person agreed to replace. None when cancelled.
    *
    * The system asks before replacing a file of the name it gives back. That name may have no ending:
-   * Windows adds none to "bakery.com", nor to a name in quotation marks. So it's added here, and the
-   * file it then names is asked about here too, or it would be lost without a word (#3208). Choose
-   * Another Name… shows the dialog again with the whole name in it, which the system asks about.
+   * Windows adds none to "bakery.com", nor to a name in quotation marks (macOS adds it itself, and
+   * asks about the whole name). So it's added here, and the file it then names is asked about here
+   * too, or it would be lost without a word (#3208). Choose Another Name… shows the dialog again
+   * with the whole name in it, which the system asks about.
    */
   const saveFile = async (file: FileToSave): Promise<string | undefined> => {
     const { title, name, extension, fileType } = file;
