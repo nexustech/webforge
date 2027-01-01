@@ -49,7 +49,7 @@ export const extraLibrary: ComponentLibrary = withComponents(siteLibrary, {
  * What the kinds that draw nothing as first added are given, for the tests over every kind: a
  * picture, a video, a map, something in a Footer's column.
  */
-export const KIND_CONTENT: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+const KIND_CONTENT: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   Image: { image: { mediaId: "photo", alt: "Loaves" } },
   GalleryImage: { image: { mediaId: "photo", alt: "Loaves" } },
   Logo: { image: { mediaId: "photo", alt: "Loaves" } },
