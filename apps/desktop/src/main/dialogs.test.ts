@@ -337,6 +337,15 @@ describe("the question about a file with the whole name (#3208)", () => {
     }
   });
 
+  it("is asked too when the path can't be looked at, as a file may be there", async () => {
+    // No system can look at a path with a null character: an existence check would say "no file".
+    const path = join(tempDir(), "bakery\0.com");
+    const { dialogs, dialog } = setUp({ saves: [path], boxes: [REPLACE] });
+
+    await expect(dialogs.project.chooseNewProjectPath("")).resolves.toBe(`${path}.wforge`);
+    expect(dialog.showMessageBox).toHaveBeenCalledOnce();
+  });
+
   it("leaves the first site's file as it was when it's to be replaced and the new one can't be built", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const path = join(tempDir(), "bakery.com");

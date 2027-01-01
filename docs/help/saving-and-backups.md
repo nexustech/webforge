@@ -13,7 +13,7 @@ updated: 2027-01-01
 
 Each site is one file, ending `.wforge`, wherever you chose to save it. Its pages, images, files and settings are all inside. Double-click it to open the site in {appName}.
 
-If you save a file under a name without its ending, such as "bakery.com", {appName} adds it: "bakery.com.wforge". If that folder already has a file of that name, {appName} asks first: **Choose Another Name…** leaves that file alone, and **Replace** puts the new one in its place for good.
+If you save a file under a name without its ending, such as "bakery.com", the ending is added: "bakery.com.wforge". If that folder already has a file of that name, you're asked before it's replaced. Usually your computer asks, in its own words. If {appName} asks, **Choose Another Name…** leaves that file alone and lets you type another name, and **Replace** puts the new one in its place for good.
 
 ## Saving
 

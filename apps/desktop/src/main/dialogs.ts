@@ -94,13 +94,15 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
 
   /**
    * Asks where to save: a test's answer, if it has one, else the system's dialog. The path has the
-   * file's ending, and any file there is one the person agreed to replace. None when cancelled.
+   * file's ending, and on Windows and macOS any file there is one the person agreed to replace. None
+   * when cancelled.
    *
-   * The system asks before replacing a file of the name it gives back. That name may have no ending:
-   * Windows adds none to "bakery.com", nor to a name in quotation marks (macOS adds it itself, and
-   * asks about the whole name). So it's added here, and the file it then names is asked about here
-   * too, or it would be lost without a word (#3208). Choose Another Name… shows the dialog again
-   * with the whole name in it, which the system asks about.
+   * Windows and macOS ask before replacing a file of the name they give back; Linux, which isn't
+   * supported yet, may not. That name may have no ending: Windows adds none to "bakery.com", nor to
+   * a name in quotation marks (macOS adds it itself, and asks about the whole name). So it's added
+   * here, and the file it then names is asked about here too, or it would be lost without a word
+   * (#3208). Choose Another Name… shows the dialog again with the whole name in it, which the
+   * system asks about.
    */
   const saveFile = async (file: FileToSave): Promise<string | undefined> => {
     const { title, name, extension, fileType } = file;
