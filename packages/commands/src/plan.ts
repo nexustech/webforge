@@ -71,8 +71,8 @@ function lateFlagsNote(late: readonly LateFlag[]): string {
 
 /** What an app is told of the elements {@link Plan.nowSaid} names, each once. */
 function nowSaidNote(elements: readonly string[]): string {
-  const places = [...new Set(elements)].map((id) => `element "${id}"`).join(", ");
   // pieces: an answer to an AI app, in English
+  const places = [...new Set(elements)].map((id) => `element "${id}"`).join(", ");
   return `The words and names of the slides in ${places} are now marked as examples, as they're shown as customers' words: tell the person to check them.`;
 }
 

@@ -6,6 +6,7 @@ import {
   type ListItemValue,
   listItemValues,
   markExamples,
+  type NodeDoc,
   PICTURES,
   type SiteDoc,
 } from "@webforge/model";
@@ -96,16 +97,45 @@ function clearedIn(
   );
 }
 
-/** `placed`'s values before the command planned with `context` writes to it, and its plan (#3081). */
-function beforeOf(placed: Placed, location: Location, { before, catalogue }: PlanContext): Before {
+/** The element `id` where it was before the whole plan a command is a step of: none if it wasn't. */
+function beforePlan(id: string, location: Location, { before }: PlanContext): Placed | undefined {
   const nodes = before === undefined ? undefined : nodesAt(before, location);
+  return nodes === undefined ? undefined : locate(nodes, id);
+}
+
+/** `placed`'s values before the command planned with `context` writes to it, and its plan (#3081). */
+function beforeOf(placed: Placed, location: Location, context: PlanContext): Before {
   const { props } = placed.node;
-  const had = nodes === undefined ? undefined : locate(nodes, props.id);
+  const had = beforePlan(props.id, location, context);
   return {
     step: props,
     request: had?.node.props,
-    requestParent: holder(catalogue, had?.parent ?? null),
+    requestParent: holder(context.catalogue, had?.parent ?? null),
   };
+}
+
+/**
+ * The fields of `child` whose words are somebody's in `parent` and weren't where it is now, nor
+ * before the whole plan (#3142).
+ */
+function newlySaid(
+  child: Placed,
+  parent: NodeDoc | null,
+  location: Location,
+  context: PlanContext,
+): readonly string[] {
+  const { catalogue } = context;
+  const component = kindIn(catalogue, child.node.type);
+  if (component === undefined) return [];
+  const had = [child, beforePlan(child.node.props.id, location, context)];
+  return nowSaid(
+    child.node,
+    component,
+    holder(catalogue, parent),
+    had.flatMap((each) =>
+      each === undefined ? [] : [{ node: each.node, parent: holder(catalogue, each.parent) }],
+    ),
+  );
 }
 
 /**
@@ -117,22 +147,16 @@ function saidInside(
   { node }: Placed,
   values: Readonly<Record<string, unknown>>,
   location: Location,
-  { catalogue, before }: PlanContext,
+  context: PlanContext,
 ): ReadonlyMap<string, readonly string[]> {
-  const nodes = before === undefined ? undefined : nodesAt(before, location);
-  const parent = holder(catalogue, { ...node, props: { ...node.props, ...values } });
-  const found = childListsOf(node)
-    .flatMap(([, children]) => children)
-    .flatMap((child) => {
-      const component = kindIn(catalogue, child.type);
-      if (component === undefined) return [];
-      const had = nodes === undefined ? undefined : locate(nodes, child.props.id);
-      const names = nowSaid(child, component, parent, [
-        { node: child, parent: holder(catalogue, node) },
-        ...(had === undefined ? [] : [{ node: had.node, parent: holder(catalogue, had.parent) }]),
-      ]);
-      return names.length === 0 ? [] : [[child.props.id, names] as const];
-    });
+  const changed = { ...node, props: { ...node.props, ...values } };
+  const found = childListsOf(node).flatMap(([, children]) =>
+    children.flatMap(({ props: { id } }) => {
+      const child = locate([node], id);
+      const names = child === undefined ? [] : newlySaid(child, changed, location, context);
+      return names.length === 0 ? [] : [[id, names] as const];
+    }),
+  );
   return new Map(found);
 }
 
@@ -351,7 +375,8 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.moved += 1;
     },
-    plan(site, input, { catalogue, before }) {
+    plan(site, input, context) {
+      const { catalogue } = context;
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       const kept = untouchable(catalogue, placed.node, site.sharedSections);
@@ -374,22 +399,7 @@ export const ELEMENT_COMMANDS = {
       if (wrong !== undefined) return wrong;
       const { location, nodeId: id, slot, index } = input;
       // A slide moved into a Carousel of testimonials is somebody's words from now on (#3142).
-      const component = kindIn(catalogue, placed.node.type);
-      const started = before === undefined ? undefined : nodesAt(before, location);
-      const had = started === undefined ? undefined : locate(started, id);
-      const said =
-        component === undefined
-          ? []
-          : nowSaid(
-              placed.node,
-              component,
-              holder(catalogue, parent),
-              [placed, had].flatMap((each) =>
-                each === undefined
-                  ? []
-                  : [{ node: each.node, parent: holder(catalogue, each.parent) }],
-              ),
-            );
+      const said = newlySaid(placed, parent, location, context);
       // A linked copy by its shared section, never as an item that can't be shown (#2158).
       const label = itemInSentence(catalogue, placed.node, site.sharedSections);
       return {

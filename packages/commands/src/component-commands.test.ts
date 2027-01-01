@@ -558,6 +558,24 @@ describe("the starting words an AI made up (#1228, #2169)", () => {
     expect(props?.examples).not.toHaveProperty("price");
   });
 
+  it("are made up for a price in words nobody gave, and not for one somebody did (#3117)", async () => {
+    const draft = draftOf(PRICE);
+    const defaults = { title: "Haircut", price: "Forty-five dollars" };
+    const inWords = passes({ ...draft, descriptor: { ...draft.descriptor, defaults } });
+    const marksAfter = async (context: object) => {
+      const { api, own, host, location, node } = writing(inWords);
+      await api.run("createComponent", { source: PRICE.source }, { ...app, ...context });
+      const [made] = own();
+      if (made === undefined) throw new Error("not made");
+      const placing = { location, type: made.type, values: {} };
+      const result = await api.run("addNode", placing, { ...app, ...context });
+      if (!("id" in result) || result.id === undefined) throw new Error("not placed");
+      return [host.madeUp.of(made)?.madeUp, node(result.id)?.props.examples];
+    };
+    expect(await marksAfter({})).toEqual([["price"], { price: true }]);
+    expect(await marksAfter({ told: ["amount:45.00"] })).toEqual([[], undefined]);
+  });
+
   it("are marked item by item, whatever new ones are beside them (#3142)", async () => {
     const { place } = await reviewsMade(["reviews"]);
     const again = [

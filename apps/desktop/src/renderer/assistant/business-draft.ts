@@ -20,6 +20,7 @@ import {
 import {
   asParent,
   type ComponentLibrary,
+  isPriceField,
   MAX_TEXT_LENGTH,
   type SaidBy,
   saidFieldsOf,
@@ -111,7 +112,7 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
             field: field.field,
             ...(field.item === undefined ? {} : { item: field.item }),
             rich: field.rich,
-            price: field.item === undefined && component.prices?.includes(field.field) === true,
+            price: field.item === undefined && isPriceField(component, field.field),
             saidBy: said.includes(field.field) ? component.saidBy : undefined,
             starter: field.item === undefined ? component.defaults[field.field] : undefined,
             pageId,
