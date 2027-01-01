@@ -1,0 +1,37 @@
+import type { WebforgeApp } from "./launch.js";
+
+/** What one of the system's message boxes asked. */
+export type SystemBoxAsked = {
+  readonly message: string;
+  readonly detail: string;
+  readonly buttons: readonly string[];
+};
+
+/**
+ * Answers main's questions with `button` from now on, in place of the system's own message box,
+ * which a test can't press: `asked` gives each one asked since.
+ */
+export async function answerSystemBox(
+  app: WebforgeApp,
+  button: string,
+): Promise<{ asked(): Promise<SystemBoxAsked[]> }> {
+  await app.evaluate(({ dialog }, button) => {
+    const asked: SystemBoxAsked[] = [];
+    Object.assign(globalThis, { e2eSystemBoxAsked: asked });
+    Object.assign(dialog, {
+      showMessageBox: async (...args: unknown[]) => {
+        const { message, detail, buttons } = args.at(-1) as SystemBoxAsked;
+        asked.push({ message, detail, buttons });
+        const response = buttons.indexOf(button);
+        if (response === -1) throw new Error(`No "${button}" in ${buttons.join(", ")}`);
+        return { response, checkboxChecked: false };
+      },
+    });
+  }, button);
+  return {
+    asked: () =>
+      app.evaluate(
+        () => (globalThis as unknown as { e2eSystemBoxAsked: SystemBoxAsked[] }).e2eSystemBoxAsked,
+      ),
+  };
+}

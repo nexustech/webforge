@@ -13,6 +13,8 @@ updated: 2027-01-01
 
 Each site is one file, ending `.wforge`, wherever you chose to save it. Its pages, images, files and settings are all inside. Double-click it to open the site in {appName}.
 
+If you save a file under a name without its ending, such as "bakery.com", the ending is added: "bakery.com.wforge". If that folder already has a file of that name, you're asked before it's replaced. Usually your computer asks, in its own words. If {appName} asks, **Choose Another Name…** leaves that file alone and lets you type another name, and **Replace** puts the new one in its place for good.
+
 ## Saving
 
 {appName} saves as you work, so there's no Save button. It saves a moment after you stop typing, and when you switch page, switch to another program or close the window. If Windows shuts down or restarts, or you sign out, {appName} saves your changes and closes first. If they can't be saved, it [asks before it closes](#closing-while-changes-arent-saved). Press Ctrl+S (Cmd+S on a Mac) to save at once.
