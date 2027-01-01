@@ -6,6 +6,7 @@ import {
   COMPONENT_ATTRIBUTE,
   OVERLAY,
 } from "@webforge/engine/puck-dom";
+import { testNode } from "@webforge/model/testing";
 import { OPEN_WAIT, TRY_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
@@ -413,4 +414,54 @@ test("moves a row dragged over another, as one undoable step (#1144)", async () 
 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(firsts()).toHaveText(["One", "Two", "Three"]);
+});
+
+test.describe("a row that isn't published, has a note, or has a class of its own (#3202)", () => {
+  test.use({
+    siteFile: {
+      name: "Prices",
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        const rows = [
+          testNode("TableRow", "off", { cell1: "Scone", cell2: "£2", hidden: true }),
+          testNode("TableRow", "noted", { cell1: "Bun", cell2: "£3", note: "Check the price" }),
+          testNode("TableRow", "best", {
+            cell1: "Loaf",
+            cell2: "£4",
+            advanced: { className: "best-row" },
+          }),
+        ];
+        const table = testNode("Table", "prices", {
+          columns: "2",
+          heading1: "Item",
+          heading2: "Price",
+          rows,
+        });
+        home.doc.content = [testNode("Section", "band", { content: [table] })];
+        site.code.css =
+          ".best-row { background: rgb(1, 2, 3); }\n.best-row td:last-child { background: rgb(4, 5, 6); }\n";
+      },
+    },
+  });
+
+  // The canvas draws a row through Puck's wrapper, so what the row itself would show is its cells'
+  // or the wrapper's there.
+  test("shows each on the canvas", async () => {
+    await expect(row(2)).toHaveClass(/best-row/);
+    const drawn = (on: Locator, name: "opacity" | "outlineStyle" | "backgroundColor") => () =>
+      on.evaluate((element, each) => getComputedStyle(element)[each], name);
+    const cell = (n: number, column: number) => row(n).locator("td").nth(column);
+
+    await expect.poll(drawn(cell(0, 0), "opacity")).toBe("0.35");
+    expect(await drawn(cell(1, 0), "opacity")()).toBe("1");
+
+    expect(await drawn(wrapperOf(1), "outlineStyle")()).toBe("dashed");
+    expect(await drawn(wrapperOf(2), "outlineStyle")()).toBe("none");
+
+    await expect.poll(drawn(cell(2, 0), "backgroundColor"), LAYOUT_WAIT).toBe("rgb(1, 2, 3)");
+    // A cell's own background wins, and a row without one leaves its cells clear.
+    expect(await drawn(cell(2, 1), "backgroundColor")()).toBe("rgb(4, 5, 6)");
+    expect(await drawn(cell(1, 0), "backgroundColor")()).toBe("rgba(0, 0, 0, 0)");
+  });
 });

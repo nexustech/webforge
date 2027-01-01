@@ -7,10 +7,8 @@ import {
   SHARED_COPY_TYPE,
   type SharedSectionId,
   type SiteDoc,
-  siteToSnapshot,
 } from "@webforge/model";
 import { testImage, testNode } from "@webforge/model/testing";
-import { itemHtml } from "@webforge/pipeline";
 import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -584,26 +582,24 @@ describe("moveLookToCss (CT-8)", () => {
 
 describe("a class given to an element whose root is drawn by something else (#3202)", () => {
   const LOOK = ["shadow-lg!", "rounded-box!"];
-  /** The styles worker with the item drawn as the export draws it, not with a made-up element. */
-  const real: ItemCssApi = {
+  /** The element `id` of the site's home page, as the export draws it, not a made-up one. */
+  const drawn = (site: SiteDoc, id: string) => {
+    const content = site.pages[site.homePageId]?.doc.content ?? [];
+    const node = [...eachNode(content)].find((each) => each.node.props.id === id)?.node;
+    return node === undefined ? "" : renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT);
+  };
+  const real = (session: ReturnType<typeof setUp>["session"]): ItemCssApi => ({
     ...worker("", LOOK),
-    itemHtml: async ({ snapshot, pageId, nodeId }) => {
-      const html = itemHtml(snapshot, siteLibrary, new Map(), pageId, nodeId);
-      return html === undefined ? { status: "failed" } : { status: "html", html };
-    },
-  };
-  /** The classes the export writes on the element `id` of `session`'s home page. */
-  const exported = ({ history }: ReturnType<typeof setUp>["session"], id: string) => {
-    const site = history.document.getState();
-    const html = itemHtml(
-      siteToSnapshot(site, new Map()),
-      siteLibrary,
-      new Map(),
-      site.homePageId,
-      id,
-    );
-    return html?.match(/<[a-z][^>]* class="([^"]*)"/)?.[1]?.split(" ") ?? [];
-  };
+    itemHtml: async ({ nodeId }) => ({
+      status: "html",
+      html: drawn(session.history.document.getState(), nodeId),
+    }),
+  });
+  /** The classes the export writes on the element `id`. */
+  const exported = (session: ReturnType<typeof setUp>["session"], id: string) =>
+    drawn(session.history.document.getState(), id)
+      .match(/^<[a-z][^>]* class="([^"]*)"/)?.[1]
+      ?.split(" ") ?? [];
   const list = (props: Record<string, unknown> = {}) =>
     testNode("List", "list", {
       items: [testNode("ListItem", "first", { text: "Bread" })],
@@ -615,7 +611,7 @@ describe("a class given to an element whose root is drawn by something else (#32
     session.select("list");
     expect(exported(session, "list")).toEqual(expect.arrayContaining(LOOK));
 
-    expect(await moveLookToCss(session, real)).toMatchObject({ moved: 2, kept: 0 });
+    expect(await moveLookToCss(session, real(session))).toMatchObject({ moved: 2, kept: 0 });
 
     expect(node("list")?.props.lookShadow).toBeUndefined();
     expect(css()).toContain(".list {\n  --set: 1;\n}");
@@ -627,7 +623,7 @@ describe("a class given to an element whose root is drawn by something else (#32
     const { session, css } = setUp([list()]);
     session.select("first");
 
-    expect(await targetSelected(session, real)).toHaveProperty("caret");
+    expect(await targetSelected(session, real(session))).toHaveProperty("caret");
 
     const [, name = ""] = css().match(/^\.([a-z0-9-]+) \{/) ?? [];
     expect(name).not.toBe("");
