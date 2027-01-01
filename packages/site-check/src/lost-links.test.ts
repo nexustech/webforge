@@ -319,6 +319,22 @@ describe("linksLeftBehind (#2873)", () => {
     expect(linksLeftBehind(seen(before), seen(after))).toEqual([]);
   });
 
+  it("finds none that was lost before to another page's anchor of the same name", () => {
+    const before = changed(site, (draft) => {
+      content(draft, draft.homePageId).push(button("lost-before", to(WINTER, "prices")));
+    });
+    const lost = linksLeftBehind(seen(before), seen(changed(before, deletePrices)));
+    expect(places(lost)).toEqual(EVERYWHERE);
+  });
+
+  it("finds a link to a shared section whose anchor goes while every page stays the same object, as an edit leaves them", () => {
+    const { sharedSections } = changed(withLinkToCopy, (draft) => {
+      delete draft.sharedSections[HOURS]?.section.props.advanced;
+    });
+    const lost = linksLeftBehind(seen(withLinkToCopy), seen({ ...withLinkToCopy, sharedSections }));
+    expect(places(lost)).toEqual([`${ABOUT}/to-copy`]);
+  });
+
   it("finds a link to an element a build leaves out, once its component is gone", () => {
     const own = testComponent("lunchmenu0000000");
     const before = changed(site, (draft) => {
