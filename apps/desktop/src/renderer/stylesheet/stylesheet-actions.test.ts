@@ -258,6 +258,14 @@ describe("moveLookToCss (CT-8)", () => {
 
   describe("with colours that something else goes by (#2974)", () => {
     const BRAND = { lookBackground: "primary" };
+    const PICTURE = {
+      sources: [],
+      src: "shop.jpg",
+      fallback: { type: "image/jpeg", srcset: "shop.jpg 640w" },
+      width: 640,
+      height: 427,
+      alt: "Our shop",
+    };
     /** The worker, drawing the site's items for real, each where it is. */
     const drawing: ItemCssApi = {
       itemHtml: async ({ snapshot, nodeId }) => {
@@ -268,7 +276,7 @@ describe("moveLookToCss (CT-8)", () => {
         const html = renderNodesToHtml(
           [place.node],
           siteLibrary,
-          { ...EDITOR_RENDER_CONTEXT, looks: snapshot.theme.looks ?? {} },
+          { ...EDITOR_RENDER_CONTEXT, looks: snapshot.theme.looks ?? {}, image: () => PICTURE },
           heldBy === undefined ? {} : { heldBy },
         );
         return { status: "html", html };
@@ -276,7 +284,9 @@ describe("moveLookToCss (CT-8)", () => {
       classCss: async (_theme, classes) => ({
         status: "css",
         css: classes.map((name) =>
-          /!$|^wf-/.test(name) ? `.${CSS.escape(name)} { --was: "${name}"; }` : null,
+          /!$|^wf-|^(md:)?rounded-/.test(name)
+            ? `.${CSS.escape(name)} { --was: "${name}"; }`
+            : null,
         ),
       }),
     };
@@ -317,6 +327,56 @@ describe("moveLookToCss (CT-8)", () => {
       expect(done).toMatchObject({ moved: 1, kept: 0, keptColours: false });
       expect(rule).toEqual(["bg-primary!", "text-primary-content!", "wf-links-as-text"]);
       expect(left).toEqual([]);
+    });
+
+    it("moves the corners an Image's shadow has from its picture or its frame (#1571)", async () => {
+      const image = (props: object): NodeDoc => ({
+        type: "Image",
+        props: { id: "i", image: { mediaId: "shop" }, lookShadow: "large", ...props },
+      });
+      const rule = async (props: object) => (await move("i", image(props))).rule;
+      expect(await rule({ rounded: true })).toEqual(["shadow-lg!", "rounded-box"]);
+      expect(await rule({ rounded: true, ...BRAND, lookBorder: "thin" })).toContain("rounded-box");
+      expect(await rule({ frame: "browser" })).toEqual(["shadow-lg!", "rounded-box"]);
+      expect(await rule({ frame: "phone" })).toEqual(["shadow-lg!", "rounded-[2.5rem]"]);
+      const lookShadow = { $responsive: { desktop: "large", mobile: "none" } };
+      expect(await rule({ rounded: true, lookShadow })).toContain("md:rounded-box");
+      // Without them it has none to move, and with a hover's shadow it keeps its own.
+      expect(await rule({})).toEqual(["shadow-lg!"]);
+      expect(await rule({ rounded: true, hover: "shadow" })).toEqual(["shadow-lg!"]);
+    });
+
+    it("leaves a List's colours that its tags go by (#1574)", async () => {
+      const tags = (props: object): NodeDoc => ({
+        type: "List",
+        props: {
+          id: "l",
+          style: "tags",
+          items: [{ type: "ListItem", props: { id: "t", text: "Vegan" } }],
+          ...props,
+        },
+      });
+      expect((await move("l", tags(BRAND))).done).toEqual(STAYS);
+      expect((await move("l", tags({ lookColor: "accent" }))).done).toEqual(STAYS);
+    });
+
+    it("moves the whole look of a section whose cards take turns, which keep theirs (#1570)", async () => {
+      const cards = {
+        type: "Features",
+        props: {
+          ...siteLibrary.components.Features?.defaults,
+          id: "f",
+          variant: "cards",
+          cardColors: "turns",
+          ...BRAND,
+          lookShadow: "large",
+        },
+      };
+      const { rule, left } = await move("f", cards);
+      expect({ rule, left }).toEqual({
+        rule: ["bg-primary!", "text-primary-content!", "wf-links-as-text", "shadow-lg!"],
+        left: [],
+      });
     });
 
     it("leaves an Icon's Background, so its colour stays the one that goes with it (#3009)", async () => {

@@ -451,6 +451,10 @@ export function hoverOn(values: HoverValues, device: Breakpoint): Hover {
   return isHover(hover) ? hover : "none";
 }
 
+/** Whether the hover adds a shadow on `device`. */
+export const hoverAddsShadow = (values: HoverValues, device: Breakpoint): boolean =>
+  HOVER_CLASS[hoverOn(values, device)].includes(HOVER_SHADOW);
+
 /** The transition of `change` on `kind`, on `device`, with its speed and easing. */
 function transitionOn(
   values: HoverValues,

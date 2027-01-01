@@ -397,6 +397,7 @@ export {
   breakpointForWidth,
   DESKTOP_FROM,
   isResponsiveValue,
+  mapDevices,
   resolveResponsive,
   withoutEmptyOverrides,
 } from "./responsive.js";

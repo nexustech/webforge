@@ -39,21 +39,6 @@ type FieldOption = {
 };
 
 /**
- * `value` of `field` as it's drawn with `values`, the item's own: itself, or for a choice not offered
- * with them (`offered`) the first one that is.
- */
-export function asOffered(
-  field: FieldDef | undefined,
-  value: unknown,
-  values: Readonly<Record<string, unknown>>,
-): unknown {
-  const offered = field?.kind === "select" ? field.offered?.(values) : undefined;
-  return offered === undefined || (typeof value === "string" && offered.includes(value))
-    ? value
-    : offered[0];
-}
-
-/**
  * One editable property of a component, described independently of the canvas engine.
  * - `group` picks the Edit panel tab (1.14): Content for what it says, Style for how it looks. When
  *   it is left out, the style kinds (`select`, `toggle`, `slider`, `color`, `spacing`, `box`) are

@@ -1,8 +1,23 @@
-import { type NodeDoc, type SiteDoc, sameJson } from "@webforge/model";
+import {
+  type NodeDoc,
+  type Responsive,
+  resolveResponsive,
+  type SiteDoc,
+  sameJson,
+} from "@webforge/model";
 import { asOffered, type ComponentDef, withLook } from "@webforge/site-components";
 
 type Values = Readonly<Record<string, unknown>>;
 type Looks = SiteDoc["theme"]["looks"];
+
+/** Whether two values, each set once or per device, are the same on every device. */
+const sameOnEach = (one: unknown, other: unknown): boolean =>
+  (["desktop", "tablet", "mobile"] as const).every((device) =>
+    sameJson(
+      resolveResponsive(one as Responsive<unknown>, device),
+      resolveResponsive(other as Responsive<unknown>, device),
+    ),
+  );
 
 /**
  * What `node` draws with once it has `values`, by field: a value left unset is its kind's look in the
@@ -56,6 +71,6 @@ export function usableFields(
     const field = component.fields[name];
     if (field?.unavailable?.(after) !== undefined) return false;
     if (field?.kind !== "select" || field.offered?.(after) === undefined) return true;
-    return !sameJson(asOffered(field, before[name], after), asOffered(field, after[name], after));
+    return !sameOnEach(asOffered(field, before[name], after), asOffered(field, after[name], after));
   };
 }

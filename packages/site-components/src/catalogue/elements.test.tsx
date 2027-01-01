@@ -69,12 +69,8 @@ describe("the Image element (2.9)", () => {
   describe("its shadow's corners (#1571)", () => {
     const BARE = "site-image w-full mx-auto max-w-none";
     /** The figure's own classes, which its shadow is drawn round. */
-    const figure = (props: Record<string, unknown>, parent?: "FooterColumn") => {
-      const image = { image: { mediaId: "shop" }, ...props };
-      const html =
-        parent === undefined
-          ? render("Image", image)
-          : render(parent, { content: [{ type: "Image", props: { id: "in", ...image } }] });
+    const figure = (props: Record<string, unknown>) => {
+      const html = render("Image", { image: { mediaId: "shop" }, ...props });
       return /<figure class="([^"]*)"/.exec(html)?.[1];
     };
 
@@ -100,6 +96,15 @@ describe("the Image element (2.9)", () => {
       expect(figure({ rounded: true, lookShadow })).toBe(
         `${BARE} md:rounded-box max-md:shadow-none! md:shadow-lg!`,
       );
+    });
+
+    it("are there for a shadow it has only when hovered, on the devices with that hover", () => {
+      expect(figure({ rounded: true, hover: "shadow" })).toContain(`${BARE} rounded-box `);
+      expect(figure({ rounded: true, hover: "liftShadow" })).toContain(`${BARE} rounded-box `);
+      expect(figure({ rounded: true, hover: "lift" })).not.toContain("rounded-box");
+      const hover = { $responsive: { desktop: "shadow", mobile: "none" } };
+      expect(figure({ rounded: true, hover })).toContain(`${BARE} md:rounded-box `);
+      expect(figure({ rounded: false, hover: "shadow" })).not.toContain("rounded-box");
     });
 
     it("give way to Corners chosen in Appearance, on the devices they're chosen for", () => {

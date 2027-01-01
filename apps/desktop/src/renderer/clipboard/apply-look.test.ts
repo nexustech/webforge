@@ -287,11 +287,13 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
       type: "Features",
       props: { id, items: [], ...props },
     });
+    const devices = { $responsive: { desktop: "lift", mobile: "grow" } };
     const { session, home, props } = setUp((site) => {
       // In rows, a hover is on the picture, with no text to underline.
       site.pages[site.homePageId]?.doc.content.push(
         features("rows", { variant: "rows", hover: "underline" }),
         features("cards", { variant: "cards", hover: "lift" }),
+        features("devices", { variant: "rows", hover: devices }),
       );
     });
     session.select("rows");
@@ -299,6 +301,11 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
 
     expect(props(home, "cards")?.hover).toBe("none");
+
+    session.history.undo();
+    session.select("devices");
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
+    expect(props(home, "cards")?.hover).toEqual(devices);
   });
 
   it("takes away a look the source doesn't have: the theme's look everywhere", async () => {

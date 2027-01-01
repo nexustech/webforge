@@ -7,6 +7,7 @@ export {
   STYLE_GROUPS,
   TEXT_GROUND_FIELDS,
 } from "./appearance.js";
+export { asOffered } from "./as-offered.js";
 export { backToTopHtml } from "./back-to-top.js";
 export { BACKGROUND_FIELDS, sectionOverlay } from "./background.js";
 export { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
@@ -139,7 +140,6 @@ export type {
   SiteBindings,
   SpareHeight,
 } from "./schema.js";
-export { asOffered } from "./schema.js";
 export { FirstShownItem } from "./section-items.js";
 export { shownHeaderIn } from "./shown-header.js";
 export { siteContentFor, siteSnapshotFor } from "./site-content.js";

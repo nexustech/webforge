@@ -395,6 +395,28 @@ describe("Paste Style and fields a target can't use (2.9b)", () => {
     });
   });
 
+  it("looks at each device's choice by itself, where one is set per device", () => {
+    const perDevice = (desktop: string, mobile: string) => ({ $responsive: { desktop, mobile } });
+    const features = (variant: string, hover: unknown) => ({ variant, hover, items: [] });
+    const lifts = perDevice("lift", "grow");
+    // All offered: pasted as they are.
+    expect(pasted("Features", features("rows", lifts), features("cards", "none"))?.hover).toEqual(
+      lifts,
+    );
+    // One that isn't, in rows, becomes what it draws there, and the other stays.
+    expect(
+      pasted(
+        "Features",
+        features("rows", perDevice("underline", "grow")),
+        features("cards", "lift"),
+      )?.hover,
+    ).toEqual(perDevice("none", "grow"));
+    // Over a target's own: one that differs only on phones is a change.
+    expect(pasted("Features", features("rows", "lift"), features("rows", lifts))?.hover).toBe(
+      "lift",
+    );
+  });
+
   it("takes off a choice its source never made, rather than setting one", () => {
     const rows = { variant: "rows", items: [] };
     const to = pasted("Features", rows, { variant: "rows", hover: "lift", items: [] });
