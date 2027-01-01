@@ -683,14 +683,30 @@ describe("a call main couldn't answer (#3085)", () => {
     (["applyHeld", "discardHeld"] as const).flatMap((press) =>
       (Object.keys(PRESSES) as Press[]).map((first) => [first, press] as const),
     ),
-  )("stops saying %s as %s is pressed, which has its own to say (#3134)", async (first, press) => {
+  )("stops saying %s once %s has failed too (#3134)", async (first, press) => {
     const { api, panel, said } = await failing();
     vi.spyOn(api, press).mockRejectedValue(new Error("IPC failed"));
     await PRESSES[first](panel);
     expect(said()[first]).toBeTruthy();
+    // Stop Using's stays while they're on their way: done, they send the waiting message by itself,
+    // and the site's answer is still the old one.
+    const before = said();
     const pressed = panel[press](REPLY);
-    expect(said()).toEqual(FAILED);
+    expect(said()).toEqual({ ...FAILED, siteFailed: before.siteFailed });
     await pressed;
+    expect(said()).toEqual(FAILED);
+    panel.dispose();
+  });
+
+  it.each([
+    ["applyHeld", { status: "applied" }],
+    ["discardHeld", undefined],
+  ] as const)("keeps Stop Using's failure said once %s is done (#3134)", async (press, answer) => {
+    const { api, panel, said } = await failing();
+    vi.spyOn(api, press).mockResolvedValue(answer as never);
+    await panel.answerSite(false);
+    await panel[press](REPLY);
+    expect(said().siteFailed).toBeDefined();
     panel.dispose();
   });
 

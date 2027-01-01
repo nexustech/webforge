@@ -653,6 +653,8 @@ export const NewConversationFailedWhileOneWaitsTallerPanel: Story =
 // A reply's changes wait to be applied while a message waits for them (#3134), in the column at its
 // default width: 300 px, its edges included.
 const COLUMN = 300;
+/** A panel between the two sizes measured: just over the height where a waiting message is one row. */
+const BETWEEN = 355;
 
 /** What the person pressed that couldn't be done, its line over or under the conversation. */
 type Failure = "Stop Using on This Site" | "Send";
@@ -709,10 +711,13 @@ const changesWait = (
       inView("Edit", waiting);
       await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
     }
-    if (slot === LARGER) {
+    const words = waiting.querySelector<HTMLElement>("[tabindex='0']");
+    if (words === null) throw new Error("the waiting message's text isn't there");
+    if (slot === SMALLEST || (slot === BETWEEN && failure !== undefined)) {
+      await expect(words).not.toBeVisible();
+    } else {
       // A line of its text at most: the room it gives up is the conversation's.
-      const words = waiting.querySelector<HTMLElement>("[tabindex='0']");
-      if (words === null) throw new Error("the waiting message's text isn't drawn");
+      await expect(words).toBeVisible();
       const line = Number.parseFloat(getComputedStyle(words).lineHeight);
       await expect(words.clientHeight).toBeLessThanOrEqual(Math.ceil(line));
     }
@@ -751,8 +756,17 @@ export const ChangesWaitNarrowColumn: Story = changesWait(
   252,
 );
 
-/** Between the two sizes: one row still, as a line of its text wouldn't fit beside the refusal. */
-export const ChangesWaitLongRefusedBetween: Story = changesWait(355, BRIEF, "Send");
+/**
+ * Between the two sizes, as in a maximised window at 1366 × 768, a line of it shows, and not beside
+ * something that couldn't be done, where it wouldn't fit.
+ */
+export const ChangesWaitLongBetween: Story = changesWait(BETWEEN, BRIEF);
+export const ChangesWaitLongStopUsingFailedBetween: Story = changesWait(
+  BETWEEN,
+  BRIEF,
+  "Stop Using on This Site",
+);
+export const ChangesWaitLongRefusedBetween: Story = changesWait(BETWEEN, BRIEF, "Send");
 
 /** At 1366 × 768 a line of it shows, which scrolls. */
 export const ChangesWaitLargerWindow: Story = changesWait(LARGER, "And on Sundays, from 9am");

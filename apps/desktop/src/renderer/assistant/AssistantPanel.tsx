@@ -64,6 +64,23 @@ export type AssistantPanelProps = {
   readonly onOpenExamples: () => void;
 };
 
+/**
+ * A waiting message as one row, its text out of sight, in a panel with no room for a line of it
+ * (#3134): up to 352 px tall, or 384 beside something that couldn't be done, which takes up to 380.
+ */
+const ONE_ROW = {
+  usual: {
+    row: "[@container(max-height:352px)]:flex-row [@container(max-height:352px)]:flex-wrap [@container(max-height:352px)]:items-center [@container(max-height:352px)]:py-1",
+    heading: "[@container(max-height:352px)]:flex-[1_1_7rem]",
+    text: "[@container(max-height:352px)]:hidden",
+  },
+  besideFailure: {
+    row: "[@container(max-height:384px)]:flex-row [@container(max-height:384px)]:flex-wrap [@container(max-height:384px)]:items-center [@container(max-height:384px)]:py-1",
+    heading: "[@container(max-height:384px)]:flex-[1_1_7rem]",
+    text: "[@container(max-height:384px)]:hidden",
+  },
+};
+
 /** One of the site's own components that a reply wrote, whose code isn't kept yet. */
 type ComponentToKeep = {
   readonly id: ComponentId;
@@ -268,6 +285,8 @@ function OpenPanel(
   // A message waits for the reply's changes to be applied or discarded: the card's buttons, which it
   // waits on, keep their room in the conversation, and the message gives way (#3134).
   const changesWait = waiting?.afterChanges === true;
+  const oneRow =
+    refused !== undefined || newFailed || siteUnkept ? ONE_ROW.besideFailure : ONE_ROW.usual;
   // A message waits, with changes to apply or something that couldn't be done, which can take two
   // lines to say: a short panel has room for both only with one line for the box (#3085), below.
   const crowded =
@@ -511,23 +530,21 @@ function OpenPanel(
       {/*
         Short of room, the waiting message gives way, to a line, and scrolls inside itself, so the
         panel never scrolls (#2648). The box keeps to its three lines meanwhile: below. While it waits
-        for changes to be applied, its text has a line at most, and none in a panel up to 384 px tall,
-        where it's one row (#3134): Edit has the whole of it. With a refused message above it, a line of
-        its text needs 380.
+        for changes to be applied, its text has a line at most, and none in a short panel, where it's
+        one row ({@link ONE_ROW}): Edit has the whole of it.
       */}
       {waiting === undefined ? null : (
         <section
           aria-label={t("assistant.waiting.label")}
           className={cn(
             "mx-2 mt-2 flex min-h-0 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-muted p-2 text-sm",
-            changesWait &&
-              "[@container(max-height:384px)]:flex-row [@container(max-height:384px)]:flex-wrap [@container(max-height:384px)]:items-center [@container(max-height:384px)]:py-1",
+            changesWait && oneRow.row,
           )}
         >
           <p
             className={cn(
               "m-0 text-xs font-semibold text-muted-foreground",
-              changesWait && "[@container(max-height:384px)]:flex-[1_1_7rem]",
+              changesWait && oneRow.heading,
             )}
           >
             {t(changesWait ? "assistant.waiting.afterChanges" : "assistant.waiting.title")}
@@ -537,7 +554,7 @@ function OpenPanel(
             tabIndex={0}
             className={cn(
               "m-0 min-h-[1lh] overflow-y-auto whitespace-pre-wrap rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring-inset",
-              changesWait ? "max-h-[1lh] [@container(max-height:384px)]:hidden" : "max-h-[4lh]",
+              changesWait ? ["max-h-[1lh]", oneRow.text] : "max-h-[4lh]",
             )}
           >
             {waiting.text}

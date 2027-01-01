@@ -53,8 +53,10 @@ type AssistantPanelState = {
   readonly site: { readonly asked: boolean; readonly allowed: boolean } | undefined;
   /**
    * Where requests went when the site's answer couldn't be kept (#2749): said where it was given
-   * until it's given again and kept, and only while the question is about the same place, as a
-   * change of where requests go asks it afresh ({@link reachOf}, which words the question).
+   * until it's given again or another press has its say ({@link NOTHING_FAILED}), and only while the
+   * question is about the same place, as a change of where requests go asks it afresh
+   * ({@link reachOf}, which words the question). A message that goes by itself leaves it said, and so
+   * do Apply Changes and Discard, which send one, unless they fail: main still has the old answer.
    */
   readonly siteFailed: ConsentReach | undefined;
   readonly turns: readonly PanelTurn[];
@@ -594,7 +596,7 @@ export function createAssistantPanel(
     },
     applyHeld: async (replyId) => {
       if (state.getState().applying !== undefined) return;
-      state.setState({ ...NOTHING_FAILED, applying: replyId });
+      state.setState(({ siteFailed }) => ({ ...NOTHING_FAILED, siteFailed, applying: replyId }));
       turn(replyId, (each) => ({ ...each, heldProblem: undefined }));
       const result = await settlings("assistant.apply", () => api.applyHeld(session, replyId));
       const outcome = result.answered ? result.value.status : "failed";
@@ -606,18 +608,24 @@ export function createAssistantPanel(
       if (outcome === "nothing-held") goneFromMain(replyId);
       // Main answers with an error only when it made none of them (`assistant-held.ts`), so they can
       // all be applied again.
-      else turn(replyId, (each) => ({ ...each, heldProblem: outcome }));
+      else {
+        state.setState(NOTHING_FAILED);
+        turn(replyId, (each) => ({ ...each, heldProblem: outcome }));
+      }
     },
     discardHeld: async (replyId) => {
       discarding.add(replyId);
-      state.setState(NOTHING_FAILED);
+      state.setState(({ siteFailed }) => ({ ...NOTHING_FAILED, siteFailed }));
       turn(replyId, (each) => ({ ...each, heldProblem: undefined }));
       const { answered, latest } = await settlings("assistant.discard", () =>
         api.discardHeld(session, replyId),
       );
       if (!answered) {
         discarding.delete(replyId);
-        if (latest) turn(replyId, (each) => ({ ...each, heldProblem: "not-discarded" }));
+        if (latest) {
+          state.setState(NOTHING_FAILED);
+          turn(replyId, (each) => ({ ...each, heldProblem: "not-discarded" }));
+        }
         return;
       }
       // Main says nothing when it holds none any more: the `held` event comes before its answer,
