@@ -50,6 +50,13 @@ const projectFailureReasonSchema = z.enum([
   "newer-format",
   /** A site saved by a prerelease before the site format's floor (5.53). */
   "older-format",
+  /**
+   * Its file is whole, but this version can't read the site in it, nor any backup of it (#3164): one
+   * it can read is offered instead. The fault may be Webforge's, so nothing says it's damaged.
+   */
+  "unreadable",
+  /** Damaged, and so is every backup there is of it (#3164). */
+  "no-readable-backup",
   /** A site's ZIP (4.7) larger than a ZIP file holds. */
   "too-large",
   /** A new site whose file couldn't be made, or was and wouldn't open (#3162). */

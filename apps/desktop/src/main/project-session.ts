@@ -41,7 +41,13 @@ import { type NewSiteToMake, newSiteStore } from "./new-site.js";
 import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
 import { bindToSite, type SessionSite, SITE_OPERATIONS } from "./session-site.js";
-import { type SessionStoreOptions, type SessionStores, sessionStores } from "./session-stores.js";
+import {
+  type OpenedSite,
+  readAsOpened,
+  type SessionStoreOptions,
+  type SessionStores,
+  sessionStores,
+} from "./session-stores.js";
 import { beforeMaking, madeFile } from "./site/made-file.js";
 import type { Pictures } from "./site/pictures.js";
 import { readMedia } from "./site/site-media.js";
@@ -91,6 +97,11 @@ export class ProjectSession {
   #path: string | undefined;
   /** The open site as last read or saved; commits are checked against it. */
   #site: SiteDoc | undefined;
+  /**
+   * The open site as it was read while it opened, kept for the window's first read (#3164): none
+   * once that has had it, or a save has changed the file.
+   */
+  #asOpened: SiteDoc | undefined;
   /** This opening of the open site (R6): new each time a site is opened or created. */
   #sessionId: string | undefined;
   /** The listeners, in the order they were added; see {@link ProjectSession.listen}. */
@@ -296,7 +307,8 @@ export class ProjectSession {
    * another, and the failure says so ({@link beforeMaking}, #3162).
    *
    * The open site goes on being edited while the file is built, so what was typed meanwhile is
-   * saved before the new site takes its place (`beforeOpen`): `canceled` when it can't be and the
+   * saved before the new site takes its place (`beforeOpen`), and only once the new one has been
+   * read, which holds main (#3164). `canceled` when it can't be and the
    * person kept working, naming the new site's file, which stays. Not when the new site replaces
    * the open one's own file: that site has gone.
    */
@@ -314,16 +326,9 @@ export class ProjectSession {
       await this.close();
     }
     const making = beforeMaking(target);
-    const made = await newSiteStore(
-      this.#stores,
-      this.#writer,
-      target,
-      newSite,
-      making.placed,
-    ).then(
-      (store) => ({ store }),
-      (error: unknown) => ({ error }),
-    );
+    const made = await newSiteStore(this.#stores, this.#writer, target, newSite, making.placed)
+      .then(readAsOpened)
+      .catch((error: unknown) => ({ error }));
     if ("store" in made && replaced === undefined && newSite !== undefined) {
       const answer = await newSite.beforeOpen().catch((error: unknown) => {
         made.store.close();
@@ -335,13 +340,10 @@ export class ProjectSession {
         return { status: "canceled", made: madeFile(target) };
       }
     }
-    const result = await timeStepLater("open the session", () =>
-      this.#replaceWith(target, () => {
-        if ("error" in made) throw made.error;
-        return made.store;
-      }),
-    );
-    if (result.status !== "failed") return result;
+    if ("store" in made) {
+      return timeStepLater("open the session", () => this.#swapFor(target, made));
+    }
+    failure(made.error);
     const failed = making.failed();
     if (replaced !== undefined) {
       await this.#replaceWith(
@@ -353,7 +355,10 @@ export class ProjectSession {
     return failed;
   }
 
-  /** Opens the site at `path`. */
+  /**
+   * Opens the site at `path`, once it has been read: one this version can't read isn't opened, so
+   * its file is left alone and nothing backs it up (#3164). The open site stays open then.
+   */
   open(path: string): Promise<ProjectResult> {
     return this.#replaceWith(path, () => {
       const store = this.#stores.openStore(path);
@@ -376,13 +381,17 @@ export class ProjectSession {
   /**
    * The open site's documents as one validated site. A new site has no documents yet (`empty`):
    * the editor creates its first pages, with starter content and translated titles, and commits
-   * them.
+   * them. The first read after an opening gives what was read as it opened.
    */
   readSite(): Promise<ReadSiteResult> {
     return this.#withStore<ReadSiteResult>(
       "shared",
       undefined,
-      (store) => this.#readSiteFrom(store),
+      (store) => {
+        const site = this.#asOpened;
+        this.#asOpened = undefined;
+        return site === undefined ? this.#readSiteFrom(store) : { status: "ok", site };
+      },
       () => ({ status: "none" }),
     );
   }
@@ -397,13 +406,7 @@ export class ProjectSession {
       "shared",
       sessionId,
       (store) => {
-        // Changes always build on the stored site; read it first if the editor hasn't yet.
-        if (this.#site === undefined && !store.isEmpty()) {
-          if (this.#readSiteFrom(store).status !== "ok") {
-            return { status: "failed", reason: "invalid" };
-          }
-        }
-        // Only the changed documents are parsed: the rest passed when it was read or saved.
+        // Changes build on the stored site, read as it opened: none yet for a new, empty one. Only the changed documents are parsed: the rest passed when it was read or saved.
         const next = validateSiteChanges(this.#site, changes);
         if (!next.success) {
           log.error("Webforge refused changes that would break the site");
@@ -422,6 +425,7 @@ export class ProjectSession {
           return saveFailure(error, "Webforge could not save the site");
         }
         this.#site = next.data;
+        this.#asOpened = undefined;
         // Only a commit of the site's documents sets it: it's what leaves pages behind as garbage
         // and rewrites the file. Renaming or keeping a version changes a row in place, and saving or
         // deleting one leaves its garbage for the close's collection, which VACUUMs after removing
@@ -480,9 +484,7 @@ export class ProjectSession {
    * the next close tries again.
    */
   async #closeNow({ cleanUp = true }: { readonly cleanUp?: boolean } = {}): Promise<void> {
-    if (this.#writing !== undefined) {
-      await this.#writer.stop();
-    }
+    await this.#stopWriting();
     const store = this.#store;
     const path = this.#path;
     const edited = this.#edited;
@@ -491,12 +493,18 @@ export class ProjectSession {
     this.#store = undefined;
     this.#path = undefined;
     this.#site = undefined;
+    this.#asOpened = undefined;
     this.#sessionId = undefined;
     this.#reach.reset();
     this.#edited = false;
     if (cleanUp && store !== undefined && path !== undefined && !store.info.readOnly) {
       await cleanUpOnClose(this.#writer, path, edited, this.#cleanUpWaitMs);
     }
+  }
+
+  /** Stops the storage writer if it still writes to the open site's file, its time up. */
+  async #stopWriting(): Promise<void> {
+    if (this.#writing !== undefined) await this.#writer.stop();
   }
 
   /** Holds a publish's documents for Clean up until it lets go: see {@link UndoReach.hold}. */
@@ -552,34 +560,73 @@ export class ProjectSession {
 
   /**
    * Opens the store `openStore` makes in place of the open one, as opening `sessionId`. The new
-   * store is opened first, outside the gate (no one else knows it yet); the swap waits for the
-   * work on the old one, like closing.
+   * store is opened and read first, outside the gate (no one else knows it yet). One of the open
+   * site's own file is read only once the work on that has ended, or it would miss a save that was
+   * on its way (#3164): see {@link #swapFor}.
    */
   async #replaceWith(
     path: string,
     openStore: () => ProjectStore,
-    sessionId: string = randomUUID(),
+    sessionId?: string,
   ): Promise<ProjectResult> {
-    let store: ProjectStore;
+    let opened: OpenedSite | ProjectStore;
     try {
-      store = openStore();
+      const store = openStore();
+      opened = this.#isOpenSite(store, path) ? store : readAsOpened(store);
     } catch (error) {
       return failure(error);
     }
-    await this.#gate.run(
+    return this.#swapFor(path, opened, sessionId);
+  }
+
+  /** Whether `store`, opened at `path`, may be of the open site's own file, by another path too. */
+  #isOpenSite(store: ProjectStore, path: string): boolean {
+    return (
+      this.#store !== undefined &&
+      this.#path !== undefined &&
+      (samePath(this.#path, path) || this.#store.info.projectId === store.info.projectId)
+    );
+  }
+
+  /**
+   * Puts `opened`, the site at `path`, in place of the open one, once the work on that has ended,
+   * like closing. A store not read yet is read then, before the open site closes: one that can't be
+   * read leaves the open site open.
+   */
+  async #swapFor(
+    path: string,
+    opened: OpenedSite | ProjectStore,
+    sessionId: string = randomUUID(),
+  ): Promise<ProjectResult> {
+    const next = await this.#gate.run(
       "exclusive",
       async () => {
+        let site: OpenedSite;
+        try {
+          if ("site" in opened) {
+            site = opened;
+          } else {
+            await this.#stopWriting();
+            site = readAsOpened(opened);
+          }
+        } catch (error) {
+          return failure(error);
+        }
         await this.#closeNow();
-        this.#store = store;
+        this.#store = site.store;
         this.#path = path;
+        this.#site = site.site;
+        this.#asOpened = site.site;
         this.#sessionId = sessionId;
+        return site;
       },
       { waitMs: CLOSE_WAIT_MS },
     );
+    if ("status" in next) return next;
     // Ready for the first import, which then doesn't wait for a thread to start.
     this.#writer.warm();
-    tell(this.#listeners, "opened", this.#accessTo(store), path);
-    return { status: "opened", project: summarise(store, path, sessionId) };
+    tell(this.#listeners, "opened", this.#accessTo(next.store), path);
+    return { status: "opened", project: summarise(next.store, path, sessionId) };
   }
 
   /** Reaches `store` through the gate's shared side, while it is still the open one. */

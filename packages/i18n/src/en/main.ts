@@ -142,9 +142,13 @@ export const main = {
     "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
+  "site.openFailed.noReadableBackup":
+    "This site file is damaged, and none of the backups {appName} has of it can be opened. The file hasn't been changed. Choose another file, or a copy of the site you saved.",
   "site.openFailed.notASite": "This file isn't a {appName} site. Choose a file ending in .wforge.",
   "site.openFailed.older":
     "This site was saved by an early version of {appName}, which this one can't open. In {appName} {release}, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
+  "site.openFailed.refused":
+    "This version of {appName} can't open this site, and has no backup of it that it can open. The site's file hasn't been changed. Update {appName} if you can, or report it from Help › Report a Problem.",
   "site.openFailed.unknown":
     "{appName} couldn't open the site. Try again, or restart {appName} first.",
   "site.replaceFile.another": "Choose Another Name…",
@@ -199,10 +203,22 @@ export const main = {
   "storage.recovery.cancel": "Cancel",
   "storage.recovery.chooseBackup": "Choose a Backup…",
   "storage.recovery.chooseTitle": "Choose a Backup",
+  "storage.recovery.chosenUnreadable":
+    "The backup you chose can't be opened either, so nothing was changed.",
   "storage.recovery.detail":
     "{appName} keeps backups of your site. The latest is from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
+  "storage.recovery.detailOlder":
+    "{appName} keeps backups of your site. The newest can't be opened, so this would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
   "storage.recovery.message": "This site file is damaged and can't be opened.",
+  "storage.recovery.notPutBack.detail":
+    "The backup couldn't be opened. Your site's own file wasn't deleted: it's in the same folder, named “{file}”. Another program may be using one of the files.",
+  "storage.recovery.notPutBack.message": "{appName} couldn't put your site's file back",
+  "storage.recovery.notPutBack.showInFolder": "Show in Folder",
+  "storage.recovery.refused.detail":
+    "The site's file hasn't been changed, and an update to {appName} may open it. {appName} also has a backup from {when}, that it can open. Restoring it keeps the file you have now next to it, so nothing is deleted.",
+  "storage.recovery.refused.message": "This version of {appName} can't open this site",
   "storage.recovery.restoreLatest": "Restore Latest Backup",
+  "storage.recovery.restoreThis": "Restore This Backup",
   "storage.recovery.title": "Site File Damaged",
   "template.blank.name": "Blank site",
   "template.cafe.name": "Café",

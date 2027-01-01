@@ -18,6 +18,23 @@ export const storage = {
   "storage.recovery.message": "This site file is damaged and can't be opened.",
   "storage.recovery.detail":
     "{appName} keeps backups of your site. The latest is from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
+  // The newest backup can't be opened either, so an older one is offered (#3164).
+  "storage.recovery.detailOlder":
+    "{appName} keeps backups of your site. The newest can't be opened, so this would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
+  // A site whose file is whole but this version can't read: never "damaged", as the fault may be
+  // {appName}'s own (#3164).
+  "storage.recovery.refused.message": "This version of {appName} can't open this site",
+  "storage.recovery.refused.detail":
+    "The site's file hasn't been changed, and an update to {appName} may open it. {appName} also has a backup from {when}, that it can open. Restoring it keeps the file you have now next to it, so nothing is deleted.",
+  // Comes first when the box returns after a choice that didn't work.
+  "storage.recovery.chosenUnreadable":
+    "The backup you chose can't be opened either, so nothing was changed.",
+  "storage.recovery.notPutBack.message": "{appName} couldn't put your site's file back",
+  // {file} is the name the site's own file has now.
+  "storage.recovery.notPutBack.detail":
+    "The backup couldn't be opened. Your site's own file wasn't deleted: it's in the same folder, named “{file}”. Another program may be using one of the files.",
+  "storage.recovery.notPutBack.showInFolder": "Show in Folder",
+  "storage.recovery.restoreThis": "Restore This Backup",
   "storage.recovery.restoreLatest": "Restore Latest Backup",
   "storage.recovery.chooseBackup": "Choose a Backup…",
   "storage.recovery.cancel": "Cancel",

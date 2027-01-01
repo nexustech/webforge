@@ -14,6 +14,14 @@ describe("openFailureMessage", () => {
       "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
     ],
     [
+      "no-readable-backup",
+      "This site file is damaged, and none of the backups Webforge has of it can be opened. The file hasn't been changed. Choose another file, or a copy of the site you saved.",
+    ],
+    [
+      "unreadable",
+      "This version of Webforge can't open this site, and has no backup of it that it can open. The site's file hasn't been changed. Update Webforge if you can, or report it from Help › Report a Problem.",
+    ],
+    [
       "newer-format",
       "This site was saved by a newer version of Webforge. Update Webforge to open it.",
     ],

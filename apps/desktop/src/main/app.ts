@@ -9,6 +9,7 @@ import { AppLifecycle, handleQuitting } from "./app-lifecycle.js";
 import { type AppElectron, type AppParts, testDialogAnswer } from "./app-parts.js";
 import { appPageUrl } from "./app-scheme.js";
 import { claimInstance, helpWindowsFor, prepareRenderers, prepareSession } from "./app-setup.js";
+import { createBackupCheck } from "./backup-check.js";
 import { createBackupSchedule } from "./backup-schedule.js";
 import { createBackups, createKeptCopies } from "./backups.js";
 import { createCanvasStyles } from "./canvas-css.js";
@@ -35,7 +36,7 @@ import { siteFontsOf } from "./site/site-fonts.js";
 import { siteOutput } from "./site/site-output.js";
 import { findProjectArgument } from "./site/site-paths.js";
 import { createSitePicture } from "./site/site-picture.js";
-import { createSiteSwitch } from "./site/site-switch.js";
+import { createSiteSwitch, type LeaveAnswer } from "./site/site-switch.js";
 import { logStartupTimes, markStartup } from "./startup-timing.js";
 import { createTemplatesFeature } from "./templates-ipc.js";
 import { createUnsavedQuestion } from "./unsaved-question.js";
@@ -155,8 +156,14 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
     pageReplaced: (result) => handOff.answered(result),
   });
-  const openSite = (path: string) =>
-    openOrRecover(projectSession, path, backups, parts.recoveryDialogs);
+  const checkBackups = createBackupCheck(siteReaders);
+  const openSite = (path: string, left: LeaveAnswer) =>
+    openOrRecover(projectSession, path, {
+      backups,
+      check: checkBackups,
+      dialogs: parts.recoveryDialogs(),
+      saveAgain: () => siteSwitch.switches.saveAgain(left),
+    });
 
   // Sites handed over while Webforge runs: saved, then replaced in the same window (1.8).
   const handOff = createHandOff({
@@ -287,6 +294,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     flushOnClose,
     projectSession,
     backups,
+    checkBackups,
     backupSchedule,
     keptCopies,
     recentSites,
@@ -337,7 +345,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     markStartup("ipc-registered");
     // A site double-clicked in Explorer arrives as a command-line argument (P1).
     const projectToOpen = lifecycle.projectFromFinder ?? findProjectArgument(process.argv);
-    const opened = projectToOpen === undefined ? undefined : await openSite(projectToOpen);
+    const opened = projectToOpen === undefined ? undefined : await openSite(projectToOpen, "go");
     if (opened !== undefined) markStartup("site-opened");
     mainWindows.open(preferences);
     if (opened?.status === "failed") handOff.failedAtLaunch(lifecycle.mainWindow(), opened.reason);

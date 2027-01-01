@@ -15,7 +15,12 @@ import { makeNewSite, newSiteLanguage, type TemplateReader } from "./new-site.js
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
-import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
+import {
+  openOrRecover,
+  type Recovery,
+  type RecoveryDialogs,
+  type RecoveryQuestion,
+} from "./recovery.js";
 import { openReadSite } from "./site/open-read-site.js";
 import { samePath } from "./site/site-paths.js";
 import type { SiteReaders } from "./site/site-readers.js";
@@ -82,10 +87,10 @@ export type ProjectDeps = {
   readonly session: ProjectSession;
   /** The native dialogs the person chooses a site's file in: never a path the renderer sends. */
   readonly dialogs: ProjectDialogs;
-  /** Offers a damaged site's backups when it opens as `corrupt` (1.7). */
-  readonly recovery: {
-    readonly backups: Pick<Backups, "list" | "restore">;
-    readonly dialogs: RecoveryDialogs;
+  /** Offers a site's backups when it won't open and they could help (1.7, #3164). */
+  readonly recovery: Pick<Recovery, "backups" | "check"> & {
+    /** The boxes of one opening. */
+    readonly dialogs: () => RecoveryDialogs;
   };
   /** The start screen's Recent list (1.8). */
   readonly recent: Pick<RecentSites, "list" | "pathOf" | "remove" | "setPinned" | "clearUnpinned">;
@@ -97,7 +102,7 @@ export type ProjectDeps = {
   readonly beforeSwitch: () => Promise<LeaveAnswer>;
   /**
    * Saves the open site again once a new site's file is made (#2751), just before it takes its
-   * place, given what `beforeSwitch` answered.
+   * place, or before a backup is restored to open (#3164), given what `beforeSwitch` answered.
    */
   readonly saveAgain: (left: LeaveAnswer) => Promise<LeaveAnswer>;
   /** Reads a site's ZIP, and builds the new site from it, in a thread of its own (#2751). */
@@ -187,26 +192,27 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             deps.chosen();
           }
         };
-      const recoveryAsked = {
-        backups: recovery.backups,
-        dialogs: {
-          ask: asked((backups: Parameters<RecoveryDialogs["ask"]>[0]) =>
-            recovery.dialogs.ask(backups),
-          ),
-          chooseBackup: asked((folder: string) => recovery.dialogs.chooseBackup(folder)),
-        },
+      /** One opening's boxes, each {@link asked}. */
+      const recoveryAsked = (): RecoveryDialogs => {
+        const boxes = recovery.dialogs();
+        return {
+          ask: asked((question: RecoveryQuestion) => boxes.ask(question)),
+          chooseBackup: asked((folder: string) => boxes.chooseBackup(folder)),
+          notPutBack: asked((file: string) => boxes.notPutBack(file)),
+        };
       };
       const open = (path: string) =>
         queue.run(async () => {
-          if ((await beforeSwitch()) === "stay") return canceled();
+          const left = await beforeSwitch();
+          if (left === "stay") return canceled();
           about = undefined;
           const began = performance.now();
-          const result = await openOrRecover(
-            session,
-            path,
-            recoveryAsked.backups,
-            recoveryAsked.dialogs,
-          );
+          const result = await openOrRecover(session, path, {
+            backups: recovery.backups,
+            check: recovery.check,
+            dialogs: recoveryAsked(),
+            saveAgain: () => deps.saveAgain(left),
+          });
           if (result.status === "opened") {
             recordUsage({ kind: "siteOpened", ms: performance.now() - began });
           }

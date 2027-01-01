@@ -13,6 +13,7 @@ import { basename, dirname, extname, join } from "node:path";
 import type { ProjectStore, StoredFormats } from "@webforge/storage";
 import { appEvents } from "../shared/ipc/app.js";
 import { copyContents } from "./copy-contents.js";
+import { logFailure } from "./log.js";
 import { sendEvent } from "./send-event.js";
 import { siteFileId } from "./site/site-paths.js";
 
@@ -64,6 +65,62 @@ export type BackupInfo = {
   /** When it was taken. */
   readonly takenAt: Date;
 };
+
+/** A backup put in place of a site's file: {@link Backups.restore}. */
+export type Restored = {
+  /** Where the site's own file is now. */
+  readonly aside: string;
+  /**
+   * Puts the site's own file back and deletes the restored copy, whose backup stays in its folder:
+   * for one that won't open. Throws {@link NotPutBackError} when it can't, with nothing deleted.
+   */
+  undo(): void;
+};
+
+/** The site's own file couldn't be put back in its place (#3164): it's whole, at `path`. */
+export class NotPutBackError extends Error {
+  readonly path: string;
+  constructor(path: string, cause: unknown) {
+    super("Webforge could not put a site's file back after a restore", { cause });
+    this.name = "NotPutBackError";
+    this.path = path;
+  }
+}
+
+/** Moves the site's own file from `aside` back to `sitePath`. */
+function putBack(aside: string, sitePath: string): void {
+  try {
+    renameSync(aside, sitePath);
+  } catch (error) {
+    throw new NotPutBackError(aside, error);
+  }
+}
+
+/** Undoes a restore: see {@link Restored.undo}. */
+function undoRestore(aside: string, sitePath: string): void {
+  const restored = join(dirname(sitePath), `.${basename(sitePath)}.restored.tmp`);
+  // Moved, not deleted, until the site's own file is back: nothing is deleted if that can't be.
+  try {
+    renameSync(sitePath, restored);
+  } catch (error) {
+    throw new NotPutBackError(aside, error);
+  }
+  try {
+    putBack(aside, sitePath);
+  } catch (error) {
+    try {
+      renameSync(restored, sitePath);
+    } catch {
+      // The copy of the backup stays under its temporary name; the backup itself is in its folder.
+    }
+    throw error;
+  }
+  try {
+    rmSync(restored);
+  } catch (error) {
+    logFailure("Webforge could not remove the copy of a backup that wouldn't open", error);
+  }
+}
 
 /** Options of {@link createBackups}. */
 export type BackupOptions = {
@@ -238,17 +295,20 @@ export function createBackups(options: BackupOptions) {
     },
 
     /**
-     * Puts `backup` in place of the damaged site file at `sitePath`. The damaged file is kept
-     * next to it as `<name> (damaged <date>).wforge`, never deleted, so nothing is lost if the
-     * backup turns out older than hoped. The backup is copied under a temporary name first, so a
-     * failed copy leaves the damaged file where it was. Returns the damaged copy's path.
+     * Puts `backup` in place of the site file at `sitePath`, which is damaged, or `refused`: this
+     * version can't read it (#3164). That file is kept next to it as `<name> (damaged <date>).wforge`,
+     * or `(before restoring <date>)`, never deleted, so nothing is lost if the backup turns out older
+     * than hoped. The backup is copied under a temporary name first, so a failed copy leaves the
+     * site's file where it was. Throws when it can't be done, the site's file back in its place, or
+     * {@link NotPutBackError} when it couldn't be put back.
      */
-    restore(backup: string, sitePath: string): string {
+    restore(backup: string, sitePath: string, why: "damaged" | "refused" = "damaged"): Restored {
       const extension = extname(sitePath);
       const stamp = backupName(now()).replace(/\.wforge$/, "");
-      const damaged = join(
+      const label = why === "damaged" ? "damaged" : "before restoring";
+      const aside = join(
         dirname(sitePath),
-        `${basename(sitePath, extension)} (damaged ${stamp})${extension}`,
+        `${basename(sitePath, extension)} (${label} ${stamp})${extension}`,
       );
       const incoming = join(dirname(sitePath), `.${basename(sitePath)}.restoring.tmp`);
       try {
@@ -257,11 +317,20 @@ export function createBackups(options: BackupOptions) {
         rmSync(incoming, { force: true });
         throw error;
       }
-      if (existsSync(sitePath)) {
-        renameSync(sitePath, damaged);
+      try {
+        renameSync(sitePath, aside);
+      } catch (error) {
+        rmSync(incoming, { force: true });
+        throw error;
       }
-      renameSync(incoming, sitePath);
-      return damaged;
+      try {
+        renameSync(incoming, sitePath);
+      } catch (error) {
+        putBack(aside, sitePath);
+        rmSync(incoming, { force: true });
+        throw error;
+      }
+      return { aside, undo: () => undoRestore(aside, sitePath) };
     },
   };
 }

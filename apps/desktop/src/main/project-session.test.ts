@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -563,6 +564,66 @@ describe("ProjectSession", () => {
     });
   });
 
+  it("reads the new site before the open one is saved for the last time (#3164)", async () => {
+    await session.create(join(dir, "open.wforge"));
+    const steps: string[] = [];
+    const { readSite } = ProjectStore.prototype;
+    vi.spyOn(ProjectStore.prototype, "readSite").mockImplementation(function (this: ProjectStore) {
+      steps.push("read");
+      return readSite.call(this);
+    });
+
+    await session.create(
+      join(dir, "new.wforge"),
+      newSiteOf("New", site, {
+        beforeOpen: async () => {
+          steps.push("save");
+          return "go";
+        },
+      }),
+    );
+
+    // Reading holds main: what's typed during it is still to be saved.
+    expect(steps).toEqual(["read", "save"]);
+  });
+
+  it("asks nobody about unsaved changes for a new site it can't read, and removes its file (#3164)", async () => {
+    await session.create(join(dir, "open.wforge"));
+    const made = join(dir, "new.wforge");
+    const beforeOpen = vi.fn(async () => "stay" as const);
+    const unreadable = newSiteOf("New", site, { beforeOpen });
+    const build: typeof unreadable.build = async (...args) => {
+      await unreadable.build(...args);
+      const store = ProjectStore.open(made);
+      store.commit([
+        { type: "put", id: pageDocumentId(site.homePageId), kind: "page", content: {} },
+      ]);
+      store.close();
+      return fileIdentity(made);
+    };
+
+    expect(await session.create(made, { build, beforeOpen })).toEqual({
+      status: "failed",
+      reason: "not-made",
+    });
+    expect(beforeOpen).not.toHaveBeenCalled();
+    expect(readdirSync(dir)).toEqual(["open.wforge"]);
+
+    // Swapped for another since, its own can't be told from that, so what's there stays.
+    const swapped = await session.create(made, {
+      beforeOpen,
+      build: async (...args) => {
+        const file = await build(...args);
+        writeFileSync(join(dir, "other"), readFileSync(made));
+        renameSync(join(dir, "other"), made);
+        return file;
+      },
+    });
+    expect(swapped).toMatchObject({ made: { fileName: "new.wforge" } });
+    expect(existsSync(made)).toBe(true);
+    expect(session.current()?.fileName).toBe("open.wforge");
+  });
+
   it("keeps the current site when another one fails to open", async () => {
     await session.create(join(dir, "good.wforge"));
     const bad = join(dir, "bad.wforge");
@@ -780,17 +841,15 @@ describe("ProjectSession site documents", () => {
     expect(await session.readSite()).toEqual({ status: "ok", site: next });
   });
 
-  it("reports a site whose documents are broken without throwing", async () => {
+  it("reports a site whose documents broke since it opened without throwing", async () => {
     const path = join(dir, "site.wforge");
-    await session.create(path);
-    await session.close();
+    await session.create(path, newSiteOf("Rosa's Bakery", site));
+    expect((await session.readSite()).status).toBe("ok");
     const store = ProjectStore.open(path);
     store.commit([{ type: "put", id: "site", kind: "site", content: { formatVersion: 99 } }]);
     store.close();
-    await session.open(path);
 
     expect(await session.readSite()).toEqual({ status: "failed", reason: "newer-format" });
-    expect(await session.commit([])).toEqual({ status: "failed", reason: "invalid" });
   });
 
   it("closes a site it couldn't read without a clean-up, and never one opened since (#3162)", async () => {
@@ -820,15 +879,59 @@ describe("ProjectSession site documents", () => {
     expect(asked).toEqual([]);
   });
 
-  it("opens a whole file whose home page isn't one, and says it can't be read (#3162)", async () => {
+  it("doesn't open a whole file whose home page isn't one, and leaves it as it was (#3164)", async () => {
     const path = join(dir, "site.wforge");
     const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
     store.saveSite(site);
     store.commit([{ type: "put", id: pageDocumentId(site.homePageId), kind: "page", content: {} }]);
     store.close();
 
-    expect((await session.open(path)).status).toBe("opened");
-    expect(await session.readSite()).toEqual({ status: "failed", reason: "invalid" });
+    const before = readFileSync(path);
+    const opened = vi.fn();
+    session.listen({ opened });
+
+    expect(await session.open(path)).toEqual({ status: "failed", reason: "unreadable" });
+    // Nobody hears of it, so nothing backs it up, and it's let go: on Windows an open file couldn't
+    // be moved.
+    expect(opened).not.toHaveBeenCalled();
+    expect(session.current()).toBeNull();
+    renameSync(path, join(dir, "moved.wforge"));
+    expect(readFileSync(join(dir, "moved.wforge")).equals(before)).toBe(true);
+  });
+
+  it("reads the file once for an opening and the window's first read, then as it is (#3164)", async () => {
+    const path = join(dir, "site.wforge");
+    await session.create(path, newSiteOf("Rosa's Bakery", site));
+    await session.close();
+    const read = vi.spyOn(ProjectStore.prototype, "readSite");
+
+    await session.open(path);
+    expect(await session.readSite()).toEqual({ status: "ok", site });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(await session.readSite()).toEqual({ status: "ok", site });
+    expect(read).toHaveBeenCalledTimes(2);
+
+    // Saved before the window's first read: that gives what was saved.
+    await session.open(path);
+    const renamed = structuredClone(site);
+    renamed.settings.general.name = "Renamed";
+    expect(await session.commit(changedDocuments(site, renamed))).toEqual({ status: "saved" });
+    expect(await session.readSite()).toEqual({ status: "ok", site: renamed });
+  });
+
+  it("says an error nobody expected is unknown, and lets the file go (#3164)", async () => {
+    const path = join(dir, "site.wforge");
+    await session.create(path, newSiteOf("Rosa's Bakery", site));
+    await session.create(join(dir, "other.wforge"), newSiteOf("Other", site));
+    const sessionId = session.current()?.sessionId;
+    vi.spyOn(ProjectStore.prototype, "readSite").mockImplementationOnce(() => {
+      throw new Error("The drive has gone");
+    });
+
+    expect(await session.open(path)).toEqual({ status: "failed", reason: "unknown" });
+    expect(session.current()?.sessionId).toBe(sessionId);
+    renameSync(path, join(dir, "moved.wforge"));
+    expect(await session.commit(changedDocuments(undefined, site))).toEqual({ status: "saved" });
   });
 
   it("tells a damaged file from documents that make no site, whose file is whole (#3162)", async () => {
@@ -1377,25 +1480,78 @@ describe("ProjectSession and the store gate (R13b)", () => {
     ];
   };
 
+  it("reads the open site's own file again only after the saves before it (#3164)", async () => {
+    const gate = createStoreGate();
+    const own = sessionForTest({}, { gate });
+    const path = join(dir, "site.wforge");
+    await own.create(path, newSiteOf("Rosa's Bakery", site));
+    // By another path, the same file: a link to its folder.
+    const link = join(tempDir(), "link");
+    symlinkSync(dir, link, "junction");
+    for (const [at, title] of [
+      [path, "Saved meanwhile"],
+      [join(link, "site.wforge"), "Saved meanwhile too"],
+    ] as const) {
+      let release: () => void = () => undefined;
+      const held = gate.run(
+        "exclusive",
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          }),
+      );
+      await vi.waitFor(() => expect(gate.held()).toBe(true));
+      const saving = own.commit(renamed(title));
+      const opening = own.open(at);
+      release();
+      await held;
+      expect(await saving).toEqual({ status: "saved" });
+      expect((await opening).status).toBe("opened");
+
+      const read = await own.readSite();
+      expect(read.status === "ok" && read.site.pages[site.homePageId]?.title).toBe(title);
+    }
+
+    // And when it can't be read then, the open site stays open.
+    const sessionId = own.current()?.sessionId;
+    vi.spyOn(ProjectStore.prototype, "readSite").mockImplementationOnce(() => {
+      throw new ProjectFileError("corrupt", "no");
+    });
+    expect(await own.open(path)).toEqual({ status: "failed", reason: "corrupt" });
+    expect(own.current()?.sessionId).toBe(sessionId);
+    expect(await own.commit(renamed("Still saved"))).toEqual({ status: "saved" });
+    await own.close();
+  });
+
   it("reaches the file only while it holds the gate, whatever it does", async () => {
     const gate = createStoreGate();
     const outside: string[] = [];
     // The store as the session sees it: every call made without the gate is noted. Its facts
-    // (`info`) are read when it opens, and kept in memory.
-    const watched = (store: ProjectStore) =>
-      new Proxy(store, {
+    // (`info`) are read when it opens, and kept in memory. Until it's the open site's, nobody else
+    // knows it, and it's read without the gate (#3164).
+    let known: { told: boolean } = { told: false };
+    const watched = (store: ProjectStore) => {
+      const mine = { told: false };
+      known = mine;
+      return new Proxy(store, {
         get(target, key) {
           const value = Reflect.get(target, key, target);
           if (typeof value !== "function") return value;
           return (...args: unknown[]) => {
-            if (!gate.held()) outside.push(String(key));
+            if (mine.told && !gate.held()) outside.push(String(key));
             return Reflect.apply(value, target, args);
           };
         },
       });
+    };
     const opened: SiteStoreAccess[] = [];
     const gated = sessionForTest(
-      { opened: (access) => opened.push(access) },
+      {
+        opened: (access) => {
+          known.told = true;
+          opened.push(access);
+        },
+      },
       {
         gate,
         openStore: (path) => watched(ProjectStore.open(path)),

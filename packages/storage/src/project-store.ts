@@ -168,7 +168,8 @@ export class ProjectStore {
    * holds the file against a save, and a thread told to stop can't until it ends (#2751). Every
    * other check is made.
    *
-   * Only for a job that reads, in a thread, the file the app has open and so has checked already:
+   * Only for a job that reads, in a thread, the file the app has open and so has checked already;
+   * or that checks a backup (#3164), whose file is checked whole if it's restored and opened.
    * `open-without-quick-check.test.ts` names each one.
    */
   static openWithoutQuickCheck(path: string): ProjectStore {

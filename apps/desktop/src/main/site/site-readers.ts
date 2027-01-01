@@ -9,7 +9,8 @@ import { siteBuilt } from "./site-built.js";
 // Opening a site's ZIP (4.7), or a version of the open site (4.6), as a new site (#2751, ADR 0029's
 // addendum). Reading one, and building the new site's file from it, takes a thread of its own for
 // each opening, so main's thread waits on neither, however large the site or slow the disk. What
-// was read stays in the thread; it goes with it.
+// was read stays in the thread; it goes with it. A site that won't open has its backups checked in
+// one too (#3164), before any is offered.
 
 /**
  * How long an opening waits for its thread to end: one stuck on the disk ends when that does. A
@@ -43,6 +44,9 @@ type NotRead = Extract<ProjectResult, { status: "failed" | "canceled" }>;
 /** What came of reading a version: what builds the new site from it, or why not. */
 export type VersionRead = { readonly status: "read"; readonly build: BuildReadSite } | NotRead;
 
+/** Whether this version can read a backup; `unknown` when the check failed, or was stopped. */
+export type BackupState = "readable" | "unreadable" | "unknown";
+
 /** What one opening reads, and builds from, in its own thread. */
 export type SiteReader = {
   /** Reads and checks the site's ZIP at `path`; `name` is the site's. */
@@ -64,6 +68,13 @@ export type SiteReader = {
     id: string,
     holding: (read: (sitePath: string) => Promise<VersionRead>) => Promise<VersionRead>,
   ): Promise<VersionRead>;
+  /**
+   * Checks that this version can read the backup at `path` (#3164). It's never the open site's
+   * file, so it holds no store gate, and no save waits behind it.
+   */
+  checkSite(path: string): Promise<BackupState>;
+  /** Whether the opening's thread has been stopped for good, as Webforge quits, say. */
+  stopped(): boolean;
 };
 
 /** One opening's thread, and what it's doing. */
@@ -158,6 +169,7 @@ export function createSiteReaders(
         }
       };
     return {
+      stopped: () => opening.stopped !== undefined,
       async readZip(path) {
         if (opening.stopped !== undefined) return { status: "canceled" };
         const read = await thread.ask("read-site-zip", { path });
@@ -190,6 +202,16 @@ export function createSiteReaders(
         } finally {
           opening.readingVersion = false;
         }
+      },
+      async checkSite(path) {
+        // Asked, a stopped thread would start again.
+        if (opening.stopped !== undefined) return "unknown";
+        const checked = await thread.ask("check-site", { path });
+        if (checked.status === "readable") return "readable";
+        if (opening.stopped === undefined) {
+          log.error("Webforge could not read a backup of a site", { code: checked.code });
+        }
+        return checked.status === "unreadable" ? "unreadable" : "unknown";
       },
     };
   };

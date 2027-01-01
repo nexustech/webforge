@@ -1,9 +1,11 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pageDocumentId, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { type RendererWindow, readSite, stubFileDialogs } from "./sites.js";
+import { answerSystemBox } from "./system-box.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
 // Rolling backups and damaged-file recovery (F-SITE-6, ADR 0003 §4): a site torn by a sync client
@@ -33,8 +35,7 @@ function tear(path: string): void {
 }
 
 /**
- * Leaves the site's file whole, with a home page that isn't one: opening checks that every page is
- * as it was saved, not that they make a site.
+ * Leaves the site's file whole, with a home page that isn't one, which this version refuses.
  */
 function spoilHome(path: string, { homePageId }: SiteDoc): void {
   const store = ProjectStore.open(path);
@@ -48,10 +49,9 @@ function spoilHome(path: string, { homePageId }: SiteDoc): void {
 /**
  * The fixture (test.ts), each test's app given Rosa's Bakery and its user data in the test's
  * folder, made before the launch and removed with it once the app has closed. With `start` "site",
- * the app opens Rosa's Bakery; with "unreadable", it does with a home page nothing can read;
- * with "torn", the site is torn first and the app opens a new one.
+ * the app opens Rosa's Bakery; with "torn", the site is torn first and the app opens a new one.
  */
-const test = fixture.extend<{ readonly start: "site" | "torn" | "unreadable" }>({
+const test = fixture.extend<{ readonly start: "site" | "torn" }>({
   start: ["site", { option: true }],
   launch: async ({ launch, start, folder }, use) => {
     dir = folder;
@@ -64,28 +64,80 @@ const test = fixture.extend<{ readonly start: "site" | "torn" | "unreadable" }>(
       },
     });
     if (start === "torn") tear(sitePath);
-    if (start === "unreadable") spoilHome(sitePath, site);
     const args = [...(launch.args ?? []), ...(start === "torn" ? [] : [sitePath])];
     await use({ ...launch, userDataDir: userData, args });
   },
 });
 
-test.describe("a site whose contents can't be read (#3162)", () => {
-  test.use({ start: "unreadable" });
+test.describe("a site this version can't read (#3164)", () => {
+  /** Its contents refused, with a newer backup refused as well, as an earlier version took. */
+  const refuse = () => {
+    spoilHome(sitePath, site);
+    const [good] = backupFiles();
+    if (good === undefined) throw new Error("The opening took no backup");
+    const newer = join(dirname(join(userData, "backups", good)), "20991231-235959-000.wforge");
+    copyFileSync(sitePath, newer);
+    return { good: join(userData, "backups", good), newer };
+  };
 
-  test("starts on the start screen, which says why, not on an empty window", async ({ app }) => {
-    const page = await app.firstWindow();
-    const main = page.getByRole("main");
-    await expect(main.getByRole("alert")).toContainText(
-      "Webforge couldn't open the site. Try again, or restart Webforge first.",
+  test("offers the newest backup it can read from the start screen, and opens it", async ({
+    app: first,
+    relaunch,
+  }) => {
+    await first.firstWindow();
+    await expect.poll(backupFiles).toHaveLength(1);
+    await first.close();
+    refuse();
+    const refused = readFileSync(sitePath);
+
+    const { app, page } = await relaunch({ args: [], site: false });
+    await stubFileDialogs(app, sitePath);
+    const box = await answerSystemBox(app, "Restore This Backup");
+    await page.getByRole("button", { name: "Open a Site…" }).click();
+
+    await waitForCanvas(page);
+    expect(await readSite(page)).toEqual({ status: "ok", site });
+    const asked = await box.asked();
+    expect(asked.map(({ message }) => message)).toEqual([
+      "This version of Webforge can't open this site",
+    ]);
+    // The good one's date, never the newer one's.
+    expect(asked[0]?.detail).not.toContain("2099");
+    const [aside, ...others] = readdirSync(dir).filter((name) =>
+      name.includes("(before restoring "),
     );
-    await expect(main.getByRole("button", { name: "Choose Another File…" })).toBeVisible();
-    // It's closed: another site opens as from any start screen.
-    expect(
-      await page.evaluate(() =>
-        (window as unknown as RendererWindow).webforge.project.getCurrent(),
-      ),
-    ).toBeNull();
+    expect(others).toEqual([]);
+    expect(readFileSync(join(dir, aside ?? "")).equals(refused)).toBe(true);
+  });
+
+  test("says so when it has no backup it can open, keeping the site that's open and its backups", async ({
+    app: first,
+    relaunch,
+  }) => {
+    await first.firstWindow();
+    await expect.poll(backupFiles).toHaveLength(1);
+    await first.close();
+    const { good } = refuse();
+    copyFileSync(sitePath, good);
+
+    const { app, page } = await relaunch({ args: [] });
+    const box = await answerSystemBox(app, "Close");
+    const before = backupFiles().filter((name) => name.includes("2099"));
+    // Handed over by the system, as a double-click on it is: its box says it.
+    await app.evaluate(({ app: electron }, path) => {
+      electron.emit("second-instance", {}, ["webforge", path], "");
+    }, sitePath);
+
+    await expect.poll(() => box.asked()).toHaveLength(1);
+    expect((await box.asked())[0]?.message).toContain(
+      "This version of Webforge can't open this site, and has no backup of it that it can open.",
+    );
+    const open = await page.evaluate(() =>
+      (window as unknown as RendererWindow).webforge.project.getCurrent(),
+    );
+    expect(open).not.toBeNull();
+    expect(open?.fileName).not.toBe("Rosa's Bakery.wforge");
+    expect(backupFiles().filter((name) => name.includes("2099"))).toEqual(before);
   });
 });
 

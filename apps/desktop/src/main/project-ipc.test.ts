@@ -330,12 +330,15 @@ describe("projectFeature", () => {
   });
 
   it("offers a damaged site's backups when one is configured", async () => {
+    const dialogs = {
+      ask: vi.fn(async () => "cancel" as const),
+      chooseBackup: vi.fn(async () => undefined),
+      notPutBack: vi.fn(async () => undefined),
+    };
     const recovery = {
-      backups: { list: vi.fn(() => []), restore: vi.fn(() => "") },
-      dialogs: {
-        ask: vi.fn(async () => "cancel" as const),
-        chooseBackup: vi.fn(async () => undefined),
-      },
+      backups: { list: vi.fn(() => []), restore: vi.fn() },
+      check: vi.fn(),
+      dialogs: () => dialogs,
     };
     const { invoke, session } = setUp({}, { recovery });
     session.open.mockReturnValueOnce({ status: "failed", reason: "corrupt" } as never);
@@ -346,7 +349,7 @@ describe("projectFeature", () => {
     });
     expect(recovery.backups.list).toHaveBeenCalledWith("/sites/Bakery.wforge");
     // No backup yet: the renderer says it's damaged and what to do next, with no box (#1733).
-    expect(recovery.dialogs.ask).not.toHaveBeenCalled();
+    expect(dialogs.ask).not.toHaveBeenCalled();
   });
 
   describe("tells the window when main asks the person again (#1788)", () => {
@@ -355,9 +358,10 @@ describe("projectFeature", () => {
       const recovery = {
         backups: {
           list: vi.fn(() => [{ path: "/backups/a/1.wforge", takenAt: new Date(0) }]),
-          restore: vi.fn(() => ""),
+          restore: vi.fn(),
         },
-        dialogs: {
+        check: async () => ({ states: new Map(), stopped: false }),
+        dialogs: () => ({
           ask: vi.fn(async () => {
             steps.push("restore a backup?");
             return "choose" as const;
@@ -366,7 +370,8 @@ describe("projectFeature", () => {
             steps.push("which backup?");
             return undefined;
           }),
-        },
+          notPutBack: vi.fn(async () => undefined),
+        }),
       };
       const { invoke, session } = setUp(
         {},
@@ -386,6 +391,32 @@ describe("projectFeature", () => {
         "chosen",
       ]);
     });
+  });
+
+  it("saves the open site again before a backup is restored, given what the first save answered (#3164)", async () => {
+    const restore = vi.fn();
+    const saveAgain = vi.fn(async () => "stay" as const);
+    const { invoke, session } = setUp(
+      {},
+      {
+        beforeSwitch: async () => "left-unsaved",
+        saveAgain,
+        recovery: {
+          backups: { list: () => [{ path: "/backups/a/1.wforge", takenAt: new Date(0) }], restore },
+          check: async () => ({ states: new Map(), stopped: false }),
+          dialogs: () => ({
+            ask: async () => "restore",
+            chooseBackup: async () => undefined,
+            notPutBack: async () => undefined,
+          }),
+        },
+      },
+    );
+    session.open.mockReturnValueOnce({ status: "failed", reason: "corrupt" } as never);
+
+    expect(await invoke(projectChannels.open)).toEqual({ status: "canceled" });
+    expect(saveAgain).toHaveBeenCalledWith("left-unsaved");
+    expect(restore).not.toHaveBeenCalled();
   });
 
   it("saves the open site before another replaces it", async () => {

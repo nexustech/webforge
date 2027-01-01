@@ -57,6 +57,8 @@ const WHY_NOT_OPENED = [
   "newer-format",
   "older-format",
   "unexpected-schema",
+  "unreadable",
+  "no-readable-backup",
 ] as const;
 
 /** File › Open Site… and its like, in the editor's window, main answering well. */

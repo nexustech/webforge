@@ -92,7 +92,8 @@ export function projectDepsForTest(
   return {
     recovery: {
       backups: { list: () => [], restore: unrestored },
-      dialogs: { ask: unasked, chooseBackup: unasked },
+      check: unasked,
+      dialogs: () => ({ ask: unasked, chooseBackup: unasked, notPutBack: unasked }),
     },
     recent: {
       list: async () => [],
