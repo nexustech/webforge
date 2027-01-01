@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { componentProblem } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -46,6 +46,20 @@ describe("the review dialog (C12, #2170)", () => {
       expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
     }
     expect(isOff("Keep the Code")).toBe(false);
+  });
+
+  it("measures it as wide as a phone, whose scrollbar takes no room", async () => {
+    await show();
+    const frame = await waitFor(() => {
+      const found = document.querySelector<HTMLIFrameElement>("[inert] iframe");
+      if (found === null) throw new Error("not drawn yet");
+      return found;
+    });
+    const page = document.implementation.createHTMLDocument();
+    Object.defineProperty(frame, "contentDocument", { value: page });
+    fireEvent.load(frame);
+    expect(frame.style.width).toBe("375px");
+    expect(page.documentElement.style.getPropertyValue("scrollbar-width")).toBe("none");
   });
 
   it("keeps it, discards it, or leaves it, as the buttons say", async () => {

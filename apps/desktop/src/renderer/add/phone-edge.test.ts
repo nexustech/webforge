@@ -55,6 +55,32 @@ it.each([
   expect(pastEdge(document)).toBe(isPast);
 });
 
+it.each([
+  ["a pixel, for a screen reader", "overflow-x: hidden", 1, 370, false],
+  [
+    "a box that fits and ends them in …",
+    "overflow-x: hidden; text-overflow: ellipsis",
+    90,
+    370,
+    false,
+  ],
+  [
+    "a box past it that ends them in …",
+    "overflow-x: hidden; text-overflow: ellipsis",
+    90,
+    400,
+    true,
+  ],
+  ["a section that hides what's past it", "overflow-x: hidden", 375, 375, true],
+  ["a box that cuts nothing off", "", 1, 370, true],
+])("words past it in %s (#2170)", (_what, style, width, right, isPast) => {
+  document.body.innerHTML = `<div style="${style}"><span data-right="500">In a new tab</span></div>`;
+  const box = document.body.firstElementChild;
+  if (box === null) throw new Error("no box");
+  box.getBoundingClientRect = () => ({ right, width, height: 20 }) as DOMRect;
+  expect(pastEdge(document)).toBe(isPast);
+});
+
 it("is reached where something round it scrolls sideways, and can (#2170)", () => {
   document.body.innerHTML =
     '<div id="box" style="overflow-x: auto"><table><tr><td data-right="500">9:00</td></tr></table></div>';

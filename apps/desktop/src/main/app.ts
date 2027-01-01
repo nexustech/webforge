@@ -212,8 +212,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     (serviceName) => electron.utilityProcess.fork(componentCompilerScript, [], { serviceName }),
     (exitCode) => crashReports.reportWorkerExit("component-compiler", exitCode),
   );
-  // And drawn, in a hidden view (6.23), which goes with the site and with the window: for the
-  // canvas, and for what is built of the site (C5, #2163).
+  // And drawn, in a hidden view (6.23) gone with the site or the window: canvas and builds (#2163).
   const componentView = componentViewFeature({
     electron,
     session: projectSession,

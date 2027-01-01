@@ -36,6 +36,23 @@ const isShown = (element: Element): boolean =>
   element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
   element.closest('[aria-hidden="true"], img[alt=""]') === null;
 
+/**
+ * Whether words in `element` are cut by a box round them, and not by the screen: put away for a
+ * screen reader in a box of a pixel, or ended with "…" by a box that fits. Any other box that cuts
+ * them off hides what's past the edge, which is the fault.
+ */
+function isCutShort(element: Element, view: Window, edge: number): boolean {
+  for (let each: Element | null = element; each !== null; each = each.parentElement) {
+    if (each === element.ownerDocument.body) return false;
+    const { overflowX, textOverflow } = view.getComputedStyle(each);
+    if (overflowX !== "hidden" && overflowX !== "clip") continue;
+    const { right, width, height } = each.getBoundingClientRect();
+    if (width <= 1 || height <= 1) return true;
+    if (textOverflow === "ellipsis" && right <= edge) return true;
+  }
+  return false;
+}
+
 /** Whether `element` is drawn as a box of its own round its words, as a badge is. */
 function isDrawnAsBox(element: Element, view: Window): boolean {
   const { backgroundColor, backgroundImage, borderRightWidth, borderRightStyle } =
@@ -68,7 +85,7 @@ export function pastEdge(document: Document): boolean {
     const element = node.parentElement;
     if (element === null || (node.textContent ?? "").trim() === "") continue;
     range.selectNodeContents(node);
-    if (isPast(element, range.getClientRects())) return true;
+    if (isPast(element, range.getClientRects()) && !isCutShort(element, view, edge)) return true;
     if (isDrawnAsBox(element, view) && isPast(element, element.getClientRects())) return true;
   }
   return false;
@@ -110,6 +127,8 @@ function PhoneEdge({
     const document = frame.current?.contentDocument;
     if (document === null || document === undefined) return;
     document.documentElement.style.setProperty(BOX_WIDTH_PROPERTY, `${width}px`);
+    // A phone's scrollbar takes no room: here, one would make the page narrower than its screen.
+    document.documentElement.style.setProperty("scrollbar-width", "none");
     // Laid out now, which is what asks for its fonts.
     document.body.getBoundingClientRect();
     // Once its fonts are in: a word is another width in another font.

@@ -163,7 +163,8 @@ test("one on no page is discarded from the Add panel, and a changed one gets its
   await expect(previewOf(review).getByText("New: Our bread")).toBeVisible(DRAWN);
   await review.getByRole("button", { name: "Discard" }).click();
   await expect(page.getByText("“Prices” has its earlier code back.")).toBeVisible();
-  expect(await own()).toMatchObject([{ source: PRICES }]);
+  // Once it's saved: the notice comes first.
+  await expect.poll(own).toMatchObject([{ source: PRICES }]);
   // It was kept, so there's nothing to ask about it.
   await expect(panel.getByText("Code not kept yet")).toHaveCount(0);
 });
