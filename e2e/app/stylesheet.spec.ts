@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { testNode } from "@webforge/model/testing";
+import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { openPreview, previewAddress } from "./sites.js";
@@ -94,7 +95,7 @@ test.describe("on a List and its items, whose root is drawn by something else (#
     page,
     context,
   }) => {
-    const { canvas, drawer, left } = editor(page);
+    const { canvas, drawer, left, right } = editor(page);
     const layer = (name: RegExp) =>
       left.getByRole("tree", { name: "Layers" }).getByRole("treeitem", { name }).first();
     const style = (on: Locator, name: "opacity" | "color") => () =>
@@ -113,7 +114,9 @@ test.describe("on a List and its items, whose root is drawn by something else (#
     await expect(list).not.toHaveClass(/opacity-50/);
     await expect.poll(style(list, "opacity")).toBe("0.5");
 
-    await layer(/^White/).click();
+    // On the canvas, as an item isn't in Layers.
+    await clickOnCanvas(item);
+    await expect(right.getByRole("heading", { name: "List item", exact: true })).toBeVisible();
     await drawer.getByRole("button", { name: "Target This Element" }).click();
     await expect(stylesheet(page)).toBeFocused();
     await page.keyboard.type("color: rgb(4, 5, 6);");
