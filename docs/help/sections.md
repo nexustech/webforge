@@ -81,8 +81,6 @@ What you offer, or the reasons to choose you. Each **Feature** has an icon, a ti
 - _Take turns:_ the first card is in Brand, the second in Accent and the third in Second accent. A fourth starts with Brand again. What's on each card, its icon and its button too, takes the colour your theme pairs with it, so it can be read.
 - A card set to **Don't publish** takes no turn, so the others keep their order on your website. Nor does a highlighted plan in Pricing, which keeps its own style.
 
-To give one card a colour of its own, select it and choose its **Background** instead (see [Styling](styling.md)).
-
 ## Gallery
 
 A set of images, each with an optional caption.

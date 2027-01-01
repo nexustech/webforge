@@ -747,13 +747,14 @@ describe("a List's Tags (#1574)", () => {
   });
 
   it("are outlined in the text's colour where a faint Brand can't be told or read", () => {
-    const on = (section: Record<string, unknown>) =>
+    const on = (section: Record<string, unknown>, tagColors = "same") =>
       render("Section", {
         ...section,
-        content: [{ type: "List", props: { id: "list", items, style: "tags" } }],
+        content: [{ type: "List", props: { id: "list", items, style: "tags", tagColors } }],
       });
     for (const surface of ["base-100", "base-200", "base-300"]) {
       expect(on({ lookBackground: surface }), surface).toContain("bg-primary/20");
+      expect(on({ lookBackground: surface }, "turns"), surface).not.toContain("border-current");
     }
     for (const section of [
       { lookBackground: "primary" },
@@ -763,6 +764,10 @@ describe("a List's Tags (#1574)", () => {
       const html = on(section);
       expect(html, JSON.stringify(section)).toContain("border-current");
       expect(html, JSON.stringify(section)).not.toContain("bg-primary/20");
+      // One in its turn's colour has a faint edge, as that colour may be the Background's own.
+      const turned = on(section, "turns");
+      expect(turned, JSON.stringify(section)).toContain("border-current/30 wf-turned-card");
+      expect(turned, JSON.stringify(section)).not.toContain("border-transparent");
     }
   });
 });

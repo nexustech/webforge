@@ -64,8 +64,11 @@ const TagsContext = createContext(false);
 function Tag({ text }: { readonly text: ReactNode }) {
   const icon = useContext(ListIconContext);
   const turned = useTurned();
-  const plain = useByText((around) => (takesTint(around) ? TAG_TINT_CLASS : "border-current"));
-  const colours = turned ? `border-transparent ${cardColours(true, "other").card}` : plain;
+  // In its turn's colour it has a faint edge there, or Brand on a Brand Background would be bare words.
+  const edge = turned ? "border-current/30" : "border-current";
+  const ownEdge = turned ? "border-transparent" : TAG_TINT_CLASS;
+  const drawn = useByText((around) => (takesTint(around) ? ownEdge : edge));
+  const colours = turned ? `${drawn} ${cardColours(true, "other").card}` : drawn;
   return (
     <li
       className={`site-list-item flex max-w-full items-center gap-2 rounded-selector border px-3 py-1 wrap-anywhere ${colours}`}
