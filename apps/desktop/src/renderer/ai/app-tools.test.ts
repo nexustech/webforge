@@ -1,4 +1,10 @@
-import type { ImageMeta, MediaId, SiteDoc, StoredComponent } from "@webforge/model";
+import {
+  type ImageMeta,
+  type MediaId,
+  type SiteDoc,
+  type StoredComponent,
+  shortHash,
+} from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { catalogueOf } from "@webforge/site-components";
 import { CATALOGUE, type Catalogue, catalogueWith } from "@webforge/site-components/catalogue-data";
@@ -474,7 +480,11 @@ describe("Site Check of a held reply with a component of the site's own (#2169)"
     const next = { ...changed, source: `${card.source} // changed` };
     const { run, said, location } = held([card], next);
     const id = await run("addNode", { location, type: card.type, values: {} });
-    await run("changeComponent", { type: card.type, source: next.source });
+    await run("changeComponent", {
+      type: card.type,
+      codeVersion: shortHash(card.source),
+      source: next.source,
+    });
     expect(said()).toContain(JSON.stringify([{ nodeId: id, marks: ["offer"] }]).slice(1, -1));
   });
 });

@@ -101,6 +101,7 @@ function toolResult(response: AiResponse, steps: boolean): CallToolResult {
           status: response.status,
           label: response.label,
           ...(response.id === undefined ? {} : { id: response.id }),
+          ...(response.codeVersion === undefined ? {} : { codeVersion: response.codeVersion }),
           ...(response.note === undefined ? {} : { note: response.note }),
           ...(response.contrast === undefined ? {} : { contrast: response.contrast }),
         };

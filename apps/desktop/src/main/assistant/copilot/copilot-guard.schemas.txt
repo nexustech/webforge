@@ -1269,6 +1269,10 @@
         "type": "string",
         "description": "{minLength: 1, maxLength: 100000}"
       },
+      "codeVersion": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 64}"
+      },
       "examples": {
         "type": "array",
         "items": {
@@ -1280,7 +1284,8 @@
     },
     "required": [
       "type",
-      "source"
+      "source",
+      "codeVersion"
     ],
     "additionalProperties": false
   },

@@ -268,6 +268,46 @@ describe("the assistant's held changes in the window (6.9e)", () => {
     ).not.toMatchObject({ status: "done" });
   });
 
+  it("reads and compares its own draft's code, whatever the open site has since (#3203)", async () => {
+    const card = testComponent("card000000000000", { label: "Price card", place: "section" });
+    const { history } = site();
+    history.run("Added", (doc) => {
+      doc.components[card.id] = card;
+    });
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      checkComponent: async (source) => ({
+        status: "passed",
+        draft: { source, contract: card.contract, descriptor: card.descriptor },
+        warnings: [],
+      }),
+      madeUp: madeUpRecord(),
+    });
+    const { type } = card;
+    const read = async () => {
+      const held = { kind: "query", name: "componentCode", input: { type }, stage: STAGE } as const;
+      const answer = done(await stages.answer(held));
+      return (answer as { data: { source: string; codeVersion: string } }).data;
+    };
+    const change = async (source: string) => {
+      const { codeVersion } = await read();
+      const input = { type, codeVersion, source };
+      const held = { kind: "command", name: "changeComponent", input, stage: STAGE } as const;
+      return done(await stages.answer({ ...held, app: "Assistant" }));
+    };
+    const first = await change(`${card.source} // 1`);
+    history.run("Replaced", (doc) => {
+      doc.components[card.id] = { ...card, source: `${card.source} // the person's` };
+    });
+
+    expect(first).toMatchObject({ codeVersion: (await read()).codeVersion });
+    expect((await read()).source).toBe(`${card.source} // 1`);
+    await change(`${card.source} // 2`);
+    expect(stages.site(STAGE)?.components[card.id]?.source).toBe(`${card.source} // 2`);
+  });
+
   it("judges a held change by what the person told the assistant (#3075)", async () => {
     const { history, home } = site();
     const stages = createStages({
