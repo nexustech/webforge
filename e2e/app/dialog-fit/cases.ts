@@ -570,7 +570,8 @@ const NEW_SITE_MS = timeForRun(30_000);
  * Words for Your Pages (5.20, #2845), which opens over a site made from _Start a Site_ with the
  * business described: every text the model was asked for, a line or two each. A café's are asked
  * for in two parts (#3155), so it's also shown part-way: the second being written, then failed,
- * with the texts it leaves, then written after all.
+ * with the texts it leaves, then refused, with the way to the assistant's settings (#3181), then
+ * written after all.
  */
 function wordsForYourPages(): FitCase {
   const drafts = (body: unknown) => draftedTexts(body, (nth) => `Words ${nth}, for a bakery.`);
@@ -582,6 +583,7 @@ function wordsForYourPages(): FitCase {
     failure.answer,
     drafts,
     laterFailure.answer,
+    { refused: 401 },
     drafts,
   ]);
   return {
@@ -627,6 +629,13 @@ function wordsForYourPages(): FitCase {
           laterFailure.letGo();
           await expect(target.getByRole("alert")).toBeVisible();
           await expect(target.getByRole("button", { name: "Write the Rest" })).toBeVisible();
+        },
+      },
+      {
+        name: "a refusal the assistant's settings put right",
+        run: async (target) => {
+          await target.getByRole("button", { name: "Write the Rest" }).click();
+          await expect(target.getByRole("button", { name: "Assistant Settings…" })).toBeVisible();
         },
       },
       {

@@ -2,6 +2,7 @@ import { type ElectronApplication, expect, type Locator, type Page } from "@play
 import { findNode, type NodeDoc, type SiteDoc } from "@webforge/model";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { expectGone } from "./gone.js";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 
@@ -177,4 +178,17 @@ export async function saveVersion(page: Page, name: string): Promise<void> {
   const naming = await askToSaveVersion(page, name);
   // Once Windows CI kept it in the page past 5 s (#1463): this says what kept it, if it does again.
   await expectGone(naming, "The Save Version dialog");
+}
+
+/**
+ * Closes `app`'s window as the person does (the title bar's close button), which saves the site and
+ * lists it in Recent, and waits until it has closed.
+ */
+export async function closeWindow(app: WebforgeApp): Promise<void> {
+  // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
+  const closed = app.untilClosed();
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.close();
+  });
+  await closed;
 }

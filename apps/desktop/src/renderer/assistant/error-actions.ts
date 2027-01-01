@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { sameJson } from "@webforge/model";
 import {
   ASSISTANT_ERRORS,
   type AssistantErrorCode,
@@ -50,6 +51,49 @@ export function errorActions(
 ): readonly ErrorAction[] {
   const actions = ACTIONS[known(code)];
   return provider?.kind === "openrouter" ? actions : actions.filter((each) => each !== "credits");
+}
+
+/**
+ * Whether _Settings › Assistant_ is the way on from `code` where a dialog covers the rest of the
+ * window (#3181). `consent-needed` too: only the panel has the consent screen that offers it there.
+ */
+export const isForSettings = (code: AssistantErrorCode): boolean =>
+  code === "consent-needed" || ACTIONS[known(code)].includes("settings");
+
+/** The errors a status can't tell of, so only a change that may put them right ends them. */
+const UNTOLD: ReadonlySet<AssistantErrorCode> = new Set([
+  "unauthorized",
+  "model-unavailable",
+  "insecure-server",
+]);
+
+/**
+ * Whether the settings changing from `was` to `now` may have put `code` right (#3181): not a change
+ * of the month's limit or of *Review before applying* alone, for one that `now` can't tell of. The
+ * same settings again may have: a key put in place of another leaves the status as it was, but for
+ * this month's spend, which main counts without a word.
+ */
+export function mayPutRight(
+  code: AssistantErrorCode,
+  was: AssistantStatus | null,
+  now: AssistantStatus | null,
+): boolean {
+  if (was === null || now === null || !UNTOLD.has(code)) return true;
+  const { month, reviewBeforeApplying } = was;
+  const elsewhere =
+    month.limitUsd !== now.month.limitUsd || reviewBeforeApplying !== now.reviewBeforeApplying;
+  return !elsewhere || !sameJson(was, { ...now, month, reviewBeforeApplying });
+}
+
+/**
+ * What still stops the assistant with the settings as `status` has them, in the order main checks;
+ * undefined when nothing it tells of does.
+ */
+export function stoppedBy(status: AssistantStatus): AssistantErrorCode | undefined {
+  if (!status.enabled) return "consent-needed";
+  if (status.provider.kind === "openrouter" && !status.provider.signedIn) return "not-signed-in";
+  if (status.model === null) return "no-model";
+  return status.month.reached ? "limit-reached" : undefined;
 }
 
 /**
