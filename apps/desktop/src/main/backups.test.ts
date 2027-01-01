@@ -200,7 +200,7 @@ describe("createBackups", () => {
     const { aside: damaged } = all.restore(backup.path, sitePath);
 
     expect(damaged).toBe(join(dir, "sites", "Bakery (damaged 20261021-090000-000).wforge"));
-    expect(existsSync(damaged)).toBe(true);
+    expect(existsSync(damaged ?? "")).toBe(true);
     store = ProjectStore.open(sitePath);
     expect(store.readSite()).toEqual(site);
   });
@@ -238,7 +238,7 @@ describe("createBackups", () => {
     it("names the file set aside for what it is, and puts it back when undone", () => {
       const restored = backups().restore(backup, sitePath, "refused");
       expect(sites()).toEqual([ASIDE, "Bakery.wforge"]);
-      expect(basename(restored.aside)).toBe(ASIDE);
+      expect(basename(restored.aside ?? "")).toBe(ASIDE);
 
       restored.undo();
 
@@ -262,7 +262,52 @@ describe("createBackups", () => {
       disk.held = (_from, to) => to === sitePath;
       expect(() => backups().restore(backup, sitePath, "refused")).toThrow(NotPutBackError);
       expect(readFileSync(join(dir, "sites", ASIDE), "utf8")).toBe("the site's own file");
+      // And leaves no hidden copy of the backup.
+      expect(sites()).toEqual([ASIDE]);
     });
+
+    it("restores a backup when the site's file has gone by then, and undoes only that", () => {
+      rmSync(sitePath);
+      const restored = backups().restore(backup, sitePath, "damaged");
+      expect(restored.aside).toBeUndefined();
+      expect(sites()).toEqual(["Bakery.wforge"]);
+      expect(readFileSync(sitePath).equals(whole)).toBe(true);
+
+      restored.undo();
+      expect(sites()).toEqual([]);
+    });
+
+    it("leaves nothing behind when a backup can't take the place of a file that has gone", () => {
+      rmSync(sitePath);
+      disk.held = (_from, to) => to === sitePath;
+      expect(() => backups().restore(backup, sitePath)).toThrow("EBUSY");
+      expect(sites()).toEqual([]);
+    });
+
+    it("puts the site's file back when the restored copy has gone by then", () => {
+      const restored = backups().restore(backup, sitePath, "refused");
+      rmSync(sitePath);
+
+      restored.undo();
+      expect(sites()).toEqual(["Bakery.wforge"]);
+      expect(readFileSync(sitePath, "utf8")).toBe("the site's own file");
+    });
+
+    it.each([true, false])(
+      "never moves or deletes a file another program put there since (the site's own kept: %s)",
+      (own) => {
+        if (!own) rmSync(sitePath);
+        const restored = backups().restore(backup, sitePath, "refused");
+        rmSync(sitePath);
+        writeFileSync(sitePath, "another program's file");
+
+        if (own) expect(() => restored.undo()).toThrow(NotPutBackError);
+        else restored.undo();
+
+        expect(readFileSync(sitePath, "utf8")).toBe("another program's file");
+        expect(sites()).toEqual(own ? [ASIDE, "Bakery.wforge"] : ["Bakery.wforge"]);
+      },
+    );
 
     it.each([
       [

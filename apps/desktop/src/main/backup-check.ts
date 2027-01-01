@@ -18,16 +18,13 @@ type BackupsChecked = {
 
 /**
  * Checks which of a site's backups this version can read (#3164), in a thread: `backups` in their
- * order, until `enough` says one will do or {@link CHECK_LIMIT_MS} have passed.
+ * order, until one is readable or {@link CHECK_LIMIT_MS} have passed.
  */
-export type BackupCheck = (
-  backups: readonly BackupInfo[],
-  enough: (state: BackupState) => boolean,
-) => Promise<BackupsChecked>;
+export type BackupCheck = (backups: readonly BackupInfo[]) => Promise<BackupsChecked>;
 
 /** Makes the check, each in a thread of its own that ends with it. */
 export function createBackupCheck(readers: Pick<SiteReaders, "withReader">): BackupCheck {
-  return (backups, enough) =>
+  return (backups) =>
     readers.withReader(async (reader) => {
       const states = new Map<string, BackupState>();
       const check = async (): Promise<BackupsChecked> => {
@@ -35,7 +32,7 @@ export function createBackupCheck(readers: Pick<SiteReaders, "withReader">): Bac
           const state = await reader.checkSite(path);
           if (reader.stopped()) return { states, stopped: true };
           states.set(path, state);
-          if (enough(state)) break;
+          if (state === "readable") break;
         }
         return { states, stopped: false };
       };

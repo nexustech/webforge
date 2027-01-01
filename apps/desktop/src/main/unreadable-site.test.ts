@@ -189,7 +189,9 @@ describe("a site opened five times over (#3164)", () => {
         // Offered, and left alone, for contents it refuses; never for a site an update opens.
         if (reason === "unreadable") {
           expect(result).toEqual({ status: "canceled" });
-          expect(asked).toEqual([{ why: "refused", backup: good, newest: true, again: false }]);
+          expect(asked).toEqual([
+            { why: "refused", backup: good, newest: true, newestNeedsUpdate: false, again: false },
+          ]);
         } else {
           expect(result).toEqual({ status: "failed", reason });
           expect(asked).toEqual([]);
@@ -237,7 +239,9 @@ describe("restoring a backup of a site this version can't read (#3164)", () => {
     const { result, asked } = await open(["restore"]);
 
     expect(result.status).toBe("opened");
-    expect(asked).toEqual([{ why: "refused", backup: good, newest: false, again: false }]);
+    expect(asked).toEqual([
+      { why: "refused", backup: good, newest: false, newestNeedsUpdate: false, again: false },
+    ]);
     expect(await session.readSite()).toEqual({ status: "ok", site });
     const aside = readdirSync(join(sitePath, "..")).filter((name) =>
       /\(before restoring /.test(name),
@@ -367,8 +371,8 @@ describe("the open site while another is restored (#3164)", () => {
 
 describe("the check of a backup (#3164)", () => {
   const check = (path: string) =>
-    createBackupCheck(inlineSiteReaders())([{ path, takenAt: new Date(0) }], () => true).then(
-      ({ states }) => states.get(path),
+    createBackupCheck(inlineSiteReaders())([{ path, takenAt: new Date(0) }]).then(({ states }) =>
+      states.get(path),
     );
 
   it("leaves no trace of itself", async () => {
@@ -404,7 +408,7 @@ describe("the check of a backup (#3164)", () => {
     ]) {
       writeFileSync(path, good);
       changeFile(change, path);
-      expect(await check(path)).toBe("unreadable");
+      expect(await check(path)).toBe(change === fromNewer ? "newer" : "unreadable");
     }
     writeFileSync(path, good);
     vi.spyOn(ProjectStore, "openWithoutQuickCheck").mockImplementationOnce((at) => {
@@ -412,7 +416,7 @@ describe("the check of a backup (#3164)", () => {
       vi.spyOn(store, "info", "get").mockReturnValue({ ...store.info, newerFormat: true });
       return store;
     });
-    expect(await check(path)).toBe("unreadable");
+    expect(await check(path)).toBe("newer");
     // A disk that can't be read says nothing of the backup.
     vi.spyOn(ProjectStore, "openWithoutQuickCheck").mockImplementationOnce(() => {
       throw Object.assign(new Error("no"), { code: "EIO" });

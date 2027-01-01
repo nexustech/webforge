@@ -44,8 +44,11 @@ type NotRead = Extract<ProjectResult, { status: "failed" | "canceled" }>;
 /** What came of reading a version: what builds the new site from it, or why not. */
 export type VersionRead = { readonly status: "read"; readonly build: BuildReadSite } | NotRead;
 
-/** Whether this version can read a backup; `unknown` when the check failed, or was stopped. */
-export type BackupState = "readable" | "unreadable" | "unknown";
+/**
+ * Whether this version can read a backup: `newer` when only a newer version can; `unknown` when the
+ * check failed, or was stopped.
+ */
+export type BackupState = "readable" | "unreadable" | "newer" | "unknown";
 
 /** What one opening reads, and builds from, in its own thread. */
 export type SiteReader = {
@@ -211,7 +214,7 @@ export function createSiteReaders(
         if (opening.stopped === undefined) {
           log.error("Webforge could not read a backup of a site", { code: checked.code });
         }
-        return checked.status === "unreadable" ? "unreadable" : "unknown";
+        return checked.status === "failed" ? "unknown" : checked.status;
       },
     };
   };

@@ -330,12 +330,14 @@ export function createWriterJobs(
       try {
         store = ProjectStore.openWithoutQuickCheck(path);
         // It opens one, which opening a site refuses; reading a site from before the floor fails.
-        if (store.info.newerFormat) return { status: "unreadable", code: "newer-format" };
+        if (store.info.newerFormat) return { status: "newer", code: "newer-format" };
         if (!store.isEmpty()) store.readSite();
         return { status: "readable" };
       } catch (error) {
         const refused = error instanceof ProjectFileError || error instanceof SiteFormatError;
-        return { status: refused ? "unreadable" : "failed", code: errorCode(error) };
+        const code = errorCode(error);
+        if (!refused) return { status: "failed", code };
+        return { status: error.code === "newer-format" ? "newer" : "unreadable", code };
       } finally {
         store?.close();
       }

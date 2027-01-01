@@ -57,6 +57,8 @@ const projectFailureReasonSchema = z.enum([
   "unreadable",
   /** Damaged, and so is every backup there is of it (#3164). */
   "no-readable-backup",
+  /** Damaged, and the only backups that may be whole open in a newer version (#3164). */
+  "backup-needs-update",
   /** A site's ZIP (4.7) larger than a ZIP file holds. */
   "too-large",
   /** A new site whose file couldn't be made, or was and wouldn't open (#3162). */

@@ -1,7 +1,7 @@
 import { dirname } from "node:path";
 import { t } from "@webforge/i18n/main";
 import type { MessageBoxOptions } from "electron";
-import type { ProjectResult } from "../shared/ipc-contract.js";
+import type { ProjectFailureReason, ProjectResult } from "../shared/ipc-contract.js";
 import { type BackupCheck, createBackupCheck } from "./backup-check.js";
 import { type BackupInfo, type Backups, NotPutBackError, type Restored } from "./backups.js";
 import { failure } from "./project-results.js";
@@ -21,6 +21,8 @@ export type RecoveryQuestion = {
   readonly backup: BackupInfo;
   /** Whether it's the newest there is; a newer one can't be opened otherwise. */
   readonly newest: boolean;
+  /** The newest there is opens only in a newer version, so an update would open it. */
+  readonly newestNeedsUpdate: boolean;
   /** Asked again, as the backup just chosen couldn't be opened. */
   readonly again: boolean;
 };
@@ -34,6 +36,12 @@ export type RecoveryDialogs = {
   /** Says the site's own file couldn't be put back after a restore, and is at `path` (#3164). */
   notPutBack(path: string): Promise<void>;
 };
+
+/** The text under a damaged site's message, by which backup is offered. */
+function damagedDetail({ newest, newestNeedsUpdate }: RecoveryQuestion) {
+  if (newest) return "storage.recovery.detail";
+  return newestNeedsUpdate ? "storage.recovery.detailNeedsUpdate" : "storage.recovery.detailOlder";
+}
 
 /** The message box for a site that won't open, and what each of its buttons chooses. */
 export function recoveryMessage(
@@ -69,8 +77,7 @@ export function recoveryMessage(
     box: {
       title: t("storage.recovery.title"),
       message: t("storage.recovery.message"),
-      detail:
-        first + t(newest ? "storage.recovery.detail" : "storage.recovery.detailOlder", { when }),
+      detail: first + t(damagedDetail(question), { when }),
       buttons: [
         t(newest ? "storage.recovery.restoreLatest" : "storage.recovery.restoreThis"),
         t("storage.recovery.chooseBackup"),
@@ -130,17 +137,37 @@ export function siteOpener(
     });
 }
 
+/** Why a file won't open when its contents are at fault: trying again can't help. */
+const CONTENT_FAILURES: ReadonlySet<ProjectFailureReason> = new Set([
+  "corrupt",
+  "not-a-project",
+  "unexpected-schema",
+  "unreadable",
+  "newer-format",
+  "older-format",
+] as const);
+
+/**
+ * The failures of a damaged file. A copy torn in its first page loses SQLite's header and fails as
+ * "not a project"; it is still a damaged site if Webforge has backups of that file.
+ */
+const DAMAGED: ReadonlySet<ProjectFailureReason> = new Set([
+  "corrupt",
+  "not-a-project",
+  "unexpected-schema",
+] as const);
+
 /**
  * Opens the site at `path`, and offers its backups instead of failing when they could help:
  *
- * - **The file is damaged** (ADR 0003: e.g. torn by a sync client, reported as `corrupt`, or as
- *   `not-a-project` when the header is gone but backups exist): restore the newest, pick another, or
+ * - **The file is damaged** (ADR 0003: e.g. torn by a sync client, see {@link DAMAGED}): restore the newest, pick another, or
  *   leave it.
  * - **The file is whole, but this version can't read the site in it** (#3164): restore the newest it
  *   can read, or leave it. Never for a site from a newer version, which an update opens.
  *
  * A backup known to be unreadable is never offered or restored. The site's own file is kept next to
- * the restored one (see {@link Backups.restore}), and goes back if that won't open after all. Left,
+ * the restored one (see {@link Backups.restore}), and goes back if that won't open after all. One that won't open for a passing reason, as another
+ * program has it, isn't called unreadable: the opening fails, to be tried again. Left,
  * it's `canceled`: the person has been told, so no caller says it again (#1733).
  */
 export async function openOrRecover(
@@ -151,11 +178,7 @@ export async function openOrRecover(
   const result = await session.open(path);
   if (result.status !== "failed") return result;
   const why = result.reason === "unreadable" ? "refused" : "damaged";
-  // A copy torn in its first page loses SQLite's header and fails as "not a project"; it is still
-  // a damaged site if Webforge has backups of that file.
-  if (why === "damaged" && result.reason !== "corrupt" && result.reason !== "not-a-project") {
-    return result;
-  }
+  if (why === "damaged" && !DAMAGED.has(result.reason)) return result;
   const available = backups.list(path);
   const newest = available[0];
   // No box (#1733, UI rules §9.2): it decided nothing, and every caller says why the site won't
@@ -164,26 +187,40 @@ export async function openOrRecover(
 
   /** The backups that can't be opened: as the check says, or as one that was restored showed. */
   const ruledOut = new Set<string>();
+  /** Those of them that an update of Webforge would open. */
+  const needUpdate = new Set<string>();
+  const ruleOut = (at: string, newer: boolean) => {
+    ruledOut.add(at);
+    if (newer) needUpdate.add(at);
+  };
   /** Checks `these`, and rules out each that can't be read; `undefined` when stopped by a quit. */
   const checked = async (these: readonly BackupInfo[]) => {
-    const found = await check(these, (state) =>
-      // Not known to be unreadable is enough for a damaged file, as nothing better is left.
-      why === "refused" ? state === "readable" : state !== "unreadable",
-    );
-    for (const [at, state] of found.states) if (state === "unreadable") ruledOut.add(at);
+    const found = await check(these);
+    for (const [at, state] of found.states) {
+      if (state === "unreadable" || state === "newer") ruleOut(at, state === "newer");
+    }
     return found.stopped ? undefined : found.states;
   };
 
   for (let again = false; ; again = true) {
     const states = await checked(available.filter((each) => !ruledOut.has(each.path)));
     if (states === undefined) return { status: "canceled" };
-    const offered = available.find((each) =>
-      why === "refused" ? states.get(each.path) === "readable" : !ruledOut.has(each.path),
-    );
+    // One nobody could check will do for a damaged file, when none is known to be readable.
+    const offered =
+      available.find((each) => states.get(each.path) === "readable") ??
+      (why === "damaged" ? available.find((each) => !ruledOut.has(each.path)) : undefined);
     if (offered === undefined) {
-      return why === "refused" ? result : { status: "failed", reason: "no-readable-backup" };
+      if (why === "refused") return result;
+      const reason = needUpdate.size > 0 ? "backup-needs-update" : "no-readable-backup";
+      return { status: "failed", reason };
     }
-    const choice = await dialogs.ask({ why, backup: offered, newest: offered === newest, again });
+    const choice = await dialogs.ask({
+      why,
+      backup: offered,
+      newest: offered === newest,
+      newestNeedsUpdate: needUpdate.has(newest.path),
+      again,
+    });
     // Declined, having been told why: nothing more to say (#1733), so no caller repeats it.
     if (choice === "cancel") return { status: "canceled" };
     let backup = offered;
@@ -206,6 +243,10 @@ export async function openOrRecover(
       const opened = await session.open(path);
       if (opened.status !== "failed") return opened;
       restored.undo();
+      // The backup isn't to blame, so it's offered again next time. Never the copy's own reason:
+      // "no longer there" would be said of the site's file, which is back.
+      if (!CONTENT_FAILURES.has(opened.reason)) return { status: "failed", reason: "unknown" };
+      ruleOut(backup.path, opened.reason === "newer-format");
     } catch (error) {
       const failed = failure(error);
       if (!(error instanceof NotPutBackError)) return failed;
@@ -213,6 +254,5 @@ export async function openOrRecover(
       await dialogs.notPutBack(error.path);
       return { status: "canceled" };
     }
-    ruledOut.add(backup.path);
   }
 }

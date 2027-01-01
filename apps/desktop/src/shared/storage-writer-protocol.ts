@@ -270,11 +270,12 @@ const readVersionOutcomeSchema = z.discriminatedUnion("status", [
 ]);
 
 /**
- * What came of checking a backup: this version can read it; or can't, with the code of why; or
- * `failed`, nobody knows, as when the disk can't be read.
+ * What came of checking a backup: this version can read it; or can't, with the code of why, `newer`
+ * when a newer version can; or `failed`, nobody knows, as when the disk can't be read.
  */
 const checkSiteOutcomeSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("readable") }),
+  z.strictObject({ status: z.literal("newer"), code: failureCodeSchema.exactOptional() }),
   z.strictObject({ status: z.literal("unreadable"), code: failureCodeSchema.exactOptional() }),
   z.strictObject({ status: z.literal("failed"), code: failureCodeSchema.exactOptional() }),
 ]);

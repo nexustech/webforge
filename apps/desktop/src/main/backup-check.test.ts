@@ -11,7 +11,7 @@ const backups: readonly BackupInfo[] = ["a", "b", "c"].map((name) => ({
 const [a, b, c] = backups.map(({ path }) => path);
 
 /** A thread that answers each backup as `answers` says, or never until it's stopped. */
-function setUp(answers: Record<string, "readable" | "unreadable" | "failed" | "held">) {
+function setUp(answers: Record<string, "readable" | "unreadable" | "failed" | "newer" | "held">) {
   let end: () => void = () => undefined;
   const stop = vi.fn(async () => end());
   const asked: string[] = [];
@@ -32,8 +32,6 @@ function setUp(answers: Record<string, "readable" | "unreadable" | "failed" | "h
   return { check: createBackupCheck(readers), readers, asked, stop, reached };
 }
 
-const readable = (state: string) => state === "readable";
-
 describe("createBackupCheck (#3164)", () => {
   beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
   afterEach(() => void vi.useRealTimers());
@@ -42,7 +40,7 @@ describe("createBackupCheck (#3164)", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { check, asked, stop } = setUp({ [a ?? ""]: "unreadable" });
 
-    expect(await check(backups, readable)).toEqual({
+    expect(await check(backups)).toEqual({
       states: new Map([
         [a, "unreadable"],
         [b, "readable"],
@@ -59,7 +57,7 @@ describe("createBackupCheck (#3164)", () => {
       [a ?? ""]: "unreadable",
       [b ?? ""]: "held",
     });
-    const checking = check(backups, readable);
+    const checking = check(backups);
     // One limit for them all, not one for each.
     await reached;
     vi.advanceTimersByTime(4_999);
@@ -77,18 +75,36 @@ describe("createBackupCheck (#3164)", () => {
   it("doesn't know of one that failed, and says so when Webforge quits", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const failing = setUp({ [a ?? ""]: "failed" });
-    expect((await failing.check(backups, readable)).states.get(a ?? "")).toBe("unknown");
+    // The next one may be readable, which is better.
+    expect((await failing.check(backups)).states).toEqual(
+      new Map([
+        [a, "unknown"],
+        [b, "readable"],
+      ]),
+    );
 
     const quitting = setUp({ [a ?? ""]: "held" });
-    const checking = quitting.check(backups, readable);
+    const checking = quitting.check(backups);
     await quitting.reached;
     await quitting.readers.closing();
     expect(await checking).toEqual({ states: new Map(), stopped: true });
   });
 
+  it("tells a backup from a newer version from one nothing can read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { check } = setUp({ [a ?? ""]: "newer", [b ?? ""]: "unreadable" });
+    expect((await check(backups)).states).toEqual(
+      new Map([
+        [a, "newer"],
+        [b, "unreadable"],
+        [c, "readable"],
+      ]),
+    );
+  });
+
   it("goes on while the open site is saved, which stops only a version being read", async () => {
     const { check, readers, stop, reached } = setUp({ [a ?? ""]: "held" });
-    const checking = check(backups, readable);
+    const checking = check(backups);
     await reached;
     readers.stopReadingVersions();
     expect(stop).not.toHaveBeenCalled();

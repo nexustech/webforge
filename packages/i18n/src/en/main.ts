@@ -136,6 +136,8 @@ export const main = {
   "site.notMade.savedOnly":
     "{appName} saved your site as “{file}”, but couldn't open it. Choose Open a Site… to try again.",
   "site.openDialogTitle": "Open Site",
+  "site.openFailed.backupNeedsUpdate":
+    "This site file is damaged. {appName} has a backup of it, but it was saved by a newer version of {appName}. The file hasn't been changed. Update {appName}, then open the site again to restore the backup.",
   "site.openFailed.damaged":
     "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
   "site.openFailed.missing":
@@ -207,11 +209,13 @@ export const main = {
     "The backup you chose can't be opened either, so nothing was changed.",
   "storage.recovery.detail":
     "{appName} keeps backups of your site. The latest is from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
+  "storage.recovery.detailNeedsUpdate":
+    "{appName} keeps backups of your site. The newest was saved by a newer version of {appName}: to restore that one, choose Cancel and update {appName} first. This would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
   "storage.recovery.detailOlder":
     "{appName} keeps backups of your site. The newest can't be opened, so this would restore the one from {when}. Restoring it keeps the damaged file next to it, so nothing is deleted.",
   "storage.recovery.message": "This site file is damaged and can't be opened.",
   "storage.recovery.notPutBack.detail":
-    "The backup couldn't be opened. Your site's own file wasn't deleted: it's in the same folder, named “{file}”. Another program may be using one of the files.",
+    "The backup couldn't be restored. Your site's own file wasn't deleted: it's in the same folder, named “{file}”. Another program may be using one of the files.",
   "storage.recovery.notPutBack.message": "{appName} couldn't put your site's file back",
   "storage.recovery.notPutBack.showInFolder": "Show in Folder",
   "storage.recovery.refused.detail":

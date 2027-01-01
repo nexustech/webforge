@@ -12,6 +12,7 @@ const question = {
   why: "damaged",
   backup: { path: "a.wforge", takenAt: new Date(0) },
   newest: true,
+  newestNeedsUpdate: false,
   again: false,
 } as const;
 

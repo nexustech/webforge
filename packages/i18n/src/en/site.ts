@@ -600,6 +600,9 @@ export const site = {
     "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
   "site.openFailed.noReadableBackup":
     "This site file is damaged, and none of the backups {appName} has of it can be opened. The file hasn't been changed. Choose another file, or a copy of the site you saved.",
+  // Every backup of it that may be whole was saved by a newer version (#3164).
+  "site.openFailed.backupNeedsUpdate":
+    "This site file is damaged. {appName} has a backup of it, but it was saved by a newer version of {appName}. The file hasn't been changed. Update {appName}, then open the site again to restore the backup.",
   // The site's file is whole, so never "damaged": the fault may be {appName}'s own (#3164).
   "site.openFailed.refused":
     "This version of {appName} can't open this site, and found no backup of it that it can open. The site's file hasn't been changed. Update {appName} if you can, or report it from Help › Report a Problem.",
