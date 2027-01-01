@@ -1,14 +1,13 @@
 import { useEditorLevel } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { t } from "@webforge/i18n";
-import { elementAt, type SiteDoc } from "@webforge/model";
+import type { SiteDoc } from "@webforge/model";
 import {
   type CheckReport,
   checkBuiltPages,
   type FindingPlace,
-  ignoreKey,
-  type RuleResult,
   type SearchGuide,
+  withoutIgnored,
 } from "@webforge/site-check";
 import { ListChecksIcon } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
@@ -83,8 +82,7 @@ type SiteCheckPanelOptions = {
 
 /** Whether `place`, a page-size finding's, is still in `site`. */
 const isThere = (place: FindingPlace, site: SiteDoc) =>
-  (place.kind !== "page" || site.pages[place.pageId] !== undefined) &&
-  (place.kind !== "element" || elementAt(site, place.on, place.nodeId) !== undefined);
+  place.kind !== "page" || site.pages[place.pageId] !== undefined;
 
 /** Runs `seen` once `panel` is on screen, now or as its drawer opens; returns what stops waiting. */
 function onceShown(panel: HTMLElement, seen: () => void): (() => void) | undefined {
@@ -188,10 +186,9 @@ export function registerSiteCheckPanel(
             }).results,
       [measured],
     );
-    const results = found?.map((result): RuleResult => {
+    const results = found?.map((result) => {
       const there = result.findings.filter(({ place }) => isThere(place, now));
-      const findings = there.filter(({ key }) => !ignored.has(ignoreKey(result.rule, key)));
-      return { ...result, findings, ignored: there.length - findings.length };
+      return withoutIgnored({ ...result, findings: there }, ignored);
     });
     return {
       shown: {

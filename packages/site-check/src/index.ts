@@ -7,6 +7,7 @@ export {
   reportOf,
   runRule,
   SITE_CHECK_RULES,
+  withoutIgnored,
 } from "./check.js";
 export {
   type UsedSelectors,

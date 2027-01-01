@@ -3,6 +3,7 @@ import { t } from "@webforge/i18n";
 import type { SiteApi } from "../../shared/ipc/site.js";
 import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { withProgressOf } from "../editor/build-flow.js";
 import { disposers } from "../editor/disposers.js";
 import { whenClosed } from "../editor/first-tips.js";
 import {
@@ -26,16 +27,10 @@ import { createExportDialogs } from "./export-dialogs.js";
  */
 const exportThrough =
   (site: Pick<SiteApi, "export" | "onExportProgress">): ExportSite =>
-  async (request, operationId, onProgress) => {
-    const stop = site.onExportProgress((of, progress) => {
-      if (of === operationId) onProgress(progress);
-    });
-    try {
-      return await site.export(siteSession(), request, operationId);
-    } finally {
-      stop();
-    }
-  };
+  (request, operationId, onProgress) =>
+    withProgressOf(site.onExportProgress, operationId, onProgress, () =>
+      site.export(siteSession(), request, operationId),
+    );
 
 /** Main's Preview from disk or Show the Folder, for the site open in `sessionId`. */
 type OpenExported = (sessionId: string) => Promise<"opened" | "none" | "missing">;

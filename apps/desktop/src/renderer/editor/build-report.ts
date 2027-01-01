@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n";
-import { type SiteDoc, siteToSnapshot } from "@webforge/model";
+import { pagePath, type SiteDoc } from "@webforge/model";
 import type { ReportedWarnings } from "../../shared/ipc/site.js";
 
 /** What the report says of each kind of warning, about its page. */
@@ -55,6 +55,10 @@ export type ReportLines = {
   readonly more: number;
 };
 
+/** The title of each of `site`'s pages, by the path a build has it at. */
+export const titlesByPath = (site: SiteDoc): ReadonlyMap<string, string> =>
+  new Map(Object.values(site.pages).map((page) => [pagePath(page, site.homePageId), page.title]));
+
 /**
  * What a build of `site` warned of, as Export's report and *Your site is live* list it (#2937): each
  * warning by the title of its page, or as the Header's or Footer's.
@@ -63,9 +67,7 @@ export function reportLines(
   { warnings, warningCount }: ReportedWarnings,
   site: SiteDoc,
 ): ReportLines {
-  const titles = new Map(
-    siteToSnapshot(site, new Map()).pages.map((page) => [page.path, page.title]),
-  );
+  const titles = titlesByPath(site);
   return {
     issues: warnings.map((warning) =>
       t(warning.place === undefined ? WARNING_TEXTS[warning.code] : regionText(warning.code), {

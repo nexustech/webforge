@@ -6,8 +6,8 @@ import {
   type SiteDoc,
   type SiteWeights,
   siteCodePieces,
-  siteToSnapshot,
 } from "@webforge/model";
+import { titlesByPath } from "../editor/build-report.js";
 
 /** What a phone downloads for each page, as the export's report lists it (#2286). */
 export type PageSizeLines = {
@@ -40,9 +40,7 @@ export function notMeasuredLines({ leftOut }: SiteWeights, code: number): readon
 
 /** {@link PageSizeLines} of `sizes`, a build of `site`'s. */
 export function pageSizeLines(sizes: SiteWeights, site: SiteDoc, code: number): PageSizeLines {
-  const titles = new Map(
-    siteToSnapshot(site, new Map()).pages.map((page) => [page.path, page.title]),
-  );
+  const titles = titlesByPath(site);
   return {
     pages: [...sizes.pages]
       .sort((a, b) => b.total - a.total)

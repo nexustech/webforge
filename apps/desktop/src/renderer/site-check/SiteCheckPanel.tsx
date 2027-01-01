@@ -73,7 +73,7 @@ function ruleText(key: string, count?: number): string {
 
 /** The section of the Site Check help page that explains `result`'s rule (5.4b). */
 function helpTopicOf(result: RuleResult): HelpTopic {
-  if (result.group === "found") return "siteCheck.found";
+  if (result.group !== undefined) return `siteCheck.${result.group}`;
   return result.level === "must"
     ? "siteCheck.must"
     : result.level === "should"
@@ -234,15 +234,12 @@ function RuleRow({
   props,
   names,
   badge = false,
-  topic = helpTopicOf(result),
 }: {
   readonly result: RuleResult;
   readonly props: SiteCheckPanelProps;
   /** What each finding's buttons call it, by {@link findingKey} ({@link namesOf}). */
   readonly names: ReadonlyMap<string, string>;
   readonly badge?: boolean;
-  /** The part of the help that explains it; its level's, left out. */
-  readonly topic?: HelpTopic;
 }) {
   const status = statusOf(result);
   const count = result.findings.length;
@@ -266,7 +263,11 @@ function RuleRow({
           </span>
         ) : null}
         <span className="text-muted-foreground">{verdict}</span>
-        <HelpButton topic={topic} about={ruleText(name)} className="ml-auto size-7 self-center" />
+        <HelpButton
+          topic={helpTopicOf(result)}
+          about={ruleText(name)}
+          className="ml-auto size-7 self-center"
+        />
       </div>
       {count === 0 ? null : (
         <ul>
@@ -359,14 +360,7 @@ function PageSizeSection({
       {found.length === 0 ? null : (
         <ul className="flex flex-col gap-1">
           {found.map((result) => (
-            <RuleRow
-              key={result.rule}
-              result={result}
-              props={props}
-              names={names}
-              badge
-              topic="siteCheck.pageSize"
-            />
+            <RuleRow key={result.rule} result={result} props={props} names={names} badge />
           ))}
         </ul>
       )}

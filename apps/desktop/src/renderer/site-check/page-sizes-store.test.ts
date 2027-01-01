@@ -113,10 +113,13 @@ describe("whether the page sizes are still the site's (#2286)", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("isn't changed by what no build has: a name in Layers, hidden in the editor, an unused image", async () => {
+  it("isn't changed by what no build has: a name in Layers, a note, hidden in the editor, an unused image", async () => {
     const { edit, settled, now } = setUp();
     edit("Renamed a layer", (draft) => {
       for (const node of homeOf(draft).doc.content) node.props.layerName = "Opening words";
+    });
+    edit("Added a note", (draft) => {
+      for (const node of homeOf(draft).doc.content) node.props.note = "Swap this photo";
     });
     edit("Hid while editing", (draft) => {
       for (const node of homeOf(draft).doc.content) node.props.editorHidden = true;

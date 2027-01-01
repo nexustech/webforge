@@ -10,7 +10,7 @@ import { buildSiteCss, classCandidates, type SiteCssOptions } from "../css.js";
 import { BODY_CLASS, mainClass } from "../html.js";
 import { minifiedCss } from "../minify.js";
 import { drawnApart } from "../own-drawings.js";
-import { PREVIEW_STYLESHEET } from "../preview-stylesheet.js";
+import { exportStylesheet, PREVIEW_STYLESHEET } from "../preview-stylesheet.js";
 import type { PipelineResources } from "../resources.js";
 import { siteCodeCandidates } from "../site-code.js";
 import { siteTextOf } from "../site-text.js";
@@ -92,7 +92,7 @@ export async function* styleStage(
   const css = minify ? minifiedCss(readableCss) : readableCss;
   // A preview's stylesheet keeps one name (3.2), so a change to the styles alone leaves every page
   // as it was and the browser swaps the stylesheet in place; an export's is named by its content.
-  const cssPath = preview ? PREVIEW_STYLESHEET : `assets/css/site.${contentHash(css)}.css`;
+  const cssPath = preview ? PREVIEW_STYLESHEET : exportStylesheet(contentHash(css));
   files.set(cssPath, text.encode(css));
   return { cssOptions, cssPath, extras: { backToTop, lightbox, consent, enlarges } };
 }

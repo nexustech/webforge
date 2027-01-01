@@ -3,7 +3,7 @@ import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import type { BuildProgress, PageSizesResult, SiteApi } from "../../shared/ipc/site.js";
-import { buildProgressText, runWithProgress } from "../editor/build-flow.js";
+import { buildProgressText, runWithProgress, withProgressOf } from "../editor/build-flow.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 
@@ -46,17 +46,16 @@ export async function checkPageSizes(flow: PageSizesFlow): Promise<void> {
     cancelLabel: t("export.cancel"),
     cancelling: t("export.cancelling"),
     cancel: () => flow.api.cancelExport(operationId),
-    run: async (onProgress) => {
-      const stop = flow.api.onExportProgress((of, reached) => {
-        if (of === operationId && reached.stage !== "writing") onProgress(reached);
-      });
-      try {
-        const content = siteContentFor(site, flow.library());
-        return await flow.api.pageSizes(flow.sessionId(), content, operationId);
-      } finally {
-        stop();
-      }
-    },
+    run: (onProgress) =>
+      withProgressOf(
+        flow.api.onExportProgress,
+        operationId,
+        (reached) => {
+          if (reached.stage !== "writing") onProgress(reached);
+        },
+        async () =>
+          flow.api.pageSizes(flow.sessionId(), siteContentFor(site, flow.library()), operationId),
+      ),
     failed: { status: "failed", reason: "build-failed" },
     failureKey: "siteCheck.pageSizes",
   });

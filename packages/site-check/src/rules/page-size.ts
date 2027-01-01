@@ -70,16 +70,8 @@ function weighedPages({
   });
 }
 
-/** Where `page` draws Media image `mediaId`: on itself first, then in what it shares. */
-function pictureOn(
-  placed: readonly PlacedValue[],
-  page: PageEntry,
-  mediaId: string,
-): PlacedValue | undefined {
-  const here = placed.filter(({ value }) => {
-    const image = imageValueSchema.safeParse(value);
-    return image.success && image.data.mediaId === mediaId;
-  });
+/** Which of `here`, a picture's places, `page` draws: on itself first, then in what it shares. */
+function pictureOn(here: readonly PlacedValue[], page: PageEntry): PlacedValue | undefined {
   const shared = new Set<string>(shownSharedSections(page.doc.content));
   return (
     here.find(({ on }) => on === page.id) ??
@@ -92,10 +84,15 @@ function pictureOn(
   );
 }
 
-/** Every picture the site's elements have. */
-function placedPictures(input: CheckInput): readonly PlacedValue[] {
-  const placed: PlacedValue[] = [];
-  eachFieldValue(input, ["media"], (value) => placed.push(value));
+/** Where the site's elements have each picture, by its Media id. */
+function placedPictures(input: CheckInput): ReadonlyMap<string, readonly PlacedValue[]> {
+  const placed = new Map<string, PlacedValue[]>();
+  eachFieldValue(input, ["media"], (each) => {
+    const image = imageValueSchema.safeParse(each.value);
+    if (!image.success) return;
+    const { mediaId } = image.data;
+    placed.set(mediaId, [...(placed.get(mediaId) ?? []), each]);
+  });
   return placed;
 }
 
@@ -115,7 +112,7 @@ function heavyPages(
   const placed = placedPictures(input);
   return heavy.map(({ page, bytes, largest }) => {
     const { mediaId } = largest;
-    const picture = mediaId === undefined ? undefined : pictureOn(placed, page, mediaId);
+    const picture = pictureOn(placed.get(mediaId ?? "") ?? [], page);
     return {
       key: page.id,
       place: { kind: "page", pageId: page.id },
@@ -135,6 +132,7 @@ function heavyPages(
 const pageWeightRule: BuiltPageRule = {
   id: "pageWeight",
   level: "tip",
+  group: "pageSize",
   check: (input) =>
     heavyPages(input, ({ total, later, largest }) =>
       total - later * (1 - LATER_SHARE) > PAGE_WEIGHT_LIMIT ? { bytes: total, largest } : undefined,
@@ -145,6 +143,7 @@ const pageWeightRule: BuiltPageRule = {
 const firstViewRule: BuiltPageRule = {
   id: "firstView",
   level: "tip",
+  group: "pageSize",
   check: (input) =>
     heavyPages(input, ({ firstView }) =>
       firstView.bytes > FIRST_VIEW_LIMIT ? firstView : undefined,
@@ -155,6 +154,7 @@ const firstViewRule: BuiltPageRule = {
 const fontsWeightRule: BuiltPageRule = {
   id: "fontsWeight",
   level: "tip",
+  group: "pageSize",
   check: ({ site, weights }) => {
     const pages = weights.pages.map(({ fonts }) => ({
       fonts,

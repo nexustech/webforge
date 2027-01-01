@@ -1,7 +1,7 @@
 import type { ReadonlyStore } from "@webforge/history";
 import type { DisabledReasonText } from "@webforge/i18n";
 import { reason } from "@webforge/i18n";
-import { type SiteCodePiece, type SiteDoc, sameJson } from "@webforge/model";
+import { EDITOR_ONLY_PROPS, type SiteCodePiece, type SiteDoc, sameJson } from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import { createStore } from "zustand/vanilla";
 import type { MeasuredSite } from "../editor/window-services.js";
@@ -9,9 +9,6 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import { siteCodeIn } from "./page-size-lines.js";
 import { RECHECK_DELAY_MS, whenIdle } from "./site-check-store.js";
-
-/** What only the editor shows of an element: no build has them. */
-const EDITOR_ONLY: ReadonlySet<string> = new Set(["layerName", "editorHidden"]);
 
 /**
  * What `site`'s pages are built from, to compare: without the day each was last changed, which any
@@ -89,7 +86,7 @@ export function createPageSizes(
 
   let disposed = false;
   /** What the sizes' site was built from, worked out once it's compared. */
-  let content: { readonly of: SiteDoc; readonly is: ReturnType<typeof builtFrom> } | undefined;
+  let builtThen: ReturnType<typeof builtFrom> | undefined;
   /** Its components then. */
   let libraryThen = library();
   /** More of its code is trusted than when it was built. */
@@ -100,10 +97,8 @@ export function createPageSizes(
     const now = document.getState();
     const isSame = () => {
       if (now === latest.site) return true;
-      if (content?.of !== latest.site) {
-        content = { of: latest.site, is: builtFrom(latest.site, libraryThen) };
-      }
-      return sameJson(builtFrom(now, library()), content.is, EDITOR_ONLY);
+      builtThen ??= builtFrom(latest.site, libraryThen);
+      return sameJson(builtFrom(now, library()), builtThen, EDITOR_ONLY_PROPS);
     };
     state.setState({ now, changed: codeKept || !isSame() });
   };
@@ -128,6 +123,7 @@ export function createPageSizes(
     codeKept = false;
     untrusted = undefined;
     libraryThen = library();
+    builtThen = undefined;
     const latest = measured.getState();
     state.setState({ measured: latest, now: document.getState(), changed: false, code: 0 });
     // The site may have been edited while it was built.

@@ -426,9 +426,10 @@ const pageSizes = (
 ): PageSizesShown => ({
   results:
     findings &&
-    BUILT_PAGE_RULES.map(({ id, level }) => ({
+    BUILT_PAGE_RULES.map(({ id, level, group }) => ({
       rule: id,
       level,
+      ...(group === undefined ? {} : { group }),
       findings: findings[id] ?? [],
       ignored: 0,
     })),
@@ -514,6 +515,18 @@ export const PageSizesChangedSince: Story = {
       },
     ),
   ),
+};
+
+/** Large, but the person ignored each tip: it doesn't say every page is fine. */
+const allIgnored = pageSizes({});
+export const PageSizesIgnored: Story = {
+  args: {
+    ...withPageSizes({
+      ...allIgnored,
+      results: allIgnored.results?.map((result) => ({ ...result, ignored: 1 })),
+    }),
+    ignored: 3,
+  },
 };
 
 /** While an export runs: the button says why it's off. */

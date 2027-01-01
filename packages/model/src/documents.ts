@@ -148,6 +148,14 @@ const nodePropsShape = {
   advanced: storedAdvancedSchema.optional(),
 };
 
+/** The props of a node (see {@link NodeDoc}) that only the editor shows: no build has them. */
+export const EDITOR_ONLY_PROPS: ReadonlySet<string> = new Set([
+  "layerName",
+  "editorHidden",
+  "note",
+  "examples",
+]);
+
 /**
  * The props of every node that are Webforge's, never a component's field (see {@link NodeDoc}): a
  * site's own component (ADR 0028) can't name a field after one. Read from the node's schema, so a

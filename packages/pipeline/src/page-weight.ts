@@ -4,7 +4,9 @@ import { posix } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { MediaItem, PagePart, PageWeight, SiteWeights, Theme } from "@webforge/model";
 import { Parser } from "htmlparser2";
+import { imageNameOf } from "./images.js";
 import { chosenFrom, matchesMedia, type Screen } from "./picture-choice.js";
+import { isSiteStylesheet } from "./preview-stylesheet.js";
 import { isLeftOutWarning } from "./site-build/left-out-codes.js";
 import type { BuiltSite } from "./site-build/types.js";
 
@@ -298,7 +300,7 @@ export function siteWeights(
     if (known !== undefined) return known;
     const css = decoder.decode(files.get(file));
     const from = posix.dirname(file);
-    const read = file.startsWith("assets/css/site.")
+    const read = isSiteStylesheet(file)
       ? { faces: fontFacesIn(files, css, from), kept: [], loads: [] }
       : keptIn(css, from);
     styles.set(file, read);
@@ -306,11 +308,8 @@ export function siteWeights(
   };
 
   const mediaIds = new Map(site.media.map(({ id, name }) => [name, id]));
-  /** The Media id of the picture `file` is a size of (`assets/img/cakes-640.webp`). */
-  const mediaIdOf = (file: string) =>
-    mediaIds.get(/^assets\/img\/(.+)-\d+\.\w+$/.exec(file)?.[1] ?? "");
   const mediaPart = (file: string): PagePart => {
-    const mediaId = mediaIdOf(file);
+    const mediaId = mediaIds.get(imageNameOf(file) ?? "");
     const bytes = sentBytes(file);
     return mediaId === undefined ? { kind: "other", bytes } : { kind: "picture", bytes, mediaId };
   };
@@ -326,25 +325,26 @@ export function siteWeights(
     const read = [...sheets.map(readStyles), keptIn(page.css, posix.dirname(path))];
 
     const faces = read.flatMap((each) => each.faces);
-    /** The characters in the fonts `of` has, as one. */
-    const lettersIn = (of: (each: FontClass) => boolean, slant: keyof Letters) =>
-      new Set(FONT_CLASSES.filter(of).flatMap((each) => [...page.letters[each][slant]]));
-    /** Those of `offered` the page needs, each in the fonts `of` has for it. */
+    /** Those of `offered` the page needs, each for the text in the fonts `fontsOf` has for it. */
     const usedOf = (
       offered: readonly FontFace[],
-      of: (face: FontFace) => (each: FontClass) => boolean,
+      fontsOf: (face: FontFace) => readonly FontClass[],
     ) =>
       offered.filter((face) => {
-        if (needs(face, lettersIn(of(face), face.italic ? "italic" : "upright"))) return true;
+        const lettersIn = (slant: keyof Letters) =>
+          new Set(fontsOf(face).flatMap((each) => [...page.letters[each][slant]]));
+        if (needs(face, lettersIn(face.italic ? "italic" : "upright"))) return true;
         // A font with no italics of its own has its upright ones slanted by the browser.
         const slanted =
           !face.italic && !offered.some((each) => each.italic && each.family === face.family);
-        return slanted && needs(face, lettersIn(of(face), "italic"));
+        return slanted && needs(face, lettersIn("italic"));
       });
-    const used = usedOf(faces, (face) => (each) => families[each] === face.family);
+    const used = usedOf(faces, (face) =>
+      FONT_CLASSES.filter((each) => families[each] === face.family),
+    );
     const kept = usedOf(
       read.flatMap((each) => each.kept),
-      () => () => true,
+      () => FONT_CLASSES,
     );
     const fontBytes = new Map<string, number>();
     for (const { family, file } of used) {

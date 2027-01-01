@@ -135,6 +135,7 @@ export {
   attributeNameSchema,
   bundledFileSchema,
   classNamesSchema,
+  EDITOR_ONLY_PROPS,
   isNodeDoc,
   isReservedAttributeName,
   LAYER_NAME_MAX,

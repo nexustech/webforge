@@ -134,6 +134,12 @@ export type CheckInput = {
   readonly usedSelectors?: UsedSelectors;
 };
 
+/**
+ * A group of rules with a part of the panel of its own: *Being found* (3.17, SEO-7), what stops
+ * people finding the site, and *Page size on a phone* (#2286), what a finished build weighs.
+ */
+export type RuleGroup = "found" | "pageSize";
+
 /** One Site Check rule (F-CHK-1): its level, and what it finds in a site. */
 export type CheckRule = {
   /** Unique; names its text in the panel (`siteCheck.rule.<id>`). */
@@ -141,8 +147,8 @@ export type CheckRule = {
   readonly level: CheckLevel;
   /** *Must fix* when publishing (X5's publish-strict rules), whatever its level for an export. */
   readonly strictOnPublish?: true;
-  /** *Being found* (3.17, SEO-7): what stops people finding the site, a group of its own. */
-  readonly group?: "found";
+  /** Its group, if it has one of its own. */
+  readonly group?: RuleGroup;
   /**
    * A one-time tip (3.17): listed only while it has something to say, and its finding is
    * *Done* rather than ignored.
@@ -173,7 +179,7 @@ export type RuleResult = {
   readonly rule: string;
   readonly level: CheckLevel;
   /** The rule's group, if it has one. */
-  readonly group?: "found";
+  readonly group?: RuleGroup;
   /** A one-time tip: see {@link CheckRule.oneTime}. */
   readonly oneTime?: true;
   /** Listed only while it finds something: see {@link CheckRule.onlyWhenFound}. */
