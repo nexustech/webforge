@@ -1,4 +1,4 @@
-import type { Browser, FrameLocator, Locator, Page } from "@playwright/test";
+import type { Browser, FrameLocator, Page } from "@playwright/test";
 import {
   CANVAS_HINT_ATTRIBUTE,
   EMPTY_DROP_ZONE,
@@ -7,11 +7,11 @@ import {
 } from "@webforge/engine/puck-dom";
 import { CUSTOM_CODE_CLASS } from "@webforge/model";
 import { siteComponents } from "../export/sites/site.js";
-import { colourDistance } from "../screen-colour.js";
 import { timeForRun } from "./budget.js";
 import { showDevice } from "./canvas-click.js";
 import {
   asAdded,
+  CROP,
   type Drawing,
   drawnSite,
   END,
@@ -22,8 +22,9 @@ import {
 import {
   differencesOf,
   drawnBy,
+  ITS_END,
   numbersIn,
-  pictureIn,
+  picturesApart,
   styled,
   tooSmallToDropInto,
 } from "./canvas-parts.js";
@@ -65,7 +66,8 @@ const BLOG = "a post's own, in a Blog's design: nothing on any other page";
 
 /**
  * The drawings meant to differ as they're first added, those that draw nothing on either, and
- * those that differ by a fault, each with its open issue.
+ * those that differ by a fault, each with its open issue. In `pictures`, those whose picture shows
+ * another part of it, a fault too: each picture is compared, in every drawing but these.
  */
 const ADDED = {
   meant: {
@@ -92,7 +94,10 @@ const ADDED = {
     ShareButtons: BLOG,
   },
   faults: {},
+  pictures: {},
 } satisfies Record<string, Reasons>;
+
+const CROPPED = "a picture cropped in Media and cut again to another shape (#3230)";
 
 /** The same lists, once the drawings are filled in. */
 const FILLED = {
@@ -106,36 +111,14 @@ const FILLED = {
   },
   nothing: { Spacer: "only its space", PostTags: BLOG, ShareButtons: BLOG },
   faults: {},
+  pictures: {
+    "Image, portrait": CROPPED,
+    "Gallery, grid of portraits": CROPPED,
+    "Hero, its picture filling its half": CROPPED,
+    "LatestPosts, cards": CROPPED,
+    "Pricing, cards": CROPPED,
+  },
 } satisfies Record<string, Reasons>;
-
-const CROPPED = "a picture cropped in Media and cut again to another shape (#3230)";
-
-/**
- * The drawings whose picture shows another part on the canvas than on the site: faults, each with
- * its open issue.
- */
-const KNOWN_PICTURE_FAULTS: Reasons = {
-  "Image, portrait": CROPPED,
-  "Gallery, grid of portraits": CROPPED,
-  "Hero, its picture filling its half": CROPPED,
-  "LatestPosts, cards": CROPPED,
-  "Pricing, cards": CROPPED,
-};
-
-/**
- * The drawings whose picture is compared: one for each way to cut it, at a size that fits the
- * canvas's own window, as a part outside it isn't in its screenshot.
- */
-const CUT_PICTURES = [
-  "Image, square",
-  "Gallery, grid",
-  "Team, cards",
-  "Image, portrait",
-  "Gallery, grid of portraits",
-  "Hero, its picture filling its half",
-  "LatestPosts, cards",
-  "Pricing, cards",
-];
 
 let components: Awaited<ReturnType<typeof siteComponents>>;
 let drawings: readonly Drawing[];
@@ -170,20 +153,28 @@ async function besidePreview(
   try {
     const site = await preview.newPage();
     await openPreview(site, address);
-    await site.evaluate(() => {
-      for (const image of document.images) image.loading = "eager";
-    });
     await check({ canvas, site });
   } finally {
     await preview.close();
   }
 }
 
+/** Loads the pictures further down too. Runs in the page. */
+const loadPictures = (body: Element) => {
+  for (const image of body.ownerDocument.images) image.loading = "eager";
+};
+
 /** Checks that every drawing is the same on both sides, but for those `lists` names. */
 async function expectTheSame(
   page: Page,
   { canvas, site }: Sides,
-  lists: { readonly meant: Reasons; readonly nothing: Reasons; readonly faults: Reasons },
+  lists: {
+    readonly meant: Reasons;
+    readonly nothing: Reasons;
+    readonly faults: Reasons;
+    readonly pictures: Reasons;
+  },
+  crop?: typeof CROP,
 ): Promise<void> {
   await styled(canvas.locator("head"), NO_TINT + hiding(ONLY_ON_THE_CANVAS));
   await styled(site.locator("head"), hiding(ONLY_ON_THE_SITE));
@@ -191,10 +182,14 @@ async function expectTheSame(
     drawings[Number(key)]?.name ?? (key === "header" ? "Header" : "Footer");
   const excused = { ...lists.meant, ...lists.faults };
   const differed = new Set<string>();
+  const picturesDiffered = new Set<string>();
+  for (const body of [canvas.locator("body"), site.locator("body")])
+    await body.evaluate(loadPictures);
   let empty: string[] = [];
   for (const device of ["Desktop", "Mobile"] as const) {
     await showDevice(page, device);
     let seen = new Map<string, readonly string[]>();
+    let pictures = new Map<string, readonly string[]>();
     // Softly, so a run says what differs at both widths.
     await expect
       .configure({ soft: true })
@@ -206,72 +201,39 @@ async function expectTheSame(
           }));
           if (device === "Mobile" && size.width > 600) return [`${size.width} px wide still`];
           await site.setViewportSize(size);
-          const here = await drawnBy(canvas.locator("body"));
-          const there = await drawnBy(site.locator("body"));
+          const here = await drawnBy(canvas.locator("body"), crop);
+          const there = await drawnBy(site.locator("body"), crop);
           const keys = Object.keys(here);
           seen = new Map(
             keys.map((key) => [nameOf(key), differencesOf(here[key] ?? [], there[key] ?? [])]),
           );
-          empty = keys
-            .filter((key) => [here, there].every((side) => (side[key] ?? []).length === 0))
-            .map(nameOf);
-          return [...seen].flatMap(([name, found]) =>
-            found.length === 0 || name in excused
-              ? []
-              : [`${name}: ${found.slice(0, 4).join(" | ")}`],
+          pictures = new Map(
+            keys.map((key) => [nameOf(key), picturesApart(here[key] ?? [], there[key] ?? [])]),
           );
+          // Nothing but where it ends.
+          empty = keys
+            .filter((key) =>
+              [here, there].every((side) => side[key]?.every(({ what }) => what === ITS_END)),
+            )
+            .map(nameOf);
+          const unexpected = (all: typeof seen, known: Reasons) =>
+            [...all].flatMap(([name, found]) =>
+              found.length === 0 || name in known
+                ? []
+                : [`${name}: ${found.slice(0, 4).join(" | ")}`],
+            );
+          return [...unexpected(seen, excused), ...unexpected(pictures, lists.pictures)];
         },
         { message: `at ${device}`, timeout: timeForRun(30_000), intervals: [500] },
       )
       .toEqual([]);
     for (const [name, found] of seen) if (found.length > 0) differed.add(name);
+    for (const [name, found] of pictures) if (found.length > 0) picturesDiffered.add(name);
   }
   // A list with something in it that no longer needs to be there would hide the next fault.
   expect(Object.keys(excused).filter((name) => !differed.has(name))).toEqual([]);
+  expect(Object.keys(lists.pictures).filter((name) => !picturesDiffered.has(name))).toEqual([]);
   expect(empty).toEqual(Object.keys(lists.nothing));
-}
-
-/** The first picture that shows in drawing `index`. */
-const pictureOf = (side: Locator, index: number) => {
-  const mark = `*[self::h1 or self::h2][starts-with(normalize-space(), "${MARK}")]`;
-  return side
-    .locator(`xpath=.//img[normalize-space(preceding::${mark}[1]) = "${MARK}${index}"]`)
-    .filter({ visible: true })
-    .first();
-};
-
-/** Each drawing's picture shows the same part of it on both sides, but for the known faults. */
-async function expectTheSamePictures(page: Page, { canvas, site }: Sides): Promise<void> {
-  await expect(page.getByText("Opened in your browser")).toBeHidden();
-  await showDevice(page, "Desktop");
-  const reader = await site.context().newPage();
-  /** How many points of the picture differ: a few do on an edge in it, drawn at two sizes. */
-  const pointsApart = async (name: string) => {
-    const index = drawings.findIndex((drawing) => drawing.name === name);
-    expect(index, `${name} is drawn`).toBeGreaterThan(-1);
-    const ours = await pictureIn(pictureOf(canvas.locator("body"), index), reader);
-    const its = await pictureIn(pictureOf(site.locator("body"), index), reader);
-    return ours.filter((colour, at) => colourDistance(colour, its[at] ?? [0, 0, 0]) > 24).length;
-  };
-  // Until the canvas has its new size, which a picture of it can come before.
-  let apart = CUT_PICTURES.filter((name) => !(name in KNOWN_PICTURE_FAULTS));
-  await expect
-    .poll(
-      async () => {
-        const found: Record<string, number> = {};
-        for (const name of apart) {
-          const points = await pointsApart(name);
-          if (points > 4) found[name] = points;
-        }
-        apart = Object.keys(found);
-        return found;
-      },
-      { message: "pictures, by how many points differ", timeout: timeForRun(30_000) },
-    )
-    .toEqual({});
-  for (const name of Object.keys(KNOWN_PICTURE_FAULTS)) {
-    expect(await pointsApart(name), `${name}: put right?`).toBeGreaterThan(4);
-  }
 }
 
 test.describe("everything as it's first added", () => {
@@ -333,9 +295,8 @@ test.describe("everything filled in, in each layout", () => {
       for (const part of Object.keys(ONLY_ON_THE_SITE)) {
         await expect(sides.site.locator(part), part).not.toHaveCount(0);
       }
-      await expectTheSame(page, sides, FILLED);
-
-      await expectTheSamePictures(page, sides);
+      expect(await numbersIn(page, "its canvas")).toEqual(await numbersIn(sides.site));
+      await expectTheSame(page, sides, FILLED, CROP);
     });
   });
 });
@@ -346,10 +307,10 @@ test("sees a part that's 2 px out, and lets half a pixel and an empty line be", 
   const context = await browser.newContext();
   try {
     const [canvas, site] = [await context.newPage(), await context.newPage()];
-    const draw = async (page: Page, moved: number, line: string) => {
+    const draw = async (page: Page, moved: number, line: string, below = 0) => {
       const box = `<div style="margin-top:${moved}px;border:1px solid">Words</div>`;
       await page.setContent(
-        `<body style="margin:0"><h2 style="margin:0">${MARK}0</h2>${line}${box}</body>`,
+        `<body style="margin:0"><h2 style="margin:0">${MARK}0</h2>${line}${box}<h2 style="margin:${below}px 0 0">${END}</h2></body>`,
       );
       await styled(page.locator("head"), hiding(ONLY_ON_THE_CANVAS));
       return (await drawnBy(page.locator("body")))[0] ?? [];
@@ -359,7 +320,10 @@ test("sees a part that's 2 px out, and lets half a pixel and an empty line be", 
     const there = await draw(site, 0, "");
 
     expect(differencesOf(await draw(canvas, 0.5, ""), there)).toEqual([]);
-    expect(differencesOf(await draw(canvas, 2, ""), there)).toHaveLength(2);
+    expect(differencesOf(await draw(canvas, 2, ""), there)).toHaveLength(3);
+    // The space under the last thing counts as well.
+    expect(differencesOf(await draw(canvas, 0, "", 0.5), there)).toEqual([]);
+    expect(differencesOf(await draw(canvas, 0, "", 2), there)).toHaveLength(1);
     // An empty text's line is let off, and never a text with words in it.
     expect(differencesOf(await draw(canvas, 0, line("")), there)).toEqual([]);
     expect(differencesOf(await draw(canvas, 0, line("More")), there)).toHaveLength(1);

@@ -1,5 +1,5 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import type { NodeDoc } from "@webforge/model";
+import type { NodeDoc, ThemeTokens } from "@webforge/model";
 import { canvasPageWidth, clickOnCanvas, showDevice } from "./canvas-click.js";
 import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
@@ -9,10 +9,15 @@ import { expect, type SiteFile, test } from "./test.js";
 // A Footer with nothing in its columns (#2983): on the canvas its text and links are where the site
 // has them, under the place to add columns, and a column can still be added and dropped into.
 
-/** A site whose Footer has text and two links, in the `variant` layout, and `columns`. */
-const siteWith = (variant: string, columns: readonly NodeDoc[] = []): SiteFile => ({
+/** A site whose Footer has text and two links, in the `variant` layout, and `columns`, with the theme's `spacing`. */
+const siteWith = (
+  variant: string,
+  columns: readonly NodeDoc[] = [],
+  spacing: ThemeTokens["spacing"] = "normal",
+): SiteFile => ({
   name: "Bakery",
   build: (site) => {
+    site.theme.spacing = spacing;
     const terms = addTerms(site);
     site.layout.footer = [
       {
@@ -65,6 +70,10 @@ const layoutOf = (root: Page | FrameLocator, variant: string) =>
     };
     const [text, links] = [find("p"), find(".site-footer-links")];
     const each = [...links.querySelectorAll("a")];
+    // What keeps the two apart: not the theme's Spacing, where the site's Footer has its own.
+    const row = text.parentElement;
+    if (row === null) throw new Error("no row");
+    const { columnGap, rowGap } = getComputedStyle(row);
     return {
       words: [text, ...each].map((element) => element.textContent?.trim()).join(", "),
       at: {
@@ -72,17 +81,18 @@ const layoutOf = (root: Page | FrameLocator, variant: string) =>
         links: across(links),
         below: links.getBoundingClientRect().top - text.getBoundingClientRect().top,
       },
-      styles: [text, links, ...each].map(styles),
+      styles: [...[text, links, ...each].map(styles), `${columnGap} ${rowGap}`],
     };
   }, variant);
 
 for (const variant of ["columns", "centred"]) {
-  for (const [what, columns] of [
+  for (const [what, columns, spacing] of [
     ["no columns", []],
     ["an empty column", [EMPTY_COLUMN]],
+    ["no columns and Roomy spacing", [], "roomy"],
   ] as const) {
     test.describe(`the ${variant} layout with ${what}`, () => {
-      test.use({ siteFile: siteWith(variant, columns) });
+      test.use({ siteFile: siteWith(variant, columns, spacing) });
 
       test("has its text and links where Preview has them", async ({ app, page, browser }) => {
         const { canvas } = editor(page);

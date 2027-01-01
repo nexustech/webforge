@@ -96,12 +96,11 @@ test.describe("a numbered List", () => {
       // One place, found before the drag: the items make way as it goes.
       const box = await boxOf(item.nth(1), "the middle item");
       const to = { x: box.x + box.width / 2, y: box.y + box.height * share };
-      let held = "";
-      await drag(page, item.nth(from), to, 0.9, 0.5, undefined, async () => {
-        held = await shown();
-      });
+      // Before it's let go, once the item has made its way there.
+      await drag(page, item.nth(from), to, 0.9, 0.5, undefined, () =>
+        expect.poll(shown).toBe(`${moved}: 1, 2, 3`),
+      );
       await expect.poll(shown).toBe(`${moved}: 1, 2, 3`);
-      expect(held).toBe(`${moved}: 1, 2, 3`);
     });
   }
 });

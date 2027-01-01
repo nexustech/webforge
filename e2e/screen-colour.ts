@@ -35,12 +35,6 @@ export async function coloursOf(
   });
 }
 
-/** A PNG's width and height, from its header. */
-export const pngSize = (data: Buffer) => ({
-  width: data.readUInt32BE(16),
-  height: data.readUInt32BE(20),
-});
-
 /** The colour of each of `points` on the window, in its CSS pixels, as it's drawn now. */
 export async function screenColours(page: Page, points: readonly Point[]): Promise<Colour[]> {
   const shot = await page.screenshot({ scale: "css", animations: "disabled" });

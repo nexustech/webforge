@@ -197,6 +197,9 @@ const footer = (links: readonly PageId[], columns: readonly NodeDoc[]): NodeDoc 
   props: { id: "footer", text: "© Rosa's Bakery", variant: "columns", links, columns },
 });
 
+/** How the picture is cropped in Media on the filled-in site: its left side, a square. */
+export const CROP = { x: 0, y: 0, width: 0.625, height: 1 } as const;
+
 /** A site whose home page holds `content`, its Site Settings filled in or as they start. */
 export const drawnSite = (
   components: () => Components,
@@ -212,7 +215,7 @@ export const drawnSite = (
       site.media[SHOP] = {
         ...photo,
         focal: { x: 0.6, y: 0.3 },
-        crop: { x: 0, y: 0, width: 0.625, height: 1 },
+        crop: CROP,
       };
     }
     const home = site.pages[site.homePageId];

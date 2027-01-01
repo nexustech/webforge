@@ -1,10 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { EMPTY_DROP_ZONE } from "@webforge/engine/puck-dom";
-import { type Colour, coloursOf, type Point, pngSize } from "../screen-colour.js";
 import { MARK } from "./canvas-drawings.js";
 
 // Reads what a page draws, on the canvas or on the site, and says where the two differ, for
 // canvas-matches-site.spec.ts.
+
+/** The part of a picture that shows: left, top, right and bottom, or why it can't be told. */
+type Shown = readonly number[] | string;
 
 /** Something a page draws: a text, a picture or a control, or a box with a fill, border or shadow. */
 type Part = {
@@ -16,15 +18,27 @@ type Part = {
   readonly height: number;
   /** A text's own width isn't compared: a line's last space counts in it on one side only. */
   readonly isText: boolean;
+  /** A picture's alone: the part of it that shows, its edges as shares of the cropped picture's. */
+  readonly shows?: Shown;
   /** Its look: a text's font and colour, a box's fill and border. */
   readonly look: Readonly<Record<string, string>>;
 };
+
+/** What {@link readParts} gives for where a drawing ends, after everything in it. */
+export const ITS_END = "its end";
 
 /** What each drawing draws, by its number; `header` before the first and `end` after the last. */
 type Drawn = Readonly<Record<string, readonly Part[]>>;
 
 /** Reads what the page whose body is `body` draws. Runs in the page, so it's self-contained. */
-function readParts(body: Element, mark: string): Record<string, Part[]> {
+function readParts(
+  body: Element,
+  {
+    mark,
+    itsEnd,
+    crop,
+  }: { readonly mark: string; readonly itsEnd: string; readonly crop: Crop | undefined },
+): Record<string, Part[]> {
   const view = body.ownerDocument.defaultView;
   if (view === null) throw new Error("the page has gone");
   let parts: Part[] = [];
@@ -37,6 +51,59 @@ function readParts(body: Element, mark: string): Record<string, Part[]> {
     top: box.top + view.scrollY - (fixed ? 0 : start),
     height: box.height,
   });
+  /** Where the drawing ends, so the space under the last thing in it counts too. */
+  const end = (bottom: number) => {
+    parts.push({
+      what: itsEnd,
+      isText: false,
+      left: 0,
+      right: 0,
+      top: bottom - start,
+      height: 0,
+      look: {},
+    });
+  };
+  // As CSS draws a picture in its box: no screenshot says it of one larger than the window, or of
+  // one a few pixels wide.
+  const shownOf = (image: HTMLImageElement, style: CSSStyleDeclaration): Shown => {
+    if (!image.complete || image.naturalWidth === 0) return "a picture that hasn't loaded";
+    const px = (value: string) => Number.parseFloat(value);
+    const width = image.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+    const height = image.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
+    const inset = /^inset\(([^)]*)\)$/.exec(style.getPropertyValue("object-view-box"))?.[1];
+    const [top = 0, right = top, bottom = top, left = right] = (inset ?? "0%")
+      .split(" ")
+      .map((edge) => px(edge) / 100);
+    const view = { width: 1 - left - right, height: 1 - top - bottom };
+    const ratio = (image.naturalWidth * view.width) / (image.naturalHeight * view.height);
+    const fit = style.objectFit;
+    if (fit === "none") return "object-fit: none, which this doesn't read";
+    // The share of it that shows across and down: less than all of it only where it covers its box.
+    const covers = fit === "cover";
+    const across = covers ? Math.min(1, width / height / ratio) : 1;
+    const down = covers ? Math.min(1, (ratio * height) / width) : 1;
+    const at = style.objectPosition.split(" ");
+    if (!at.every((each) => each.endsWith("%"))) return `object-position: ${style.objectPosition}`;
+    const [x = 0, y = 0] = at.map((each) => px(each) / 100);
+    const from = [
+      left + (1 - across) * x * view.width,
+      top + (1 - down) * y * view.height,
+    ] as const;
+    const edges = [
+      from[0],
+      from[1],
+      from[0] + across * view.width,
+      from[1] + down * view.height,
+    ] as const;
+    // The canvas draws the picture before its crop; the site's files are cut to it.
+    if (crop === undefined || !image.currentSrc.startsWith("webforge-media:")) return edges;
+    return [
+      (edges[0] - crop.x) / crop.width,
+      (edges[1] - crop.y) / crop.height,
+      (edges[2] - crop.x) / crop.width,
+      (edges[3] - crop.y) / crop.height,
+    ];
+  };
   const readText = (nodes: Node[], style: CSSStyleDeclaration, fixed: boolean) => {
     const [first] = nodes;
     const last = nodes.at(-1);
@@ -52,6 +119,7 @@ function readParts(body: Element, mark: string): Record<string, Part[]> {
     const box = range.getBoundingClientRect();
     if (box.width * box.height === 0) return;
     if (text.startsWith(mark)) {
+      end(box.top + view.scrollY);
       start = box.bottom + view.scrollY;
       parts = [];
       drawn[text.slice(mark.length)] = parts;
@@ -94,7 +162,13 @@ function readParts(body: Element, mark: string): Record<string, Part[]> {
     };
     const name = element.tagName.toLowerCase();
     if (/^(?:img|svg|input|textarea|select|iframe|video|hr)$/.test(name)) {
-      parts.push({ what: `<${name}>`, isText: false, ...edges(box, fixed), look });
+      parts.push({
+        what: `<${name}>`,
+        isText: false,
+        ...edges(box, fixed),
+        look,
+        ...(name === "img" ? { shows: shownOf(element as HTMLImageElement, style) } : {}),
+      });
     } else if (
       !isClear(look.fill) ||
       look.picture !== "none" ||
@@ -127,11 +201,21 @@ function readParts(body: Element, mark: string): Record<string, Part[]> {
     endText();
   };
   for (const child of body.children) walk(child, false);
+  end(body.getBoundingClientRect().bottom + view.scrollY);
   return drawn;
 }
 
-/** What the page whose body is `body` draws now. */
-export const drawnBy = (body: Locator): Promise<Drawn> => body.evaluate(readParts, MARK);
+/** A crop, as shares of the whole picture. */
+type Crop = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/** What the page whose body is `body` draws now, its pictures cropped in Media to `crop`. */
+export const drawnBy = (body: Locator, crop?: Crop): Promise<Drawn> =>
+  body.evaluate(readParts, { mark: MARK, itsEnd: ITS_END, crop });
 
 /** How far apart the same thing may be on the two sides, in CSS pixels. */
 const NEAR = 1;
@@ -182,6 +266,27 @@ export function differencesOf(canvas: readonly Part[], site: readonly Part[]): s
   });
 }
 
+/** How near a picture's shown part is on the two sides: a hundredth of the picture. */
+const NEAR_SHARE = 0.01;
+
+/** The pictures of a drawing that show another part on the `canvas` than on the `site`. */
+export function picturesApart(canvas: readonly Part[], site: readonly Part[]): string[] {
+  const shownIn = (parts: readonly Part[]) =>
+    parts.flatMap(({ shows }) => (shows === undefined ? [] : [shows]));
+  const [ours, its] = [shownIn(canvas), shownIn(site)];
+  if (ours.length !== its.length) return [`${ours.length} pictures, on the site ${its.length}`];
+  const say = (shown: Shown | undefined) =>
+    typeof shown === "string" ? shown : shown?.map((edge) => edge.toFixed(2)).join(" ");
+  return ours.flatMap((here, index) => {
+    const there = its[index];
+    const same =
+      typeof here !== "string" &&
+      typeof there !== "string" &&
+      here.every((edge, at) => Math.abs(edge - (there?.[at] ?? Number.NaN)) <= NEAR_SHARE);
+    return same ? [] : [`picture ${index + 1} shows ${say(here)}, on the site ${say(there)}`];
+  });
+}
+
 /** Adds a `<style>` with `css` to the page whose head is `head`; `remove()` it to take it out. */
 export const styled = (head: Locator, css: string) =>
   head.evaluateHandle((element, text) => {
@@ -190,27 +295,6 @@ export const styled = (head: Locator, css: string) =>
     element.append(style);
     return style;
   }, css);
-
-/** How many points across and down a picture {@link pictureIn} looks at. */
-const POINTS = 12;
-
-/**
- * The colours of a picture as it's drawn, at {@link POINTS} across and down it: which part of it
- * shows, which no measurement says. `reader` is an empty page to read its screenshot in.
- */
-export async function pictureIn(image: Locator, reader: Page): Promise<Colour[]> {
-  const shot = await image.screenshot({ animations: "disabled" });
-  const at = (index: number, size: number) => ((index + 0.5) / POINTS) * size;
-  const { width, height } = pngSize(shot);
-  const points = Array.from(
-    { length: POINTS * POINTS },
-    (_, index) => [at(index % POINTS, width), at(Math.floor(index / POINTS), height)] as const,
-  );
-  await reader.setContent(`<img src="data:image/png;base64,${shot.toString("base64")}">`);
-  return reader
-    .locator("img")
-    .evaluate<Colour[], readonly Point[], HTMLImageElement>(coloursOf, points);
-}
 
 /** The empty places on the canvas with no room to see them or drop into them, each by its element. */
 export const tooSmallToDropInto = (body: Locator): Promise<string[]> =>
