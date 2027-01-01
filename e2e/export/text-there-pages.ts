@@ -170,8 +170,8 @@ export function saidOf(
   for (const { node, ancestors } of [layout.header, content, layout.footer].flatMap((nodes) => [
     ...eachNode(nodes),
   ])) {
-    const words = Object.values(node.props).flatMap((value) =>
-      Array.isArray(value) ? [value[0]?.text] : [value],
+    const words = Object.values(node.props).map((value) =>
+      Array.isArray(value) ? value[0]?.text : value,
     );
     const word = words.flatMap((value) =>
       typeof value === "string" ? (/^(?:<p>)?(Word\d+)/.exec(value)?.[1] ?? []) : [],

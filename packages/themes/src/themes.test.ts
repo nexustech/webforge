@@ -864,7 +864,7 @@ describe("themeCss (2.1)", () => {
     const strip = (css: string) =>
       css.split("@utility wf-moving-strip {")[1]?.split("\n}")[0] ?? "";
     const site = strip(themeCss(DEFAULT_THEME));
-    const canvas = strip(themeCss(DEFAULT_THEME, { shownCards: ["[data-shown]"] }));
+    const canvas = strip(themeCss(DEFAULT_THEME, { noScripts: true }));
     const running = "@media screen and (prefers-reduced-motion: no-preference) {";
 
     expect(site).toContain(

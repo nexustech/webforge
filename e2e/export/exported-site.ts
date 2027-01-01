@@ -33,6 +33,10 @@ export async function boxOf(target: Locator) {
   return box;
 }
 
+/** How much further than its window the page scrolls to the side, in px. */
+export const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
 /** Gives the pages opened next the theme's Spacing `unit`, before their scripts run. */
 export const useSpacing = (page: Page, unit: string) =>
   page.addInitScript((value) => {

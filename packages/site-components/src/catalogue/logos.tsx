@@ -1,3 +1,4 @@
+import { readsFromRight } from "@webforge/i18n";
 import { optionsOf, t } from "@webforge/i18n/components";
 import { type ImageValue, type LinkValue, RING_CLASS } from "@webforge/model";
 import { linkAttributes, linkValue } from "../bindings.js";
@@ -15,9 +16,6 @@ type LogosLayout = (typeof LOGOS_LAYOUTS)[number];
 
 /** The layout of the Logos section a logo is in, which draws it. */
 const [LogosItems, useLogosItems] = createItemsContext<LogosLayout>("row");
-
-/** Logos in a row that wraps, which a strip draws too while it stands still. */
-const ROW_CLASSES = "flex flex-wrap items-center justify-center gap-x-12 gap-y-8";
 
 /**
  * Logos of customers, partners or where the business has been featured (the spec's Logos / "As
@@ -49,10 +47,13 @@ const logos = defineSection({
   },
   render: ({ values, slots, context }) => {
     const Items = slots.items;
+    // A strip draws the row that wraps too, while it stands still.
     const items = (
       <Items
         className={
-          values.variant === "grid" ? "grid grid-cols-2 gap-4 md:grid-cols-4" : ROW_CLASSES
+          values.variant === "grid"
+            ? "grid grid-cols-2 gap-4 md:grid-cols-4"
+            : "flex flex-wrap items-center justify-center gap-x-12 gap-y-8"
         }
       />
     );
@@ -67,6 +68,7 @@ const logos = defineSection({
               direction={values.direction}
               button="above"
               least={2}
+              fromRight={readsFromRight(context.language ?? "")}
             >
               {items}
             </MovingStrip>

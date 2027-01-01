@@ -3,6 +3,7 @@ import type { ComponentDef } from "../component-def.js";
 import { contentWidthClass, defineSection } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import { MovingStrip, STRIP_DEFAULTS, STRIP_FIELDS } from "../moving-strip.js";
+import { plainText } from "../plain-text.js";
 
 /**
  * What can stand between two phrases, and its drawing, filled: a drawing and not a character, which
@@ -61,9 +62,10 @@ const scrollingText = defineSection({
   behaviours: ["strip"],
   textStyle: () => "h4",
   render: ({ values, context }) => {
-    const phrases = values.phrases.flatMap(({ id, text }) =>
-      typeof text === "string" && text.trim() !== "" ? [{ id, text }] : [],
-    );
+    const phrases = values.phrases.flatMap(({ id, text }) => {
+      const words = plainText(text);
+      return words === undefined ? [] : [{ id, words }];
+    });
     // Nothing to say, nothing on the site; on the canvas, a band to see and select.
     if (phrases.length === 0) {
       return context.emptyImage === undefined ? null : <div className="h-14" />;
@@ -84,11 +86,11 @@ const scrollingText = defineSection({
             role="list"
             className="flex list-none flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 font-heading text-h4 md:gap-x-12"
           >
-            {phrases.map(({ id, text }) => (
+            {phrases.map(({ id, words }) => (
               <li key={id} className="flex min-w-0 items-center gap-x-4 md:gap-x-12">
-                <span className="min-w-0 wrap-anywhere">{text}</span>
+                <span className="min-w-0 wrap-anywhere">{words}</span>
                 <span data-wf-strip-symbol="">
-                  <LucideIcon name={icon} className={`${size} shrink-0 fill-current`} />
+                  <LucideIcon name={icon} className={`${size} fill-current`} />
                 </span>
               </li>
             ))}

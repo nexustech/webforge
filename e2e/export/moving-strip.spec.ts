@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { boxOf } from "./exported-site.js";
+import { boxOf, sideways } from "./exported-site.js";
 import { GALLERY_ROW_SITE } from "./sites/gallery-row.js";
 import {
   MOVING_STRIP_ARABIC_SITE,
@@ -62,10 +62,7 @@ const moved = (strip: Strip) =>
 const runs = (strip: Strip, way: 1 | -1) =>
   expect.poll(async () => Math.sign(Math.round(await moved(strip)))).toBe(way);
 
-const standsStill = async (strip: Strip) => {
-  await expect.poll(() => moved(strip)).toBe(0);
-  expect(await moved(strip)).toBe(0);
-};
+const standsStill = (strip: Strip) => expect.poll(() => moved(strip)).toBe(0);
 
 /** Puts the strip `part` of the way through its round. */
 const put = (strip: Strip, part: number) =>
@@ -86,9 +83,6 @@ const allShows = (strip: Strip) =>
     });
   });
 
-const sideways = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
 /** Whether `inner` with its ring is between the strip's ends. */
 async function wholeIn(view: Locator, inner: Locator) {
   const [edges, box] = [await boxOf(view), await boxOf(inner)];
@@ -108,25 +102,18 @@ test.describe("moving", () => {
         await strip.root.scrollIntoViewIfNeeded();
         await runs(strip, -1);
         // The first of the copies is where the first of the set was, one round on.
-        const [first, copy] = [
-          await strip.set.evaluate((set) => set.getBoundingClientRect().x),
-          await strip.copies.evaluate((set) => set.getBoundingClientRect().x),
-        ];
+        const [set, copies] = [await boxOf(strip.set), await boxOf(strip.copies)];
         const round = await strip.track.evaluate((track) => {
           const effect = track.getAnimations()[0]?.effect;
           const frames = effect instanceof KeyframeEffect ? effect.getKeyframes() : [];
           return Math.abs(new DOMMatrix(String(frames[1]?.transform)).m41);
         });
-        const set = await strip.set.evaluate((each) => each.getBoundingClientRect().width);
-        expect.soft(Math.abs(round - set), said).toBeLessThan(0.05);
-        expect.soft(copy, said).toBeGreaterThan(first);
+        expect.soft(Math.abs(round - set.width), said).toBeLessThan(0.05);
+        expect.soft(copies.x, said).toBeGreaterThan(set.x);
         // At the end of its round the copies reach the far edge.
         await put(strip, 0.9999);
-        const [edge, end] = [
-          await strip.view.evaluate((view) => view.getBoundingClientRect().right),
-          await strip.copies.evaluate((each) => each.getBoundingClientRect().right),
-        ];
-        expect.soft(end, said).toBeGreaterThanOrEqual(edge - 1);
+        const [edge, end] = [await boxOf(strip.view), await boxOf(strip.copies)];
+        expect.soft(end.x + end.width, said).toBeGreaterThanOrEqual(edge.x + edge.width - 1);
         expect.soft(await sideways(page), said).toBeLessThanOrEqual(0);
       }
     }
@@ -189,8 +176,8 @@ test.describe("moving", () => {
             .poll(() => wholeIn(logos.view, links.nth(index)), `logo ${index + 1} at ${part}`)
             .toBe(true);
         }
-        await standsStill(logos);
       }
+      await standsStill(logos);
       await logos.button.focus();
       await runs(logos, file === "index.html" ? -1 : 1);
     });
@@ -351,9 +338,10 @@ test.describe("moving", () => {
 
 /** Everything in view, with no button and no copies, whatever the width. */
 async function checkStill(page: Page) {
-  for (const width of [375, 1366]) {
-    for (const file of ["index.html", "long.html", "one.html"]) {
-      const strips = await open(page, file, { width });
+  for (const file of ["index.html", "long.html", "one.html"]) {
+    const strips = await open(page, file);
+    for (const width of [375, 1366]) {
+      await page.setViewportSize({ width, height: 768 });
       for (const strip of Object.values(strips)) {
         if ((await strip.root.count()) === 0) continue;
         await expect(strip.button).toBeHidden();

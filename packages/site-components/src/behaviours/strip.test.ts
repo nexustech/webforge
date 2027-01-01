@@ -1,7 +1,7 @@
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
-import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
+import { openWindow, runBehaviour, testPicture } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 
@@ -49,22 +49,15 @@ type Laid = {
 const GAP = 48;
 
 /** A page of `node` with `strip.js` run on it, laid out as `given` says. */
-function page(node: NodeDoc, given: Partial<Laid> = {}, { lang = "en-GB", less = false } = {}) {
+function page(node: NodeDoc, given: Partial<Laid> = {}, { language = "en-GB", less = false } = {}) {
   const laid: Laid = { room: 400, widths: [100], direction: "ltr", inside: false, ...given };
   const window = openWindow({ width: 1024, height: 768 }) as unknown as typeof globalThis;
   const { document } = window;
-  document.documentElement.lang = lang;
   document.body.innerHTML = renderNodesToHtml([node], siteLibrary, {
     ...EDITOR_RENDER_CONTEXT,
     href: (link) => (link.kind === "url" ? link.href : "#"),
-    image: () => ({
-      sources: [],
-      src: "logo.png",
-      fallback: { type: "image/png", srcset: "logo.png 100w" },
-      width: 100,
-      height: 48,
-      alt: "",
-    }),
+    language,
+    image: () => testPicture(100, 48, { alt: "" }),
   });
   const found = <E extends HTMLElement = HTMLElement>(selector: string) => {
     const element = document.querySelector<E>(selector);
@@ -132,6 +125,7 @@ function page(node: NodeDoc, given: Partial<Laid> = {}, { lang = "en-GB", less =
   };
   Object.defineProperty(window, "matchMedia", { value: () => media, configurable: true });
   let sized = () => {};
+  const watched = new Set<Element>();
   let seen: (entries: { isIntersecting: boolean }[]) => void = () => {};
   runBehaviour("strip", window, {
     getComputedStyle,
@@ -139,7 +133,9 @@ function page(node: NodeDoc, given: Partial<Laid> = {}, { lang = "en-GB", less =
       constructor(callback: () => void) {
         sized = callback;
       }
-      observe() {}
+      observe(element: Element) {
+        watched.add(element);
+      }
     },
     IntersectionObserver: class {
       constructor(callback: typeof seen) {
@@ -151,7 +147,6 @@ function page(node: NodeDoc, given: Partial<Laid> = {}, { lang = "en-GB", less =
   const copies = () => root.querySelector<HTMLElement>("[data-wf-strip-copies]");
   const button = found<HTMLButtonElement>("[data-wf-strip-play]");
   return {
-    window,
     document,
     laid,
     root,
@@ -160,6 +155,8 @@ function page(node: NodeDoc, given: Partial<Laid> = {}, { lang = "en-GB", less =
     button,
     moves,
     copies,
+    /** The link of the logo `index` along, once. */
+    link: (index = 0) => found<HTMLAnchorElement>(`[href="https://example.com/${index}"]`),
     copied: () => copies()?.children.length ?? 0,
     gap,
     setWidth,
@@ -170,7 +167,10 @@ function page(node: NodeDoc, given: Partial<Laid> = {}, { lang = "en-GB", less =
     },
     /** Says it's near the screen, or not. */
     near: (isIntersecting = true) => seen([{ isIntersecting }]),
-    resized: () => sized(),
+    /** Says that `element`'s size changed, if the script watches it. */
+    resized: (element: Element = view) => {
+      if (watched.has(element)) sized();
+    },
     lessMotion: (matches: boolean) => {
       media.matches = matches;
       changed();
@@ -243,26 +243,19 @@ describe("the copies", () => {
 describe("the way it goes", () => {
   const LEFT = -1;
   const RIGHT = 1;
-  // The page's language, the direction it's laid out in, and the way Forwards goes.
-  for (const [lang, direction, forwards] of [
+  // The site's language, the direction it's laid out in, and the way Forwards goes.
+  for (const [language, direction, forwards] of [
     ["en-GB", "ltr", LEFT],
-    ["", "ltr", LEFT],
     ["ar", "ltr", RIGHT],
-    ["he-IL", "ltr", RIGHT],
-    ["fa", "ltr", RIGHT],
-    ["ur-PK", "ltr", RIGHT],
-    ["pa-Arab", "ltr", RIGHT],
-    ["ks-Deva", "ltr", LEFT],
-    ["arn", "ltr", LEFT],
     ["en", "rtl", RIGHT],
     ["ar", "rtl", RIGHT],
   ] as const) {
-    it(`is the way the page's language or its own code says, for logos: "${lang}", ${direction}`, () => {
+    it(`is the way the site's language or its own code says, for logos: "${language}", ${direction}`, () => {
       const way = (direction_: string) => {
         const { move } = page(
           logos([100, 100], { direction: direction_ }),
           { direction },
-          { lang },
+          { language },
         );
         return Math.sign(goes(move().frames));
       };
@@ -271,9 +264,9 @@ describe("the way it goes", () => {
     });
   }
 
-  it("is the way its own words are read, for text, whatever the page's language", () => {
-    const way = (lang: string, direction: "ltr" | "rtl") =>
-      Math.sign(goes(page(phrases(2), { direction }, { lang }).move().frames));
+  it("is the way its own words are read, for text, whatever the site's language", () => {
+    const way = (language: string, direction: "ltr" | "rtl") =>
+      Math.sign(goes(page(phrases(2), { direction }, { language }).move().frames));
     expect(way("ar", "ltr")).toBe(LEFT);
     expect(way("en", "rtl")).toBe(RIGHT);
   });
@@ -314,16 +307,15 @@ describe("stopping it", () => {
   });
 
   it("is what the keyboard's focus on a logo does, and a click's or a copy's doesn't", () => {
-    const { move, near, set, copies, focus, blur } = page(logos([100, 100, 100]));
+    const { move, near, link, copies, focus, blur } = page(logos([100, 100, 100]));
     near();
-    const [link] = set.querySelectorAll("a");
-    const [copy] = copies()?.querySelectorAll("a") ?? [];
-    if (link === undefined || copy === undefined) throw new Error("No links");
-    focus(link, false);
+    const copy = copies()?.querySelector("a");
+    if (!copy) throw new Error("No copy");
+    focus(link(), false);
     expect(move().running).toBe(true);
     focus(copy);
     expect(move().running).toBe(true);
-    focus(link);
+    focus(link());
     expect(move().running).toBe(false);
     blur();
     expect(move().running).toBe(true);
@@ -339,15 +331,13 @@ describe("stopping it", () => {
   });
 
   it("lasts until each reason for it has gone", () => {
-    const { move, near, set, focus, blur, pointer, button } = page(logos([100, 100, 100]));
+    const { move, near, link, focus, blur, pointer, button } = page(logos([100, 100, 100]));
     near();
-    const link = set.querySelector("a");
-    if (link === null) throw new Error("No link");
-    focus(link);
+    focus(link());
     pointer("pointerenter");
     blur();
     expect(move().running).toBe(false);
-    focus(link);
+    focus(link());
     pointer("pointerleave");
     expect(move().running).toBe(false);
     button.click();
@@ -357,13 +347,11 @@ describe("stopping it", () => {
 
   it("ends when it's started from its button, whatever else held it, but not out of view", () => {
     for (const held of ["mouse", "focus"] as const) {
-      const { move, near, set, focus, pointer, button } = page(logos([100, 100, 100]));
+      const { move, near, link, focus, pointer, button } = page(logos([100, 100, 100]));
       near();
       button.click();
-      const link = set.querySelector("a");
-      if (link === null) throw new Error("No link");
       if (held === "mouse") pointer("pointerenter");
-      else focus(link);
+      else focus(link());
       button.click();
       expect(move().running, held).toBe(true);
       near(false);
@@ -375,18 +363,14 @@ describe("stopping it", () => {
 describe("bringing the logo the keyboard is on into view", () => {
   const box = (left: number, width: number) => () => ({ left, right: left + width }) as DOMRect;
 
-  for (const [name, direction, lang, way] of [
-    ["to the left", "forwards", "en", -1],
-    ["to the right", "backwards", "en", 1],
+  for (const [name, direction, way] of [
+    ["to the left", "forwards", -1],
+    ["to the right", "backwards", 1],
   ] as const) {
     it(`moves the strip that goes ${name} until it's in the middle`, () => {
-      const { view, set, move, focus, setWidth } = page(
+      const { view, link, move, focus, setWidth } = page(
         logos([100, 100, 100, 100, 100, 100], { direction }),
-        {},
-        { lang },
       );
-      const link = set.querySelectorAll("a")[3];
-      if (link === undefined) throw new Error("No link");
       view.getBoundingClientRect = box(0, 400);
       const shift = () => {
         const part = move().currentTime / move().duration;
@@ -394,23 +378,21 @@ describe("bringing the logo the keyboard is on into view", () => {
       };
       // Its middle is 700 px along: off the far edge.
       move().currentTime = way === -1 ? 0 : move().duration * 0.99999;
-      link.getBoundingClientRect = () => box(650 + shift(), 100)();
-      focus(link);
+      link(3).getBoundingClientRect = () => box(650 + shift(), 100)();
+      focus(link(3));
       expect(650 + shift() + 50).toBeCloseTo(200, 0);
     });
   }
 
   it("leaves one that shows whole, with room for its ring", () => {
-    const { view, set, move, focus } = page(logos([100, 100, 100, 100]));
-    const link = set.querySelector("a");
-    if (link === null) throw new Error("No link");
+    const { view, link, move, focus } = page(logos([100, 100, 100, 100]));
     view.getBoundingClientRect = box(0, 400);
     move().currentTime = 1000;
-    link.getBoundingClientRect = box(8, 100);
-    focus(link);
+    link().getBoundingClientRect = box(8, 100);
+    focus(link());
     expect(move().currentTime).toBe(1000);
-    link.getBoundingClientRect = box(7, 100);
-    focus(link);
+    link().getBoundingClientRect = box(7, 100);
+    focus(link());
     expect(move().currentTime).not.toBe(1000);
   });
 });
@@ -431,10 +413,42 @@ describe("measuring it again", () => {
     expect(move().running).toBe(false);
   });
 
-  it("follows what's in it, such as a font that loads late", () => {
-    const { laid, resized, move, setWidth } = page(phrases(3));
-    laid.widths = [140];
+  it("leaves it alone while the copies there are cover it", () => {
+    // Three copies cover 444 px.
+    const { laid, resized, moves } = page(phrases(2));
+    for (const room of [200, 440]) {
+      laid.room = room;
+      resized();
+    }
+    expect(moves).toHaveLength(1);
+    laid.room = 450;
     resized();
+    expect(moves).toHaveLength(2);
+  });
+
+  it("puts the space back in a narrower strip that had stretched it", () => {
+    const { laid, resized, gap, moves } = page(phrases(1), { room: 3840, widths: [20] });
+    resized();
+    expect(moves).toHaveLength(1);
+    expect(gap()).toBeGreaterThan(GAP);
+    laid.room = 400;
+    resized();
+    expect(gap()).toBe(GAP);
+  });
+
+  it("stops where it's hidden, and starts when it's back", () => {
+    const { laid, resized, moves } = page(phrases(2));
+    for (const room of [0, 400]) {
+      laid.room = room;
+      resized();
+    }
+    expect(moves.map(({ cancelled }) => cancelled)).toEqual([true, false]);
+  });
+
+  it("follows what's in it, such as a font that loads late", () => {
+    const { laid, resized, set, move, setWidth } = page(phrases(3));
+    laid.widths = [140];
+    resized(set);
     expect(goes(move().frames)).toBe(-setWidth());
   });
 

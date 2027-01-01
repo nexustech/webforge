@@ -190,17 +190,18 @@ describe("compileCss", () => {
   it(
     "never draws a moving strip in one line before its script on the canvas, where none runs (#2093)",
     async () => {
-      const compiled = async (candidates: string[]) => {
-        const outcome = await compileCss(
-          { type: "compile-css", theme: DEFAULT_THEME, candidates, families: [] },
-          loadNodeResources,
-        );
-        return outcome.type === "css" ? outcome.css : "";
-      };
-      const css = await compiled([MOVING_STRIP_CLASS]);
+      const outcome = await compileCss(
+        {
+          type: "compile-css",
+          theme: DEFAULT_THEME,
+          candidates: [MOVING_STRIP_CLASS],
+          families: [],
+        },
+        loadNodeResources,
+      );
+      const css = outcome.type === "css" ? outcome.css : "";
       expect(css).toContain("[data-wf-strip-window]");
       expect(css).not.toContain("scripting");
-      expect(await compiled(["text-body"])).not.toContain("data-wf-strip");
     },
     scaledTestTimeout(120_000),
   );

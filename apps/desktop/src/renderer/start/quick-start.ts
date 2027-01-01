@@ -1,3 +1,4 @@
+import { readsFromRight } from "@webforge/i18n";
 import type { BusinessKind, OpeningHours, ThemeTokens } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
 import {
@@ -182,13 +183,11 @@ export function themeOf(answers: QuickStartAnswers): ThemeTokens {
   return brand === undefined ? theme : brandedTheme(theme, brand);
 }
 
-/** The languages offered that run from right to left, which a site's layout doesn't (#1056). */
-const RIGHT_TO_LEFT: ReadonlySet<string> = new Set<SiteLanguage>(["ar", "fa", "he", "ur"]);
-
 /**
  * What the person is told beside the language they chose (#3150): nothing for an English, which the
  * templates are in; otherwise what will be in it, which depends on whether they've told the
- * assistant about the business (`written`), and whether the layout doesn't follow it.
+ * assistant about the business (`written`), and whether it runs from right to left, which a site's
+ * layout doesn't (#1056).
  */
 export function languageNote({
   language,
@@ -197,7 +196,7 @@ export function languageNote({
   | { readonly written: boolean; readonly rightToLeft: boolean }
   | undefined {
   if (language === null || language === "en" || language.startsWith("en-")) return undefined;
-  return { written: given(about) !== undefined, rightToLeft: RIGHT_TO_LEFT.has(language) };
+  return { written: given(about) !== undefined, rightToLeft: readsFromRight(language) };
 }
 
 /** Text without its ends' spaces, or nothing when nothing is left. */

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { boxOf, stripParts, useSpacing } from "./exported-site.js";
+import { boxOf, sideways, stripParts, useSpacing } from "./exported-site.js";
 import { GALLERY_ROW_SITE } from "./sites/gallery-row.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -30,9 +30,6 @@ const shown = (track: Locator) =>
 /** What {@link shown} gives where `across` pictures and a quarter of the next show, of `count`. */
 const opening = (across: number, count: number) =>
   Array.from({ length: count }, (_, at) => (at < across ? 1 : at === across ? 0.25 : 0));
-
-const sideways = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /** Each page, how many pictures it has, and how many go across on a phone, a tablet and wider. */
 const LAID_OUT = [

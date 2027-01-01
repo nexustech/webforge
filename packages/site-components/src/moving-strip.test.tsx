@@ -59,3 +59,9 @@ it("takes its direction from its own words only where it's asked to", () => {
     strip({ ownDirection }).querySelector("[data-wf-strip-window]")?.getAttribute("dir");
   expect([dir(false), dir(true)]).toEqual([null, "auto"]);
 });
+
+it("says that it's read from the right only where it is", () => {
+  const says = (props: Partial<Parameters<typeof MovingStrip>[0]>) =>
+    strip(props).querySelector("[data-wf-strip]")?.hasAttribute("data-from-right");
+  expect([says({}), says({ fromRight: true })]).toEqual([false, true]);
+});

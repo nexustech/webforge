@@ -37,7 +37,9 @@ export const STRIP_DEFAULTS = { speed: "slow", direction: "forwards" } as const;
 /**
  * A strip that runs sideways for good, and the button that stops it (#2093, #1573): a Logos
  * section's *Strip* and Scrolling text. `children` is one element holding what runs, each of its
- * children one thing. A component that draws it names the `strip` behaviour in its `behaviours`.
+ * children one thing; a symbol that follows each, and so isn't wanted after the last while it stands
+ * still, is a direct child of its thing with `data-wf-strip-symbol`. A component that draws it names
+ * the `strip` behaviour in its `behaviours`.
  *
  * It stands still, everything in view on as many lines as that takes, on the canvas, on paper, for a
  * visitor who prefers less motion and without the script. The script makes the copies that leave no
@@ -51,6 +53,7 @@ export function MovingStrip({
   button,
   least = 1,
   ownDirection = false,
+  fromRight = false,
   children,
 }: {
   readonly siteText: SiteText;
@@ -62,6 +65,8 @@ export function MovingStrip({
   readonly least?: number;
   /** For a strip of words: it's laid out, and goes, the way its own words are read. */
   readonly ownDirection?: boolean;
+  /** For one with no words of its own: the site's language is read from right to left. */
+  readonly fromRight?: boolean;
   readonly children: ReactNode;
 }) {
   const beside = button === "beside";
@@ -86,6 +91,7 @@ export function MovingStrip({
       data-speed={PIXELS_A_SECOND[speed]}
       data-direction={direction}
       data-least={least}
+      data-from-right={fromRight ? "" : undefined}
     >
       {beside ? null : pause}
       <div

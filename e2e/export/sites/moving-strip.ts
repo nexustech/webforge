@@ -9,7 +9,7 @@ const node = nodesOf("moving-strip");
 /** Each logo's picture's width, all 96 px high and so shown at half that: narrow and wide ones. */
 const WIDTHS = [80, 320, 180, 240, 120, 280];
 
-/** `count` logos, each linked to a part of its own page: `#logo-1`. */
+/** `count` logos, each with a link and an anchor of its own. */
 const logoNodes = (count: number) =>
   WIDTHS.slice(0, count).map((_, index) =>
     node("Logo", {
@@ -48,7 +48,6 @@ const PAGES: Readonly<Record<string, NodeDoc[]>> = {
   long: [text([LONG, "Short"])],
   arabic: [text(ARABIC), text(PHRASES)],
   below: [...Array.from({ length: 12 }, spacer), logos(6)],
-  row: [logos(6, { variant: "row" })],
 };
 
 /** The page of {@link MOVING_STRIP_SITE} whose script can't be found. */

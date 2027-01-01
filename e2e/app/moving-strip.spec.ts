@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
-import { cutSelects, cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
-import { narrowestColumn, openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
+import { expectSettingsWhole, NARROWEST_SIZES, narrowestEditPanel } from "./narrowest-panel.js";
 import { saveStatus } from "./save-status.js";
 import { savedProps } from "./sites.js";
 import { expect, test } from "./test.js";
@@ -107,18 +106,13 @@ test("adds Scrolling text and changes its phrases, each one undo step (#1573)", 
   ]);
 });
 
-for (const size of [
-  { name: "960 × 600", width: 960, height: 600, zoom: 1 },
-  { name: "1366 × 768 at 125% text", width: 1366, height: 768, zoom: 1.25 },
-]) {
+for (const size of NARROWEST_SIZES) {
   test(`shows their settings whole in the narrowest Edit panel at ${size.name}`, async ({
     app,
   }) => {
     const { addFromPanel, right, layersRow } = editor(page);
     await addFromPanel("Sections", "Scrolling text");
-    await sizeWindow(app, page, size);
-    await openBothColumns(page);
-    await narrowestColumn(page, "right");
+    await narrowestEditPanel(app, page, size);
     for (const name of ["Scrolling text", "Logos"]) {
       await (await layersRow(name)).click();
       await right.getByRole("tab", { name: "Style", exact: true }).click();
@@ -126,11 +120,7 @@ for (const size of [
         await right.getByLabel("Layout", { exact: true }).selectOption({ label: "Strip" });
       }
       await expect(right.getByLabel("Direction", { exact: true })).toBeVisible();
-      const labels = await cutText(right, "[data-field-label]");
-      expect(labels.checked, name).toBeGreaterThan(3);
-      expect(labels.cut, name).toEqual([]);
-      expect((await cutSelects(right)).cut, name).toEqual([]);
-      expect(await scrollingSideways(right), name).toEqual([]);
+      await expectSettingsWhole(right, name);
     }
   });
 }

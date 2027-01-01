@@ -1015,42 +1015,42 @@ function pictureStripRules(shownCards: readonly string[]): string[] {
  *   no symbol after the last phrase: on the canvas, on paper, with less motion and with no script;
  * - in one line, once its script runs (`data-ready`), cut at both ends but not above or below, so a
  *   focus ring shows. Half a gap at each end of a set makes one set and the next as far apart as
- *   any two things in it;
+ *   any two things in it, by default what their own classes leave (`gap-x-12`);
  * - in one line before that, where scripts run (`scripting`), so nothing moves up as the script
- *   starts, with the button's place kept. It scrolls, in case the script never comes. Not
- *   `onCanvas`, where none ever does; a browser that can't tell (Safari 16) starts standing still.
+ *   starts, with the button's place kept. It scrolls, in case the script never comes. Not with
+ *   `noScripts`, where none ever does; a browser that can't tell (Safari 16) starts standing still.
  */
-function movingStripRules(onCanvas: boolean): string[] {
+function movingStripRules(noScripts: boolean): string[] {
   const view = "> [data-wf-strip-window]";
   const symbol = `${view} > * > * > :last-child > [data-wf-strip-symbol]`;
   const gap = "var(--wf-strip-gap, calc(var(--spacing) * 12))";
   const moves = "(prefers-reduced-motion: no-preference)";
-  const oneLine = (state: string, overflow: readonly string[], button: readonly string[]) => [
+  const oneLine = (state: string, overflow: string, button: string) => [
     `    &${state} {`,
-    `      & ${view} { ${overflow.join(" ")} }`,
+    `      & ${view} { ${overflow} }`,
     `      & ${view} > * { display: flex; width: max-content; }`,
     `      & ${view} > * > * { display: flex; flex: none; flex-wrap: nowrap; column-gap: ${gap}; padding-inline: calc(${gap} / 2); white-space: nowrap; }`,
     `      & ${view} > * > * > * { flex: none; column-gap: ${gap}; }`,
     `      & ${symbol} { display: block; }`,
-    `      & > [data-wf-strip-button] { ${button.join(" ")} }`,
+    `      & > [data-wf-strip-button] { ${button} }`,
     "    }",
   ];
   return [
     `@utility ${MOVING_STRIP_CLASS} {`,
     `  & > [data-wf-strip-button], & [data-wf-strip-copies], & ${symbol} { display: none; }`,
-    ...(onCanvas
+    ...(noScripts
       ? []
       : [
           `  @media screen and (scripting: enabled) and ${moves} {`,
           ...oneLine(
             ":not([data-ready]):not([data-still])",
-            ["overflow-x: auto;", "scrollbar-width: none;"],
-            ["display: flex;", "visibility: hidden;"],
+            "overflow-x: auto; scrollbar-width: none;",
+            "display: flex; visibility: hidden;",
           ),
           "  }",
         ]),
     `  @media screen and ${moves} {`,
-    ...oneLine("[data-ready]", ["overflow-x: clip;"], ["display: flex;"]),
+    ...oneLine("[data-ready]", "overflow-x: clip;", "display: flex;"),
     "  }",
     // Printed part-way along, it's put back: only an important rule is over a running animation's.
     "  @media print {",
@@ -1222,6 +1222,8 @@ export type ThemeCssOptions = {
    * (`CANVAS_EMPTY_TEXT`).
    */
   readonly emptyTexts?: readonly string[];
+  /** The site's own scripts never run where this CSS is used, so nothing waits for one: the canvas. */
+  readonly noScripts?: boolean;
   /**
    * The Backgrounds with no text colour in the theme that the site has text on (#2974), by the name
    * of the text's (`textOnNamesIn`): each gets its variable, so a site with none has none.
@@ -1323,7 +1325,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     ...wallRules(options.shownCards ?? []),
     ...pictureStripRules(options.shownCards ?? []),
-    ...movingStripRules((options.shownCards ?? []).length > 0),
+    ...movingStripRules(options.noScripts === true),
     // A utility, so only a site with such a card has it.
     `@utility ${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens, textsOn),
