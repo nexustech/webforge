@@ -10,7 +10,12 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { testImage, testNode } from "@webforge/model/testing";
-import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
+import {
+  EDITOR_RENDER_CONTEXT,
+  type ResolvedImage,
+  renderNodesToHtml,
+  siteLibrary,
+} from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { ItemCssApi } from "../editor/item-css.js";
@@ -258,7 +263,7 @@ describe("moveLookToCss (CT-8)", () => {
 
   describe("with colours that something else goes by (#2974)", () => {
     const BRAND = { lookBackground: "primary" };
-    const PICTURE = {
+    const PICTURE: ResolvedImage = {
       sources: [],
       src: "shop.jpg",
       fallback: { type: "image/jpeg", srcset: "shop.jpg 640w" },
