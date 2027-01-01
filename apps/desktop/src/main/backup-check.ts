@@ -1,6 +1,6 @@
 import type { BackupInfo } from "./backups.js";
+import { inTime } from "./in-time.js";
 import type { BackupState, SiteReaders } from "./site/site-readers.js";
-import { defaultTimers, type Timers } from "./timers.js";
 
 /**
  * How long a check of a site's backups may take in all, however many there are: the person waits for
@@ -26,10 +26,7 @@ export type BackupCheck = (
 ) => Promise<BackupsChecked>;
 
 /** Makes the check, each in a thread of its own that ends with it. */
-export function createBackupCheck(
-  readers: Pick<SiteReaders, "withReader">,
-  timers: Timers = defaultTimers,
-): BackupCheck {
+export function createBackupCheck(readers: Pick<SiteReaders, "withReader">): BackupCheck {
   return (backups, enough) =>
     readers.withReader(async (reader) => {
       const states = new Map<string, BackupState>();
@@ -42,18 +39,13 @@ export function createBackupCheck(
         }
         return { states, stopped: false };
       };
-      let timer: unknown;
-      // Out of time, the thread is stopped as this ends, and what it says after is dropped.
-      const late = new Promise<BackupsChecked>((resolve) => {
-        timer = timers.setTimeout(
-          () => resolve({ states: new Map(states), stopped: false }),
-          CHECK_LIMIT_MS,
-        );
-      });
+      const late = new Error("The check of a site's backups ran out of time");
       try {
-        return await Promise.race([check(), late]);
-      } finally {
-        timers.clearTimeout(timer);
+        return await inTime(CHECK_LIMIT_MS, check(), () => late);
+      } catch (error) {
+        if (error !== late) throw error;
+        // The thread is stopped as this ends, and what it says after is dropped.
+        return { states, stopped: false };
       }
     });
 }

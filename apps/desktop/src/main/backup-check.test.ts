@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHECK_LIMIT_MS, createBackupCheck } from "./backup-check.js";
 import type { BackupInfo } from "./backups.js";
 import { createSiteReaders } from "./site/site-readers.js";
@@ -29,24 +29,18 @@ function setUp(answers: Record<string, "readable" | "unreadable" | "failed" | "h
     });
   }) as unknown as StorageWriter["ask"];
   const readers = createSiteReaders(() => ({ ask, stop }));
-  let late: () => void = () => undefined;
-  const timers = {
-    setTimeout: vi.fn((callback: () => void, _ms: number) => {
-      late = callback;
-      return 1;
-    }),
-    clearTimeout: vi.fn(),
-  };
-  const check = createBackupCheck(readers, timers);
-  return { check, readers, timers, asked, stop, reached, outOfTime: () => late() };
+  return { check: createBackupCheck(readers), readers, asked, stop, reached };
 }
 
 const readable = (state: string) => state === "readable";
 
 describe("createBackupCheck (#3164)", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+  afterEach(() => void vi.useRealTimers());
+
   it("looks at the newest first, and no further than the first that will do", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { check, asked, stop, timers } = setUp({ [a ?? ""]: "unreadable" });
+    const { check, asked, stop } = setUp({ [a ?? ""]: "unreadable" });
 
     expect(await check(backups, readable)).toEqual({
       states: new Map([
@@ -57,25 +51,25 @@ describe("createBackupCheck (#3164)", () => {
     });
     expect(asked).toEqual([a, b]);
     expect(stop).toHaveBeenCalledTimes(1);
-    expect(timers.clearTimeout).toHaveBeenCalled();
   });
 
   it("gives up after 5 seconds in all, its thread stopped, with what it knows by then", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { check, asked, stop, timers, reached, outOfTime } = setUp({
+    const { check, asked, stop, reached } = setUp({
       [a ?? ""]: "unreadable",
       [b ?? ""]: "held",
     });
     const checking = check(backups, readable);
+    // One limit for them all, not one for each.
     await reached;
+    vi.advanceTimersByTime(4_999);
+    await new Promise((resolve) => setImmediate(resolve));
     expect(stop).not.toHaveBeenCalled();
-    outOfTime();
+    vi.advanceTimersByTime(1);
 
     expect(await checking).toEqual({ states: new Map([[a, "unreadable"]]), stopped: false });
     expect(stop).toHaveBeenCalledTimes(1);
-    // One limit for them all, and the next isn't asked once the thread has gone.
-    expect(timers.setTimeout.mock.calls.map(([, ms]) => ms)).toEqual([CHECK_LIMIT_MS]);
-    expect(CHECK_LIMIT_MS).toBe(5_000);
+    // The next isn't asked once the thread has gone.
     await new Promise((resolve) => setImmediate(resolve));
     expect(asked).not.toContain(c);
   });
@@ -93,12 +87,12 @@ describe("createBackupCheck (#3164)", () => {
   });
 
   it("goes on while the open site is saved, which stops only a version being read", async () => {
-    const { check, readers, stop, reached, outOfTime } = setUp({ [a ?? ""]: "held" });
+    const { check, readers, stop, reached } = setUp({ [a ?? ""]: "held" });
     const checking = check(backups, readable);
     await reached;
     readers.stopReadingVersions();
     expect(stop).not.toHaveBeenCalled();
-    outOfTime();
+    vi.advanceTimersByTime(CHECK_LIMIT_MS);
     await checking;
   });
 });
