@@ -1,6 +1,8 @@
 import {
+  COMPONENT_PROBLEMS_MAX,
   COMPONENT_SOURCE_MAX,
   componentDescriptorSchema,
+  componentProblemSchema,
   componentVerdictSchema,
 } from "@webforge/model";
 import { z } from "zod";
@@ -68,6 +70,19 @@ const checkResultSchema = z.discriminatedUnion("status", [
 export type CheckResult = z.infer<typeof checkResultSchema>;
 
 /**
+ * What drawing an AI's component before its code is kept gives (C12, #2170): its drawing, or why
+ * there's none, and what its check warned of. `untrusted` where no AI wrote that very code in this
+ * opening of the site, or it didn't pass the check.
+ */
+const draftDrawnSchema = z.strictObject({
+  drawing: drawResultSchema,
+  warnings: z.array(componentProblemSchema).max(COMPONENT_PROBLEMS_MAX).readonly(),
+});
+
+/** See {@link draftDrawnSchema}. */
+export type DraftDrawn = z.infer<typeof draftDrawnSchema>;
+
+/**
  * The endings a component's file may have (C7, #2165): `.txt` too, as code pasted from a chat into
  * a plain text editor is saved as `price-card.tsx.txt`.
  */
@@ -125,8 +140,24 @@ export const componentsChannels = {
     response: checkResultSchema,
   },
   /**
-   * Ends the check asked for by this operation's id, and no other (#3157): it answers `closed`, and
-   * the next one starts. Nothing happens for one that has ended.
+   * Draws a component an AI wrote, with an element's values, for its owner to look at before they keep
+   * its code (C12, #2170): in a hidden view of its own, ended after it. It takes the code alone: main
+   * knows which an AI wrote here and passed the check, what it says of itself and what was warned of.
+   * Any other code isn't run. Nothing is trusted by it. `cancelCheck` ends it by the operation's id.
+   */
+  drawDraft: {
+    channel: "components:draw-draft",
+    request: z.tuple([
+      sessionIdSchema,
+      operationIdSchema,
+      z.string().max(COMPONENT_SOURCE_MAX),
+      z.record(z.string(), z.unknown()),
+    ]),
+    response: draftDrawnSchema,
+  },
+  /**
+   * Ends the check, or the draw of a draft, asked for by this operation's id, and no other (#3157): it
+   * answers `closed`, and the next one starts. Nothing happens for one that has ended.
    */
   cancelCheck: {
     channel: "components:cancel-check",

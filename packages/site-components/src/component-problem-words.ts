@@ -91,6 +91,7 @@ function wordsOf({ code, field = "", name = "" }: ComponentProblem): string {
     case "address":
     case "address-in-text":
     case "handler":
+    case "effect":
     case "taken-out":
     case "class-loads":
     case "class-sign":

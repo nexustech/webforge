@@ -6,6 +6,7 @@ import { blog } from "./en/blog.js";
 import { canvas } from "./en/canvas.js";
 import { componentCheck } from "./en/componentCheck.js";
 import { componentImport } from "./en/componentImport.js";
+import { componentReview } from "./en/componentReview.js";
 import { exportSite } from "./en/export.js";
 import { find } from "./en/find.js";
 import { fonts } from "./en/fonts.js";
@@ -41,6 +42,7 @@ export const areas = {
   canvas,
   componentCheck,
   componentImport,
+  componentReview,
   history,
   export: exportSite,
   fonts,
@@ -75,6 +77,7 @@ export const en = {
   ...canvas,
   ...componentCheck,
   ...componentImport,
+  ...componentReview,
   ...history,
   ...exportSite,
   ...fonts,

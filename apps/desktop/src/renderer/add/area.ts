@@ -84,6 +84,7 @@ export const addPanelArea: Area<EditorContext> = {
         },
         ownActions: {
           addFromFile: () => void commands.run(COMMAND_IDS.addFromFile),
+          keepCode: (id) => void use(TrustedCode).confirmComponent(id),
           remove: (id) => void removeOwnComponent(session, id, siteWide),
         },
         notKept: use(TrustedCode).untrustedComponents,

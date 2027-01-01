@@ -3,6 +3,7 @@ import {
   type ChosenComponentFile,
   componentsChannels,
   componentsEvents,
+  type DraftDrawn,
   type DrawResult,
 } from "../../shared/ipc/components.js";
 import type { AppFeature } from "../app-feature.js";
@@ -12,6 +13,7 @@ import { logFailure } from "../log.js";
 import { createOperations } from "../operations.js";
 import { type EventWindow, sendEvent } from "../send-event.js";
 import { type OpenProject, staleFailure, withProject, withSite } from "../with-site.js";
+import { createAiDrafts } from "./ai-drafts.js";
 import type { ComponentDrawing } from "./component-drawing.js";
 import type { DrawingInViewsDeps } from "./drawing-in-views.js";
 
@@ -28,12 +30,17 @@ export type ComponentViewFeatureDeps = Omit<DrawingInViewsDeps, "onSpoiled"> & {
  * The drawing of a site's own components as a feature (6.23, ADR 0028): its call, for the site open
  * now (R6), the choice of a file to add one from (C7, #2165), the check of one before it's added (C8,
  * #2166), and the views' end with the site and with the editor's window, so a view never keeps
- * Webforge open. Its `draw` is for main's own builds too (C5). Nothing starts until the first draw, nor is it loaded: `load` is a test's own.
+ * Webforge open. It draws an AI's component before its code is kept too (C12, #2170), told by `sent` of
+ * what AIs write. Its `draw` is for main's own builds too (C5). Nothing starts until the first draw, nor is it loaded: `load` is a test's own.
  */
 export function componentViewFeature(
   { session, window, chooseFile, ...deps }: ComponentViewFeatureDeps,
   load = () => import("./drawing-in-views.js"),
-): AppFeature & Pick<ComponentDrawing, "draw"> {
+): AppFeature &
+  Pick<ComponentDrawing, "draw"> & {
+    /** An AI sent `source` as a component's code. */
+    sent(source: string): void;
+  } {
   const onSpoiled = () => sendEvent(window(), componentsEvents.spoiled);
   const views = firstUse(async () => (await load()).drawingInViews({ ...deps, onSpoiled }));
   /** A new one as the site or the window goes: what was still loading is no longer wanted. */
@@ -58,17 +65,45 @@ export function componentViewFeature(
   const draw = (...asked: Parameters<ComponentDrawing["draw"]>): Promise<DrawResult> =>
     ofViews(({ drawing }) => drawing.draw(...asked));
 
-  /** The checks asked for, by the ids their windows gave them. */
+  /** What may be drawn though nobody has kept it. */
+  const drafts = createAiDrafts();
+
+  /** The checks and the draws of a draft asked for, by the ids their windows gave them. */
   const checks = createOperations();
 
   // For the site open now, though nothing of it is read: the check ends as it closes. Its id is known
   // before anything is waited for, so a cancel can come as early as it likes.
-  const check = (_projectId: string, operationId: string, source: string): Promise<CheckResult> =>
-    checks.run<CheckResult>(
+  const check = async (
+    _projectId: string,
+    operationId: string,
+    source: string,
+  ): Promise<CheckResult> => {
+    const passed = drafts.opening();
+    const result = await checks.run<CheckResult>(
       operationId,
       () => ({ status: "failed", reason: "unknown" }),
       (cancelled) => ofViews((loaded) => loaded.check.check(source, cancelled)),
     );
+    if (result.status === "passed") passed(result);
+    return result;
+  };
+
+  const drawDraft = async (
+    _sessionId: string,
+    operationId: string,
+    source: string,
+    props: Readonly<Record<string, unknown>>,
+  ): Promise<DraftDrawn> => {
+    const known = drafts.of(source);
+    // Not compiled, run or even loaded for.
+    if (known === undefined) return { drawing: { status: "untrusted" }, warnings: [] };
+    const drawing = await checks.run<DrawResult>(
+      operationId,
+      () => ({ status: "failed", reason: "unknown" }),
+      (cancelled) => ofViews((loaded) => loaded.drafts.draw(known.draft, props, cancelled)),
+    );
+    return { drawing, warnings: known.warnings };
+  };
 
   const chooseAndRead = async (sessionId: string): Promise<ChosenComponentFile> => {
     try {
@@ -85,12 +120,23 @@ export function componentViewFeature(
     }
   };
 
+  /** Ends what an AI's component may still be drawn for. */
+  const endDrafts = () => {
+    drafts.clear();
+    views.loaded()?.drafts.stop();
+  };
+
   return {
     draw,
+    sent: drafts.sent,
     register(ipc, isTrustedSender) {
       registerDomain(ipc, isTrustedSender, componentsChannels, {
         draw: withProject(session, draw),
         check: withProject(session, check),
+        drawDraft: withSite(session, drawDraft, (reason) => ({
+          drawing: staleFailure(reason),
+          warnings: [],
+        })),
         cancelCheck: async (operationId) => {
           checks.cancel(operationId);
           return null;
@@ -103,13 +149,17 @@ export function componentViewFeature(
         run = {};
         views.loaded()?.drawing.forget();
         views.loaded()?.check.stop();
+        endDrafts();
       },
     },
     page: {
+      // A new page knows nothing of what an AI wrote to the last.
+      loading: endDrafts,
       gone: () => {
         run = {};
         views.loaded()?.drawing.stop();
         views.loaded()?.check.stop();
+        endDrafts();
       },
     },
   };

@@ -9,11 +9,12 @@ import {
 } from "@webforge/model";
 import type { AnyNode, CallExpression, NewExpression, ObjectExpression, Program } from "acorn";
 import { full } from "acorn-walk";
+import { effectsIn } from "./component-effects.js";
 import { nameOf } from "./node-name.js";
 
 // What a read of a component's code finds beyond why it's refused (C8, #2166): a name Webforge
-// doesn't have, a call that reaches the internet, a web address, a script, a handler that never
-// runs. Only the check says it, so a component that draws today still draws. Like the refusals, it
+// doesn't have, a call that reaches the internet, a web address, a script, a handler or an effect
+// that never runs. Only the check says it, so a component that draws today still draws. Like the refusals, it
 // isn't a boundary: what's put together as the code runs gets past, and the hidden view and the
 // cleaning are what protect.
 
@@ -74,6 +75,8 @@ const PLACE_DEPTH = 5;
 type Findings = {
   readonly found: readonly ComponentProblem[];
   readonly places: readonly ComponentPlace[];
+  /** The lines of the effects that ask for the present date or time (#3184). */
+  readonly clockEffects: readonly number[];
 };
 
 /** Whether `text` is an address on another website, with a website in it: `https://` alone isn't. */
@@ -260,6 +263,9 @@ export function findingsIn(tree: Program): Findings {
     }
   }
 
+  const effects = effectsIn(nodes);
+  for (const { name, node } of effects) add("effect", node, name);
+
   const given = definition === undefined ? [] : partsOf(definition, constants);
   // What a field is called and starts with is the person's own text.
   const own = given.filter(({ path }) => path[0] === "fields" || path[0] === "defaults");
@@ -274,6 +280,9 @@ export function findingsIn(tree: Program): Findings {
   }
   return {
     found,
+    clockEffects: effects
+      .flatMap(({ node, readsClock }) => (readsClock ? (node.loc?.start.line ?? []) : []))
+      .slice(0, COMPONENT_PLACES_MAX),
     places: given.flatMap(({ path, line }) => {
       const joined = path.join(".");
       return line === undefined || joined.length > PROBLEM_NAME_MAX ? [] : [{ path: joined, line }];

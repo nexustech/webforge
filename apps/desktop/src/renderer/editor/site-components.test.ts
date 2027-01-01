@@ -18,12 +18,7 @@ import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import type { EditorSession } from "./editor-session.js";
-import {
-  addComponent,
-  changeComponent,
-  keepComponent,
-  removeComponent,
-} from "./site-components.js";
+import { addComponent, changeComponent, removeComponent } from "./site-components.js";
 
 const CARD = testComponent("pricecard0000000", {
   label: "Price card",
@@ -362,10 +357,9 @@ describe("a site's own components in the editor (C1)", () => {
       source,
       descriptor: CARD.descriptor,
     });
-    await keepComponent(session, CARD_ID);
     await removeComponent(session, CARD_ID);
 
-    expect(order).toEqual(["sent", "edit", "sent", "edit", "sent", "edit", "sent", "edit"]);
+    expect(order).toEqual(["sent", "edit", "sent", "edit", "sent", "edit"]);
   });
 
   it("names each step with nothing in the name that turns or hides the words round it", async () => {
@@ -378,12 +372,10 @@ describe("a site's own components in the editor (C1)", () => {
       source: "changed()",
       descriptor,
     });
-    await keepComponent(session, id);
     await removeComponent(session, id);
     expect(labels(session)).toEqual([
       "Added “Price card”",
       "Changed “Price card”",
-      "Kept “Price card”",
       "Deleted “Price card”",
     ]);
   });
@@ -681,18 +673,8 @@ describe("a site's own components in the editor (C1)", () => {
       }),
     ).toBe(false);
     expect(await changeComponent(session, "nosuchcomponent0" as ComponentId, CARD)).toBe(false);
-    expect(await keepComponent(session, "nosuchcomponent0" as ComponentId)).toBe(false);
     expect(await removeComponent(session, "constructor" as ComponentId)).toBe(false);
     expect(labels(session)).toEqual([]);
-  });
-
-  it("marks one kept in one step, and makes none when it's kept already", async () => {
-    const session = placedSession();
-
-    expect(await keepComponent(session, CARD_ID)).toBe(true);
-    expect(site(session).components[CARD_ID]?.kept).toBe(true);
-    expect(await keepComponent(session, CARD_ID)).toBe(true);
-    expect(labels(session)).toEqual(["Kept “Price card”"]);
   });
 
   it("removes one with every use of it, everywhere, clearing the selection; Undo brings all back", async () => {

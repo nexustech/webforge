@@ -91,6 +91,16 @@ export type AiWindow = EventWindow & {
 /** Whether the opening a window listens for is still the open site's (R6). */
 export type AiSite = OpenSite;
 
+/** The commands that write a component's code, which is their input's `source` (#2169). */
+const WRITES_CODE: ReadonlySet<string> = new Set(["createComponent", "changeComponent"]);
+const codeInputSchema = z.object({ source: z.string() });
+
+/** The component's code `request` has, if it's a command that writes one. */
+function codeOf(request: AiRequest): string | undefined {
+  if (request.kind !== "command" || !WRITES_CODE.has(request.name)) return undefined;
+  return codeInputSchema.safeParse(request.input).data?.source;
+}
+
 /** Forwards AI apps' requests to the open site's window (F-AI-1); the MCP server (4.9) uses it. */
 export type AiBridge = {
   /**
@@ -138,6 +148,8 @@ export function exposeForE2eTests(
 export type AiDeps = {
   readonly window: () => AiWindow | undefined;
   readonly site: AiSite;
+  /** Told the code of each component an AI sends the window, before it's sent (C12, #2170). */
+  readonly codeSent: (source: string) => void;
   /** How long a request may wait: the app's own unless a test sets them. */
   readonly timeouts?: {
     readonly queryMs?: number;
@@ -164,7 +176,7 @@ export function aiFeature(deps: AiDeps): CallsFeature &
     /** The window, or its renderer, has gone: what waits on it ends, as no decline (5.34). */
     pageGone(): void;
   } {
-  const { window, site, timeouts = {} } = deps;
+  const { window, site, codeSent, timeouts = {} } = deps;
   const answerWithinMs = timeouts.answerWithinMs ?? ANSWER_WITHIN_MS;
   const keepMs = timeouts.keepMs ?? KEEP_MS;
   /** Each request waiting on the window: how to settle it, and who asked (a command's app). */
@@ -335,6 +347,8 @@ export function aiFeature(deps: AiDeps): CallsFeature &
           parked: false,
         };
         waiting.set(id, entry);
+        const source = codeOf(request);
+        if (source !== undefined) codeSent(source);
         sendEvent(target, aiEvents.request, id, request);
       });
     },

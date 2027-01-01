@@ -19,6 +19,7 @@ export function shown(
   before(api);
   const send = vi.spyOn(api, "send");
   const untrustedComponents = createStore<ReadonlySet<ComponentId>>(() => new Set());
+  const reviewComponent = vi.fn<(id: ComponentId) => void>();
   const openSettings = vi.fn<() => void>();
   const openCredits = vi.fn<() => void>();
   const openExamples = vi.fn<() => void>();
@@ -35,6 +36,7 @@ export function shown(
     session,
     api,
     untrustedComponents,
+    reviewComponent,
     sessionId: "site-1",
     openSettings,
     openCredits,
@@ -51,6 +53,7 @@ export function shown(
     send,
     session,
     untrustedComponents,
+    reviewComponent,
     openSettings,
     openCredits,
     openExamples,

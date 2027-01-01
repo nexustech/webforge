@@ -529,6 +529,68 @@ describe("the code of the site's own components (C7, #2165)", () => {
     expect(await asking).toBe(false);
   });
 
+  /** `site` with the card on its home page. */
+  const siteWith = (site: SiteDoc): SiteDoc => {
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    const content = [...home.doc.content, testNode(card.type, "own")];
+    return {
+      ...site,
+      pages: { ...site.pages, [home.id]: { ...home, doc: { ...home.doc, content } } },
+    };
+  };
+
+  describe("one an AI wrote while the site is open (C12, #2170)", () => {
+    /** The window, with `card` written by an AI and on the home page. */
+    const written = () => {
+      const made = setUp(siteWith(withOwn()));
+      made.session.writtenCode.add({ component: card, losing: [], by: { app: "Assistant" } });
+      const draft = () => made.codeTrust.draftQuestion.getState().question;
+      return { ...made, draft };
+    };
+
+    it("is reviewed, in place of the question for any other", async () => {
+      const { codeTrust, draft } = written();
+      const asking = codeTrust.confirmComponent(card.id);
+      expect(draft()?.id).toBe(card.id);
+      expect(codeTrust.componentQuestion.getState().question).toBeNull();
+      draft()?.answer(true);
+      expect(await asking).toBe(true);
+    });
+
+    it("is reviewed from the export prompt's Review too, and no other component is", async () => {
+      for (const isWritten of [true, false]) {
+        const { codeTrust, session, review, draft, answerWith } = written();
+        if (!isWritten) {
+          session.edit("props", "Changed", (site) => {
+            const own = site.components[card.id];
+            if (own !== undefined) own.source = "somebody else's";
+          });
+        }
+        const deciding = codeTrust.confirm(session.history.document.getState());
+        await answerWith("review");
+        await deciding;
+        expect(review).toHaveBeenCalledOnce();
+        expect(draft()?.id).toBe(isWritten ? card.id : undefined);
+      }
+    });
+
+    it("isn't asked about once the site is closed", async () => {
+      const { codeTrust, draft } = written();
+      const asking = codeTrust.confirmComponent(card.id);
+      for (const disconnect of connected.splice(0)) disconnect();
+      expect(await asking).toBe(false);
+      expect(draft()).toBeNull();
+    });
+  });
+
+  it("says which sources aren't trusted, and nothing when main can't", async () => {
+    const { codeTrust, api } = setUp(withOwn(), [keyOf(component("mine"))]);
+    expect(await codeTrust.untrustedSources(["mine", "theirs"])).toEqual(new Set(["theirs"]));
+    api.untrusted.mockRejectedValueOnce(new Error("gone"));
+    expect(await codeTrust.untrustedSources(["mine"])).toBeUndefined();
+  });
+
   it("says when its code couldn't be trusted", async () => {
     const { codeTrust, api, notify } = setUp(withOwn());
     api.trust.mockResolvedValueOnce({ status: "failed", reason: "unknown" });

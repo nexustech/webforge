@@ -7,6 +7,7 @@
   "pageSettings": { "page": "pages", "anchor": "page-settings" },
   "codeTrust": { "page": "custom-code", "anchor": "code-from-somewhere-else" },
   "addFromFile": { "page": "elements", "anchor": "adding-one-from-a-file" },
+  "componentReview": { "page": "elements", "anchor": "reviewing-what-an-ai-made" },
   "phonePreview": { "page": "preview", "anchor": "on-your-phone" },
   "siteCheck.must": { "page": "site-check", "anchor": "must-fix" },
   "siteCheck.should": { "page": "site-check", "anchor": "should-fix" },

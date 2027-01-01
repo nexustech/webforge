@@ -24,6 +24,7 @@ export function onTemplate({ template, images }: ReturnType<typeof readTemplates
     sendHeldText: async () => undefined,
     checkComponent: async () => ({ status: "failed" }),
     madeUp: madeUpRecord(),
+    codeWritten: () => undefined,
   };
   return { site, history, api: createCommandApi(host) };
 }

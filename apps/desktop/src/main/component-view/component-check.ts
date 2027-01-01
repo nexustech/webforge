@@ -14,7 +14,7 @@ import { sha256 } from "@webforge/storage/hash";
 import type { CheckResult } from "../../shared/ipc/components.js";
 import type { CanvasStyles } from "../canvas-css.js";
 import type { ComponentCompiler } from "../component-compiler.js";
-import { createTurns } from "../in-turn.js";
+import { createTurns, type Turns } from "../in-turn.js";
 import { unlessStopped } from "../unless-stopped.js";
 import type {
   COMPONENTS_DOING,
@@ -37,6 +37,8 @@ export type ComponentCheckDeps = {
   readonly checkTried: CanvasStyles["checkTried"];
   /** Whether a view may start: the editor's window is open, and Webforge isn't quitting. */
   readonly mayStart: () => boolean;
+  /** Its turns, which the drawing of an AI's draft takes too (`draft-drawing.ts`). */
+  readonly inTurn: Turns;
 };
 
 /** Checks a component's source; see {@link createComponentCheck}. */
@@ -96,6 +98,24 @@ const MISSING = {
   ComponentProblemCode
 >;
 
+/**
+ * `problems` with the clock said once (#3184): where a draw asked for the date or time, an effect that
+ * does too, on one of `clockEffects`, is the same mistake. Any other effect is another one.
+ */
+function clockOnce(
+  problems: readonly ComponentProblem[],
+  clockEffects: readonly number[],
+): readonly ComponentProblem[] {
+  if (clockEffects.length === 0 || !problems.some(({ code }) => code === "clock")) return problems;
+  return problems.flatMap((problem) => {
+    if (problem.code !== "effect" || problem.line === undefined) return [problem];
+    const lines = [problem.line, ...(problem.alsoOn ?? [])].filter(
+      (line) => !clockEffects.includes(line),
+    );
+    return lines.length === 0 ? [] : [componentProblem("effect", { lines, name: problem.name })];
+  });
+}
+
 /** What the steps that run a component go by. */
 type Run = {
   readonly source: string;
@@ -103,6 +123,8 @@ type Run = {
   /** What the read of the code warns of. */
   readonly found: readonly ComponentProblem[];
   readonly places: readonly ComponentPlace[];
+  /** The lines of its effects that ask for the present date or time. */
+  readonly clockEffects: readonly number[];
   readonly view: CheckView;
   /** It's no longer wanted: its import was cancelled, or its site or the window closed. */
   readonly stopped: AbortSignal;
@@ -138,8 +160,8 @@ export function createComponentCheck({
   makeView,
   checkTried,
   mayStart,
+  inTurn,
 }: ComponentCheckDeps): ComponentCheck {
-  const inTurn = createTurns();
   /**
    * The readings take turns of their own, as a cancelled check's runs on: two at once in the worker,
    * and the one that ran out of time would end the other. Each one's time starts as it's sent, so at
@@ -190,13 +212,20 @@ export function createComponentCheck({
       if (reason === "worker") return failed("unknown");
       return refused([componentProblem(reason)]);
     }
-    const { found = [], places = [] } = compiled;
+    const { found = [], places = [], clockEffects = [] } = compiled;
     if (compiled.type === "component-refused") {
       const refusals = compiled.refusals.map(({ reason, ...at }) => componentProblem(reason, at));
       return refused([...refusals, ...found]);
     }
     if (found.some(isProblemError)) return refused(found);
-    const answer = await inView({ source, code: compiled.code, found, places, stopped });
+    const answer = await inView({
+      source,
+      code: compiled.code,
+      found,
+      places,
+      clockEffects,
+      stopped,
+    });
     // Whatever step it was cancelled at, or between two: it's no verdict.
     return stopped.aborted ? failed("closed") : answer;
   };
@@ -221,7 +250,7 @@ export function createComponentCheck({
 
   /** Draws it, as its description says it can be, and reads what it drew. */
   const drawIt = async (
-    { source, code, found, view, stopped }: Run,
+    { source, code, found, clockEffects, view, stopped }: Run,
     descriptor: ComponentDraft["descriptor"],
   ): Promise<CheckResult> => {
     const { drawnValues, problemsFoundIn, triedDraws } = await import(
@@ -235,7 +264,7 @@ export function createComponentCheck({
       const values = drawnValues(descriptor, props);
       const tried = await view.tryOut({ module, code, values }, ALONE_MS);
       // The first that hangs is enough: each could take as long.
-      if (tried.status === "lost") return lost(tried.end, problems, when);
+      if (tried.status === "lost") return lost(tried.end, clockOnce(problems, clockEffects), when);
       if (tried.clock !== undefined) {
         const lines = tried.clock.toSorted((a, b) => a - b);
         problems.push(componentProblem("clock", { lines, when }));
@@ -259,13 +288,13 @@ export function createComponentCheck({
     });
     const read = await unlessStopped(reading, stopped);
     if (read === undefined) return failed(mayStart() ? "unknown" : "closed");
-    problems.push(...read);
-    return problems.some(isProblemError)
-      ? refused(problems)
+    const told = clockOnce([...problems, ...read], clockEffects);
+    return told.some(isProblemError)
+      ? refused(told)
       : {
           status: "passed",
           draft: { source, descriptor, contract: COMPONENT_CONTRACT },
-          warnings: worstProblems(problems),
+          warnings: worstProblems(told),
         };
   };
 

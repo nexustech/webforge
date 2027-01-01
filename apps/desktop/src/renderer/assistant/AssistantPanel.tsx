@@ -1,7 +1,7 @@
 import { Button, cn, ErrorText, Loading, Textarea } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { reason, t } from "@webforge/i18n";
-import { sameJson } from "@webforge/model";
+import { type ComponentId, sameJson } from "@webforge/model";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -52,14 +52,26 @@ export type AssistantPanelProps = {
   /** Whether the element a change is on holds an example now (#1228), for the review card. */
   readonly holdsExample?: ((step: ReplyStep) => boolean) | undefined;
   /**
-   * The names of the site's own components, of these types, that are on a page with new code the
-   * person hasn't kept (#2169): said under the reply that wrote it, until they do.
+   * The site's own components, of these types, whose code the person hasn't kept (#2169, #2170):
+   * under the last reply that wrote each, until they do.
    */
-  readonly toKeep: (types: readonly string[]) => readonly string[];
+  readonly toKeep: (types: readonly string[]) => readonly ComponentToKeep[];
+  /** Opens the review of one of them, asked again as it's pressed: it may have just gone. */
+  readonly onReview: (id: ComponentId) => void;
   /** Opens a link from a reply in the browser: its address as the reply wrote it. */
   readonly onOpenLink: (href: string, replyId: string) => void;
   /** Opens *Things You Can Ask* (5.21, OL-8): example requests to try. */
   readonly onOpenExamples: () => void;
+};
+
+/** One of the site's own components that a reply wrote, whose code isn't kept yet. */
+type ComponentToKeep = {
+  readonly id: ComponentId;
+  readonly name: string;
+  /** A page has it: it's left off the website until its code is kept. */
+  readonly isPlaced: boolean;
+  /** An AI wrote its present code while the site is open, so it can be reviewed. */
+  readonly canReview: boolean;
 };
 
 /** The panel isn't opened and closed as a dialog is: what it says is kept while it's drawn. */
@@ -415,14 +427,38 @@ function OpenPanel(
                 />
               );
             })();
-            const written = shown.steps.flatMap(({ component }) => component ?? []);
+            // Under the last whole reply that wrote it: an earlier one's row moves there. One that
+            // failed shows none, so what it changed stays said where it was.
+            const written = shown.steps
+              .flatMap(({ component }) => component ?? [])
+              .filter(
+                (type) =>
+                  turns.findLast(
+                    ({ state, steps }) =>
+                      state === "done" && steps.some((step) => step.component === type),
+                  )?.replyId === turn.replyId,
+              );
             return (
               <>
                 {review}
-                {props.toKeep([...new Set(written)]).map((name) => (
-                  <p key={name} className="m-0 text-xs">
-                    {t("ai.component.keepNew", { name })}
-                  </p>
+                {props.toKeep([...new Set(written)]).map(({ id, name, isPlaced, canReview }) => (
+                  <div
+                    key={id}
+                    className="flex flex-col items-start gap-1.5 text-xs [overflow-wrap:anywhere]"
+                  >
+                    {isPlaced ? <p className="m-0">{t("ai.component.keepNew", { name })}</p> : null}
+                    {canReview ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-auto min-h-7 max-w-full text-left whitespace-normal"
+                        onClick={() => props.onReview(id)}
+                      >
+                        {t("componentReview.open", { name })}
+                      </Button>
+                    ) : null}
+                  </div>
                 ))}
                 {next}
               </>

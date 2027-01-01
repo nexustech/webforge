@@ -38,6 +38,8 @@ import { puckPrivateApi } from "./puck-dom.js";
 //  17. In the canvas's frame, an element's outline is over the part of it that shows, and moves
 //      with the page's own scroll alone: below; in a Gallery's Row in e2e/app/gallery-row.spec.ts,
 //      a hovered one following the row too (#1667).
+//  18. Backspace reaches the rich-text editor: quotation.test.tsx; typed in
+//      e2e/app/quote.spec.ts (#3094).
 
 /** How many elements the page has: the walk reads each one's config, the patched check none. */
 const ELEMENTS = 30;

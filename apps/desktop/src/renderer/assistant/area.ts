@@ -34,6 +34,7 @@ export const assistantPanelArea: Area<WindowContext> = {
       session,
       api: api.assistant,
       untrustedComponents: use(TrustedCode).untrustedComponents,
+      reviewComponent: (id) => void use(TrustedCode).confirmComponent(id),
       sessionId: siteSession(),
       openSettings: () => request.open(),
       // OpenRouter's page for credit (5.20), by its name: main knows the address.

@@ -22,8 +22,8 @@ import {
 import { type Loaded, loadedOr } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
 import { useOpeningState } from "../shell/command-dialog.js";
+import { ignoreSecondClick } from "../shell/double-click.js";
 import { AppConsentDialog, reachOf } from "./Consent.js";
-import { ignoreSecondClick } from "./double-click.js";
 import { ModelSection } from "./ModelSection.js";
 import { MonthReadout } from "./MonthReadout.js";
 import { ProviderSection } from "./ProviderSection.js";
