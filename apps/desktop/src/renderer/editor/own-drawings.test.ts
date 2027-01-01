@@ -597,6 +597,22 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(outdated.getState()).toBe(false);
   });
 
+  it("says so at once when Try Again fails, also once the page has changed (#3213)", async () => {
+    const { asks, drawings, setTitle } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(failed("stopped"));
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[2]?.answer(failed("stopped"));
+    setTitle("a", "3");
+    await asks[3]?.answer(failed("stopped"));
+    expect(drawings.outdated.getState()).toBe(true);
+
+    drawings.retry();
+    await asks[4]?.answer(failed("stopped"));
+    expect(drawings.outdated.getState()).toBe(true);
+  });
+
   it("stops saying so as the newer drawing comes, though that waits for its CSS (#3213)", async () => {
     const { asks, drawings, setTitle, shown } = setUp([of(card, "a", { title: "1" })], {
       noCss: true,

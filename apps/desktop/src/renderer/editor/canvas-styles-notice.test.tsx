@@ -68,6 +68,32 @@ describe("the notice that the canvas shows older styles (#3162)", () => {
     act(stop);
   });
 
+  it("comes back after it's closed only for what it hadn't said, or what went out of date again", async () => {
+    const source = () => ({ outdated: createStore<boolean>(() => false), retry: vi.fn() });
+    const [styles, drawings] = [source(), source()];
+    render(<Toaster theme="light" />);
+    const stop = tellCanvasOutdated(styles, drawings);
+    const close = async () => {
+      await userEvent.click(screen.getByRole("button", { name: t("ui.close") }));
+      await waitFor(() => expect(screen.queryByText(WORDS)).toBeNull());
+    };
+    act(() => drawings.outdated.setState(true, true));
+    expect(await screen.findByText(WORDS)).toBeTruthy();
+    await close();
+
+    act(() => styles.outdated.setState(true, true));
+    expect(await screen.findAllByText(WORDS)).toHaveLength(1);
+    await close();
+
+    // One of the two mended: the other was said, and closed.
+    const shown = vi.spyOn(toast, "error").mockClear();
+    act(() => styles.outdated.setState(false, true));
+    expect(shown).not.toHaveBeenCalled();
+    act(() => styles.outdated.setState(true, true));
+    expect(await screen.findAllByText(WORDS)).toHaveLength(1);
+    act(stop);
+  });
+
   it("is what the editor's area says, until the editor goes", async () => {
     const status = createSiteCssStatus();
     const drawings = { outdated: createStore<boolean>(() => false), retry: vi.fn() };

@@ -576,6 +576,8 @@ export function createOwnDrawings({
     update();
     const retryHere = () => {
       gaveUp.clear();
+      // The person asked: one that fails now is said at once, also if the page has changed since.
+      askedAgain = true;
       askAll();
     };
     retryShown = retryHere;
