@@ -1,13 +1,17 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas, editRichText } from "./canvas-click.js";
+import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { savedProps } from "./sites.js";
+import { exportFromEditor, savedProps, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // A rich text on the canvas keeps the space the Edit panel left at its end (#3204), with its words
-// where they were as it's clicked. What changes one from outside is in `rich-text-changed.spec.ts`.
+// where they were as it's clicked, and several spaces typed in a row. What changes one from outside
+// is in `rich-text-changed.spec.ts`.
 
 const CENTRED = '<p style="text-align: center">Fresh bread every morning, and cakes to order</p>';
 const LONG = "<p>We bake before dawn and sell until the last loaf has gone, every day.</p>";
@@ -57,6 +61,7 @@ const onCanvas = (id: string) => editor(page).richText(id);
 const answer = () => onCanvas("q1");
 /** The same text in the Edit panel: a click in its middle is past its words, so at their end. */
 const inPanel = () => editor(page).right.getByRole("textbox", { name: "Answer", exact: true });
+
 test("a space typed at the end in the Edit panel stays as the canvas types on (#3204)", async () => {
   await editRichText(answer());
   await inPanel().click();
@@ -92,6 +97,28 @@ test("a space typed at the end in the Edit panel stays as the canvas types on (#
     .poll(async () => (await savedProps(page, "q1"))?.answer)
     .toBe("<p>We bake we <strong>daily</strong></p>");
 });
+
+for (const where of ["on the canvas", "in the Edit panel"]) {
+  test(`several spaces typed ${where} stay, on the canvas and the site (#3204)`, async ({
+    app,
+    folder,
+  }) => {
+    await editRichText(answer());
+    const typed = where === "on the canvas" ? answer() : inPanel();
+    await typed.click();
+    await placeCaret(typed, "end");
+    await page.keyboard.type(" open   9 to 5");
+    await editor(page).selectSection();
+    // `innerText` has the spaces a person sees.
+    const seen = () => answer().evaluate((element) => (element as HTMLElement).innerText);
+    await expect.poll(seen).toBe("We open \u00a0\u00a09 to 5");
+    const out = join(folder, "export");
+    await stubFileDialogs(app, out);
+    await exportFromEditor(page);
+    const html = readFileSync(join(out, "index.html"), "utf8").replaceAll("&nbsp;", "\u00a0");
+    expect(html).toContain("We open \u00a0\u00a09 to 5");
+  });
+}
 
 /** Where each word of `text` is drawn in it. */
 const wordsAt = (text: Locator) =>

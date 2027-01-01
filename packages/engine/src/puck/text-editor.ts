@@ -210,11 +210,8 @@ export function createTextEditor({
     setText: (next) => {
       if (next === known) return;
       known = next;
-      const { from, to } = editor.state.selection;
-      // The site's text, which isn't a change of the person's.
+      // The site's text, which isn't a change of the person's. The caret stays with its words.
       editor.commands.setContent(next, { emitUpdate: false });
-      // The caret where it was, or at the end of a shorter text.
-      editor.commands.setTextSelection({ from, to });
     },
     setBox: (attributes, editable) => {
       editor.setOptions({

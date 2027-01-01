@@ -366,7 +366,8 @@ ${SELECTED_COMPONENT} ${ACTIONS} ${RICH_TEXT_MENU} {
 /*
  * A space at the end of the text being edited is drawn, or the next letter typed there takes its
  * place (#3204): "bake ", typed in the Edit panel, became "bakewe". Only with the focus in it: the
- * site draws two spaces in a row as one, and so does the canvas once the person leaves the text.
+ * site draws two spaces in a row as one, and so does the canvas once the person leaves the text. Of
+ * those typed, typed-spaces.ts makes the second a fixed one, which stays.
  */
 ${RICH_TEXT}:focus {
   white-space: pre-wrap;

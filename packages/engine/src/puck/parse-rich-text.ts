@@ -1,5 +1,7 @@
 import { commands, Extension } from "@tiptap/core";
 import { type Node, type Schema, DOMParser as SchemaParser } from "@tiptap/pm/model";
+import type { Transaction } from "@tiptap/pm/state";
+import { ReplaceStep } from "@tiptap/pm/transform";
 
 /** The elements stored rich text has on lines of their own, and those an AI app may add to them. */
 const BLOCKS = "p, ul, ol, li, blockquote, div, h1, h2, h3, h4, h5, h6, hr, pre, table";
@@ -85,8 +87,23 @@ function parseRichText(html: string, schema: Schema): Node {
 }
 
 /**
+ * Makes `tr`'s document `next` by replacing only the part that differs, so the caret and the
+ * selected words stay with their words: replaced whole, the caret went to the text's end, and a
+ * button on the bar formatted the last paragraph (#3183).
+ */
+export function changeInto(tr: Transaction, next: Node): void {
+  const from = tr.doc.content.findDiffStart(next.content);
+  const ends = tr.doc.content.findDiffEnd(next.content);
+  if (from === null || ends === null) return;
+  // The same letter twice, as in "loaf" and "loaaf", can be told from both sides.
+  const overlap = Math.max(0, from - Math.min(ends.a, ends.b));
+  const part = next.slice(from, ends.b + overlap);
+  tr.step(new ReplaceStep(from, ends.a + overlap, part));
+}
+
+/**
  * Has a rich-text editor read HTML with {@link parseRichText}: the text it starts with, and any
- * put in with `setContent`. The canvas's editor and the Edit panel's both take it, so a stored text
+ * put in with `setContent`, of which only what differs goes in ({@link changeInto}). The canvas's editor and the Edit panel's both take it, so a stored text
  * reads the same in each. Puck does both on the canvas: it starts its editor with the text, then
  * sets that again where the editor would write it differently.
  */
@@ -102,13 +119,17 @@ export const StoredText = Extension.create({
     return {
       // Every option goes on: `emitUpdate: false` keeps opening a text from being a change. HTML
       // that is to be refused when it's invalid is left to Tiptap, which tells by reading it.
-      setContent: (content, options) => (props) =>
-        commands.setContent(
-          typeof content === "string" && options?.errorOnInvalidContent !== true
-            ? parseRichText(content, props.editor.schema).content
-            : content,
-          options,
-        )(props),
+      setContent: (content, options) => (props) => {
+        if (typeof content !== "string" || options?.errorOnInvalidContent === true) {
+          return commands.setContent(content, options)(props);
+        }
+        const { tr, dispatch, editor } = props;
+        if (dispatch !== undefined) {
+          changeInto(tr, parseRichText(content, editor.schema));
+          tr.setMeta("preventUpdate", options?.emitUpdate === false);
+        }
+        return true;
+      },
     };
   },
 });

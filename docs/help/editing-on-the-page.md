@@ -58,6 +58,7 @@ Keys while typing:
 - **Shift+Enter** starts a new line.
 - **Alt+Enter** splits the text into two elements.
 - **Shift+Space** types a space that never breaks across lines, for "10 am" or "£ 5".
+- Several spaces in a row stay, here and on your site. This works in the Edit panel too.
 
 Right-click while typing to see spelling suggestions.
 

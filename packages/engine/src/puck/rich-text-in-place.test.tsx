@@ -106,6 +106,55 @@ describe("a text changed from outside the canvas (#3183)", () => {
   });
 });
 
+describe("the caret and the selected words in a text changed from outside (#3183)", () => {
+  const HOURS = "<p>Open daily</p><p>Closed on feast days</p><p>Ring first</p>";
+  const typedInPanel = HOURS.replace("first", "first!");
+
+  for (const elsewhere of [false, true]) {
+    it(`stay in their paragraph, for the toolbar and an Undo${elsewhere ? ", after typing in another text" : ""}`, async () => {
+      const other = elsewhere ? "<p>Rye bread and cakes!</p>" : "<p>Rye bread and cakes</p>";
+      const { box, edit, type, change, press, sent } = await textsCanvas({
+        a: HOURS,
+        b: "<p>Rye bread and cakes</p>",
+      });
+      if (elsewhere) {
+        await edit("b");
+        await type("b", "!");
+        await settle(PAST_TYPING_MS);
+      }
+      await edit("a");
+      const { editor, element } = box("a");
+      await act(async () => void editor.commands.setTextSelection(5));
+      await act(async () => element.blur());
+      for (const a of [typedInPanel, HOURS, typedInPanel]) {
+        await change({ a, b: other });
+        expect(editor.getHTML()).toBe(a);
+        expect(editor.state.selection.from).toBe(5);
+      }
+      await press("Bulleted list");
+      await settle(PAST_TYPING_MS);
+      expect(sent("a")).toBe(
+        "<ul><li><p>Open daily</p></li></ul><p>Closed on feast days</p><p>Ring first!</p>",
+      );
+    });
+  }
+
+  it("stay selected as words come before them, and a format goes on them", async () => {
+    const { box, edit, change, press, sent } = await textsCanvas({ a: HOURS });
+    await edit("a");
+    const { editor, element } = box("a");
+    // "Closed"
+    await act(async () => void editor.commands.setTextSelection({ from: 13, to: 19 }));
+    await act(async () => element.blur());
+    await change({ a: HOURS.replace("Open", "We open") });
+    await press("Bold");
+    await settle(PAST_TYPING_MS);
+    expect(sent("a")).toBe(
+      "<p>We open daily</p><p><strong>Closed</strong> on feast days</p><p>Ring first</p>",
+    );
+  });
+});
+
 describe("the same, in an element with two rich texts, and in a shared section used twice", () => {
   const library: ComponentLibrary = {
     components: {

@@ -21,6 +21,7 @@ import { expect, test } from "./test.js";
 const FORMATTED = "<p><strong>Open daily</strong>\n<em>from nine</em></p>";
 const WRAPPED = "<p>Baked here\n  every day</p>";
 const PLAIN = "<p>Tell visitors what you do</p>";
+const HOURS = "<p>Open daily</p><p>Closed on feast days</p><p>Ring first</p>";
 
 test.use({
   siteFile: {
@@ -46,6 +47,12 @@ test.use({
               answer: "<p>Yes, behind us</p>",
             }),
           ],
+        }),
+        testNode("Faq", "faq2", {
+          title: "Visiting",
+          answersOpen: "all",
+          openFirst: "first",
+          items: [testNode("FaqItem", "q2", { question: "When are you open?", answer: HOURS })],
         }),
       ];
     },
@@ -201,6 +208,50 @@ test("keeps the text buttons working as the Edit panel changes the text (#3183)"
   await expect(field).toHaveText("Yes, behind us");
   await expect(buttons()).toBeVisible();
   await listWorks(text);
+});
+
+for (const { after, elsewhere, undo } of [
+  { after: "a letter typed in the Edit panel", elsewhere: false, undo: false },
+  { after: "typing in another text too", elsewhere: true, undo: false },
+  { after: "the title bar's Undo", elsewhere: true, undo: true },
+]) {
+  test(`the text buttons act on the paragraph the caret was left in, after ${after} (#3183)`, async () => {
+    if (elsewhere) {
+      await editRichText(textOf("plain"));
+      await placeCaret(textOf("plain"), "end");
+      await page.keyboard.type("!");
+      await leaveText();
+    }
+    const text = textOf("q2");
+    const [first, last] = [text.locator("p").first(), text.locator("p").last()];
+    await editRichText(text);
+    await placeCaret(first, "end");
+    const field = editor(page).right.getByRole("textbox", { name: "Answer" });
+    await field.click();
+    await placeCaret(field, "end");
+    await page.keyboard.type("!");
+    await expect(last).toHaveText("Ring first!");
+    if (undo) {
+      await banner().getByRole("button", { name: "Undo", exact: true }).click();
+      await expect(last).toHaveText("Ring first");
+    }
+    await buttons().getByRole("button", { name: "Bulleted list" }).click();
+    await expect(text.locator("li")).toHaveText(["Open daily"]);
+  });
+}
+
+test("the text buttons act on the words left selected as the Edit panel changes the text (#3183)", async () => {
+  const text = textOf("q2");
+  await editRichText(text);
+  await selectText(text.locator("p").nth(1));
+  const field = editor(page).right.getByRole("textbox", { name: "Answer" });
+  await field.click();
+  // Before the words, which move along.
+  await placeCaret(field, "start");
+  await page.keyboard.type("We are ");
+  await expect(text.locator("p").first()).toHaveText("We are Open daily");
+  await buttons().getByRole("button", { name: "Bold" }).click();
+  await expect(text.locator("strong")).toHaveText(["Closed on feast days"]);
 });
 
 test("keeps the text buttons working after Ctrl/Cmd+Z in the text (#3077)", async () => {
