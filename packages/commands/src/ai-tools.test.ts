@@ -71,6 +71,10 @@ describe("the rule on examples every AI is given (WN-3)", () => {
     );
     expect(EXAMPLES_RULE).toContain("Give a star rating only if you were told it.");
   });
+
+  it("counts a price in words as one it may have made up (#3117)", () => {
+    expect(EXAMPLES_RULE).toContain("a price in figures or in words");
+  });
 });
 
 describe("how an AI is told the site's words should sound (NV-2, #3110)", () => {

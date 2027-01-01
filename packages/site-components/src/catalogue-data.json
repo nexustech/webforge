@@ -5729,7 +5729,17 @@
       },
       "ratings": [
         "rating"
-      ]
+      ],
+      "saidBy": {
+        "fields": [
+          "text",
+          "name"
+        ],
+        "when": {
+          "variant": "testimonials"
+        },
+        "of": "parent"
+      }
     },
     "Video": {
       "label": "Video",

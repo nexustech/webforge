@@ -1,5 +1,10 @@
 import type { NodeDoc, SiteDoc } from "@webforge/model";
-import { type CatalogueComponent, componentOfType } from "@webforge/site-components/catalogue-data";
+import {
+  asParent,
+  type CatalogueComponent,
+  componentOfType,
+  type HidingParent,
+} from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import {
@@ -68,6 +73,8 @@ export function builtNode(
   component: CatalogueComponent,
   given: Readonly<Record<string, unknown>>,
   examples: readonly string[] | undefined,
+  /** What it goes in, whose layout may make its words somebody's (#3142). */
+  holding: HidingParent | undefined,
   depth = 0,
   count: { added: number } = { added: 0 },
 ): Built | Failure {
@@ -129,6 +136,7 @@ export function builtNode(
         child,
         item.values,
         item.examples,
+        asParent(component, { type, props }),
         depth + 1,
         count,
       );
@@ -143,14 +151,16 @@ export function builtNode(
   }
   const node: NodeDoc = { type, props };
   const made = component.stored === true ? componentOfType(site, type) : undefined;
+  const facts = givenBy(site, context);
   // What it wrote that holds an example is marked as one (#1228, WN-3).
   markWritten(
     node,
     {
       component,
-      ...placedWith(component, stored.values, examples, made && context.madeUp?.(made)),
+      ...placedWith(component, stored.values, examples, made && context.madeUp?.(made), facts),
+      parent: holding,
     },
-    givenBy(site, context),
+    facts,
   );
   if (depth === 0) markNewTestimonials(node, catalogue);
   return { node, changes };

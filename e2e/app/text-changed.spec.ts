@@ -35,6 +35,10 @@ test.use({
           layerName: "Opening times",
           content: [
             testNode("Text", "plain", { text: PLAIN }),
+            testNode("Text", "claim", {
+              text: "<p>Voted the best bread in Leeds</p>",
+              examples: { text: true },
+            }),
             testNode("Text", "address", { text: "<p>12 Mill Lane<br>Leeds</p>" }),
             testNode("Text", "sells", {
               text: "<p>We sell:</p><ul><li><p>Bread</p></li><li><p>Cakes</p></li></ul>",
@@ -190,6 +194,29 @@ test.describe("Rewrite, with a model that answers", () => {
     // A sentence for the bullets: they'd go, and the dialog says so.
     await rewrite("sells", "We bake rye bread and cream cakes.");
     await expect(warning()).toBeVisible();
+  });
+
+  test("keeps an example's mark on a rewrite that's used, until it's typed in (#3122)", async () => {
+    const marks = async () => (await saved("claim"))?.examples;
+    await rewrite("claim", "Leeds says our bread is the best");
+    await use();
+    await expect
+      .poll(async () => (await saved("claim"))?.text)
+      .toBe("<p>Leeds says our bread is the best</p>");
+    expect(await marks()).toEqual({ text: true });
+
+    // Undone and redone, it's an example still.
+    const bar = page.getByRole("banner");
+    await bar.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(textOf("claim")).toHaveText("Voted the best bread in Leeds");
+    await bar.getByRole("button", { name: "Redo", exact: true }).click();
+    await expect(textOf("claim")).toHaveText("Leeds says our bread is the best");
+    await expect.poll(marks).toEqual({ text: true });
+
+    await editRichText(textOf("claim"));
+    await placeCaret(textOf("claim"), "end");
+    await page.keyboard.type(" there is");
+    await expect.poll(marks).toBeUndefined();
   });
 
   test("a suggestion for a text an AI app changed isn't used, and can be copied (#3104)", async () => {
