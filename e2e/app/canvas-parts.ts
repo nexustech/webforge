@@ -201,7 +201,8 @@ function readParts(
     endText();
   };
   for (const child of body.children) walk(child, false);
-  end(body.getBoundingClientRect().bottom + view.scrollY);
+  // The page's own height: the canvas's body is only as tall as its window.
+  end(body.ownerDocument.documentElement.scrollHeight);
   return drawn;
 }
 

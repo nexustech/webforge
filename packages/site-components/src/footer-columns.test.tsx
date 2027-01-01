@@ -42,7 +42,7 @@ describe("a Footer with nothing in its columns, as the canvas draws it (#2983)",
       "centred",
       "footer footer-center grid-flow-row",
       "footer footer-center",
-      ['<div class="w-full grid-flow-col-dense gap-x-4 gap-y-10">', "</div>"],
+      ['<div class="w-full grid-flow-col-dense gap-x-[1rem] gap-y-[2.5rem]">', "</div>"],
     ],
   ])(
     "has what the site's %s layout has, whole, under the place for columns",

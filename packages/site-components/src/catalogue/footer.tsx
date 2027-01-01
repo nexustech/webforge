@@ -325,10 +325,10 @@ const footer = defineComponent({
       if (text === null && links === null && cookies === null) return null;
       // Nothing in them yet, on the canvas: what the site draws, whole (#2983). daisyUI lays out a
       // footer's children as grids themselves, so to the sides it's the site's own, and centred it's
-      // a row of the Footer's. Never a second `footer` in it, which a site's own CSS would reach too.
+      // a row of the Footer's, with its gaps, which the theme's Spacing leaves alone. Never a second `footer` in it, which a site's own CSS would reach too.
       if (!shown) {
         if (!centred) return plain;
-        return <div className="w-full grid-flow-col-dense gap-x-4 gap-y-10">{own}</div>;
+        return <div className="w-full grid-flow-col-dense gap-x-[1rem] gap-y-[2.5rem]">{own}</div>;
       }
       // Its bottom line (#1368, HF-5), over a rule: its text, links and Cookie settings side by
       // side, wrapping on a phone.

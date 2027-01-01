@@ -424,14 +424,14 @@ export const Cards: Story = {
 
 ## The canvas against the site
 
-`e2e/app/canvas-matches-site.spec.ts` (#3028) draws every section and element on the real canvas and in Preview, at Desktop and Mobile, and fails when one is laid out differently: where each text, picture and box is, its size, and its font, colours and borders. It takes the kinds from the library, so a new component is in it with nothing to add. It draws each as it's first added, with its first item not published, and filled in for each layout.
+`e2e/app/canvas-matches-site.spec.ts` (#3028) draws every section and element on the real canvas and in Preview, at Desktop and Mobile, and fails when one is laid out differently: where each text, picture and box is, its size, which part of a picture shows, its font, colours and borders, the numbers in a list, and where the whole thing ends. It takes the kinds from the library, so a new component is in it with nothing to add. It draws each as it's first added, with its first item not published, and filled in for each layout.
 
 When it names your component:
 
 - **A fault:** put it right. The usual cause is Puck's wrapper round each element, or its drop zone round a slot's, coming between two elements that a CSS rule expects to be parent and child (`> li`, `space-y-2`, a grid's `place-items`). Put the class on the slot itself; where that can't be done, add a rule to the canvas's styles (`chrome.tsx`), with its selector in `puck-dom.ts`.
 - **Only the editor or a script draws it** (a hint, a close button): add its selector, with why, to `ONLY_ON_THE_CANVAS` or `ONLY_ON_THE_SITE`. It's hidden on that side and the rest is still compared, so prefer this.
 - **The whole thing is meant to differ** (Tabs, all open on the canvas): add its name to `meant`, with why. One that draws nothing yet goes in `nothing`.
-- **A fault for later:** add its name to `faults`, beside `meant` in the list for how it was drawn (`ADDED` or `FILLED`), with its issue; one whose picture shows another part of it goes in `KNOWN_PICTURE_FAULTS`. The check fails once it's put right, until its name comes out.
+- **A fault for later:** add its name to `faults`, beside `meant` in the list for how it was drawn (`ADDED` or `FILLED`), with its issue; one whose picture shows another part of it goes in `pictures` there instead, so the rest of it is still compared. The check fails once it's put right, until its name comes out.
 - **A setting with no default to fill in** (an address, a payment link): add it to `FILLED` in `canvas-drawings.ts`, or the filled-in page still shows its hint and the check says so.
 
 ## Checklist
