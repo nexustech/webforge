@@ -71,7 +71,6 @@ function lateFlagsNote(late: readonly LateFlag[]): string {
 /** What an app is told of the links its removal left going to something that's gone (#2873). */
 function linksLeftNote({ count, places }: LinksLeft): string {
   const [links, them] = count === 1 ? ["1 link", "it"] : [`${count} links`, "them"];
-  // pieces: an answer to an AI app, in English
   return `This left ${links} on the website going to what was removed, from ${places}: runSiteCheck lists ${them}. Tell the person, or point ${them} somewhere else.`;
 }
 

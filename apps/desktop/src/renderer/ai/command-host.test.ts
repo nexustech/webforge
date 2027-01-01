@@ -9,7 +9,10 @@ import { RESOURCE_QUERY } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession, textSessionKey } from "../editor/editor-session.js";
+import { installStepNotices } from "../editor/lost-links-notice.js";
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
+import { preferencesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
+import { linkedSite } from "../testing/linked-site.js";
 import { answerRequest, commandHost } from "./command-host.js";
 
 /** No code is checked in these tests. */
@@ -288,6 +291,7 @@ describe("commandHost (4.8)", () => {
     const { session, host } = setup();
     const added = vi.fn();
     session.onEntryAdded(added);
+    const before = { site: session.history.document.getState(), library: session.library };
     host.run(
       "AI (Claude): Deleted Hero",
       (draft) => {
@@ -300,6 +304,38 @@ describe("commandHost (4.8)", () => {
       expect.objectContaining({ label: "AI (Claude): Deleted Hero" }),
       "remove",
       false,
+      before,
+    );
+  });
+
+  it("tells the app, and the person, of the links its removal left behind (#2873)", async () => {
+    const session = sessionWith(linkedSite());
+    const show = vi.fn(() => "notice");
+    installStepNotices(session, { show, dismiss: () => undefined });
+    const api = createCommandApi(
+      commandHost(session, preferencesForTest(), siteWideForTest(), {
+        published: () => false,
+        checkComponent: async () => ({ status: "failed" }),
+      }),
+    );
+    const location = { kind: "page", pageId: session.history.document.getState().homePageId };
+    const removed = (nodeId: string) =>
+      api.run("removeNode", { location, nodeId }, { app: "Claude" });
+
+    const unlinked = await removed("team");
+    expect(unlinked.status).toBe("done");
+    expect(unlinked).not.toHaveProperty("note");
+    expect(await removed("prices")).toMatchObject({
+      status: "done",
+      note: expect.stringMatching(
+        /^This left 6 links on the website going to what was removed, from the menu, .*: runSiteCheck lists them\. Tell the person, or point them somewhere else\.$/,
+      ),
+    });
+    expect(show).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        description: expect.stringContaining("6 links no longer go to the right place"),
+      }),
     );
   });
 

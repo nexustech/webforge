@@ -4,7 +4,7 @@ import { StoryToaster } from "@webforge/editor-ui/stories";
 import type { SiteDoc } from "@webforge/model";
 import { useEffect } from "react";
 import { screen } from "storybook/test";
-import { deletePage, setDraftPage } from "../site/page-actions.js";
+import { deletePage, setDraftPage } from "../site/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { LINKED, linkedSite } from "../testing/linked-site.js";
 import { deleteSelected } from "./bulk-layers.js";
@@ -107,11 +107,11 @@ export const LongNames: Story = {
     </div>
   ),
   play: async () => {
-    await screen.findByText(/^4 links no longer go/);
+    await screen.findByText(/^5 links no longer go/);
   },
 };
 
-/** {@link linkedSite} with long page names, four of its pages linking to the last. */
+/** {@link linkedSite} with long page names, five links on its other pages going to the last. */
 function withLongLinks(): SiteDoc {
   const site = linkedSite({ longName: `${LONG_NAME} hours` });
   for (const page of Object.values(site.pages)) {

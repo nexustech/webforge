@@ -57,8 +57,8 @@ export type Announcement =
   | string
   | { readonly message: string; readonly id: string; readonly unasked?: true };
 
-/** The site and its components as data, as they were just before a step. */
-export type SiteBefore = { readonly site: SiteDoc; readonly catalogue: Catalogue };
+/** The site and its list of components, as they were just before a step. */
+export type SiteBefore = { readonly site: SiteDoc; readonly library: ComponentLibrary };
 
 /** Called for each new history entry (not for edits that merge into the current one). */
 type EntryListener = (
@@ -324,7 +324,7 @@ export function createEditorSession(
       const { apply, announce, takesAway, ...runOptions } = options ?? {};
       const before =
         kind === "remove" || takesAway === true
-          ? { site: history.document.getState(), catalogue: catalogueOf(components.getState()) }
+          ? { site: history.document.getState(), library: components.getState() }
           : undefined;
       reporting(
         kind,

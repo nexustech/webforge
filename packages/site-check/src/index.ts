@@ -13,7 +13,7 @@ export {
 } from "./css-rules.js";
 export { cssResources, isAllowed, tagResources } from "./external.js";
 export { type HardToRead, hardToRead, worstOf } from "./hard-to-read.js";
-export { type LinkRule, type LostLink, linksLeftBehind, stillLost } from "./lost-links.js";
+export { type LostLink, linksLeftBehind, stillLost } from "./lost-links.js";
 export { publishGate } from "./publish-gate.js";
 export { withCodeWords } from "./rules/css.js";
 export { leftOutRule } from "./rules/left-out.js";

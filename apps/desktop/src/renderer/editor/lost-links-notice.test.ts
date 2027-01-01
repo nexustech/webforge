@@ -1,16 +1,14 @@
-import { createCommandApi } from "@webforge/commands";
 import type { PageEntry, SiteDoc } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commandHost } from "../ai/command-host.js";
-import { deleteBlog } from "../site/blog-actions.js";
 import {
   changePageSettings,
+  deleteBlog,
   deletePage,
   type PageSettingsChange,
   setDraftPage,
-} from "../site/page-actions.js";
-import { preferencesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
+} from "../site/index.js";
+import { sessionWith } from "../testing/fixtures.js";
 import { LINKED, linkedButton, linkedSite } from "../testing/linked-site.js";
 import { skippedAnnouncement } from "./ask-first.js";
 import { deleteSelected, toggleSelectedHidden } from "./bulk-layers.js";
@@ -190,29 +188,6 @@ describe("the notice of the links a step leaves behind (#2873)", () => {
       expect(listed(session)).toBe(before);
     },
   );
-
-  it("says them for an AI app's removal, and tells the app too", async () => {
-    const session = sessionWith(linkedSite());
-    const { texts } = notices(session);
-    const api = createCommandApi(
-      commandHost(session, preferencesForTest(), siteWideForTest(), {
-        published: () => false,
-        checkComponent: async () => ({ status: "failed" }),
-      }),
-    );
-    const location = { kind: "page", pageId: site(session).homePageId };
-    const removed = (nodeId: string) =>
-      api.run("removeNode", { location, nodeId }, { app: "Claude" });
-
-    const unlinked = await removed("team");
-    expect(unlinked.status).toBe("done");
-    expect(unlinked).not.toHaveProperty("note");
-    expect(await removed("prices")).toMatchObject({
-      status: "done",
-      note: `This left 6 links on the website going to what was removed, ${EVERYWHERE}: runSiteCheck lists them. Tell the person, or point them somewhere else.`,
-    });
-    expect(texts().at(-1)?.[1]).toContain("6 links no longer go to the right place");
-  });
 
   it("leaves a delete that no link went to its ordinary notice, and any other step none", () => {
     const session = sessionWith(linkedSite());

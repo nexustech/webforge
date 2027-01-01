@@ -151,7 +151,7 @@ export type CommandHost = {
 };
 
 /** A site, with its components as data. */
-export type SiteSeen = { readonly site: SiteDoc; readonly catalogue: Catalogue };
+type SiteSeen = { readonly site: SiteDoc; readonly catalogue: Catalogue };
 
 /** The links a removal left behind: how many, and where they are, as one list a person reads. */
 export type LinksLeft = { readonly count: number; readonly places: string };

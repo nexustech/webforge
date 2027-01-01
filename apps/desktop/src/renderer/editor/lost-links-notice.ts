@@ -3,6 +3,7 @@ import { UNTIL_CLOSED } from "@webforge/editor-ui";
 import { formatList, plural, t } from "@webforge/i18n";
 import { designAt, isPageIn, type SiteDoc, sharedSectionOf, shortened } from "@webforge/model";
 import { type LostLink, linksLeftBehind, stillLost } from "@webforge/site-check";
+import { catalogueOf } from "@webforge/site-components";
 import type { EditorSession } from "./editor-session.js";
 import { quotablePageName } from "./element-place.js";
 import { isCurrent, undoEntry } from "./undo-entry.js";
@@ -58,7 +59,7 @@ export const linksLeft: CommandHost["linksLeft"] = (before, after) => {
  * What the notice says of `links` (#2873): how many, where they are, and the rule of Site Check's
  * that lists them, unless they're under several.
  */
-export function lostLinksMessage(site: SiteDoc, links: readonly LostLink[]): string {
+function lostLinksMessage(site: SiteDoc, links: readonly LostLink[]): string {
   const places = placesOf(site, links);
   const [rule, ...others] = new Set(links.map((link) => link.rule));
   return rule === undefined || others.length > 0
@@ -164,7 +165,8 @@ export function installStepNotices(
   };
 
   const stopToasts = installUndoToasts(session, toasts, flush, (entry, title, before) => {
-    const links = linksLeftBehind(before, seen());
+    const was = { site: before.site, catalogue: catalogueOf(before.library) };
+    const links = linksLeftBehind(was, seen());
     if (links.length === 0) return false;
     showLinks(entry.id, title, links);
     return true;
