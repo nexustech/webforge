@@ -137,6 +137,37 @@ describe("createRecentSites", () => {
     expect((await list.list())[0]?.name).toBe("Rosa's Café");
   });
 
+  it("has the name last asked for when one is asked for while another is written (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    await list.opened(bakery, "Bakery");
+    await list.edited(bakery, "Bakery");
+
+    // Renamed, and undone before the first write ends.
+    await Promise.all([list.edited(bakery, "Rosa's Café"), list.edited(bakery, "Bakery")]);
+
+    expect((await list.list())[0]?.name).toBe("Bakery");
+  });
+
+  it("remembers a later name when an earlier one couldn't be written (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    await list.opened(bakery, "Bakery");
+    await list.edited(bakery, "Bakery");
+    const file = join(dir, "user-data", "recent.json");
+    mkdirSync(`${file}.tmp`);
+    const failed = list
+      .edited(bakery, "Rosa's Café")
+      .catch(() => rmSync(`${file}.tmp`, { recursive: true }));
+    await Promise.all([failed, list.edited(bakery, "Rosa's Bar")]);
+    expect((await list.list())[0]?.name).toBe("Rosa's Bar");
+
+    // The same name again isn't written: what's put in the file by hand stays.
+    writeFileSync(file, readFileSync(file, "utf8").replace("Rosa's Bar", "By hand"));
+    await list.edited(bakery, "Rosa's Bar");
+    expect((await list.list())[0]?.name).toBe("By hand");
+  });
+
   it("doesn't put back a site taken off the list when it's renamed (#3147)", async () => {
     const list = recent();
     const bakery = site("Bakery");

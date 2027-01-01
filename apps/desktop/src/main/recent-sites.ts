@@ -78,7 +78,7 @@ export function createRecentSites(options: {
   const thumbnailPath = (id: string) => join(thumbnails, `${id}.jpg`);
   /** Each site's edit time written in the last minute, so most saves don't even read the file. */
   const editWritten = createPerMinute(1, () => now().getTime());
-  /** The open site's name as it was last given, once the list has it (#3147): for the same. */
+  /** The open site's name as it was last given, unless it couldn't be written (#3147): for the same. */
   let given: { readonly id: string; readonly name: string } | undefined;
 
   // A damaged or unknown file is written over: the list is rebuilt as sites are opened.
@@ -138,7 +138,10 @@ export function createRecentSites(options: {
       const time = now();
       const id = recentSiteId(path);
       if (editWritten.full(id) && given?.id === id && given.name === name) return;
-      await update(path, (existing) => {
+      // As it's asked for, not once it's written: a rename undone while its write waits is given too.
+      const asked = { id, name };
+      given = asked;
+      const written = update(path, (existing) => {
         if (existing === undefined) return undefined;
         const last = existing.lastEdited === null ? 0 : Date.parse(existing.lastEdited);
         if (time.getTime() - last < 60_000) {
@@ -148,8 +151,13 @@ export function createRecentSites(options: {
         editWritten.count(id, time.getTime());
         return { ...existing, name, lastEdited: time.toISOString() };
       });
-      // Not before: a name that couldn't be written is tried again at the next save.
-      given = { id, name };
+      try {
+        await written;
+      } catch (error) {
+        // Tried again at the next save, unless a later one has given its own.
+        if (given === asked) given = undefined;
+        throw error;
+      }
     },
 
     /** Stores the canvas thumbnail of a listed site. */

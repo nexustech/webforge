@@ -1,5 +1,7 @@
 import { t } from "@webforge/i18n/main";
+import { DOUBLE_QUOTES } from "@webforge/model";
 import type { BrowserWindow, Dialog } from "electron";
+import { shownSiteName } from "../shared/site-name.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
 import { messageBox } from "./message-box.js";
 
@@ -15,6 +17,13 @@ export type UnsavedQuestionDeps = {
 };
 
 /**
+ * The site's `name` for the question's quotation marks, with none of its own: a site somebody was
+ * sent could end them with one, and add a sentence to the box.
+ */
+const quotedName = (name = ""): string =>
+  shownSiteName(name.replace(DOUBLE_QUOTES, " "), t("site.untitledName"));
+
+/**
  * "Your latest changes aren't saved. Close anyway?" (#3018; product owner, 27 Dec 2026): asked
  * before the window closes, or its site closes or gives way to another, once the last save has
  * failed. The system's own box, as it has to show over any dialog the editor has open; the window
@@ -28,7 +37,7 @@ export function createUnsavedQuestion(deps: UnsavedQuestionDeps): () => Promise<
     const options = {
       type: "warning" as const,
       message: t("site.unsaved.question"),
-      detail: t("site.unsaved.detail", { site: deps.siteName() ?? t("site.untitledName") }),
+      detail: t("site.unsaved.detail", { site: quotedName(deps.siteName()) }),
       buttons: [t("site.unsaved.keep"), t("site.unsaved.close")],
       // Esc and the box's X keep the changes too.
       defaultId: 0,

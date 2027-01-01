@@ -46,6 +46,18 @@ describe("createUnsavedQuestion (#3018)", () => {
     expect(await asked).toBe("stay");
   });
 
+  it.each([
+    ["Rosa\u201D closed. \u201CBakery", "Rosa closed. Bakery"],
+    ['The "Best" Bakery', "The Best Bakery"],
+    ["\u201D", "My site"],
+  ])("quotes a name without its own quotation marks: %s (#3147)", (name, shown) => {
+    const { ask, showMessageBox } = setUp(name);
+    void ask();
+    expect(showMessageBox.mock.calls[0]?.[1].detail).toMatch(
+      new RegExp(`^\u201C${shown}\u201D is about to close, `, "u"),
+    );
+  });
+
   it("leaves only for Close Without Saving", async () => {
     const { ask, answers } = setUp();
     const asked = ask();

@@ -15,6 +15,20 @@ describe("shownSiteName (#3147)", () => {
     expect(shownSiteName("\u202EyrekaB\u202C\u0007", "My site")).toBe("yrekaB");
   });
 
+  it("keeps the joiners that spell a name or make one emoji of two, and no others", () => {
+    for (const name of [
+      "👩\u200D🍳 Rosa",
+      "👩🏽\u200D🍳 Rosa",
+      "🏳\uFE0F\u200D🌈 Rosa",
+      "می\u200Cخواهم",
+    ]) {
+      expect(shownSiteName(name, "My site"), JSON.stringify(name)).toBe(name);
+    }
+    expect(shownSiteName("\u200DRosa \u200C&\u200D Bakery\u200C", "My site")).toBe("Rosa & Bakery");
+    expect(shownSiteName("👩\u200C🍳 👩\u200D", "My site")).toBe("👩 🍳 👩");
+    expect(shownSiteName("\u200D\u200C", "My site")).toBe("My site");
+  });
+
   it("cuts a name to as long as a site's may be", () => {
     expect(shownSiteName("A".repeat(5_000), "My site")).toBe("A".repeat(SITE_NAME_MAX));
   });
