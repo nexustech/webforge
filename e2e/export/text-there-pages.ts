@@ -2,7 +2,7 @@ import { eachNode, type NodeDoc, type SiteSnapshot, valuesWithLook } from "@webf
 import { GROUNDS, OWN_GROUNDS } from "@webforge/model/testing";
 import type { ComponentDef, isEvenSection, textDownTo } from "@webforge/site-components";
 import { hexOf, resolveTextColour, seenBehind } from "@webforge/themes";
-import { withIds } from "./box-text-pages.js";
+import { layoutsOf, withIds } from "./box-text-pages.js";
 
 // The page of `sites/text-there.ts` (#3026): each kind that writes a text, on each kind of ground,
 // its text a word of its own, and what `textDownTo` says that word is on and drawn in.
@@ -85,14 +85,10 @@ const CHOICES: Readonly<Record<string, readonly Props[]>> = {
 /** Each kind as it's placed, in each of its layouts and {@link CHOICES}, on each ground. */
 function everything(components: Components): NodeDoc[] {
   const all = Object.entries(components).filter(([, def]) => def.stored === undefined);
-  const ways = (type: string, def: ComponentDef): readonly Props[] => {
-    const layout = def.fields.variant;
-    const layouts = layout?.kind === "select" ? layout.options.map(({ value }) => value) : [];
-    return [
-      ...(layouts.length === 0 ? [{}] : layouts.map((variant) => ({ variant }))),
-      ...(CHOICES[type] ?? []),
-    ];
-  };
+  const ways = (type: string, def: ComponentDef): readonly Props[] => [
+    ...layoutsOf(def).map((variant) => (variant === undefined ? {} : { variant })),
+    ...(CHOICES[type] ?? []),
+  ];
   const made = (type: string, def: ComponentDef, props: Props): NodeDoc => ({
     type,
     props: { ...def.defaults, ...props, id: "" },

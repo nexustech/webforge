@@ -32,6 +32,7 @@ import {
   COMPONENT,
   canvasChild,
   componentSelector,
+  EMPTY_PLACE_WRAPPER,
   EMPTY_TABLE_BODY,
   ENTRY,
   EXAMPLE_ATTRIBUTE,
@@ -47,8 +48,10 @@ import {
   RICH_TEXT_MENU,
   SELECTED_COMPONENT,
   SELECTED_OUTLINE,
+  SPACED_LIST_ITEM,
   STACKED_SLIDE,
   TABLE_ROW_WRAPPER,
+  UNSEEN_LIST_ITEM,
   WRAPPING_ROW_ELEMENT,
 } from "./puck-dom.js";
 import { canPerform, performOnSelected } from "./selected-actions.js";
@@ -125,6 +128,14 @@ ${SELECTED_OUTLINE} {
 /* Slides one under another (\`STACKED_SLIDE\`), as far apart as the strip's own \`gap-4\`. */
 ${STACKED_SLIDE} {
   margin-top: calc(var(--spacing) * 4);
+}
+/* A List's items, as far apart as its own \`space-y-2\` puts them on the site (#3201). */
+${SPACED_LIST_ITEM} {
+  margin-bottom: calc(var(--spacing) * 2);
+}
+/* An empty place as wide as its cell, not as what's in it, in a Footer's columns (#3052). */
+${EMPTY_PLACE_WRAPPER} {
+  justify-self: stretch;
 }
 /* *Show column outlines* (2.17): each Column's edges, dashed in the grid's magenta (LF-1). */
 [${PREVIEW_ATTRIBUTE}="column-outline"] {
@@ -254,6 +265,13 @@ ${ENTRY} .${UNPUBLISHED_BADGE_CLASS}${OVERLAY_PORTAL} {
 ${COMPONENT}:has(> .site-faq-item):not(${canvasChild("site-faq-item")}) .site-faq-number {
   counter-increment: none;
   visibility: hidden;
+}
+/* Nor is a numbered list's item that a visitor wouldn't see (#3048): its number's room stays, empty. */
+${UNSEEN_LIST_ITEM} {
+  counter-increment: list-item 0;
+}
+${UNSEEN_LIST_ITEM}::marker {
+  color: transparent;
 }
 /* An element with a note (UX-17): a dashed amber outline, inside it, so nothing moves. On Puck's
    wrapper for a table's row, which has no box of its own. */

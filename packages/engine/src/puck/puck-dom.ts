@@ -12,7 +12,7 @@
 import { HIDDEN_ATTRIBUTE, PICTURE_STRIP_CLASS } from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
-export { drawnHintBox } from "./canvas-hint.js";
+export { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
 
 /** The attribute on each component's wrapper on the canvas, which holds the element's id. */
 export const COMPONENT_ATTRIBUTE = "data-puck-component";
@@ -64,8 +64,19 @@ const DND_PLACEHOLDER = "[data-dnd-placeholder]";
  */
 export const UNPUBLISHED_WRAPPER_ATTRIBUTE = "data-wf-unpublished-wrapper";
 
+/** Puck's wrapper of what a visitor wouldn't see: an unpublished element, or the placeholder. */
+const UNSEEN = `[${UNPUBLISHED_WRAPPER_ATTRIBUTE}], ${DND_PLACEHOLDER}`;
+
 /** On Puck's wrapper of a card: one a visitor would see, neither unpublished nor the placeholder. */
-const SEEN = `:not([${UNPUBLISHED_WRAPPER_ATTRIBUTE}], ${DND_PLACEHOLDER})`;
+const SEEN = `:not(${UNSEEN})`;
+
+/**
+ * A numbered list's item that a visitor wouldn't see (#3048), which the canvas styles
+ * (`chrome.tsx`) leave out of its numbers, as the site does. Only an item that is itself
+ * unpublished or held, by its own wrapper: a list inside one keeps its numbers. Nor one with a
+ * bullet, which counts nothing and stays.
+ */
+export const UNSEEN_LIST_ITEM = `ol :is(${UNSEEN}) > li`;
 
 /**
  * A child of a row on the canvas that holds an element with `className`, for the canvas's CSS
@@ -155,6 +166,9 @@ export const COMPONENT_DROP_ZONE = `[${DROP_ZONE_ATTRIBUTE}]`;
  */
 const DROP_ZONE_WITH_CHILDREN = '[class*="_DropZone--hasChildren_"]';
 
+/** A drop zone with nothing in it: an empty place to drop into. */
+export const EMPTY_DROP_ZONE = `${COMPONENT_DROP_ZONE}:not(${DROP_ZONE_WITH_CHILDREN})`;
+
 /**
  * A table row's wrapper on the canvas (6.16c): the wrapper of an element in a table's body, which
  * is the slot's drop zone (`as: "tbody"`) and holds only rows. The canvas styles (`chrome.tsx`)
@@ -186,7 +200,22 @@ export const STACKED_SLIDE = `[data-wf-carousel-track] > ${COMPONENT_DROP_ZONE}:
  * A table's body with no rows on the canvas (6.16c): a slot's drop zone, which Puck keeps open
  * with a minimum height that a table's body, laid out as one, doesn't take (`chrome.tsx`).
  */
-export const EMPTY_TABLE_BODY = `tbody${COMPONENT_DROP_ZONE}:not(${DROP_ZONE_WITH_CHILDREN})`;
+export const EMPTY_TABLE_BODY = `tbody${EMPTY_DROP_ZONE}`;
+
+/**
+ * The wrapper of an element that is only an empty place on the canvas (#3052), such as a Footer's
+ * column with nothing in it. A grid that doesn't stretch what's in it gives each thing the width of
+ * its content, and this has none: the canvas styles (`chrome.tsx`) give it its cell's. Only the
+ * wrapper's own element and its slot are looked at, so this `:has()` is cheap (#1338).
+ */
+export const EMPTY_PLACE_WRAPPER = `${COMPONENT}:has(> * > ${EMPTY_DROP_ZONE})`;
+
+/**
+ * An item of a list after which its list leaves a space (#3201), for the canvas's CSS. The site has
+ * that space by Tailwind's `space-y-2` on the list, which reaches the list's own children: on the
+ * canvas they are one, the slot's drop zone, so the items in it get none.
+ */
+export const SPACED_LIST_ITEM = `:is(ul, ol).space-y-2 > ${COMPONENT_DROP_ZONE} > ${COMPONENT}:not(:last-child)`;
 
 /** A rich-text editor (Tiptap's ProseMirror) on the canvas. */
 export const RICH_TEXT = ".ProseMirror";
