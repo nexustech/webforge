@@ -23,7 +23,7 @@ export function assistantCalls(service: AssistantService): AssistantService {
     gitHubCode: () => service.gitHubCode(),
     gitHubSignedIn: () => service.gitHubSignedIn(),
     gitHubSignOut: () => service.gitHubSignOut(),
-    setKey: (key) => service.setKey(key),
+    setKey: (key, keyFor) => service.setKey(key, keyFor),
     models: () => service.models(),
     siteConsent: (session) => service.siteConsent(session),
     setSiteConsent: async (session, allowed) => {

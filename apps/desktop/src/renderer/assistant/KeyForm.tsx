@@ -1,10 +1,16 @@
 import { Button, PasswordInput, RoomFor, useUnsavedChanges } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { useId, useState } from "react";
-import type { AssistantApi } from "../../shared/ipc/assistant.js";
+import {
+  type AssistantApi,
+  type AssistantStatus,
+  type KeyFor,
+  serverHost,
+} from "../../shared/ipc/assistant.js";
 import { callMain } from "../call-main.js";
 import { useOpeningState } from "../shell/command-dialog.js";
 import { useRunning } from "../use-running.js";
+import { errorMessage } from "./error-actions.js";
 import { SignInOutcome } from "./SignInOutcome.js";
 import type { SignInStatus } from "./sign-in-words.js";
 
@@ -15,7 +21,24 @@ export type KeyFormProps = {
   /** The field's name: which key it takes. */
   readonly label: string;
   readonly api: Pick<AssistantApi, "setKey">;
+  /** Where the key goes, as the form was drawn: main refuses it once that has changed (#3135). */
+  readonly provider: KeyProvider;
+  /**
+   * A key is on its way to main. Gives back what to call if main refuses it, as another provider is
+   * chosen now (#3135): its caller says so, as this form goes once the window hears of the change.
+   */
+  readonly onKeyAsked: () => () => void;
 };
+
+/** A provider whose key the person can paste. */
+type KeyProvider = Extract<AssistantStatus["provider"], { kind: "openrouter" | "server" }>;
+
+/** What a key's check says when `provider` didn't answer: a server is named (#2652, #3135). */
+function offlineWords(provider: KeyProvider): string {
+  if (provider.kind === "openrouter") return t("assistant.signIn.offline");
+  if (provider.onLocalNetwork) return errorMessage("offline", provider);
+  return t("assistant.provider.saveKey.offline", { host: serverHost(provider.baseUrl) });
+}
 
 /**
  * A key the person pastes for the provider requests go to (AIA-1): OpenRouter's, instead of signing
@@ -24,7 +47,7 @@ export type KeyFormProps = {
  * caller that can change where requests go gives it a React `key` for each place, so a key pasted
  * for one is never saved for another.
  */
-export function KeyForm({ opened, label, api }: KeyFormProps) {
+export function KeyForm({ opened, label, api, provider, onKeyAsked }: KeyFormProps) {
   const id = useId();
   const [key, setKey] = useState("");
   const [saving, whileSaving] = useRunning();
@@ -36,15 +59,21 @@ export function KeyForm({ opened, label, api }: KeyFormProps) {
   useUnsavedChanges(key !== "" && key !== onItsWay);
   const save = async () => {
     const sent = key;
+    const keyFor: KeyFor =
+      provider.kind === "server"
+        ? { kind: provider.kind, baseUrl: provider.baseUrl }
+        : { kind: provider.kind };
     setSaid(undefined);
+    const providerChanged = onKeyAsked();
     setOnItsWay(sent);
     // said: assistant.provider.saveKey.failed
-    const result = await callMain(() => api.setKey(sent), { context: "assistant.key" });
+    const result = await callMain(() => api.setKey(sent, keyFor), { context: "assistant.key" });
     const status = result?.status ?? "failed";
     setOnItsWay("");
     // Only the key that was saved: one pasted meanwhile stays.
     if (status === "signed-in") setKey((now) => (now === sent ? "" : now));
-    setSaid(status);
+    if (status === "provider-changed") providerChanged();
+    else setSaid(status);
   };
   return (
     <>
@@ -84,7 +113,10 @@ export function KeyForm({ opened, label, api }: KeyFormProps) {
           </RoomFor>
         </Button>
       </form>
-      <SignInOutcome said={said} failed={t("assistant.provider.saveKey.failed")} />
+      <SignInOutcome
+        said={said}
+        words={{ failed: t("assistant.provider.saveKey.failed"), offline: offlineWords(provider) }}
+      />
     </>
   );
 }

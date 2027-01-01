@@ -1,6 +1,6 @@
 import { Button, ErrorText, Input, RoomFor, useUnsavedChanges } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { callMain } from "../call-main.js";
 import { useOpeningState } from "../shell/command-dialog.js";
@@ -30,6 +30,15 @@ export type ProviderSectionProps = {
     "update" | "signIn" | "finishSignIn" | "cancelSignIn" | "setKey"
   >;
   readonly onStatus: (status: AssistantStatus) => void;
+  /**
+   * Whether a key was refused as another provider is chosen now (#3135): said here, where that is
+   * chosen, as the key's own form has gone.
+   */
+  readonly providerChanged: boolean;
+  /** A key or a sign-in is asked for, as the key's form says it. */
+  readonly onKeyAsked: () => () => void;
+  /** Another provider is chosen here: a key refused before is no longer said. */
+  readonly onProviderChosen: () => void;
 };
 
 /**
@@ -38,7 +47,15 @@ export type ProviderSectionProps = {
  * server by its address, with a key if it needs one. A provider the consent doesn't cover turns the
  * assistant off in main until the person agrees again, so nothing is sent there before that.
  */
-export function ProviderSection({ opened, status, api, onStatus }: ProviderSectionProps) {
+export function ProviderSection({
+  opened,
+  status,
+  api,
+  onStatus,
+  providerChanged,
+  onKeyAsked,
+  onProviderChosen,
+}: ProviderSectionProps) {
   const id = useId();
   /**
    * The provider picked here, until main has it; none picked follows where requests go now, as
@@ -51,6 +68,13 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
   const [address, setAddress] = useState(
     status.provider.kind === "server" ? status.provider.baseUrl : "",
   );
+  // In view as it's said, and again once the provider's own form is drawn: an OpenRouter key is pasted
+  // at the foot of the settings, which can be scrolled past this (#3135).
+  const changedSaid = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another provider draws another form above it
+  useEffect(() => {
+    if (providerChanged) changedSaid.current?.scrollIntoView?.({ block: "nearest" });
+  }, [providerChanged, status.provider.kind]);
   const [pressCancel] = useState(createLatestPress);
   const [waiting, setWaiting] = useState<SignIn | undefined>(undefined);
   /** The sign-in under way, as an answer finds it. */
@@ -72,13 +96,15 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
    * requests going where they went (#2702): the choice goes back to it and says so (#2696), and an
    * address typed for another server stays, to use again (UI rules §2).
    */
-  const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) =>
+  const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) => {
+    onProviderChosen();
     void change
       .ask(() => api.update({ provider }))
       .then(({ failed }) => {
         // Every change main made is kept; only the last one asked for moves the choice.
         if (failed) setPicked(undefined);
       });
+  };
   /**
    * Starts OpenRouter's sign-in (ADR 0026 §3): it waits, in main, for the browser's callback or a
    * pasted code, and ends signed in, cancelled, timed out or failed.
@@ -86,6 +112,8 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
   const startSignIn = async (mode: SignIn["mode"]) => {
     const mine: SignIn = { mode };
     latest.current = mine;
+    // A key typed for another provider has nothing more to say once this one is signed in to.
+    onKeyAsked();
     setSaid(undefined);
     setWaiting(mine);
     // said: assistant.signIn.failed
@@ -277,7 +305,14 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
               status.provider.hasKey ? "assistant.provider.keyReplace" : "assistant.provider.key",
             )}
             api={api}
+            provider={status.provider}
+            onKeyAsked={onKeyAsked}
           />
+        </div>
+      ) : null}
+      {providerChanged ? (
+        <div ref={changedSaid}>
+          <SignInOutcome said="provider-changed" />
         </div>
       ) : null}
       <SignInOutcome said={said} />

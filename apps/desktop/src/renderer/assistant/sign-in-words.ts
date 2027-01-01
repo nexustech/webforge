@@ -12,6 +12,7 @@ const SIGN_IN = [
   "keychain-unavailable",
   "offline",
   "insecure-server",
+  "provider-changed",
   "failed",
 ] as const;
 export const signInKey = (status: string) =>
