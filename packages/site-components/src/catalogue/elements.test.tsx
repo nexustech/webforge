@@ -718,7 +718,7 @@ describe("a List's Tags (#1574)", () => {
 
   it("are a list of pills that wrap, a fixed space apart in the theme's spacing", () => {
     expect(tags()).toMatch(
-      /^<div class="site-list [^"]*"><ul class="inline-flex max-w-full flex-wrap gap-2 align-top" role="list"><li class="site-list-item [^"]*rounded-selector border px-3 py-1 border-transparent bg-primary\/20">Vegan<\/li><li /,
+      /^<div class="site-list [^"]*"><ul class="inline-flex max-w-full flex-wrap gap-2 align-top" role="list"><li class="site-list-item [^"]*rounded-selector border px-3 py-1 wrap-anywhere border-transparent bg-primary\/20">Vegan<\/li><li /,
     );
   });
 

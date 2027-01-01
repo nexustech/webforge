@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Scanner } from "@tailwindcss/oxide";
-import { DEFAULT_THEME } from "@webforge/model";
+import { DEFAULT_THEME, TILTED_CLASS } from "@webforge/model";
 import {
   framesIn,
   isOwnClass,
@@ -492,11 +492,12 @@ describe("a class in a component's drawing (#2163)", () => {
     const left = new Set(await allowed([...named, ...written]));
 
     const refused = [...named, ...written].filter((name) => !left.has(name));
-    expect(new Set(refused)).toEqual(PAGE_CLASSES);
+    // And the theme's own for what's tilted (#1572), which styles the section around it.
+    expect(new Set(refused)).toEqual(new Set([...PAGE_CLASSES, TILTED_CLASS]));
 
     // The same after a variant in brackets, which changes when or where, not what.
     const inVariants = named
-      .filter((name) => !PAGE_CLASSES.has(name))
+      .filter((name) => !PAGE_CLASSES.has(name) && name !== TILTED_CLASS)
       .flatMap((name) => [`max-[400px]:${name}`, `[&_a]:${name}`]);
     expect(await gate.refused(siteStylesheetSource(OPTIONS), inVariants)).toEqual([]);
   });

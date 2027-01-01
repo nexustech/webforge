@@ -68,14 +68,14 @@ function Tag({ text }: { readonly text: ReactNode }) {
   const colours = turned ? `border-transparent ${cardColours(true, "other").card}` : plain;
   return (
     <li
-      className={`site-list-item flex max-w-full items-center gap-2 rounded-selector border px-3 py-1 ${colours}`}
+      className={`site-list-item flex max-w-full items-center gap-2 rounded-selector border px-3 py-1 wrap-anywhere ${colours}`}
     >
       {icon === undefined ? (
         text
       ) : (
         <>
           <LucideIcon name={icon} className="size-[1em] shrink-0" />
-          <span className="min-w-0 wrap-anywhere">{text}</span>
+          <span className="min-w-0">{text}</span>
         </>
       )}
     </li>
