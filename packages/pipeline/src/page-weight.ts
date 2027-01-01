@@ -13,7 +13,15 @@ const PHONE: Screen = { width: 412, height: 823, density: 1.75 };
 
 /** The elements browsers draw in italics by themselves. */
 const ITALIC = new Set(["address", "cite", "dfn", "em", "i", "var"]);
-const HEADING = /^h[1-6]$/;
+
+/** The theme's fonts, by the class that sets each: `font-sans` is its body font. */
+const FONT_CLASSES = ["heading", "sans", "accent"] as const;
+type FontClass = (typeof FONT_CLASSES)[number];
+
+/** A class a phone has, its name apart: none but `max-…:` variants, and whether it's marked to win. */
+const ON_A_PHONE = /^(?:max-[a-z]+:)*(!?)([a-z-]+)(!?)$/;
+/** A class that numbers an item by itself: a counter before its text, or a list's marker in a font. */
+const NUMBERED = /counter\(|^marker:font-([a-z]+)$/;
 /** Elements whose text isn't drawn, or whose content a page with scripts doesn't load. */
 const UNSEEN = new Set(["head", "noscript", "script", "style", "template"]);
 /** Files a web host sends gzipped; pictures, fonts and films are packed already. */
@@ -29,21 +37,25 @@ type FontFace = {
   readonly ranges: readonly (readonly [number, number])[];
 };
 
+/** The characters a page shows in one of the theme's fonts. */
+type Letters = { readonly upright: Set<number>; readonly italic: Set<number> };
+
 /** A file a page loads: `later` once a visitor scrolls to it. */
 type Loaded = { readonly file: string; readonly later: boolean };
 
 /** What a page's HTML asks for. */
 type PageRead = {
   readonly stylesheets: readonly string[];
+  /** What its own `<style>`s hold. */
+  readonly css: string;
   readonly scripts: readonly string[];
+  /** Those of its scripts that hold up its first view: in its head, and not put off. */
+  readonly blocking: readonly string[];
   /** Pictures, and films and sounds that play by themselves. */
   readonly media: readonly Loaded[];
   /** The file of its first picture, as `Picture` marks it. */
   readonly first: string | undefined;
-  /** The characters it shows: upright ones, and those in italics, in headings and elsewhere. */
-  readonly upright: ReadonlySet<number>;
-  readonly italicHeading: ReadonlySet<number>;
-  readonly italicText: ReadonlySet<number>;
+  readonly letters: Readonly<Record<FontClass, Letters>>;
 };
 
 /** The addresses `css` has in `url(…)`, but those that hold their own data. */
@@ -76,18 +88,20 @@ function rangesOf(text: string | undefined): FontFace["ranges"] {
   ]);
 }
 
-/** The font files `css`, the site's own stylesheet in `from`, offers. */
+const FONT_FACE = /@font-face\s*\{([^}]*)\}/gi;
+
+/** The font files `css`, in the folder `from`, offers: of each face, the first the site has. */
 function fontFacesIn(files: BuiltSite["files"], css: string, from: string): readonly FontFace[] {
-  return [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].flatMap(([, block = ""]) => {
+  return [...css.matchAll(FONT_FACE)].flatMap(([, block = ""]) => {
     const value = (name: string) =>
-      new RegExp(String.raw`(?:^|[;\s])${name}\s*:\s*([^;]+)`).exec(block)?.[1]?.trim();
-    const [url] = urlsIn(block);
+      new RegExp(String.raw`(?:^|[;\s])${name}\s*:\s*([^;]+)`, "i").exec(block)?.[1]?.trim();
+    const url = urlsIn(block).find((each) => fileAt(files, each, from) !== undefined);
     const file = fileAt(files, url, from);
     if (file === undefined) return [];
     return [
       {
         family: (value("font-family") ?? "").replaceAll(/["']/g, ""),
-        italic: value("font-style") === "italic",
+        italic: /^(?:italic|oblique)/i.test(value("font-style") ?? ""),
         file,
         ranges: rangesOf(value("unicode-range")),
       },
@@ -99,21 +113,36 @@ function fontFacesIn(files: BuiltSite["files"], css: string, from: string): read
 const needs = ({ ranges }: FontFace, characters: ReadonlySet<number>) =>
   [...characters].some((code) => ranges.some(([first, last]) => code >= first && code <= last));
 
+/** What `classes` say of an element on a phone: the last that does, or the last marked to win. */
+function saidBy<Said>(classes: readonly string[], of: (name: string) => Said | undefined) {
+  const said = classes.flatMap((each) => {
+    const [, before, name = "", after] = ON_A_PHONE.exec(each) ?? [];
+    const is = of(name);
+    return is === undefined ? [] : [{ is, wins: before === "!" || after === "!" }];
+  });
+  return (said.findLast(({ wins }) => wins) ?? said.at(-1))?.is;
+}
+
+const fontOf = (name: string) => FONT_CLASSES.find((each) => name === `font-${each}`);
+const slantOf = (name: string) =>
+  name === "italic" ? true : name === "not-italic" ? false : undefined;
+
 /** Reads what page `path`'s HTML asks for, on a {@link PHONE}. */
 function readPage(files: BuiltSite["files"], path: string, html: string): PageRead {
   const from = posix.dirname(path);
   const stylesheets: string[] = [];
   const scripts: string[] = [];
   const media: Loaded[] = [];
-  const upright = new Set<number>();
-  const italicHeading = new Set<number>();
-  const italicText = new Set<number>();
+  const blocking: string[] = [];
+  let css = "";
+  const none = (): Letters => ({ upright: new Set(), italic: new Set() });
+  const letters: Record<FontClass, Letters> = { heading: none(), sans: none(), accent: none() };
   let first: PageRead["first"];
   /** Whether the `<video>` or `<audio>` open now plays by itself and has no file yet. */
   let playing = false;
-  /** The elements open now, outermost first. */
-  const open: string[] = [];
-  const within = (test: (name: string) => boolean) => open.some(test);
+  /** The elements open now, outermost first, and the font each's text is in. */
+  const open: { readonly name: string; readonly font: FontClass; readonly italic: boolean }[] = [];
+  const within = (test: (name: string) => boolean) => open.some(({ name }) => test(name));
   /** What the `<picture>` open now offers: its first source this phone can show. */
   let source: { readonly srcset: string; readonly sizes: string | undefined } | undefined;
   const add = (url: string | undefined, later = false) => {
@@ -121,13 +150,12 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
     if (file !== undefined) media.push({ file, later });
     return file;
   };
-  const show = (text: string) => {
-    const heading = within((name) => HEADING.test(name));
-    const italic = within((name) => ITALIC.has(name));
+  const show = (text: string, as?: FontClass) => {
+    const { font = "sans", italic = false } = open.at(-1) ?? {};
+    const shown = letters[as ?? font][italic ? "italic" : "upright"];
     for (const character of text) {
       const code = character.codePointAt(0);
-      if (code === undefined) continue;
-      (italic ? (heading ? italicHeading : italicText) : upright).add(code);
+      if (code !== undefined) shown.add(code);
     }
   };
   const readPicture = (attributes: Readonly<Record<string, string>>) => {
@@ -141,8 +169,18 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
   const parser = new Parser(
     {
       onopentag(name, attributes) {
-        open.push(name);
+        const classes = attributes.class?.split(/\s+/) ?? [];
+        const around = open.at(-1);
+        open.push({
+          name,
+          font: saidBy(classes, fontOf) ?? around?.font ?? "sans",
+          italic: saidBy(classes, slantOf) ?? (ITALIC.has(name) || around?.italic === true),
+        });
         if (within((each) => each === "template" || each === "noscript")) return;
+        for (const each of classes) {
+          const numbered = NUMBERED.exec(each);
+          if (numbered !== null) show("0123456789", fontOf(`font-${numbered[1]}`));
+        }
         if (attributes.style !== undefined) for (const url of urlsIn(attributes.style)) add(url);
         switch (name) {
           case "link": {
@@ -153,7 +191,11 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
           }
           case "script": {
             const file = fileAt(files, attributes.src, from);
-            if (file !== undefined) scripts.push(file);
+            if (file === undefined) break;
+            scripts.push(file);
+            const { async, defer, type } = attributes;
+            const putOff = async !== undefined || defer !== undefined || type === "module";
+            if (!putOff && within((each) => each === "head")) blocking.push(file);
             break;
           }
           case "picture":
@@ -190,7 +232,7 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
         }
       },
       ontext(text) {
-        if (within((name) => name === "style")) for (const url of urlsIn(text)) add(url);
+        if (within((name) => name === "style")) css += text;
         if (!within((name) => UNSEEN.has(name))) show(text);
       },
       onclosetag(name) {
@@ -202,7 +244,7 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
     { decodeEntities: true },
   );
   parser.end(html);
-  return { stylesheets, scripts, media, first, upright, italicHeading, italicText };
+  return { stylesheets, css, scripts, blocking, media, first, letters };
 }
 
 /** The heaviest of `parts`. */
@@ -215,9 +257,10 @@ const sumOf = (parts: readonly { readonly bytes: number }[]) =>
 /**
  * What a {@link PHONE} downloads for each page of `built`, the site made from `site`: its HTML,
  * stylesheets and scripts as a web host sends them, gzipped; each font file with a character the page
- * shows, upright or in italics as the text is; and of each picture the one file the phone picks.
- * A file is counted once a page, and "later" only when nothing above loads it. What comes from
- * another website isn't counted.
+ * shows in that font, upright or in italics as the text is; and of each picture the one file the phone
+ * picks. A file is counted once a page, and "later" only when nothing above loads it. What comes from
+ * another website isn't counted. A font with a file for each weight counts them all, and a font kept
+ * for the person's own code is taken to be in any of the page's text, as their CSS isn't followed.
  */
 export function siteWeights(
   built: BuiltSite,
@@ -238,18 +281,26 @@ export function siteWeights(
   const sumFiles = (each: Iterable<string>) =>
     [...each].reduce((sum, file) => sum + sentBytes(file), 0);
 
-  /** What each stylesheet offers and loads: the site's fonts, and what the person's own names. */
-  const styles = new Map<string, { faces: readonly FontFace[]; loads: readonly string[] }>();
+  /** What a stylesheet offers and loads: fonts, the theme's or the person's own, and other files. */
+  type Styles = {
+    readonly faces: readonly FontFace[];
+    readonly kept: readonly FontFace[];
+    readonly loads: readonly string[];
+  };
+  const keptIn = (css: string, from: string): Styles => ({
+    faces: [],
+    kept: fontFacesIn(files, css, from),
+    loads: urlsIn(css.replaceAll(FONT_FACE, "")).flatMap((url) => fileAt(files, url, from) ?? []),
+  });
+  const styles = new Map<string, Styles>();
   const readStyles = (file: string) => {
     const known = styles.get(file);
     if (known !== undefined) return known;
     const css = decoder.decode(files.get(file));
     const from = posix.dirname(file);
-    const own = posix.basename(file).startsWith("site.");
-    const read = {
-      faces: own ? fontFacesIn(files, css, from) : [],
-      loads: own ? [] : urlsIn(css).flatMap((url) => fileAt(files, url, from) ?? []),
-    };
+    const read = file.startsWith("assets/css/site.")
+      ? { faces: fontFacesIn(files, css, from), kept: [], loads: [] }
+      : keptIn(css, from);
     styles.set(file, read);
     return read;
   };
@@ -263,8 +314,8 @@ export function siteWeights(
     const bytes = sentBytes(file);
     return mediaId === undefined ? { kind: "other", bytes } : { kind: "picture", bytes, mediaId };
   };
-  const heading = site.theme.fonts.heading.family;
-  const body = site.theme.fonts.body.family;
+  const { heading, body, accent } = site.theme.fonts;
+  const families = { heading: heading.family, sans: body.family, accent: accent.family };
 
   const pages = [...files].flatMap(([path, data]): PageWeight[] => {
     if (!path.endsWith(".html")) return [];
@@ -272,33 +323,41 @@ export function siteWeights(
     // An old address's page only sends visitors on (5.15): it has no stylesheet.
     if (page.stylesheets.length === 0) return [];
     const sheets = [...new Set(page.stylesheets)];
-    const read = sheets.map(readStyles);
+    const read = [...sheets.map(readStyles), keptIn(page.css, posix.dirname(path))];
 
     const faces = read.flatMap((each) => each.faces);
-    const used = faces.filter((face) => {
-      if (!face.italic && needs(face, page.upright)) return true;
-      // A font with no italics of its own has its upright ones slanted by the browser.
-      if (!face.italic && faces.some((each) => each.italic && each.family === face.family)) {
-        return false;
-      }
-      // Italics in the font of what they're in; the accent font can be on either.
-      const accent = face.family !== heading && face.family !== body;
-      return (
-        ((accent || face.family === heading) && needs(face, page.italicHeading)) ||
-        ((accent || face.family === body) && needs(face, page.italicText))
-      );
-    });
-    const families = new Map<string, number>();
+    /** The characters in the fonts `of` has, as one. */
+    const lettersIn = (of: (each: FontClass) => boolean, slant: keyof Letters) =>
+      new Set(FONT_CLASSES.filter(of).flatMap((each) => [...page.letters[each][slant]]));
+    /** Those of `offered` the page needs, each in the fonts `of` has for it. */
+    const usedOf = (
+      offered: readonly FontFace[],
+      of: (face: FontFace) => (each: FontClass) => boolean,
+    ) =>
+      offered.filter((face) => {
+        if (needs(face, lettersIn(of(face), face.italic ? "italic" : "upright"))) return true;
+        // A font with no italics of its own has its upright ones slanted by the browser.
+        const slanted =
+          !face.italic && !offered.some((each) => each.italic && each.family === face.family);
+        return slanted && needs(face, lettersIn(of(face), "italic"));
+      });
+    const used = usedOf(faces, (face) => (each) => families[each] === face.family);
+    const kept = usedOf(
+      read.flatMap((each) => each.kept),
+      () => () => true,
+    );
+    const fontBytes = new Map<string, number>();
     for (const { family, file } of used) {
-      families.set(family, (families.get(family) ?? 0) + sentBytes(file));
+      fontBytes.set(family, (fontBytes.get(family) ?? 0) + sentBytes(file));
     }
-    const fonts = [...families]
+    const fonts = [...fontBytes]
       .map(([family, bytes]) => ({ family, bytes }))
       .sort((a, b) => b.bytes - a.bytes);
 
     const atOnce = new Set([
       ...page.media.flatMap(({ file, later }) => (later ? [] : [file])),
       ...read.flatMap((each) => each.loads),
+      ...kept.map(({ file }) => file),
     ]);
     const later = new Set(page.media.flatMap(({ file }) => (atOnce.has(file) ? [] : [file])));
     const html: PagePart = { kind: "html", bytes: sentBytes(path) };
@@ -316,6 +375,7 @@ export function siteWeights(
     const early: readonly [PagePart, ...PagePart[]] = [
       html,
       css,
+      { kind: "scripts", bytes: sumFiles(new Set(page.blocking)) },
       { kind: "fonts", bytes: upright },
       ...(first === undefined ? [] : [mediaPart(first)]),
     ];

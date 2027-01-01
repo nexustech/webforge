@@ -132,6 +132,25 @@ describe("siteWeights (SEO-13, #2286)", () => {
     expect(page?.firstView.bytes).toBe((page?.total ?? 0) - (sent[3] ?? 0));
   });
 
+  it("has a script of the page's head that isn't put off in the first view", () => {
+    const script = { "assets/vendor/slider.js": bytes(5000) };
+    const size = gzipSync(script["assets/vendor/slider.js"]).byteLength;
+    const tag = (attributes: string) =>
+      `<script ${attributes} src="assets/vendor/slider.js"></script>`;
+    /** What the first view has beside its HTML. */
+    const early = (head: string, body = "") =>
+      weighPage(body, { head, files: script }).firstView.bytes -
+      gzipSync(pageOf(body, { head })).byteLength;
+    const none = early("");
+
+    expect(early(tag("")) - none).toBe(size);
+    expect(weighPage("", { head: tag(""), files: script }).firstView.largest.kind).toBe("scripts");
+    for (const putOff of ["defer", "async", 'type="module"']) {
+      expect(early(tag(putOff)), putOff).toBe(none);
+    }
+    expect(early("", tag(""))).toBe(none);
+  });
+
   it("answers what its schema says, for each page by its path, an old address's left out", () => {
     const weights = weigh({
       "index.html": pageOf("Hello"),
@@ -151,14 +170,46 @@ describe("siteWeights (SEO-13, #2286)", () => {
     const fontsOf = (body: string) =>
       Object.fromEntries(weighPage(body).fonts.map(({ family, bytes: size }) => [family, size]));
 
-    it("counts each file with a character the page shows, heaviest family first", () => {
-      expect(weighPage("Hello").fonts).toEqual([
+    const TITLE = '<h2 class="font-heading text-h2">';
+
+    it("counts each file with a character shown in its font, heaviest family first", () => {
+      expect(weighPage(`Hello ${TITLE}there</h2>`).fonts).toEqual([
         { family: "Inter", bytes: 8000 },
         { family: "Lora", bytes: 1000 },
       ]);
-      expect(fontsOf("Łódź")).toEqual({ Inter: 8000, Lora: 3000 });
+      expect(fontsOf(`${TITLE}Łódź</h2>`)).toEqual({ Lora: 3000 });
       // A range with wildcards.
-      expect(fontsOf("Ẁ")).toEqual({ Lora: 2000 });
+      expect(fontsOf(`${TITLE}Ẁ</h2>`)).toEqual({ Lora: 2000 });
+    });
+
+    it("counts no font for letters that are only in another", () => {
+      expect(fontsOf("Hello")).toEqual({ Inter: 8000 });
+      expect(fontsOf(`Łódź ${TITLE}there</h2>`)).toEqual({ Inter: 8000, Lora: 1000 });
+      // A font is set by its class, not by the element.
+      expect(fontsOf("<h2>there</h2>")).toEqual({ Inter: 8000 });
+    });
+
+    it("reads the font an element has on a phone, and what's inside it", () => {
+      const inFont = (classes: string) =>
+        fontsOf(`<div class="font-heading"><p class="${classes}"><b>Hello</b></p></div>`);
+      expect(inFont("text-lg")).toEqual({ Lora: 1000 });
+      expect(inFont("font-sans")).toEqual({ Inter: 8000 });
+      expect(inFont("max-md:font-sans!")).toEqual({ Inter: 8000 });
+      expect(inFont("max-lg:font-sans")).toEqual({ Inter: 8000 });
+      // A look's own choice wins over the component's, wherever it's written.
+      expect(inFont("font-sans! font-heading")).toEqual({ Inter: 8000 });
+      for (const other of ["md:font-sans", "lg:font-sans!", "md:max-lg:font-sans!"]) {
+        expect(inFont(other), other).toEqual({ Lora: 1000 });
+      }
+    });
+
+    it("counts the font of numbers the stylesheet writes", () => {
+      expect(fontsOf('<li class="marker:text-4xl marker:font-heading"></li>')).toEqual({
+        Lora: 1000,
+      });
+      expect(
+        fontsOf('<b class="font-heading before:content-[counter(question,decimal)]"></b>'),
+      ).toEqual({ Lora: 1000 });
     });
 
     it("leaves out what isn't drawn: a title, a script, a template", () => {
@@ -167,32 +218,43 @@ describe("siteWeights (SEO-13, #2286)", () => {
     });
 
     it("reads a field's example text", () => {
-      expect(fontsOf('<input placeholder="Żaneta">')).toEqual({ Inter: 8000, Lora: 3000 });
+      expect(fontsOf('<input placeholder="Żaneta">')).toEqual({ Inter: 8000 });
+      expect(fontsOf('<input class="font-heading" placeholder="Żaneta">')).toEqual({ Lora: 3000 });
     });
 
     it("counts italics only where there are some, in the font of what they're in", () => {
-      // The accent font has only italics here, and either can be in it.
-      expect(fontsOf("Hello <em>there</em>")).toEqual({
-        Inter: 24_000,
-        Lora: 1000,
-        Pacifico: 32_000,
+      expect(fontsOf("Hello <em>there</em>")).toEqual({ Inter: 24_000 });
+      expect(fontsOf(`${TITLE}Hello <em>there</em></h2>`)).toEqual({ Lora: 5000 });
+      expect(fontsOf('<p class="font-accent"><em>there</em></p>')).toEqual({ Pacifico: 32_000 });
+    });
+
+    it("reads italics a class sets, as a large quote's, or undoes, as an address's", () => {
+      expect(fontsOf('<p class="font-heading italic">Best bread in town</p>')).toEqual({
+        Lora: 4000,
       });
-      expect(fontsOf("<h2>Hello <em>there</em></h2>")).toEqual({
+      expect(fontsOf('<p class="italic!">Hello</p>')).toEqual({ Inter: 16_000 });
+      expect(fontsOf('<p class="lg:italic!">Hello</p>')).toEqual({ Inter: 8000 });
+      expect(fontsOf("<address>1 High Street</address>")).toEqual({ Inter: 16_000 });
+      expect(fontsOf('<address class="not-italic"><p>1 High Street</p></address>')).toEqual({
         Inter: 8000,
-        Lora: 5000,
-        Pacifico: 32_000,
+      });
+      expect(fontsOf('<p class="italic">a <b class="not-italic">b <i>c</i></b></p>')).toEqual({
+        Inter: 24_000,
       });
     });
 
     it("counts no upright file for a letter that's only in italics (#2286)", () => {
-      expect(fontsOf("Hello <h2>there <em>Ł</em></h2>")).toEqual({ Inter: 8000, Lora: 1000 });
-      expect(fontsOf("Hello <h2>there Ł</h2>")).toEqual({ Inter: 8000, Lora: 3000 });
+      const title = (words: string) => fontsOf(`${TITLE}${words}</h2>`);
+      expect(title("there <em>Ł</em>")).toEqual({ Lora: 1000 });
+      expect(title("there Ł")).toEqual({ Lora: 3000 });
     });
 
     it("counts the upright file for italics in a font that has none of its own", () => {
       const css =
         face("lora-latin.woff2", "Lora", LATIN) + face("lora-ext.woff2", "Lora", LATIN_EXT);
-      const slanted = weighPage("<h2><em>Ł</em></h2>", { files: { "assets/css/site.1.css": css } });
+      const slanted = weighPage(`${TITLE}<em>Ł</em></h2>`, {
+        files: { "assets/css/site.1.css": css },
+      });
       expect(slanted.fonts).toEqual([{ family: "Lora", bytes: 2000 }]);
     });
 
@@ -200,7 +262,7 @@ describe("siteWeights (SEO-13, #2286)", () => {
       const upright = weighPage("Hello there");
       const italic = weighPage("Hello <em>there</em>");
       expect(Math.abs(italic.firstView.bytes - upright.firstView.bytes)).toBeLessThan(50);
-      expect(italic.total - upright.total).toBeGreaterThan(40_000);
+      expect(italic.total - upright.total).toBeGreaterThan(16_000);
     });
   });
 
@@ -279,16 +341,48 @@ describe("siteWeights (SEO-13, #2286)", () => {
     it("counts each file custom.css names once, whole", () => {
       const css =
         "@font-face { font-family: Hand; src: url(../vendor/hand.woff2) } p, b { background: url('../vendor/dance.gif') } i { background: url('../vendor/dance.gif') }";
-      const page = weighPage("", {
+      const page = weighPage("Hello", {
         head: '<link rel="stylesheet" href="assets/css/custom.1.css">',
         files: { ...kept, "assets/css/custom.1.css": css },
       });
-      const bare = weighPage("", {
+      const bare = weighPage("Hello", {
         head: '<link rel="stylesheet" href="assets/css/custom.1.css">',
         files: { ...kept, "assets/css/custom.1.css": "" },
       });
       const code = gzipSync(css).byteLength - gzipSync("").byteLength;
       expect(page.total - bare.total - code).toBe(1200);
+    });
+
+    it("counts of a font kept with the site only the files with the page's letters", () => {
+      const css = [
+        face("hand-latin.woff2", "Hand", LATIN),
+        face("hand-ext.woff2", "Hand", LATIN_EXT),
+        face("hand-italic.woff2", "Hand", LATIN, "italic"),
+      ]
+        .join("")
+        .replaceAll("../fonts/", "");
+      const files = {
+        "assets/vendor/hand.css": css,
+        "assets/vendor/hand-latin.woff2": bytes(100),
+        "assets/vendor/hand-ext.woff2": bytes(200),
+        "assets/vendor/hand-italic.woff2": bytes(400),
+      };
+      /** The files of the kept font `body` loads, in bytes, the theme's fonts aside. */
+      const keptIn = (body: string, head: string, sheets: readonly string[]) => {
+        const html = pageOf(body, { head });
+        const code = [html, SITE_CSS, ...sheets].map((each) => gzipSync(each).byteLength);
+        const { total, fonts } = weighPage(body, { head, files });
+        const rest = [...code, ...fonts.map((font) => font.bytes)];
+        return total - rest.reduce((sum, each) => sum + each, 0);
+      };
+      const linked = (body: string) =>
+        keptIn(body, '<link rel="stylesheet" href="assets/vendor/hand.css">', [css]);
+      expect(linked("Hello")).toBe(100);
+      expect(linked("Łódź")).toBe(300);
+      expect(linked("Hello <em>there</em>")).toBe(500);
+      // In the page's own code too, whose addresses start at the page.
+      const inPage = `<style>${css.replaceAll('url("', 'url("assets/vendor/')}</style>`;
+      expect(keptIn("Hello", inPage, [])).toBe(100);
     });
   });
 

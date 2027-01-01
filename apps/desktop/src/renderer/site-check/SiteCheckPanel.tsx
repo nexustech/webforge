@@ -323,6 +323,8 @@ function PageSizeSection({
 }) {
   const id = "site-check-page-size";
   const found = results?.filter((result) => result.findings.length > 0) ?? [];
+  // A page that's large is no less so once its tip is ignored.
+  const allGood = results?.every(({ findings, ignored }) => findings.length + ignored === 0);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-x-2">
@@ -348,9 +350,8 @@ function PageSizeSection({
       <div aria-live="polite" className="flex flex-col gap-1 text-muted-foreground">
         {results === undefined ? <p>{t("siteCheck.pageSize.never")}</p> : null}
         {changed ? <p>{t("siteCheck.pageSize.changed")}</p> : null}
-        {results !== undefined && found.length === 0 ? (
-          <p>{t("siteCheck.pageSize.allGood")}</p>
-        ) : null}
+        {allGood === true ? <p>{t("siteCheck.pageSize.allGood")}</p> : null}
+        {found.length === 0 && allGood === false ? <p>{t("siteCheck.pageSize.ignored")}</p> : null}
         {notMeasured.map((line) => (
           <p key={line}>{line}</p>
         ))}

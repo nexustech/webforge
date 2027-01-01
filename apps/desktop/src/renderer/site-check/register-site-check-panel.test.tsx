@@ -737,6 +737,9 @@ describe("Page size on a phone (#2286)", () => {
     fireEvent.click(section().getByRole("button", { name: /^Ignore/ }));
     expect(saveIgnored).toHaveBeenCalledWith([`pageWeight:${ABOUT}`]);
     expect(section().queryByRole("listitem")).toBeNull();
+    // The page is as large as it was.
+    expect(section().queryByText(/Every page is a reasonable size/)).toBeNull();
+    expect(section().getByText("You've ignored the tips this found.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /ignored/i }));
     expect(section().getAllByRole("listitem").length).toBeGreaterThan(0);
   });

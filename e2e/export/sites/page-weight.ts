@@ -13,7 +13,8 @@ const words = (times: number) => "<p>Bread, cakes and pies, baked every morning.
 /**
  * A page whose weight is worked out as Site Check's *Page size on a phone* does (#2286), to compare
  * with what a browser loads: a photo at its top, others far below, one of them beside text, and
- * words in italics and with accents, which load font files of their own.
+ * words in italics and with accents, which load font files of their own. A large quote is slanted and
+ * an address upright by their classes. Only a second page has anything in the accent font.
  */
 export const PAGE_WEIGHT_SITE: FixtureSite = {
   title: "export a page of photos and words, and weigh it (#2286)",
@@ -30,6 +31,14 @@ export const PAGE_WEIGHT_SITE: FixtureSite = {
     const weights = await exportWeighed(
       {
         ...sample,
+        theme: {
+          ...sample.theme,
+          fonts: {
+            heading: { family: "Playfair Display", fallback: "serif" },
+            body: { family: "Inter", fallback: "sans-serif" },
+            accent: { family: "Lora", fallback: "serif" },
+          },
+        },
         media: photos.map((photo, at) => ({
           id: `photo-${at}`,
           name: `photo-${at}`,
@@ -54,7 +63,26 @@ export const PAGE_WEIGHT_SITE: FixtureSite = {
                 testNode("Section", "end", {
                   content: [
                     testNode("Text", "more", { text: words(80) }),
+                    testNode("Quote", "said", { style: "mark", quote: "<p>Zażółć bread.</p>" }),
+                    testNode("ContactDetails", "contact", {}),
                     testNode("Image", "last", { image: image(2) }),
+                  ],
+                }),
+              ],
+            },
+          },
+          {
+            ...home,
+            id: "accent",
+            path: "accent",
+            title: "Accent",
+            doc: {
+              root: { props: {} },
+              content: [
+                testNode("Section", "only", {
+                  content: [
+                    testNode("Text", "plain", { text: words(1) }),
+                    testNode("Text", "fancy", { text: words(1), lookFont: "accent" }),
                   ],
                 }),
               ],

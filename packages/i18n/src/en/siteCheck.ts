@@ -287,6 +287,8 @@ export const siteCheck = {
   "siteCheck.pageSize.changed":
     "Checked before your latest changes. Check again to see what they made of it.",
   "siteCheck.pageSize.allGood": "Every page is a reasonable size for a phone.",
+  // Every tip it has is ignored.
+  "siteCheck.pageSize.ignored": "You've ignored the tips this found.",
   "siteCheck.pageSize.untrusted.one":
     "1 item wasn't measured, as you haven't chosen to keep its code.",
   "siteCheck.pageSize.untrusted.other":
