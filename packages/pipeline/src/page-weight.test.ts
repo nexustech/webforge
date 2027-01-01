@@ -184,6 +184,18 @@ describe("siteWeights (SEO-13, #2286)", () => {
       });
     });
 
+    it("counts no upright file for a letter that's only in italics (#2286)", () => {
+      expect(fontsOf("Hello <h2>there <em>Ł</em></h2>")).toEqual({ Inter: 8000, Lora: 1000 });
+      expect(fontsOf("Hello <h2>there Ł</h2>")).toEqual({ Inter: 8000, Lora: 3000 });
+    });
+
+    it("counts the upright file for italics in a font that has none of its own", () => {
+      const css =
+        face("lora-latin.woff2", "Lora", LATIN) + face("lora-ext.woff2", "Lora", LATIN_EXT);
+      const slanted = weighPage("<h2><em>Ł</em></h2>", { files: { "assets/css/site.1.css": css } });
+      expect(slanted.fonts).toEqual([{ family: "Lora", bytes: 2000 }]);
+    });
+
     it("leaves italics out of the first view", () => {
       const upright = weighPage("Hello there");
       const italic = weighPage("Hello <em>there</em>");

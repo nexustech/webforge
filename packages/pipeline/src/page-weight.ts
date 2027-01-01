@@ -40,8 +40,8 @@ type PageRead = {
   readonly media: readonly Loaded[];
   /** The file of its first picture, as `Picture` marks it. */
   readonly first: string | undefined;
-  /** The characters it shows: all of them, and those in italics, in headings and elsewhere. */
-  readonly shown: ReadonlySet<number>;
+  /** The characters it shows: upright ones, and those in italics, in headings and elsewhere. */
+  readonly upright: ReadonlySet<number>;
   readonly italicHeading: ReadonlySet<number>;
   readonly italicText: ReadonlySet<number>;
 };
@@ -105,7 +105,7 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
   const stylesheets: string[] = [];
   const scripts: string[] = [];
   const media: Loaded[] = [];
-  const shown = new Set<number>();
+  const upright = new Set<number>();
   const italicHeading = new Set<number>();
   const italicText = new Set<number>();
   let first: PageRead["first"];
@@ -127,8 +127,7 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
     for (const character of text) {
       const code = character.codePointAt(0);
       if (code === undefined) continue;
-      shown.add(code);
-      if (italic) (heading ? italicHeading : italicText).add(code);
+      (italic ? (heading ? italicHeading : italicText) : upright).add(code);
     }
   };
   const readPicture = (attributes: Readonly<Record<string, string>>) => {
@@ -203,7 +202,7 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
     { decodeEntities: true },
   );
   parser.end(html);
-  return { stylesheets, scripts, media, first, shown, italicHeading, italicText };
+  return { stylesheets, scripts, media, first, upright, italicHeading, italicText };
 }
 
 /** The heaviest of `parts`. */
@@ -216,7 +215,7 @@ const sumOf = (parts: readonly { readonly bytes: number }[]) =>
 /**
  * What a {@link PHONE} downloads for each page of `built`, the site made from `site`: its HTML,
  * stylesheets and scripts as a web host sends them, gzipped; each font file with a character the page
- * shows, an italic one only for text in italics; and of each picture the one file the phone picks.
+ * shows, upright or in italics as the text is; and of each picture the one file the phone picks.
  * A file is counted once a page, and "later" only when nothing above loads it. What comes from
  * another website isn't counted.
  */
@@ -277,7 +276,11 @@ export function siteWeights(
 
     const faces = read.flatMap((each) => each.faces);
     const used = faces.filter((face) => {
-      if (!face.italic) return needs(face, page.shown);
+      if (!face.italic && needs(face, page.upright)) return true;
+      // A font with no italics of its own has its upright ones slanted by the browser.
+      if (!face.italic && faces.some((each) => each.italic && each.family === face.family)) {
+        return false;
+      }
       // Italics in the font of what they're in; the accent font can be on either.
       const accent = face.family !== heading && face.family !== body;
       return (
