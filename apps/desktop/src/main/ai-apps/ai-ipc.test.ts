@@ -279,7 +279,12 @@ describe("aiFeature", () => {
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(ai.changeStatus({ changeId: 1 }, CLAUDE)).toEqual(waiting);
 
-    const made = { status: "done", label: "AI (Claude): Build out the five pages" } as const;
+    const made = {
+      status: "done",
+      label: "AI (Claude): Changed “Prices”",
+      // What a component's next change needs comes with a late answer too (#3203).
+      codeVersion: "1x2y3z",
+    } as const;
     expect(late).not.toHaveBeenCalled();
     await invoke(aiInternalChannels.answer, 1, made);
     expect(ai.changeStatus({ changeId: 1 }, CLAUDE)).toEqual(made);

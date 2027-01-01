@@ -87,7 +87,7 @@ describe("ReviewCard (AIA-5, WF-2)", () => {
 
     expect(
       screen.getByText(
-        "1 change below couldn't be made, as the page has changed since: ask again to make it.",
+        "1 change below couldn't be made, as your site has changed since: ask again to make it.",
       ),
     ).toBeDefined();
     expect(screen.getByText("Edited Footer text")).toBeDefined();
