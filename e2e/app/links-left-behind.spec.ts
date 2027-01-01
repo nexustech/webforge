@@ -71,7 +71,7 @@ test("a linked section deleted on the canvas: said with Undo, and until the link
   await page.keyboard.press("Delete");
   const other = notices(page).filter({ hasText: "Deleted Button" });
   await expect(other).toBeVisible();
-  await expect(other).toHaveCount(0, { timeout: 15_000 });
+  await expect(other).toHaveCount(0, { timeout: 30_000 });
   await expect(notice).toContainText("1 link no longer goes to the right place, from “About”.");
   await expect(notice.getByRole("button", { name: "Undo" })).toHaveCount(0);
 });

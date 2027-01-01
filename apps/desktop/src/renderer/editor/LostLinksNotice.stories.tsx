@@ -98,7 +98,7 @@ export const AfterAnotherStep: Story = {
   },
 };
 
-/** A page with a 60-character name deleted, at 125% interface text: its name cut, Undo whole. */
+/** A page with a 60-character name deleted, at 125% interface text: its name on two lines, Undo whole. */
 export const LongNames: Story = {
   render: (_args, { globals }) => (
     <div className="h-80" style={{ zoom: 1.25 }}>
