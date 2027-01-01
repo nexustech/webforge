@@ -8,7 +8,7 @@ export const app = {
   // fails.
   "app.starting": "Starting {appName}…",
   "app.startFailed.message":
-    "Something went wrong starting {appName}. Your work is saved. Restart {appName}, and if it happens again, report it from Help › Report a Problem.",
+    "Something went wrong starting {appName}. Restart {appName}, and if it happens again, report it from Help › Report a Problem.",
   "app.startFailed.reload": "Try Again",
   // Beside a list that couldn't be read (#3162): reads it again.
   "app.readAgain": "Try Again",

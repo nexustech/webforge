@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -88,6 +89,7 @@ function setUp(
     drawPort: () => ports.shift() ?? 59_999,
   });
   return {
+    dir,
     apps,
     service,
     listen,
@@ -118,6 +120,7 @@ describe("the MCP service (4.9, ADR 0021)", () => {
       enabled: false,
       port: null,
       moved: false,
+      lost: false,
       connected: [],
       unasked: new Set(),
     });
@@ -176,8 +179,21 @@ describe("the MCP service (4.9, ADR 0021)", () => {
     await service.setEnabled(false);
     await service.setEnabled(true);
     expect((await service.status()).moved).toBe(true);
-    await service.seenMoved();
+    await service.seen("moved");
     expect((await service.status()).moved).toBe(false);
+  });
+
+  it("says the list was lost until that's seen, and nothing else's seeing takes it away (#3165)", async () => {
+    const { dir, service } = setUp();
+    writeFileSync(join(dir, "ai-apps.json"), "{ cut off");
+
+    await service.start();
+    expect(await service.status()).toMatchObject({ enabled: false, lost: true });
+    await service.seen("moved");
+    expect((await service.status()).lost).toBe(true);
+    await service.seen("lost");
+
+    expect((await service.status()).lost).toBe(false);
   });
 
   it("starts listening as Webforge starts, if AI apps was left on", async () => {

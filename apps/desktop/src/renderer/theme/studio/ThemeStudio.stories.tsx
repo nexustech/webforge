@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { takingClicks } from "@webforge/editor-ui/stories";
-import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
+import { DEFAULT_THEME, type SiteDoc, themeIdSchema } from "@webforge/model";
 import { themePreset } from "@webforge/themes";
 import { userEvent, within } from "storybook/test";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
@@ -33,21 +33,43 @@ const openOn = (section: StudioSection, site = starterSite()): Story =>
     { site },
   );
 
-/** My themes couldn't be read (#3162): said above the cards, which are only the others. */
-export const OwnThemesUnread: Story = dialogStory((session) => {
-  const studio = createStudio();
-  studio.setState({ open: true, section: "themes" });
-  const ownThemes = ownThemesForTest([], { unread: true });
-  void ownThemes.refresh();
-  return (
-    <ThemeStudio
-      {...themeStudioPropsForTest()}
-      ownThemes={ownThemes}
-      session={session}
-      studio={studio}
-    />
+/** Themes, with My themes as `given` by main, in `site`. */
+const ownThemesAs = (given: { unread?: boolean; damaged?: boolean }, site?: SiteDoc) =>
+  dialogStory(
+    (session) => {
+      const studio = createStudio();
+      studio.setState({ open: true, section: "themes" });
+      const ownThemes = ownThemesForTest([], given);
+      void ownThemes.refresh();
+      return (
+        <ThemeStudio
+          {...themeStudioPropsForTest()}
+          ownThemes={ownThemes}
+          session={session}
+          studio={studio}
+        />
+      );
+    },
+    site === undefined ? {} : { site },
   );
-});
+
+/** My themes couldn't be read (#3162): said above the cards, which are only the others. */
+export const OwnThemesUnread: Story = ownThemesAs({ unread: true });
+
+/** The file they're in is damaged (#3165): no Try Again, which wouldn't mend it. */
+export const OwnThemesDamaged: Story = ownThemesAs({ damaged: true });
+
+/** The same beside the site's own theme, which the site has a copy of. */
+export const OwnThemesDamagedBesideOne: Story = ownThemesAs(
+  { damaged: true },
+  {
+    ...starterSite(),
+    theme: {
+      ...structuredClone(DEFAULT_THEME),
+      own: { id: themeIdSchema.parse("theme0000000001"), name: "Bakery" },
+    },
+  },
+);
 
 /** The themes as cards, live in their own colours, fonts and corners; the site's marked. */
 export const Themes: Story = openOn("themes");

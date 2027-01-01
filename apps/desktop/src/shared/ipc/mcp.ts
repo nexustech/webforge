@@ -32,6 +32,12 @@ const pairedAppSchema = z.strictObject({
   address: z.string().nullable(),
 });
 
+/** What AI apps says until the person has seen it: its address moved (S27), or its list was lost. */
+const noticeSchema = z.enum(["moved", "lost"]);
+
+/** See {@link noticeSchema}. */
+export type AiAppsNotice = z.infer<typeof noticeSchema>;
+
 /** AI apps as the window shows them (4.9, ADR 0021). */
 const statusSchema = z.strictObject({
   /** Whether *AI apps* is on: off, nothing listens. */
@@ -40,6 +46,8 @@ const statusSchema = z.strictObject({
   address: z.string().nullable(),
   /** The remembered address was taken: every app has to be added again at the new one. */
   moved: z.boolean(),
+  /** The paired apps' file is damaged (#3165): `apps` lists none, and each has to be added again. */
+  lost: z.boolean(),
   apps: z.array(pairedAppSchema),
   /** Whether a program no listed app's address or extension names has a connection now (AIA-19). */
   unlisted: z.boolean(),
@@ -110,10 +118,13 @@ export const mcpChannels = {
     request: z.tuple([z.string().max(1_000), z.enum(AI_CLIENT_IDS)]),
     response: addResultSchema,
   },
-  /** The person has seen that Webforge's address for AI apps changed (S27): stop saying so. */
-  seenMoved: {
-    channel: "mcp:seen-moved",
-    request: z.tuple([]),
+  /**
+   * The person has seen that Webforge's address for AI apps changed (S27), or that the list of them
+   * was lost (#3165): stop saying the one named. Only it, so the other is never cleared unseen.
+   */
+  seen: {
+    channel: "mcp:seen",
+    request: z.tuple([noticeSchema]),
     response: z.null(),
   },
   /**

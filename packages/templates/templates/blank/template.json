@@ -3,7 +3,7 @@
   "category": null,
   "example": false,
   "site": {
-    "formatVersion": 31,
+    "formatVersion": 32,
     "settings": {
       "general": {
         "name": "My site",

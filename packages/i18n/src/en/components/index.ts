@@ -15,9 +15,11 @@ import { latestPosts } from "./latestPosts.js";
 import { layout } from "./layout.js";
 import { logos } from "./logos.js";
 import { menu } from "./menu.js";
+import { movingStrip } from "./movingStrip.js";
 import { postTags } from "./postTags.js";
 import { pricing } from "./pricing.js";
 import { quote } from "./quote.js";
+import { scrollingText } from "./scrollingText.js";
 import { sections } from "./sections.js";
 import { shareButtons } from "./shareButtons.js";
 import { shared } from "./shared.js";
@@ -63,6 +65,8 @@ export const componentFamilies = {
   table,
   shareButtons,
   quote,
+  movingStrip,
+  scrollingText,
 } as const;
 
 /** Site components: element names, their fields, exported-site text and the starter page. */
@@ -96,4 +100,6 @@ export const components = {
   ...table,
   ...shareButtons,
   ...quote,
+  ...movingStrip,
+  ...scrollingText,
 } as const;

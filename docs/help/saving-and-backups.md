@@ -94,9 +94,9 @@ To bring it here, open the site in {appName} 0.6.0 and choose **File › Save a 
 
 ## If {appName} closes unexpectedly
 
-Your work is saved as you go, so it's still there when you open {appName} again. {appName} also saves a crash report on your computer. It contains none of your site's content or personal details, and it's never sent anywhere.
+Your work is saved as you go, so it's there when you open {appName} again, except perhaps a change you made just before. {appName} also saves a crash report on your computer. It contains none of your site's content or personal details, and it's never sent anywhere.
 
-The next time you open {appName}, a message at the bottom of the window says it closed unexpectedly and your work was saved, after the tour's offer if that's showing. You don't have to close it first. **Open Crash Reports Folder** shows where the reports are, to attach one to a report (see below). The message stays until you close it.
+The next time you open {appName}, a message at the bottom of the window says it closed unexpectedly and to check that your latest changes are in your site, after the tour's offer if that's showing. You don't have to close it first. **Open Crash Reports Folder** shows where the reports are, to attach one to a report (see below). The message stays until you close it.
 
 ## Reporting a problem
 

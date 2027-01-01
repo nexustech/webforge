@@ -56,6 +56,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   28: richListItems,
   29: appOrProduct,
   30: galleryRow,
+  31: logosStrip,
 };
 
 /**
@@ -120,6 +121,15 @@ function appOrProduct(site: RawSite): RawSite {
  */
 function galleryRow(site: RawSite): RawSite {
   return { ...site, formatVersion: 31 };
+}
+
+/**
+ * Format 31 → 32 (#2093): a Logos section's layout may be `strip`. No older site has it, so nothing
+ * changes but the version: a build that reads only format 31 refuses a site with it as from a newer
+ * version, rather than draw the strip as a row that never moves.
+ */
+function logosStrip(site: RawSite): RawSite {
+  return { ...site, formatVersion: 32 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */

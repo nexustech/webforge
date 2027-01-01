@@ -42,6 +42,11 @@ type OwnThemesState = {
    * which the lists say, as an empty one looks as if the person had none.
    */
   readonly read: "yet" | "done" | "failed";
+  /**
+   * The list kept before is damaged (#3165): `"kept"`, where it is, until a theme is saved; then
+   * `"new-list"`, one started in its place, which the lists say until the window goes. Null if not.
+   */
+  readonly damaged: "kept" | "new-list" | null;
   readonly question: OwnThemeQuestion | null;
   /**
    * Themes deleted in this window that the site still uses: not listed, and not kept again when
@@ -77,7 +82,11 @@ export type OwnThemes = OwnThemeNames & {
   keep(theme: OwnTheme): void;
   /** Keeps `theme`, renamed, now: why it couldn't be, with the list as it was, or nothing (#3162). */
   rename(theme: OwnTheme): Promise<string | undefined>;
-  /** Sends every keep still waiting now; resolves once they're done (the window closing). */
+  /**
+   * Sends every keep still waiting now, as the window closes or loads again (another site opened,
+   * a version restored): resolves once they're done. None
+   * starts a new list in place of a damaged one, which nobody would be told (#3165).
+   */
   flush(): Promise<void>;
   /** Removes the theme with `id` from this computer. */
   remove(id: OwnThemeId): void;
@@ -106,16 +115,20 @@ export function createOwnThemes(
   api: () => ThemesApi,
   {
     notify,
+    tell = notify,
     delayMs = KEEP_DELAY_MS,
   }: {
     /** Says that a theme couldn't be kept, or My themes is full. */
     readonly notify: (message: string) => void;
+    /** Says what isn't a failure of the person's: a new list started in a damaged one's place. */
+    readonly tell?: (message: string) => void;
     readonly delayMs?: number;
   },
 ): OwnThemes {
   const store = createStore<OwnThemesState>()(() => ({
     themes: [],
     read: "yet",
+    damaged: null,
     question: null,
     deleted: [],
   }));
@@ -165,8 +178,12 @@ export function createOwnThemes(
     changes.end();
     const set = changes.setter();
     try {
-      const listed = await api().list();
-      set({ themes: withWaiting(listed), read: "done" });
+      const { themes, damaged } = await api().list();
+      set((now) => ({
+        themes: withWaiting(themes),
+        read: "done",
+        damaged: damaged ? "kept" : now.damaged === "new-list" ? "new-list" : null,
+      }));
     } catch (error) {
       // said: theme.own.unread
       reportFailure("themes.list", error);
@@ -181,11 +198,21 @@ export function createOwnThemes(
     void refresh();
   };
 
+  /** Keeps `theme` now, saying so if it started a new list in a damaged one's place (#3165). */
+  async function sendKeep(theme: OwnTheme, closing: boolean) {
+    const outcome = await api().keep(theme, closing);
+    if (outcome === "new-list") {
+      store.setState({ damaged: "new-list" });
+      tell(t("theme.own.newList"));
+    }
+    return outcome;
+  }
+
   /** Keeps `theme` on this computer now. */
-  async function send(theme: OwnTheme) {
+  async function send(theme: OwnTheme, closing = false) {
     waiting.delete(theme.own.id);
     try {
-      if ((await api().keep(theme)) === "full") failed(refusal("theme.own.full"));
+      if ((await sendKeep(theme, closing)) === "full") failed(refusal("theme.own.full"));
     } catch (error) {
       // said: theme.own.keepFailed
       reportFailure("themes.keep", error);
@@ -218,7 +245,10 @@ export function createOwnThemes(
         await send(before.theme);
       }
       try {
-        if ((await api().keep(theme)) === "full") return refusal("theme.own.renameFull");
+        const outcome = await sendKeep(theme, false);
+        if (outcome === "full") return refusal("theme.own.renameFull");
+        // Only as the window closes: never of a rename. Nothing was kept, all the same.
+        if (outcome === "left") return t("theme.own.renameFailed");
       } catch (error) {
         // said: theme.own.renameFailed
         reportFailure("themes.keep", error);
@@ -230,7 +260,7 @@ export function createOwnThemes(
     async flush() {
       const now = [...waiting.values()];
       for (const each of now) clearTimeout(each.timer);
-      await Promise.all(now.map((each) => send(each.theme)));
+      await Promise.all(now.map((each) => send(each.theme, true)));
     },
     remove(id) {
       changes.end();

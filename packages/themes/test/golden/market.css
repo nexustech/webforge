@@ -622,6 +622,32 @@
   & > .site-gallery-slide:first-child:nth-last-child(n + 6), & > .site-gallery-slide:first-child:nth-last-child(n + 6) ~ * { --wf-count: 6; }
   & > .site-gallery-slide:first-child:nth-last-child(n + 7), & > .site-gallery-slide:first-child:nth-last-child(n + 7) ~ * { --wf-count: 7; }
 }
+@utility wf-moving-strip {
+  & > [data-wf-strip-button], & [data-wf-strip-copies], & > [data-wf-strip-window] > * > * > :last-child > [data-wf-strip-symbol] { display: none; }
+  @media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    &:not([data-ready]):not([data-still]) {
+      & > [data-wf-strip-window] { overflow-x: auto; scrollbar-width: none; }
+      & > [data-wf-strip-window] > * { display: flex; width: max-content; }
+      & > [data-wf-strip-window] > * > * { display: flex; flex: none; flex-wrap: nowrap; column-gap: var(--wf-strip-gap, calc(var(--spacing) * 12)); padding-inline: calc(var(--wf-strip-gap, calc(var(--spacing) * 12)) / 2); white-space: nowrap; }
+      & > [data-wf-strip-window] > * > * > * { flex: none; column-gap: var(--wf-strip-gap, calc(var(--spacing) * 12)); }
+      & > [data-wf-strip-window] > * > * > :last-child > [data-wf-strip-symbol] { display: block; }
+      & > [data-wf-strip-button] { display: flex; visibility: hidden; }
+    }
+  }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    &[data-ready] {
+      & > [data-wf-strip-window] { overflow-x: clip; }
+      & > [data-wf-strip-window] > * { display: flex; width: max-content; }
+      & > [data-wf-strip-window] > * > * { display: flex; flex: none; flex-wrap: nowrap; column-gap: var(--wf-strip-gap, calc(var(--spacing) * 12)); padding-inline: calc(var(--wf-strip-gap, calc(var(--spacing) * 12)) / 2); white-space: nowrap; }
+      & > [data-wf-strip-window] > * > * > * { flex: none; column-gap: var(--wf-strip-gap, calc(var(--spacing) * 12)); }
+      & > [data-wf-strip-window] > * > * > :last-child > [data-wf-strip-symbol] { display: block; }
+      & > [data-wf-strip-button] { display: flex; }
+    }
+  }
+  @media print {
+    & > [data-wf-strip-window] > * { transform: none !important; }
+  }
+}
 @utility wf-page-palette {
   color-scheme: light;
   --color-base-100: oklch(100% 0 0);

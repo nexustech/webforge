@@ -2,6 +2,7 @@ export { boxPxName } from "./box-size.js";
 export { formatFileSize } from "./file-size.js";
 export { languageName } from "./language-name.js";
 export { formatFacts, formatList, formatNames, listParts } from "./list.js";
+export { readsFromRight } from "./reading-direction.js";
 export type {
   DisabledReasonKey,
   DisabledReasonText,

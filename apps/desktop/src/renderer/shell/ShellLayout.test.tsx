@@ -164,7 +164,7 @@ describe("ShellLayout", () => {
     await userEvent.setup().click(left.getByRole("tab", { name: "Layers" }));
 
     expect(left.getByRole("alert").textContent).toBe(
-      "Something went wrong in this panel. Your work is saved.Reload Panel",
+      "Something went wrong in this panel.Reload Panel",
     );
     expect(screen.getByText("Canvas")).toBeTruthy();
     expect(

@@ -89,3 +89,9 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
 - **A new choice of a stored setting is a format step** (point 1): _Row_ (`row`) is a value of the Gallery's `variant` that an older build has no drawing for. `MIGRATIONS[30]` (`galleryRow`) only raises the number, as no stored site has it, and `test/fixtures/` gains `v31`.
 - **The text added with it needs none:** a Gallery without `showText` shows no text, as before (decision 1).
 - It lands before the beta, so the beta ships with format 31. The floor stays at 24.
+
+## Amendment, 31 Dec 2026 (#2093): format 32, a Logos section's Strip
+
+- **A new choice of a stored setting is a format step** (point 1): _Strip_ (`strip`) is a value of Logos' `variant` that an older build has no drawing for. `MIGRATIONS[31]` (`logosStrip`) only raises the number, as no stored site has it, and `test/fixtures/` gains `v32`.
+- **What came with it needs none:** Logos without `speed` or `direction` is a Row or a Grid, which don't use them, and a new kind of section (Scrolling text, #1573) is shown by an older build as one it doesn't know (decision 1).
+- It lands before the beta, so the beta ships with format 32. The floor stays at 24.

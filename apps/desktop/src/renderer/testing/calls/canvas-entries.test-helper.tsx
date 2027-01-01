@@ -6,7 +6,7 @@ import { useState } from "react";
 import { createStore } from "zustand/vanilla";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
 import { CanvasCover } from "../../editor/CanvasCover.js";
-import { tellStylesOutdated } from "../../editor/canvas-styles-notice.js";
+import { tellCanvasOutdated } from "../../editor/canvas-styles-notice.js";
 import { ItemCssView } from "../../editor/editing/ItemCssView.js";
 import { connectSiteCss, createSiteCssStatus } from "../../editor/site-css.js";
 import { ClassesField } from "../../fields/classes/ClassesField.js";
@@ -53,7 +53,7 @@ const canvas =
     const engine = createFakeEngine({ unstyled: true });
     engine.setSiteCss = () => void act(() => engine.showStyled());
     if (!change) give(api);
-    tellStylesOutdated(status);
+    tellCanvasOutdated(status);
     connectSiteCss(engine, session, (request) => api.compileCss(request), status, {
       classes: createStore<readonly string[]>(() => []),
       styledWith: () => undefined,

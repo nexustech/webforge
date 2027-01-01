@@ -233,6 +233,11 @@ describe("defineComponent (2.5)", () => {
       ],
     });
     expect(def.defaults.variant).toBe("left");
+    // What a layout's name can't say goes under the choice (#2093).
+    const variants = [{ label: "Strip", value: "strip" }] as const;
+    const helped = defineComponent({ ...base, variants, variantsHelp: "Strip moves." });
+    expect(helped.fields.variant?.help).toBe("Strip moves.");
+    expect(helped).not.toHaveProperty("variantsHelp");
     expect(() => defineComponent({ ...base, variants: [] })).toThrow("'Card' has no variants");
     expect(() =>
       defineComponent({

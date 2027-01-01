@@ -24,6 +24,9 @@ export type JsonStoreFiles = {
  */
 export type DamagedPolicy = "move-aside" | "reset";
 
+/** What the file held: its value, and whether it's there but can't be read as the schema says. */
+type Stored<T> = { readonly value: T; readonly damaged: boolean };
+
 /** One JSON file in the app's user data, read and written one operation at a time. */
 export type JsonStore<T> = {
   /**
@@ -32,11 +35,14 @@ export type JsonStore<T> = {
    * no permission) is an error, never "empty", so nothing is written over it.
    */
   read(): Promise<T>;
+  /** {@link read}, saying a damaged file apart from none (#3165): `empty` is its value too. */
+  look(): Promise<Stored<T>>;
   /**
    * Writes what `change` makes of the file's value, after every operation asked before it, or
-   * nothing when it returns `undefined`. Resolves once the file is renamed into place.
+   * nothing when it returns `undefined`. `damaged`: the file is now, so writing starts a new one.
+   * Resolves once the file is renamed into place.
    */
-  update(change: (current: T) => T | undefined): Promise<void>;
+  update(change: (current: T, damaged: boolean) => T | undefined): Promise<void>;
   /** Resolves once every operation asked so far is done: before the app exits. */
   idle(): Promise<void>;
 };
@@ -58,9 +64,6 @@ const isMissing = (error: unknown) => {
 
 /** A time for a file name: `2026-10-27T09-30-00-000Z`. */
 const stamp = (date: Date) => date.toISOString().replace(/[:.]/g, "-");
-
-/** What reading the file found: its value, or that it's there but damaged. */
-type Stored<T> = { readonly value: T; readonly damaged: boolean };
 
 /**
  * A JSON file in the app's user data (#666), kept the way every such file is:
@@ -131,24 +134,26 @@ export function createJsonStore<T>(
   const save = async (stored: Stored<T>, value: T) => {
     const dir = dirname(file);
     await files.mkdir(dir, { recursive: true });
-    if (stored.damaged && options.onDamaged === "move-aside") {
-      const name = basename(file, extname(file));
-      await rename(file, join(dir, `${name}.damaged-${stamp(now())}.json`));
-    }
     const temp = `${file}.tmp`;
     await files.writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, {
       encoding: "utf8",
       mode: options.mode ?? 0o666,
     });
+    // Only once the new one is written: on a full disk, the damaged file stays where it is (#3165).
+    if (stored.damaged && options.onDamaged === "move-aside") {
+      const name = basename(file, extname(file));
+      await rename(file, join(dir, `${name}.damaged-${stamp(now())}.json`));
+    }
     await rename(temp, file);
   };
 
   return {
     read: () => inTurn(async () => (await load()).value),
+    look: () => inTurn(load),
     update: (change) =>
       inTurn(async () => {
         const stored = await load();
-        const next = change(stored.value);
+        const next = change(stored.value, stored.damaged);
         if (next !== undefined) await save(stored, next);
       }),
     idle: () => inTurn(() => Promise.resolve()),
