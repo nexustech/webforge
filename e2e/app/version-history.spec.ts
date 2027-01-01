@@ -2,12 +2,13 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { type PageId, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { UNTIL_SAVED } from "./budget.js";
+import { OPEN_WAIT, UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
+import { waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
-import { saveVersion } from "./sites.js";
+import { saveVersion, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
 // Version History (F-SITE-4, 4.6): Save Version…, the version saved before a confirmed change to
@@ -326,4 +327,36 @@ test("previews a version in the browser as it was, the site as it is untouched (
   expect(about.body).toContain("About");
   expect(about.body).not.toContain("live.js");
   await expect(aboutPage()).toHaveCount(0);
+});
+
+test("opens a version as a new site, as it was, the open one's file untouched (P5, #2751)", async ({
+  app,
+  folder,
+}) => {
+  const copy = join(folder, "Copy.wforge");
+  await saveVersion(page, "Before the change");
+  await stubFileDialogs(app, copy);
+  await left().getByRole("tab", { name: "Version History" }).click();
+  const version = versions().getByRole("listitem").filter({ hasText: "Before the change" });
+  const reloaded = page.waitForEvent("load", { timeout: OPEN_WAIT });
+
+  await version.getByRole("button", { name: "More for “Before the change”" }).click();
+  await page.getByRole("menuitem", { name: "Open as New Site…" }).click();
+
+  await reloaded;
+  await waitForCanvas(page);
+  await app.close();
+  const [before, after] = [sitePath, copy].map((path) =>
+    ProjectStore.open(path, { readOnly: true }),
+  );
+  if (before === undefined || after === undefined) throw new Error("A site didn't open");
+  try {
+    expect(after.readDocuments()).toEqual(before.readDocuments());
+    expect(before.listVersions().map(({ name }) => name)).toContain("Before the change");
+    // A site of its own, with none of the first one's versions.
+    expect(after.listVersions()).toEqual([]);
+  } finally {
+    before.close();
+    after.close();
+  }
 });

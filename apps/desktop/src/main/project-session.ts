@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { basename, extname } from "node:path";
-import { t } from "@webforge/i18n/main";
 import {
   type SiteDoc,
   type SiteDocumentChange,
@@ -39,12 +37,12 @@ import {
 import { dailyVersionCheck } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
 import { log, logFailure } from "./log.js";
-import { type NewSiteFill, newSiteStore } from "./new-site.js";
+import { type NewSiteToMake, newSiteStore } from "./new-site.js";
 import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
 import { bindToSite, type SessionSite, SITE_OPERATIONS } from "./session-site.js";
 import { type SessionStoreOptions, type SessionStores, sessionStores } from "./session-stores.js";
-import { beforeMaking } from "./site/made-file.js";
+import { beforeMaking, madeFile } from "./site/made-file.js";
 import type { Pictures } from "./site/pictures.js";
 import { readMedia } from "./site/site-media.js";
 import { samePath, withProjectExtension } from "./site/site-paths.js";
@@ -288,15 +286,19 @@ export class ProjectSession {
    * Creates a site at `path` (adding `.wforge` if missing), named after the file, and opens it.
    * An existing file at `path` is replaced; the save dialog has already asked the user.
    *
-   * New Site (2.14a) gives `newSite`: the site's name as typed, and `build`, which has the storage
-   * writer build the whole file, pages, theme and Media, off the main thread, before it opens
-   * (#2614). A site's ZIP and a version opened as a new site give `fill`, which writes into a
-   * staged file on main. Either way the file is made under a temporary name it is moved from only
-   * once whole: one that fails leaves a file at `path` as it was, and the open site stays open
-   * (#1870). One put in place that then won't open is removed, unless it replaced another, and the
-   * failure says so ({@link beforeMaking}, #3162).
+   * New Site (2.14a), a site's ZIP and a version opened as a new site give `newSite`: its `build`
+   * has a thread build the whole file, named as they say, with its pages, theme and Media, off the
+   * main thread, before it opens (#2614, #2751). The file is made under a temporary name it is
+   * moved from only once whole: one that fails leaves a file at `path` as it was, and the open site
+   * stays open (#1870). One put in place that then won't open is removed, unless it replaced
+   * another, and the failure says so ({@link beforeMaking}, #3162).
+   *
+   * The open site goes on being edited while the file is built, so what was typed meanwhile is
+   * saved before the new site takes its place (`beforeOpen`): `canceled` when it can't be and the
+   * person kept working, naming the new site's file, which stays. Not when the new site replaces
+   * the open one's own file: that site has gone.
    */
-  async create(path: string, newSite?: NewSiteFill): Promise<ProjectResult> {
+  async create(path: string, newSite?: NewSiteToMake): Promise<ProjectResult> {
     const target = withProjectExtension(path);
     // The current site's file can't be replaced while it is open: it is closed first, and opened
     // again, as the same opening, if the new site can't be made.
@@ -308,19 +310,27 @@ export class ProjectSession {
       await this.close();
     }
     const making = beforeMaking(target);
-    const name =
-      newSite?.name ?? (basename(target, extname(target)).trim() || t("site.untitledName"));
     const made = await newSiteStore(
       this.#stores,
       this.#writer,
       target,
-      name,
       newSite,
       making.placed,
     ).then(
       (store) => ({ store }),
       (error: unknown) => ({ error }),
     );
+    if ("store" in made && replaced === undefined && newSite !== undefined) {
+      const answer = await newSite.beforeOpen().catch((error: unknown) => {
+        made.store.close();
+        throw error;
+      });
+      if (answer === "stay") {
+        made.store.close();
+        // Its file stays, whole, and may have replaced one as agreed: the person is told where.
+        return { status: "canceled", made: madeFile(target) };
+      }
+    }
     const result = await timeStepLater("open the session", () =>
       this.#replaceWith(target, () => {
         if ("error" in made) throw made.error;

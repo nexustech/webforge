@@ -3,46 +3,30 @@ import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { Worker } from "node:worker_threads";
+import { changedDocuments } from "@webforge/model";
 import { pngHeader, testSite } from "@webforge/model/testing";
-import { ProjectStore } from "@webforge/storage";
+import { ProjectStore, writeSiteZip } from "@webforge/storage";
+import { isHeld } from "@webforge/storage/testing";
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto, TYPESCRIPT_HOOK } from "@webforge/test-utils";
 import { scaledTestTimeout, shortLimit, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
+import { fakeWriterThread } from "./fake-writer-thread.test-helper.js";
 import { log } from "./log.js";
 import { makeNewSite, shippedTemplateReader } from "./new-site.js";
 import type { ProjectSession } from "./project-session.js";
-import { scoped, sessionForTest } from "./project-session.test-helper.js";
+import { scoped, sessionForTest, siteFileWithVersion } from "./project-session.test-helper.js";
+import { createSiteReaders } from "./site/site-readers.js";
 import type { SiteStore } from "./site/site-store.js";
-import { createStorageWriter, type StorageWriter, type WriterThread } from "./storage-writer.js";
+import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
 // Timeouts (#1052): the real writer thread starts on TypeScript's sources and writes 50 and 120 MB
 // files, seconds alone and far longer on a busy disk, so those tests set their own timeouts.
 
 const tempDir = tempDirFactory("webforge-storage-writer-");
-
-/** A thread that answers only when the test says, recording what it was sent. */
-function fakeThread() {
-  const listeners = new Map<string, (value: unknown) => void>();
-  const sent: { message: unknown; transfer: readonly ArrayBuffer[] | undefined }[] = [];
-  const thread: WriterThread = {
-    postMessage: (message, transfer) => {
-      sent.push({ message, transfer });
-    },
-    on: (event: string, listener: (value: never) => void) => {
-      listeners.set(event, listener as (value: unknown) => void);
-      return thread;
-    },
-    terminate: vi.fn(async () => {
-      listeners.get("exit")?.(1);
-      return 1;
-    }),
-  };
-  return { thread, sent, emit: (event: string, value: unknown) => listeners.get(event)?.(value) };
-}
 
 const bytes = (...values: number[]) => ({ data: new Uint8Array(values) });
 
@@ -62,7 +46,7 @@ const target = { sitePath: "site.wforge", mediaId: "photo", originalName: "a.jpg
 
 describe("createStorageWriter", () => {
   it("starts its thread for the first import, and gives each step its own answer", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const start = vi.fn(() => fake.thread);
     const writer = createStorageWriter(start);
 
@@ -90,7 +74,7 @@ describe("createStorageWriter", () => {
   });
 
   it("fails a step whose answer doesn't parse, or is another step's, rather than leaving it waiting", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
     const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
     const storing = writer.ask("prepare", { fileName: "b.jpg", source: bytes(2) });
@@ -104,7 +88,7 @@ describe("createStorageWriter", () => {
   });
 
   it("moves bytes with a buffer of their own to the thread, and copies a view of a larger one", () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
 
     void writer.ask("prepare", { fileName: "a.jpg", source: { data: new Uint8Array([1, 2, 3]) } });
@@ -118,7 +102,7 @@ describe("createStorageWriter", () => {
   });
 
   it("copies pasted and downloaded bytes to the thread, which the caller may still use (#664)", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
     const data = new Uint8Array([1, 2, 3]);
 
@@ -178,7 +162,7 @@ describe("createStorageWriter", () => {
   });
 
   it("builds a New Site file in one step, with its images by their tokens, in order (#2614)", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
     const first = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
     const second = writer.ask("prepare", { fileName: "b.jpg", source: bytes(2) });
@@ -225,7 +209,7 @@ describe("createStorageWriter", () => {
   });
 
   it("tells the thread to forget an import that goes no further", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
     const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
     fake.emit("message", preparedAnswer(1));
@@ -238,8 +222,8 @@ describe("createStorageWriter", () => {
   });
 
   it("fails what a thread was doing when it ends, and starts another for the next import", async () => {
-    const threads = [fakeThread(), fakeThread()];
-    const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeThread()).thread);
+    const threads = [fakeWriterThread(), fakeWriterThread()];
+    const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeWriterThread()).thread);
     const writer = createStorageWriter(start);
 
     const lost = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
@@ -253,7 +237,7 @@ describe("createStorageWriter", () => {
   });
 
   it("stops its thread, failing what it was doing", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const onCrash = vi.fn();
     const writer = createStorageWriter(() => fake.thread, onCrash);
     const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
@@ -267,8 +251,8 @@ describe("createStorageWriter", () => {
   });
 
   it("tells a thread's crash for its report once: an uncaught error, or an exit it didn't ask for (R3)", () => {
-    const threads = [fakeThread(), fakeThread(), fakeThread()];
-    const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeThread()).thread);
+    const threads = [fakeWriterThread(), fakeWriterThread(), fakeWriterThread()];
+    const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeWriterThread()).thread);
     const onCrash = vi.fn();
     const writer = createStorageWriter(start, onCrash);
     const error = new RangeError("out of memory");
@@ -466,63 +450,172 @@ describe("the storage writer thread (R13b)", () => {
   // waits on a promise, so its timers keep running. A stall held on main shows as one gap of the
   // whole stall, so any shorter gap passes: a Windows runner's pauses of whole seconds don't fail
   // it (ADR 0014).
+  const stalledThread =
+    (step: string, held = new SharedArrayBuffer(4)) =>
+    () =>
+      startThread(new URL("../worker/stalled-storage-writer.test-helper.ts", import.meta.url), {
+        step,
+        ms: STALL_MS,
+        held,
+      });
+
+  /**
+   * Runs `work`, which waits out a thread's stall, and checks this thread stayed free all through
+   * it, and wrote no site's file itself.
+   */
+  async function staysFree(work: () => Promise<void>): Promise<void> {
+    // Nothing that writes the site's file runs on this thread.
+    const writes = [
+      vi.spyOn(ProjectStore, "create"),
+      vi.spyOn(ProjectStore.prototype, "saveSite"),
+      vi.spyOn(ProjectStore.prototype, "commit"),
+      vi.spyOn(ProjectStore.prototype, "putAsset"),
+      vi.spyOn(ProjectStore.prototype, "putBlob"),
+    ];
+    let longestGap = 0;
+    let last = performance.now();
+    const heartbeat = setInterval(() => {
+      const now = performance.now();
+      longestGap = Math.max(longestGap, now - last);
+      last = now;
+    }, 10);
+    try {
+      const began = performance.now();
+      await work();
+      // The stall happened, inside the time measured.
+      expect(performance.now() - began).toBeGreaterThanOrEqual(STALL_MS);
+      expect(longestGap).toBeLessThan(
+        shortLimit(STALL_MS, "the writer's stall, which this thread mustn't wait for"),
+      );
+      for (const write of writes) expect(write).not.toHaveBeenCalled();
+    } finally {
+      clearInterval(heartbeat);
+      for (const write of writes) write.mockRestore();
+    }
+  }
+
   it(
     "makes a site from a template while main's thread stays free, its build held 5 s (#2614)",
     async () => {
-      const stalledThread = () =>
-        startThread(new URL("../worker/stalled-storage-writer.test-helper.ts", import.meta.url), {
-          step: "flush the new file",
-          ms: STALL_MS,
-        });
-      const session = sessionForTest({}, { writer: createStorageWriter(stalledThread) });
+      const writer = createStorageWriter(stalledThread("flush the new file"));
+      const session = sessionForTest({}, { writer });
       const sitePath = join(tempDir(), "Rosa's Bakery.wforge");
-      // Nothing that writes the site's file runs on this thread.
-      const writes = [
-        vi.spyOn(ProjectStore, "create"),
-        vi.spyOn(ProjectStore, "stage"),
-        vi.spyOn(ProjectStore.prototype, "saveSite"),
-        vi.spyOn(ProjectStore.prototype, "commit"),
-        vi.spyOn(ProjectStore.prototype, "putAsset"),
-        vi.spyOn(ProjectStore.prototype, "putBlob"),
-      ];
-      let longestGap = 0;
-      let last = performance.now();
-      const heartbeat = setInterval(() => {
-        const now = performance.now();
-        longestGap = Math.max(longestGap, now - last);
-        last = now;
-      }, 10);
       try {
-        const began = performance.now();
-        const made = await session.create(sitePath, {
-          name: "Rosa's Bakery",
-          build: (writer, at) =>
-            makeNewSite(
-              writer,
-              at,
-              { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
-              shippedTemplateReader(TEMPLATES_DIR),
-              "US",
-            ),
+        await staysFree(async () => {
+          const made = await session.create(sitePath, {
+            build: (into, at) =>
+              makeNewSite(
+                into,
+                at,
+                { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
+                shippedTemplateReader(TEMPLATES_DIR),
+                "US",
+              ),
+            beforeOpen: async () => "go",
+          });
+          expect(made.status).toBe("opened");
         });
-        const took = performance.now() - began;
-
-        expect(made.status).toBe("opened");
-        // The stall happened, inside the time measured.
-        expect(took).toBeGreaterThanOrEqual(STALL_MS);
-        expect(longestGap).toBeLessThan(
-          shortLimit(STALL_MS, "the writer's stall, which this thread mustn't wait for"),
-        );
-        for (const write of writes) expect(write).not.toHaveBeenCalled();
       } finally {
-        clearInterval(heartbeat);
-        for (const write of writes) write.mockRestore();
         await session.close();
       }
       const store = ProjectStore.open(sitePath);
       try {
         expect(store.readSite().settings.general.name).toBe("Rosa's Bakery");
         expect(store.listAssets().length).toBeGreaterThan(0);
+      } finally {
+        store.close();
+      }
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  /** One site, for these tests: `testSite` makes new ids each time. */
+  const bakery = testSite();
+
+  // The same for a site's ZIP and a version (#2751), each held as it's read and as it's built.
+  it.each([
+    ["a site's ZIP", "read-site-zip"],
+    ["a site's ZIP", "flush the new file"],
+    ["a version", "read-version"],
+    ["a version", "flush the new file"],
+  ])(
+    "opens %s as a new site while main's thread stays free, held 5 s at %s (#2751)",
+    async (what, step) => {
+      const dir = tempDir();
+      const open = join(dir, "Bakery.wforge");
+      const id = siteFileWithVersion(open, bakery);
+      const zip = join(dir, "Bakery.zip");
+      const store = ProjectStore.open(open);
+      await writeSiteZip(store, zip);
+      store.close();
+      const session = sessionForTest();
+      await session.open(open);
+      const readers = createSiteReaders(() => createStorageWriter(stalledThread(step)));
+      try {
+        await staysFree(() =>
+          readers.withReader(async (reader) => {
+            const read = await (what === "a version"
+              ? session.forSession(session.current()?.sessionId ?? "").readVersionToOpen(id, reader)
+              : reader.readZip(zip));
+            if (read.status !== "read") throw new Error(read.status);
+            const made = await session.create(join(dir, "New.wforge"), {
+              build: (_writer, at) => read.build(at, "New"),
+              beforeOpen: async () => "go",
+            });
+            expect(made).toMatchObject({ status: "opened", project: { name: "New" } });
+          }),
+        );
+      } finally {
+        await session.close();
+      }
+      const made = ProjectStore.open(join(dir, "New.wforge"));
+      try {
+        expect(made.readSite()).toEqual(bakery);
+        expect(made.listVersions()).toHaveLength(what === "a version" ? 0 : 1);
+      } finally {
+        made.close();
+      }
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "saves what was typed while a version is read, once Webforge closes and stops the read (#2751)",
+    async () => {
+      const open = join(tempDir(), "Bakery.wforge");
+      const id = siteFileWithVersion(open, bakery);
+      const session = sessionForTest();
+      await session.open(open);
+      const held = new SharedArrayBuffer(4);
+      const readers = createSiteReaders(() =>
+        createStorageWriter(stalledThread("read-version", held)),
+      );
+      const opening = session.forSession(session.current()?.sessionId ?? "");
+      const reading = readers.withReader((reader) => opening.readVersionToOpen(id, reader));
+      await expect
+        .poll(() => Atomics.load(new Int32Array(held), 0), {
+          message: "the thread holds the site's file, locked for reading",
+          timeout: scaledTestTimeout(30_000),
+        })
+        .toBe(1);
+      expect(isHeld(open)).toBe(true);
+
+      const typed = structuredClone(bakery);
+      typed.settings.general.name = "Typed as it was read";
+      const began = performance.now();
+      const saving = session.commit(changedDocuments(bakery, typed));
+      readers.stopReadingVersions();
+
+      expect((await saving).status).toBe("saved");
+      // Not once the read's hold was over: the close waits 5 s for the save, then gives it up.
+      expect(performance.now() - began).toBeLessThan(
+        shortLimit(STALL_MS, "the read's stall, which the last save mustn't wait for"),
+      );
+      expect(await reading).toEqual({ status: "canceled" });
+      await session.close();
+      const store = ProjectStore.open(open);
+      try {
+        expect(store.readSite()).toEqual(typed);
       } finally {
         store.close();
       }

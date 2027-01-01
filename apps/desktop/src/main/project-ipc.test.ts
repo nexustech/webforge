@@ -97,6 +97,8 @@ function setUp(
   return { invoke, invokeRaw, invokeFrom, session };
 }
 
+type Invoke = ReturnType<typeof setUp>["invoke"];
+
 /** A ZIP of a new site called `name`, with a version, written as Save a Copy as ZIP writes it. */
 async function siteZip(name: string): Promise<string> {
   const dir = tempDir();
@@ -116,10 +118,10 @@ describe("projectFeature", () => {
 
     await expect(invoke(projectChannels.create, bakery)).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
-    // Named as typed, whatever the file is called, and built by the storage writer (2.14a, #2614).
+    // Built by the storage writer (2.14a, #2614).
     expect(session.create).toHaveBeenCalledWith("/sites/Bakery.wforge", {
-      name: "Rosa's Bakery",
       build: expect.any(Function),
+      beforeOpen: expect.any(Function),
     });
   });
 
@@ -134,7 +136,7 @@ describe("projectFeature", () => {
       await invoke(projectChannels.create, { name: "Bakery", theme: "bistro" });
       const [, newSite] = session.create.mock.lastCall as unknown as [
         string,
-        { build: (writer: NewSiteWriter, path: string) => Promise<void> },
+        { build: (writer: NewSiteWriter, path: string) => Promise<unknown> },
       ];
       const built = vi.fn<NewSiteWriter["build"]>(async () => ({ status: "built", steps: [] }));
       const prepare = async () => ({ status: "failed" }) as const;
@@ -407,6 +409,33 @@ describe("projectFeature", () => {
 
     expect(order).toEqual(["before", "create", "before", "open"]);
   });
+
+  it.each([
+    ["New Site", (invoke: Invoke) => invoke(projectChannels.create, bakery)],
+    ["a site's ZIP", (invoke: Invoke) => invoke(projectChannels.openZip)],
+  ])(
+    "has %s save the open site again before it's opened, told how it was left (#2751)",
+    async (_, make) => {
+      const zip = await siteZip("Rosa's Bakery");
+      const saveAgain = vi.fn(async () => "stay" as const);
+      const { invoke, session } = setUp(
+        { chooseSiteZipToOpen: async () => zip },
+        { beforeSwitch: async () => "left-unsaved", saveAgain },
+      );
+      const answers: string[] = [];
+      vi.mocked(session.create as unknown as ProjectSession["create"]).mockImplementation(
+        async (_path, newSite) => {
+          answers.push((await newSite?.beforeOpen()) ?? "");
+          return opened;
+        },
+      );
+
+      await make(invoke);
+
+      expect(saveAgain).toHaveBeenCalledExactlyOnceWith("left-unsaved");
+      expect(answers).toEqual(["stay"]);
+    },
+  );
 
   it("closes the open site once it's saved, and never for an opening that's been replaced (#1016)", async () => {
     const order: string[] = [];
@@ -683,14 +712,32 @@ describe("a site's ZIP (4.7)", () => {
     await expect(invokeRaw(projectChannels.saveZip)).rejects.toThrow(IPC_FAILED);
   });
 
+  it("forgets the quick start's paragraph once a ZIP's site takes the open one's place (QS-7)", async () => {
+    const zip = await siteZip("Rosa's Bakery");
+    const { invoke } = setUp({ chooseSiteZipToOpen: async () => zip });
+    await invoke(projectChannels.create, { ...bakery, about: "Sourdough." });
+
+    await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
+
+    await expect(invoke(projectChannels.takeBusinessAbout, project.sessionId)).resolves.toBeNull();
+  });
+
   it("opens a site's ZIP as a new site, named as it was, where the person chooses", async () => {
     const zip = await siteZip("Rosa's Bakery");
-    const chooseNewProjectPath = vi.fn(async (_name: string) => "/sites/Rosa.wforge");
+    const at = join(tempDir(), "new.wforge");
+    const chooseNewProjectPath = vi.fn(async (_name: string) => at);
     const beforeSwitch = vi.fn(async () => "go" as const);
     const chosen = vi.fn();
     const { invoke, session } = setUp(
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath },
       { beforeSwitch, chosen, country: () => "GB" },
+    );
+    vi.mocked(session.create as unknown as ProjectSession["create"]).mockImplementation(
+      async (path, newSite) => {
+        // As a session does, but for opening it: a ZIP is built by its own thread, not this writer.
+        await newSite?.build({} as NewSiteWriter, path);
+        return opened;
+      },
     );
 
     await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
@@ -698,17 +745,14 @@ describe("a site's ZIP (4.7)", () => {
     // After each dialog: the window says it's opening from then (#1745, #1788).
     expect(chosen).toHaveBeenCalledTimes(2);
     expect(beforeSwitch).toHaveBeenCalled();
-    expect(session.create).toHaveBeenCalledWith("/sites/Rosa.wforge", {
-      name: "Rosa's Bakery",
-      fill: expect.any(Function),
+    expect(session.create).toHaveBeenCalledWith(at, {
+      build: expect.any(Function),
+      beforeOpen: expect.any(Function),
     });
 
-    // Its fill writes the site, with its version, into the new file.
-    const fill = (session.create.mock.calls[0] as unknown[] | undefined)?.[1] as {
-      fill: (target: { store: ProjectStore }) => Promise<void>;
-    };
-    const target = ProjectStore.create(join(tempDir(), "new.wforge"), { name: "Rosa's Bakery" });
-    await fill.fill({ store: target });
+    // What it built is the site, with its version, in the new file.
+    const target = ProjectStore.open(at);
+    expect(target.info.name).toBe("Rosa's Bakery");
     expect(target.readSite().settings.general.name).toBe("Rosa's Bakery");
     // In the language it was saved with, on a computer in the UK too: only New Site's follows it.
     expect(target.readSite().settings.general.language).toBe("en");

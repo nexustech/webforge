@@ -1,4 +1,3 @@
-import { fillFromSitePackage } from "@webforge/storage";
 import type { PreviewPage } from "../shared/ipc/preview.js";
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { RequestedVersionReason, SaveVersionResult } from "../shared/ipc/versions.js";
@@ -11,6 +10,8 @@ import { registerDomain } from "./ipc.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import { openReadSite } from "./site/open-read-site.js";
+import type { SiteReaders } from "./site/site-readers.js";
 import type { LeaveAnswer } from "./site/site-switch.js";
 import { staleFailure, withSite } from "./with-site.js";
 
@@ -38,13 +39,19 @@ export type VersionsOptions = {
    * Runs before another site replaces the open one, as for Open Site (the Recent list's picture).
    */
   readonly beforeSwitch: () => Promise<LeaveAnswer>;
+  /** Saves the open site again once the new site's file is made: see `ProjectDeps`. */
+  readonly saveAgain: (left: LeaveAnswer) => Promise<LeaveAnswer>;
+  /** Reads the version, and builds the new site from it, in a thread of its own (#2751). */
+  readonly readers: Pick<SiteReaders, "withReader">;
   /** Main's one switch of site at a time (#1778), which Open as New Site takes its turn in. */
   readonly queue: OpenQueue;
   /**
-   * Tells the window the person has chosen where Open as New Site saves the new site, so it says
-   * the site is opening only from then (#1745, #1788).
+   * Tells the window the site is opening: while Open as New Site reads the version (#2751), and
+   * again once the person has chosen where to save the new site (#1745, #1788).
    */
   readonly chosen: () => void;
+  /** Tells the window the person is being asked where to save it, so its notice hides (#1788). */
+  readonly asking: () => void;
   /**
    * Opens the new site for the page that asked, so its answer isn't lost when another site replaces
    * that page while the Save dialog is up (#3162).
@@ -99,8 +106,7 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
   let versions: Versions | undefined;
   return {
     register(ipc, isTrustedSender) {
-      const { session, dialogs, pictureOf, versionsKept, beforeSwitch, flush } = options;
-      const { queue } = options;
+      const { session, pictureOf, versionsKept, flush } = options;
       const now = options.now ?? Date.now;
       const { slowSaveMs } = options;
       /** When each opening's last version before a change to every page was saved. */
@@ -185,28 +191,14 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
           options.forPage(async () => {
             // No site open answers as the version not read, below.
             if (session.staleReason(sessionId) === "stale-session") return { status: "canceled" };
-            const read = await session.forSession(sessionId).versionPackage(id);
-            if (!("pack" in read)) {
-              return read.status === "failed" && read.reason === "stale-session"
-                ? { status: "canceled" }
-                : {
-                    status: "failed",
-                    reason: read.status === "not-found" ? "not-found" : "corrupt",
-                  };
-            }
-            const path = await dialogs.chooseNewProjectPath(name);
-            if (path === undefined) return { status: "canceled" };
-            options.chosen();
-            return queue.run(
-              async () => {
-                if ((await beforeSwitch()) === "stay") return { status: "canceled" as const };
-                return session.create(path, {
-                  name,
-                  fill: async ({ store }) => fillFromSitePackage(store, read.pack),
-                });
-              },
-              () => ({ status: "canceled" as const }),
-            );
+            return options.readers.withReader(async (reader) => {
+              // A large site's version takes a while: the window says so, and stays usable.
+              options.chosen();
+              const version = await session.forSession(sessionId).readVersionToOpen(id, reader);
+              return version.status === "read"
+                ? openReadSite(options, { name, build: version.build })
+                : version;
+            });
           }),
       });
       versions = {

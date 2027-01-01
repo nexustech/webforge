@@ -142,6 +142,23 @@ describe("a brief, shown to the person (4.12a, AIB-5)", () => {
     expect(await asked).toMatchObject({ status });
   });
 
+  it("says a site saved but not opened was made, and not to make it again (#2751)", async () => {
+    const { briefs, sent, answer } = setUp();
+    const asked = briefs.ask(brief, "Claude");
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+
+    await answer(sent[0]?.[1], "saved");
+
+    expect(await asked).toEqual({
+      status: "done",
+      data: {
+        created: true,
+        open: false,
+        message: expect.stringMatching(/made and saved, but it isn't open.*Don't make it again/),
+      },
+    });
+  });
+
   it("shows one brief at a time, and takes no answer for another", async () => {
     const { briefs, sent, answer } = setUp();
     const first = briefs.ask(brief, "Claude");

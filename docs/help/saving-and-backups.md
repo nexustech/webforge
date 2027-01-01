@@ -26,7 +26,7 @@ The title bar shows **Saved** or **Saving…**, to the right of **Redo**. If a s
 
 If your latest changes can't be saved when you close {appName} or your site, or open another site, {appName} tries once more, then asks: _Your latest changes aren't saved. Close anyway?_
 
-- **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again.
+- **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again. If you were making a new site, or opening one from a ZIP file or a version, it may already be saved: {appName} then says where, and you can open it later.
 - **Close Without Saving** closes the site. Your changes since it last said **Saved** are lost, and Undo can't bring them back.
 
 If Windows is shutting down, it says {appName} is stopping it, and waits for your answer. If you choose _Shut down anyway_ there, or the computer turns off, those changes are lost.
