@@ -35,7 +35,10 @@ export type ProviderSectionProps = {
    * chosen, as the key's own form has gone.
    */
   readonly providerChanged: boolean;
-  readonly onProviderChanged: (changed: boolean) => void;
+  /** A key or a sign-in is asked for, as the key's form says it. */
+  readonly onKeyAsked: () => () => void;
+  /** Another provider is chosen here: a key refused before is no longer said. */
+  readonly onProviderChosen: () => void;
 };
 
 /**
@@ -50,7 +53,8 @@ export function ProviderSection({
   api,
   onStatus,
   providerChanged,
-  onProviderChanged,
+  onKeyAsked,
+  onProviderChosen,
 }: ProviderSectionProps) {
   const id = useId();
   /**
@@ -93,7 +97,7 @@ export function ProviderSection({
    * address typed for another server stays, to use again (UI rules §2).
    */
   const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) => {
-    onProviderChanged(false);
+    onProviderChosen();
     void change
       .ask(() => api.update({ provider }))
       .then(({ failed }) => {
@@ -108,6 +112,8 @@ export function ProviderSection({
   const startSignIn = async (mode: SignIn["mode"]) => {
     const mine: SignIn = { mode };
     latest.current = mine;
+    // A key typed for another provider has nothing more to say once this one is signed in to.
+    onKeyAsked();
     setSaid(undefined);
     setWaiting(mine);
     // said: assistant.signIn.failed
@@ -300,7 +306,7 @@ export function ProviderSection({
             )}
             api={api}
             provider={status.provider}
-            onProviderChanged={onProviderChanged}
+            onKeyAsked={onKeyAsked}
           />
         </div>
       ) : null}

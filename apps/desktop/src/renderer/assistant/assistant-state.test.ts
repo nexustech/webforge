@@ -655,6 +655,45 @@ describe("a call main couldn't answer (#3085)", () => {
     },
   );
 
+  it.each(pairs)(
+    "says one failure when two presses overlap: %s, then %s (#3134)",
+    async (first, then) => {
+      const { api, panel, send, said } = await failing();
+      const fails = {
+        refused: Promise.withResolvers<never>(),
+        newFailed: Promise.withResolvers<never>(),
+        siteFailed: Promise.withResolvers<never>(),
+      };
+      send.mockReturnValue(fails.refused.promise);
+      vi.spyOn(api, "newConversation").mockReturnValue(fails.newFailed.promise);
+      vi.spyOn(api, "setSiteConsent").mockReturnValue(fails.siteFailed.promise);
+      const pressed = { [first]: PRESSES[first](panel), [then]: PRESSES[then](panel) };
+      // Both are on their way; each fails in turn.
+      for (const press of [first, then]) {
+        fails[press].reject(new Error("IPC failed"));
+        await pressed[press];
+        expect(said()).toEqual({ ...FAILED, [press]: said()[press] });
+        expect(said()[press]).toBeTruthy();
+      }
+      panel.dispose();
+    },
+  );
+
+  it.each(
+    (["applyHeld", "discardHeld"] as const).flatMap((press) =>
+      (Object.keys(PRESSES) as Press[]).map((first) => [first, press] as const),
+    ),
+  )("stops saying %s as %s is pressed, which has its own to say (#3134)", async (first, press) => {
+    const { api, panel, said } = await failing();
+    vi.spyOn(api, press).mockRejectedValue(new Error("IPC failed"));
+    await PRESSES[first](panel);
+    expect(said()[first]).toBeTruthy();
+    const pressed = panel[press](REPLY);
+    expect(said()).toEqual(FAILED);
+    await pressed;
+    panel.dispose();
+  });
+
   it("keeps a failure said when a press starts nothing (#3134)", async () => {
     const { panel, said, send } = await failing();
     await panel.newConversation();

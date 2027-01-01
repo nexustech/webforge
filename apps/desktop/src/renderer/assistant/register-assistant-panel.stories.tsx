@@ -751,6 +751,9 @@ export const ChangesWaitNarrowColumn: Story = changesWait(
   252,
 );
 
+/** Between the two sizes: one row still, as a line of its text wouldn't fit beside the refusal. */
+export const ChangesWaitLongRefusedBetween: Story = changesWait(355, BRIEF, "Send");
+
 /** At 1366 × 768 a line of it shows, which scrolls. */
 export const ChangesWaitLargerWindow: Story = changesWait(LARGER, "And on Sundays, from 9am");
 export const ChangesWaitLongLargerWindow: Story = changesWait(LARGER, BRIEF);

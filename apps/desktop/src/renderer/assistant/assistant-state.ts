@@ -179,7 +179,8 @@ export type AssistantPanelModel = {
 
 /**
  * What the panel last said couldn't be done, no longer said: a short panel has room for one such
- * line beside a waiting message (#3134), so a press that starts something clears them all.
+ * line beside a waiting message (#3134), so a press that starts something clears them all, and so
+ * does one that fails, as another may have failed since it was pressed.
  */
 const NOTHING_FAILED = {
   refused: undefined,
@@ -429,23 +430,26 @@ export function createAssistantPanel(
       return false;
     }
     sending = text;
-    state.setState({
-      ...NOTHING_FAILED,
-      ...(pressed ? {} : { siteFailed: state.getState().siteFailed }),
-    });
+    const only = (refused?: AssistantErrorCode) =>
+      state.setState(({ siteFailed }) => ({
+        ...NOTHING_FAILED,
+        refused,
+        ...(pressed ? {} : { siteFailed }),
+      }));
+    only();
     try {
       const result = await api.send(session, text, contextOf(context));
       if (result.status === "sending") {
         ensure(result.replyId, text);
         return true;
       }
-      state.setState({ refused: result.status });
+      only(result.status);
       return false;
     } catch (error) {
       // Main couldn't take it: said as any failure, logged without content.
       // said: assistant.error.failed
       reportFailure("assistant.send", error);
-      state.setState({ refused: "failed" });
+      only("failed");
       return false;
     } finally {
       sending = undefined;
@@ -542,7 +546,7 @@ export function createAssistantPanel(
         api.newConversation(session),
       );
       if (!answered) {
-        if (latest) state.setState({ newFailed: true });
+        if (latest) state.setState({ ...NOTHING_FAILED, newFailed: true });
         return;
       }
       // Only what was there when it was pressed: a message sent since is the new conversation's.
@@ -569,7 +573,7 @@ export function createAssistantPanel(
       if (!answered) {
         // Said where the answer was given (#2749), not only logged: it can be given again. An
         // earlier answer's failure, coming after a later answer, is that one's to say.
-        if (latest) state.setState({ siteFailed: asked ?? undefined });
+        if (latest) state.setState({ ...NOTHING_FAILED, siteFailed: asked ?? undefined });
         return;
       }
       // An earlier answer kept after a later one failed: main has it, and the failure stays said.
@@ -590,7 +594,7 @@ export function createAssistantPanel(
     },
     applyHeld: async (replyId) => {
       if (state.getState().applying !== undefined) return;
-      state.setState({ applying: replyId });
+      state.setState({ ...NOTHING_FAILED, applying: replyId });
       turn(replyId, (each) => ({ ...each, heldProblem: undefined }));
       const result = await settlings("assistant.apply", () => api.applyHeld(session, replyId));
       const outcome = result.answered ? result.value.status : "failed";
@@ -606,6 +610,7 @@ export function createAssistantPanel(
     },
     discardHeld: async (replyId) => {
       discarding.add(replyId);
+      state.setState(NOTHING_FAILED);
       turn(replyId, (each) => ({ ...each, heldProblem: undefined }));
       const { answered, latest } = await settlings("assistant.discard", () =>
         api.discardHeld(session, replyId),

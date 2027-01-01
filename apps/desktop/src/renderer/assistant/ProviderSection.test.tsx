@@ -38,7 +38,11 @@ function Kept({ status, api }: { readonly status: AssistantStatus; readonly api:
       api={api}
       onStatus={setNow}
       providerChanged={changed}
-      onProviderChanged={setChanged}
+      onKeyAsked={() => {
+        setChanged(false);
+        return () => setChanged(true);
+      }}
+      onProviderChosen={() => setChanged(false)}
     />
   );
 }
@@ -316,7 +320,8 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
             api={api}
             onStatus={vi.fn()}
             providerChanged={false}
-            onProviderChanged={vi.fn()}
+            onKeyAsked={() => vi.fn()}
+            onProviderChosen={vi.fn()}
           />
         </DialogContent>
       </Dialog>
@@ -580,7 +585,7 @@ describe("a server's key that isn't kept (#3135)", () => {
     const field = screen.getByLabelText("Key for this server, if it needs one");
     await user.type(field, "sample-key{Enter}");
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "The provider changed before this key was saved, so it wasn't kept. Check which one is chosen, then enter its key.",
+      "The provider changed before this key was saved, so it wasn't kept. Check which one is chosen, then enter its key if it needs one.",
     );
     const save = Promise.withResolvers<Outcome>();
     api.setKey.mockReturnValueOnce(save.promise);

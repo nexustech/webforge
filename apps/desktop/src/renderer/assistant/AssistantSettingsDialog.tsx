@@ -140,6 +140,20 @@ export function AssistantSettingsDialog({
   if (open && turnOff.failed && status?.enabled === false && wentOff !== true) setWentOff(true);
   /** A key was refused, as another provider is chosen now (#3135): its form may have gone. */
   const [providerChanged, setProviderChanged] = useOpeningState<boolean>(opened);
+  const keysAsked = useRef(0);
+  /**
+   * A key, or a sign-in, is asked for: what the last one said goes. Gives back what says that its
+   * provider changed, unless another has been asked for since: a server can take half a minute not
+   * to answer, and by then the message would read as the newer key's.
+   */
+  const askKey = () => {
+    keysAsked.current += 1;
+    const mine = keysAsked.current;
+    setProviderChanged(false);
+    return () => {
+      if (mine === keysAsked.current) setProviderChanged(true);
+    };
+  };
   const setting = useStatusCall({ opened, onStatus, context: "assistant.limit" });
   /**
    * Turns the assistant off, deleting its keys (`setEnabled(false)`, safe to ask again). Main tells
@@ -238,7 +252,8 @@ export function AssistantSettingsDialog({
               api={api}
               onStatus={setStatus}
               providerChanged={providerChanged === true}
-              onProviderChanged={setProviderChanged}
+              onKeyAsked={askKey}
+              onProviderChosen={() => setProviderChanged(false)}
             />
             {reach === null ? null : (
               <ModelSection
@@ -246,7 +261,7 @@ export function AssistantSettingsDialog({
                 status={status}
                 api={api}
                 onStatus={setStatus}
-                onProviderChanged={setProviderChanged}
+                onKeyAsked={askKey}
               />
             )}
             <section aria-labelledby={`${id}-limit`} className="flex flex-col gap-2">

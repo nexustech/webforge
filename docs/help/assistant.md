@@ -34,7 +34,7 @@ Under **Advanced**:
 - **Allow models that may keep requests:** off at first, so only models whose providers don't keep or train on what you send are offered. Turning it on warns you first.
 - **An OpenRouter key, instead of signing in:** paste a key from your OpenRouter account and click **Save Key**. The eye button in a key's field shows what you pasted, to check it first, and once the key is saved the field is hidden again.
 
-While {appName} signs you in with a code, or saves a key, the button says so and waits. If a key can't be saved, it stays in its box, hidden, so you can click **Save Key** again: nothing you pasted is lost. If the server didn't answer, {appName} names it and says what to check. A key is only ever sent to the provider you typed it for. If the provider changed before the key was saved, the key isn't kept, and {appName} says so: check which provider is chosen, then enter its key. If signing in can't be cancelled, {appName} says so under **Cancel**: click it again.
+While {appName} signs you in with a code, or saves a key, the button says so and waits. If a key can't be saved, it stays in its box, hidden, so you can click **Save Key** again: nothing you pasted is lost. If the server didn't answer, {appName} names it and says what to check. A key is only ever sent to the provider you typed it for. If the provider changed before the key was saved, the key isn't kept, and {appName} says so: check which provider is chosen, then enter its key if it needs one. If signing in can't be cancelled, {appName} says so under **Cancel**: click it again.
 
 If {appName} can't turn the assistant on, or can't change the model, the limit or a setting under **Advanced**, it says so beside it, and what you had before stays. Try again.
 

@@ -24,10 +24,10 @@ export type KeyFormProps = {
   /** Where the key goes, as the form was drawn: main refuses it once that has changed (#3135). */
   readonly provider: KeyProvider;
   /**
-   * Whether main refused the key as another provider is chosen now (#3135): `false` as one is saved.
-   * Its caller says so, as this form goes once the window hears of the change.
+   * A key is on its way to main. Gives back what to call if main refuses it, as another provider is
+   * chosen now (#3135): its caller says so, as this form goes once the window hears of the change.
    */
-  readonly onProviderChanged: (changed: boolean) => void;
+  readonly onKeyAsked: () => () => void;
 };
 
 /** A provider whose key the person can paste. */
@@ -47,7 +47,7 @@ function offlineWords(provider: KeyProvider): string {
  * caller that can change where requests go gives it a React `key` for each place, so a key pasted
  * for one is never saved for another.
  */
-export function KeyForm({ opened, label, api, provider, onProviderChanged }: KeyFormProps) {
+export function KeyForm({ opened, label, api, provider, onKeyAsked }: KeyFormProps) {
   const id = useId();
   const [key, setKey] = useState("");
   const [saving, whileSaving] = useRunning();
@@ -64,7 +64,7 @@ export function KeyForm({ opened, label, api, provider, onProviderChanged }: Key
         ? { kind: provider.kind, baseUrl: provider.baseUrl }
         : { kind: provider.kind };
     setSaid(undefined);
-    onProviderChanged(false);
+    const providerChanged = onKeyAsked();
     setOnItsWay(sent);
     // said: assistant.provider.saveKey.failed
     const result = await callMain(() => api.setKey(sent, keyFor), { context: "assistant.key" });
@@ -72,7 +72,7 @@ export function KeyForm({ opened, label, api, provider, onProviderChanged }: Key
     setOnItsWay("");
     // Only the key that was saved: one pasted meanwhile stays.
     if (status === "signed-in") setKey((now) => (now === sent ? "" : now));
-    if (status === "provider-changed") onProviderChanged(true);
+    if (status === "provider-changed") providerChanged();
     else setSaid(status);
   };
   return (

@@ -361,7 +361,7 @@ export const assistant = {
     "The server's address starts with http://, so the key would travel unencrypted. Use an https:// address, or a server on this computer.",
   // A key typed for a provider that isn't the one chosen any more (#3135): sent nowhere new.
   "assistant.signIn.provider-changed":
-    "The provider changed before this key was saved, so it wasn't kept. Check which one is chosen, then enter its key.",
+    "The provider changed before this key was saved, so it wasn't kept. Check which one is chosen, then enter its key if it needs one.",
   "assistant.signIn.failed": "Signing in didn't work. Try again.",
   // Which model answers (AIA-1, AIA-7, AIA-8, ADR 0026 §2).
   "assistant.model.title": "Model",

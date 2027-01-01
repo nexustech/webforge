@@ -35,7 +35,7 @@ function shown(status: AssistantStatus = FAKE_STATUS, models = [FAKE_MODEL, PRIC
       status={status}
       api={api}
       onStatus={vi.fn()}
-      onProviderChanged={vi.fn()}
+      onKeyAsked={() => vi.fn()}
     />,
   );
   return { api, user: userEvent.setup({ delay: null }) };
@@ -128,7 +128,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
         status={status}
         api={api}
         onStatus={vi.fn()}
-        onProviderChanged={vi.fn()}
+        onKeyAsked={() => vi.fn()}
       />
     );
     const { rerender } = render(section(FAKE_STATUS));
@@ -233,7 +233,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
         status={at("http://localhost:8080/v1")}
         api={api}
         onStatus={vi.fn()}
-        onProviderChanged={vi.fn()}
+        onKeyAsked={() => vi.fn()}
       />,
     );
     answer([FAKE_MODEL]);
@@ -245,7 +245,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
         status={at("http://localhost:9090/v1")}
         api={api}
         onStatus={vi.fn()}
-        onProviderChanged={vi.fn()}
+        onKeyAsked={() => vi.fn()}
       />,
     );
     expect(api.models).toHaveBeenCalledTimes(2);
@@ -275,7 +275,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
         status={FAKE_STATUS}
         api={api}
         onStatus={vi.fn()}
-        onProviderChanged={vi.fn()}
+        onKeyAsked={() => vi.fn()}
       />,
     );
     const local: AssistantStatus = {
@@ -290,7 +290,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
         status={local}
         api={api}
         onStatus={vi.fn()}
-        onProviderChanged={vi.fn()}
+        onKeyAsked={() => vi.fn()}
       />,
     );
     expect(api.models).toHaveBeenCalledTimes(2);
@@ -335,7 +335,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
         status={FAKE_STATUS}
         api={offline}
         onStatus={vi.fn()}
-        onProviderChanged={vi.fn()}
+        onKeyAsked={() => vi.fn()}
       />,
     );
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't be reached/);
@@ -377,7 +377,7 @@ describe("the model list's Try Again (#2666)", () => {
         status={status}
         api={api}
         onStatus={vi.fn()}
-        onProviderChanged={vi.fn()}
+        onKeyAsked={() => vi.fn()}
       />,
     );
     return { api, release, user: userEvent.setup({ delay: null }) };
@@ -443,7 +443,7 @@ describe("the model list's Try Again (#2666)", () => {
             status={NEARBY}
             api={api}
             onStatus={vi.fn()}
-            onProviderChanged={vi.fn()}
+            onKeyAsked={() => vi.fn()}
           />
         </Profiler>,
       );

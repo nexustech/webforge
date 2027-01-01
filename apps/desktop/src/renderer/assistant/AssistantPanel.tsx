@@ -511,8 +511,9 @@ function OpenPanel(
       {/*
         Short of room, the waiting message gives way, to a line, and scrolls inside itself, so the
         panel never scrolls (#2648). The box keeps to its three lines meanwhile: below. While it waits
-        for changes to be applied, its text has a line at most, and none in a panel up to 352 px tall,
-        where it's one row (#3134): Edit has the whole of it.
+        for changes to be applied, its text has a line at most, and none in a panel up to 384 px tall,
+        where it's one row (#3134): Edit has the whole of it. With a refused message above it, a line of
+        its text needs 380.
       */}
       {waiting === undefined ? null : (
         <section
@@ -520,13 +521,13 @@ function OpenPanel(
           className={cn(
             "mx-2 mt-2 flex min-h-0 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-muted p-2 text-sm",
             changesWait &&
-              "[@container(max-height:352px)]:flex-row [@container(max-height:352px)]:flex-wrap [@container(max-height:352px)]:items-center [@container(max-height:352px)]:py-1",
+              "[@container(max-height:384px)]:flex-row [@container(max-height:384px)]:flex-wrap [@container(max-height:384px)]:items-center [@container(max-height:384px)]:py-1",
           )}
         >
           <p
             className={cn(
               "m-0 text-xs font-semibold text-muted-foreground",
-              changesWait && "[@container(max-height:352px)]:flex-[1_1_7rem]",
+              changesWait && "[@container(max-height:384px)]:flex-[1_1_7rem]",
             )}
           >
             {t(changesWait ? "assistant.waiting.afterChanges" : "assistant.waiting.title")}
@@ -536,7 +537,7 @@ function OpenPanel(
             tabIndex={0}
             className={cn(
               "m-0 min-h-[1lh] overflow-y-auto whitespace-pre-wrap rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring-inset",
-              changesWait ? "max-h-[1lh] [@container(max-height:352px)]:hidden" : "max-h-[4lh]",
+              changesWait ? "max-h-[1lh] [@container(max-height:384px)]:hidden" : "max-h-[4lh]",
             )}
           >
             {waiting.text}
