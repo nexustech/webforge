@@ -1,5 +1,5 @@
 diff --git a/dist/Editor-LJSLIQQP.mjs b/dist/Editor-LJSLIQQP.mjs
-index 104bfbbf3c454dec0a87dda064930fbc9f99114b..084c2fe42e7b46fac5dffcd4b8e98ec633c2941a 100644
+index 104bfbbf3c454dec0a87dda064930fbc9f99114b..aea631736c55dd54eefa9a90f58c5983fe63ed9c 100644
 --- a/dist/Editor-LJSLIQQP.mjs
 +++ b/dist/Editor-LJSLIQQP.mjs
 @@ -46,6 +46,11 @@ function useSyncedEditor({
@@ -63,7 +63,7 @@ index 104bfbbf3c454dec0a87dda064930fbc9f99114b..084c2fe42e7b46fac5dffcd4b8e98ec6
        const { ui } = appStoreApi.getState().state;
        onChange(debouncedState.html, {
          field: __spreadProps(__spreadValues({}, ui.field), {
-@@ -99,7 +130,12 @@ function useSyncedEditor({
+@@ -99,10 +130,14 @@ function useSyncedEditor({
      }
    }, [editor, debouncedState, onChange, appStoreApi, name]);
    useEffect(() => {
@@ -76,9 +76,25 @@ index 104bfbbf3c454dec0a87dda064930fbc9f99114b..084c2fe42e7b46fac5dffcd4b8e98ec6
 +    editor == null ? void 0 : editor.setEditable(editable, false);
    }, [editor, editable]);
    useEffect(() => {
-     var _a;
-@@ -120,6 +156,19 @@ function useSyncedEditor({
-     }
+-    var _a;
+     if (!editor) return;
+     if (isPending) {
+       return;
+@@ -110,16 +145,25 @@ function useSyncedEditor({
+     const current = editor.getHTML();
+     if (current === content) return;
+     syncingRef.current = true;
++    // Webforge: without moving the caret to `ui.field.metadata`, where the person last typed in any
++    // text: the format toolbar's buttons then acted on another paragraph of this one. The editor's
++    // own selection stays with its words (`parse-rich-text.ts`) (#3183).
+     editor.commands.setContent(content, { emitUpdate: false });
+-    const { ui } = appStoreApi.getState().state;
+-    if (typeof ((_a = ui.field.metadata) == null ? void 0 : _a.from) !== "undefined") {
+-      editor.commands.setTextSelection({
+-        from: ui.field.metadata.from,
+-        to: ui.field.metadata.to
+-      });
+-    }
      syncingRef.current = false;
    }, [content, editor, appStoreApi]);
 +  // Webforge: the format toolbar goes with its editor. A change from outside replaces the editor,

@@ -96,6 +96,7 @@ describe("toPuckConfig", () => {
             expect.objectContaining({ name: "webforgeEditorName" }),
             expect.objectContaining({ name: "webforgeReadCaret" }),
             expect.objectContaining({ name: "webforgeStoredText" }),
+            expect.objectContaining({ name: "webforgeTypedSpaces" }),
             expect.objectContaining({ name: "blockquote" }),
             expect.objectContaining({ name: "themeHighlight" }),
             expect.objectContaining({ name: "themeColor" }),

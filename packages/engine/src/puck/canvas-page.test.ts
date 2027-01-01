@@ -31,7 +31,7 @@ function canvasPage(ready = true, library: ComponentLibrary | null = null) {
     zone: "root:default-zone",
     index: Number(id.at(-1)),
   }));
-  const editorRevisions = new Map([["a", 2]]);
+  const editorRevisions = { counts: new Map([["a", 2]]), typedIn: new Set<string>() };
   const dragKeys = { copy: false, linked: false, pressed: false };
   const page = createCanvasPage({
     sync,
@@ -59,7 +59,7 @@ describe("CanvasPage (R8)", () => {
 
     expect(dispatched.map((action) => action.type)).toEqual(["setData", "setUi"]);
     expect(selection.current()).toBeNull();
-    expect(editorRevisions.size).toBe(0);
+    expect(editorRevisions.counts.size).toBe(0);
   });
 
   it("puts the shared Header and Footer around the page, as Puck shows it (F-ED-7)", () => {

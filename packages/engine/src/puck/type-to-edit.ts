@@ -1,4 +1,4 @@
-import { COMPONENT, COMPONENT_ATTRIBUTE } from "./puck-dom.js";
+import { componentIdAt } from "./puck-dom.js";
 import { startTextEditing } from "./text-editing.js";
 
 /**
@@ -85,7 +85,7 @@ export function startEditingOnType(frame: Window, options: TypeToEditOptions): (
     const id = options.selected();
     if (field === null || field === undefined || id === null || options.several()) return;
     if (field.getAttribute("contenteditable") !== "false") return;
-    if (field.closest(COMPONENT)?.getAttribute(COMPONENT_ATTRIBUTE) !== id) return;
+    if (componentIdAt(field) !== id) return;
     field.setAttribute("contenteditable", "plaintext-only");
   };
   frame.addEventListener("keydown", onKeyDown, { capture: true });

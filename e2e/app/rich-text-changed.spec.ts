@@ -12,14 +12,16 @@ import { expect, test } from "./test.js";
 
 // Rich text the canvas didn't write, or that something else changes. A text from an AI app is drawn
 // and kept with its spaces, wherever its HTML has line ends (#3056). A change from outside draws the
-// text's editor anew: the text buttons go with the old one, or work on the new one where the person
-// was typing (#3077), and the letters typed just before are kept where the focus leaves the text
-// first (a button on the element's bar leaves it there: #2817).
+// editor of a text typed in anew: the text buttons go with the old one, or work on the new one where
+// the person was typing (#3077). One nobody typed in keeps its editor, and its buttons (#3183). The
+// letters typed just before are kept where the focus leaves the text first (a button on the
+// element's bar leaves it there: #2817).
 
 /** Texts as an AI app may write them: a line's end between two formatted words, and in a line. */
 const FORMATTED = "<p><strong>Open daily</strong>\n<em>from nine</em></p>";
 const WRAPPED = "<p>Baked here\n  every day</p>";
 const PLAIN = "<p>Tell visitors what you do</p>";
+const HOURS = "<p>Open daily</p><p>Closed on feast days</p><p>Ring first</p>";
 
 test.use({
   siteFile: {
@@ -45,6 +47,12 @@ test.use({
               answer: "<p>Yes, behind us</p>",
             }),
           ],
+        }),
+        testNode("Faq", "faq2", {
+          title: "Visiting",
+          answersOpen: "all",
+          openFirst: "first",
+          items: [testNode("FaqItem", "q2", { question: "When are you open?", answer: HOURS })],
         }),
       ];
     },
@@ -183,15 +191,94 @@ test("takes the text buttons away when Find and Replace changes the text (#3077)
   await buttonsWentUntilClicked(text);
 });
 
-test("takes the text buttons away when the Edit panel changes the text (#3077)", async () => {
+test("keeps the text buttons working as the Edit panel changes the text (#3183)", async () => {
   const text = textOf("q1");
   await editRichText(text);
   const field = editor(page).right.getByRole("textbox", { name: "Answer" });
   await field.click();
   await placeCaret(field, "end");
+  const before = await text.elementHandle();
   await page.keyboard.type(" too");
   await expect(text).toHaveText("Yes, behind us too");
-  await buttonsWentUntilClicked(text);
+  // The letters went in the editor that was there, and are one step.
+  expect(await text.evaluate((now, was) => now === was, before)).toBe(true);
+  await expect(field).toBeFocused();
+  await banner().getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(text).toHaveText("Yes, behind us");
+  await expect(field).toHaveText("Yes, behind us");
+  await expect(buttons()).toBeVisible();
+  await listWorks(text);
+});
+
+for (const { after, elsewhere, undo } of [
+  { after: "a letter typed in the Edit panel", elsewhere: false, undo: false },
+  { after: "typing in another text too", elsewhere: true, undo: false },
+  { after: "the title bar's Undo", elsewhere: true, undo: true },
+]) {
+  test(`the text buttons act on the paragraph the caret was left in, after ${after} (#3183)`, async () => {
+    if (elsewhere) {
+      await editRichText(textOf("plain"));
+      await placeCaret(textOf("plain"), "end");
+      await page.keyboard.type("!");
+      await leaveText();
+    }
+    const text = textOf("q2");
+    const [first, last] = [text.locator("p").first(), text.locator("p").last()];
+    await editRichText(text);
+    await placeCaret(first, "end");
+    const field = editor(page).right.getByRole("textbox", { name: "Answer" });
+    await field.click();
+    await placeCaret(field, "end");
+    await page.keyboard.type("!");
+    await expect(last).toHaveText("Ring first!");
+    if (undo) {
+      await banner().getByRole("button", { name: "Undo", exact: true }).click();
+      await expect(last).toHaveText("Ring first");
+    }
+    await buttons().getByRole("button", { name: "Bulleted list" }).click();
+    await expect(text.locator("li")).toHaveText(["Open daily"]);
+  });
+}
+
+test("the caret stays in its paragraph as its look is changed in the Edit panel, and undone (#3183)", async () => {
+  const text = textOf("q2");
+  await editRichText(text);
+  await placeCaret(text.locator("p").first(), "end");
+  const { right } = editor(page);
+  const field = right.getByRole("textbox", { name: "Answer" });
+  await field.click();
+  await placeCaret(field.locator("p").first(), "end");
+  await right.getByRole("radio", { name: "Align centre" }).click();
+  await expect(text.locator("p").first()).toHaveCSS("text-align", "center");
+
+  // The panel's own caret, after Undo.
+  await field.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text.locator("p").first()).not.toHaveCSS("text-align", "center");
+  await page.keyboard.type("!");
+  await expect(field.locator("p")).toHaveText([
+    "Open daily!",
+    "Closed on feast days",
+    "Ring first",
+  ]);
+
+  // And the canvas's, after all three changes.
+  await buttons().getByRole("button", { name: "Bulleted list" }).click();
+  await expect(text.locator("li")).toHaveText(["Open daily!"]);
+});
+
+test("the text buttons act on the words left selected as the Edit panel changes the text (#3183)", async () => {
+  const text = textOf("q2");
+  await editRichText(text);
+  await selectText(text.locator("p").nth(1));
+  const field = editor(page).right.getByRole("textbox", { name: "Answer" });
+  await field.click();
+  // Before the words, which move along.
+  await placeCaret(field, "start");
+  await page.keyboard.type("We are ");
+  await expect(text.locator("p").first()).toHaveText("We are Open daily");
+  await buttons().getByRole("button", { name: "Bold" }).click();
+  await expect(text.locator("strong")).toHaveText(["Closed on feast days"]);
 });
 
 test("keeps the text buttons working after Ctrl/Cmd+Z in the text (#3077)", async () => {
@@ -199,6 +286,12 @@ test("keeps the text buttons working after Ctrl/Cmd+Z in the text (#3077)", asyn
   await editRichText(text);
   await placeCaret(text, "end");
   await page.keyboard.type(" today");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text).toHaveText("Tell visitors what you do");
+  await expect(text).toBeFocused();
+  // The person types on in the new editor, and Undo takes that away too.
+  await page.keyboard.type(" now");
+  await expect(text).toHaveText("Tell visitors what you do now");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(text).toHaveText("Tell visitors what you do");
   await expect(text).toBeFocused();
