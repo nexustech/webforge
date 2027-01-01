@@ -256,7 +256,7 @@ As the module loads:
   - **Cards in rows:** use `CARD_ROWS` (`card-rows.ts`) rather than a grid. It wraps rows of cards a column wide each and centres a last row that isn't full, so one or two Pricing plans sit centred and a fourth feature under three is centred under them (#1372). Each card's width is on the slot's direct children, which on the canvas are Puck's wrappers. Add the column count and gap you need there, as a literal string, with the widths in the theme's spacing unit (`var(--spacing) * 12` for the two gaps of a `gap-6` row of three), never in rem: a theme's Spacing changes the gap, and a rem width then wraps three cards to two. On the canvas a slot whose class has `flex-wrap` takes drops both ways, as a grid does, where Puck would read a flex row as running left to right only.
     - **Heights (#1511):** the cards in a row are the same height, as the browser stretches a row's items. On the canvas the canvas's own styles make each card fill Puck's wrapper, which is the item there (the engine's `WRAPPING_ROW_ELEMENT`). Don't put `h-full` on a card: on the site it stops Chromium stretching it. `items-start` on the row draws each card at its own height.
     - **Every row alike:** only Features' cards layout has **Card height**, and with _Same height_ its row is `threeGap6EveryRow`, a grid from `md` whose rows are as tall as the tallest, with rules that count the cards to centre a last row of one or two. They count the row's direct children, so while a card is dragged on the canvas Puck's placeholder is counted too, and the last row can shift until the drop. Its other layouts, and Pricing, Team and Stats, keep each row as tall as its own tallest card. A new row like that needs its own pair of counting rules for its column count.
-  - **A slot that is a list:** `<Items as="ol" />` (or `"ul"`) makes that element the list, for children that are each an `<li>` (a Steps section's steps). On the canvas each child still sits in Puck's wrapper inside the list, so lay the list out with a grid or flex on the list itself, never a rule for its own `li`s (daisyUI's timeline, `> li`).
+  - **A slot that is a list:** `<Items as="ol" />` (or `"ul"`) makes that element the list, for children that are each an `<li>` (a Steps section's steps). On the canvas each child still sits in Puck's wrapper inside the list, so lay the list out with a grid or flex on the list itself, never a rule for its own `li`s (daisyUI's timeline, `> li`). A List keeps its `<ul>` or `<ol>` round the slot, as its Appearance goes on it, so its `space-y-2` reaches only the drop zone there: the engine's `SPACED_LIST_ITEM` puts that space between the items on the canvas (#3201).
 - **Shown or usable only with some values:** `shownWhen` hides a field in the Edit panel while it would change nothing, keeping its value for when it shows again (an Image's _Height_, only while its _Shape_ is _Set height_ on some device; read through `fieldsHiddenBy`). `unavailable` shows it disabled instead, with a sentence saying why (a List's style while an icon takes the markers' place).
   - `shownWhen`'s second argument, `FieldSite`, also has `parent`: the type and values of the element holding this one, never one further out, and none for a section. It is read-only, as the Edit panel fills it from the selected element's parent.
   - A field shown only from some number on, its own or its parent's, goes in the component's `shownAtLeast` instead (6.16c): a Table's headings past its _Columns_, and its rows' cells by `of: "parent"`. That's data, in the catalogue as data, so Site Check skips those fields as the Edit panel hides them. The component draws only those shown. The Edit panel also leaves them out of a list of the child's elements (the Table's _Rows_).
@@ -422,6 +422,18 @@ export const Cards: Story = {
 };
 ```
 
+## The canvas against the site
+
+`e2e/app/canvas-matches-site.spec.ts` (#3028) draws every section and element on the real canvas and in Preview, at Desktop and Mobile, and fails when one is laid out differently: where each text, picture and box is, its size, and its font, colours and borders. It takes the kinds from the library, so a new component is in it with nothing to add. It draws each as it's first added, with its first item not published, and filled in for each layout.
+
+When it names your component:
+
+- **A fault:** put it right. The usual cause is Puck's wrapper round each element, or its drop zone round a slot's, coming between two elements that a CSS rule expects to be parent and child (`> li`, `space-y-2`, a grid's `place-items`). Put the class on the slot itself; where that can't be done, add a rule to the canvas's styles (`chrome.tsx`), with its selector in `puck-dom.ts`.
+- **Only the editor or a script draws it** (a hint, a close button): add its selector, with why, to `ONLY_ON_THE_CANVAS` or `ONLY_ON_THE_SITE`. It's hidden on that side and the rest is still compared, so prefer this.
+- **The whole thing is meant to differ** (Tabs, all open on the canvas): add its name to `meant`, with why. One that draws nothing yet goes in `nothing`.
+- **A fault for later:** add its name to `KNOWN_FAULTS`, with its issue. The check fails once it's put right, until its name comes out.
+- **A setting with no default to fill in** (an address, a payment link): add it to `FILLED` in `canvas-drawings.ts`, or the filled-in page still shows its hint and the check says so.
+
 ## Checklist
 
 - [ ] **Module:** a module in `src/catalogue/` (or added to its family's), and its family listed in `index.ts`.
@@ -433,4 +445,5 @@ export const Cards: Story = {
 - [ ] **Edit panel:** each field shows in the Edit panel with a meaningful undo label ("Changed Cards layout").
 - [ ] **Main heading:** if it writes an `<h1>`, its `mainHeading` says how (#982).
 - [ ] **Forms:** if it collects a message or a sign-up, its `collects` says so (#1643), so Site Check checks where it posts and that the site has a privacy page.
+- [ ] **On the canvas as on the site:** `pnpm e2e app/canvas-matches-site.spec.ts` passes (_The canvas against the site_).
 - [ ] **Other facts:** if it embeds another site, has code of its own, sells, expires, shows the business's hours or contact details, lists prices or opens a page, it declares it (#1995).

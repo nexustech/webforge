@@ -186,7 +186,7 @@ for (const variant of ["columns", "centred"]) {
     });
 
     test("has a width, and takes what's dragged into it", async ({ page }) => {
-      const { canvas, addPanelElement } = editor(page);
+      const { canvas, addPanelElement, layersRow } = editor(page);
       const columns = canvas.locator(".site-footer-column");
       const [empty, filled] = [columns.first(), columns.last()];
       const middle = async () => {
@@ -215,7 +215,8 @@ for (const variant of ["columns", "centred"]) {
       await page.keyboard.press("ControlOrMeta+z");
       await expect(links(filled)).toHaveCount(1);
 
-      // And from the Add panel.
+      // And from the Add panel, which needs a place chosen on a page with no Section.
+      await (await layersRow("Footer column")).click();
       await drag(page, await addPanelElement("Text"), middle, 0.5, 0.5, empty);
       await expect(empty.locator(".site-text")).toHaveCount(1);
     });

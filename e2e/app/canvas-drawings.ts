@@ -220,7 +220,7 @@ export const drawnSite = (
     if (home === undefined) throw new Error("no home page");
     home.doc.content = [...content()];
     const links = [site.homePageId, addTerms(site)];
-    site.layout.header = [filled(components(), "Header")];
+    site.layout.header = withIds([filled(components(), "Header")], "header");
     site.layout.footer = [footer(links, [])];
     if (settings === "empty") return;
     site.settings.contact = {

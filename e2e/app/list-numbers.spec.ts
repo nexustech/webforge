@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { numbersIn } from "./canvas-parts.js";
@@ -71,12 +71,6 @@ test.describe("How it works", () => {
   });
 });
 
-/** A point on `item`, as far down it as `share` says. */
-const on = (item: Locator, share: number) => async () => {
-  const box = await boxOf(item, "an item");
-  return { x: box.x + box.width / 2, y: box.y + box.height * share };
-};
-
 test.describe("a numbered List", () => {
   test.use({
     siteFile: siteOf(
@@ -98,8 +92,11 @@ test.describe("a numbered List", () => {
     test(`is numbered as it would be once one dragged ${way} is dropped`, async () => {
       const item = editor(page).canvas.locator(".site-list-item");
       await expect.poll(shown).toBe("Call us, We visit, You relax: 1, 2, 3");
+      // One place, found before the drag: the items make way as it goes.
+      const box = await boxOf(item.nth(1), "the middle item");
+      const to = { x: box.x + box.width / 2, y: box.y + box.height * share };
       let held = "";
-      await drag(page, item.nth(from), on(item.nth(1), share), 0.9, 0.5, undefined, async () => {
+      await drag(page, item.nth(from), to, 0.9, 0.5, undefined, async () => {
         held = await shown();
       });
       await expect.poll(shown).toBe(`${moved}: 1, 2, 3`);
