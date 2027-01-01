@@ -351,7 +351,7 @@ describe("moveLookToCss (CT-8)", () => {
       expect(await rule({ rounded: true, hover: "shadow" })).toEqual(["shadow-lg!"]);
     });
 
-    it("leaves a List's colours that its tags go by (#1574)", async () => {
+    it("leaves a List's colours and Align that its tags go by (#1574)", async () => {
       const tags = (props: object): NodeDoc => ({
         type: "List",
         props: {
@@ -363,6 +363,17 @@ describe("moveLookToCss (CT-8)", () => {
       });
       expect((await move("l", tags(BRAND))).done).toEqual(STAYS);
       expect((await move("l", tags({ lookColor: "accent" }))).done).toEqual(STAYS);
+      // And its Align, by which they wrap; the rest of its look moves.
+      const { done, rule, left } = await move(
+        "l",
+        tags({ lookAlign: "right", lookShadow: "large" }),
+      );
+      expect(done).toMatchObject({ moved: 1, kept: 1 });
+      expect(rule).toEqual(["shadow-lg!"]);
+      expect(left).toEqual(["lookAlign"]);
+      // A List with markers has nothing that goes by it.
+      const plain = await move("l", tags({ style: "bullets", lookAlign: "right" }));
+      expect(plain.rule).toEqual(["text-right!"]);
     });
 
     it("moves the whole look of a section whose cards take turns, which keep theirs (#1570)", async () => {

@@ -277,10 +277,18 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   };
   const html = await draw(site, target.id);
   if (html === undefined || html === "") return { refused: t("stylesheet.move.failed") };
-  const { root } = itemParts(html);
+  const { root, rest } = itemParts(html);
   const groups = groupsDrawn(all, html);
-  const onElement = groups.filter((group) =>
-    classNames(group.classes).every((name) => root.has(name)),
+  // Nor does an Align that something inside goes by: a List's tags, once they wrap (#1574).
+  const unaligned = groups.some((group) => group.field === "lookAlign")
+    ? await draw(clearedOf(site, target, ["lookAlign"]), target.id)
+    : html;
+  if (unaligned === undefined) return { refused: t("stylesheet.move.failed") };
+  const alignStays = itemParts(unaligned).rest !== rest;
+  const onElement = groups.filter(
+    (group) =>
+      classNames(group.classes).every((name) => root.has(name)) &&
+      !(alignStays && group.field === "lookAlign"),
   );
   const colours = onElement.filter((group) => TEXT_GROUND_FIELDS.has(group.field));
   const fields = colours.map((group) => group.field);

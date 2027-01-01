@@ -282,30 +282,25 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(labels()).toEqual(["Applied the Button look to 1 other"]);
   });
 
-  it("gives a hover as the source draws it, where it has one it doesn't offer (#1574)", async () => {
+  it("gives a hover set per device to one in another layout as it is (#1574)", async () => {
     const features = (id: string, props: Record<string, unknown>): NodeDoc => ({
       type: "Features",
       props: { id, items: [], ...props },
     });
-    const devices = { $responsive: { desktop: "lift", mobile: "grow" } };
+    const hover = { $responsive: { desktop: "lift", mobile: "grow" } };
     const { session, home, props } = setUp((site) => {
-      // In rows, a hover is on the picture, with no text to underline.
       site.pages[site.homePageId]?.doc.content.push(
-        features("rows", { variant: "rows", hover: "underline" }),
-        features("cards", { variant: "cards", hover: "lift" }),
-        features("devices", { variant: "rows", hover: devices }),
+        features("rows", { variant: "rows", hover }),
+        features("cards", { variant: "cards", hover: "none" }),
+        features("lifted", { variant: "rows", hover: "lift" }),
       );
     });
     session.select("rows");
 
     await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
 
-    expect(props(home, "cards")?.hover).toBe("none");
-
-    session.history.undo();
-    session.select("devices");
-    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
-    expect(props(home, "cards")?.hover).toEqual(devices);
+    expect(props(home, "cards")?.hover).toEqual(hover);
+    expect(props(home, "lifted")?.hover).toEqual(hover);
   });
 
   it("takes away a look the source doesn't have: the theme's look everywhere", async () => {

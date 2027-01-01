@@ -380,41 +380,30 @@ describe("Paste Style and fields a target can't use (2.9b)", () => {
     return top("to");
   };
 
-  it("gives the choice its source draws for one it has but doesn't offer", () => {
-    // With an icon, bullets are drawn as no markers.
+  it("gives its source's choice as it's stored, where that changes what is drawn", () => {
+    // With an icon, bullets are drawn as no markers, but the icon is content and isn't pasted.
     const ticked = { icon: "check", items: [] };
-    expect(
-      pasted("List", { ...ticked, style: "bullets" }, { ...ticked, style: "tags" })?.style,
-    ).toBe("plain");
-    expect(pasted("List", { ...ticked, style: "bullets" }, { items: [] })?.style).toBe("plain");
+    const bullets = { ...ticked, style: "bullets" };
+    expect(pasted("List", bullets, { ...ticked, style: "tags" })?.style).toBe("bullets");
+    expect(pasted("List", bullets, { style: "bullets", items: [] })?.style).toBe("bullets");
     // In rows, a hover is on the picture, with no text to underline.
     const rows = { variant: "rows", hover: "underline", items: [] };
     expect(pasted("Features", rows, { variant: "cards", hover: "lift", items: [] })).toMatchObject({
       variant: "rows",
-      hover: "none",
+      hover: "underline",
     });
   });
 
   it("looks at each device's choice by itself, where one is set per device", () => {
     const perDevice = (desktop: string, mobile: string) => ({ $responsive: { desktop, mobile } });
-    const features = (variant: string, hover: unknown) => ({ variant, hover, items: [] });
+    const rows = (hover: unknown) => ({ variant: "rows", hover, items: [] });
     const lifts = perDevice("lift", "grow");
-    // All offered: pasted as they are.
-    expect(pasted("Features", features("rows", lifts), features("cards", "none"))?.hover).toEqual(
-      lifts,
-    );
-    // One that isn't, in rows, becomes what it draws there, and the other stays.
-    expect(
-      pasted(
-        "Features",
-        features("rows", perDevice("underline", "grow")),
-        features("cards", "lift"),
-      )?.hover,
-    ).toEqual(perDevice("none", "grow"));
-    // Over a target's own: one that differs only on phones is a change.
-    expect(pasted("Features", features("rows", "lift"), features("rows", lifts))?.hover).toBe(
-      "lift",
-    );
+    expect(pasted("Features", rows(lifts), rows("none"))?.hover).toEqual(lifts);
+    // One that differs only on phones is a change, whichever way round.
+    expect(pasted("Features", rows("lift"), rows(lifts))?.hover).toBe("lift");
+    // Underline draws as None in rows, so only phones change.
+    const underlined = perDevice("underline", "grow");
+    expect(pasted("Features", rows(underlined), rows("none"))?.hover).toEqual(underlined);
   });
 
   it("takes off a choice its source never made, rather than setting one", () => {
