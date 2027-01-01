@@ -103,7 +103,8 @@ const TOKEN_WORDS: Readonly<Record<string, string>> = {
   "sections.rhythm":
     "a page's sections all on its surface, or every other one on the second surface",
   spacing: "how much room there is around and between things, on every page",
-  shadow: "how strong shadows are",
+  shadow:
+    "how strong shadows are, or hard: solid, with no blur, in the text's colour, which outlines raised and outlined cards too",
   border: "how wide borders are",
   "effects.depth": "a slight 3D look on buttons and fields",
   "effects.noise": "a fine grain on coloured surfaces",

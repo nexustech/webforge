@@ -11,6 +11,7 @@ import v29Site from "../test/fixtures/v29/site.json" with { type: "json" };
 import v30Site from "../test/fixtures/v30/site.json" with { type: "json" };
 import v31Site from "../test/fixtures/v31/site.json" with { type: "json" };
 import v32Site from "../test/fixtures/v32/site.json" with { type: "json" };
+import v33Site from "../test/fixtures/v33/site.json" with { type: "json" };
 import {
   MIGRATIONS,
   migrateSite,
@@ -89,6 +90,13 @@ const logosStrip =
     throw new Error("No migration from format 31");
   });
 
+/** Format 32 → 33 (`MIGRATIONS[32]`). */
+const playfulLook =
+  MIGRATIONS[32] ??
+  ((): never => {
+    throw new Error("No migration from format 32");
+  });
+
 /**
  * The site format 0.6.0 saves at: the release a site older than the floor is sent to (5.53). It
  * opens every older format and saves at this one, so the floor can be no higher.
@@ -96,11 +104,37 @@ const logosStrip =
 const RELEASE_0_6_0_FORMAT = 25;
 
 describe("migrateSite", () => {
-  it("opens the format 32 fixture unchanged, its logos in a strip (#2093)", () => {
+  it("opens the format 33 fixture unchanged, with tags, turns, a tilt and a hard shadow (#1574)", () => {
+    const site = migrateSite(v33Site);
+
+    expect(site).toEqual(v33Site);
+    expect(site.theme.shadow).toBe("hard");
+    const content = site.pages[site.homePageId]?.doc.content ?? [];
+    expect(content.find(({ type }) => type === "Steps")?.props).toMatchObject({
+      variant: "cards",
+      cardColors: "turns",
+    });
+    const tags = content.find(({ props }) => props.id === "tags-section");
+    expect(tags?.props.content).toMatchObject([
+      { props: { style: "tags", tagColors: "turns" } },
+      { props: { lookTilt: { $responsive: { desktop: "left", mobile: "none" } } } },
+    ]);
+  });
+
+  it("is refused as a newer format by a build that reads format 32, never opened to draw tags as a list (#1574)", () => {
+    const error = formatError(() =>
+      migrateSiteWith(v33Site, { migrations: MIGRATIONS, currentVersion: 32 }),
+    );
+
+    expect(error.code).toBe("newer-format");
+    expect(error.formatVersion).toBe(33);
+  });
+
+  it("opens the format 32 fixture as format 33, as it was, its logos in a strip (#2093)", () => {
     const site = migrateSite(v32Site);
 
-    expect(site).toEqual(v32Site);
-    expect(site.formatVersion).toBe(SITE_FORMAT_VERSION);
+    expect(site).toEqual({ ...v32Site, formatVersion: 33 });
+    expect(playfulLook({ formatVersion: 32 })).toEqual({ formatVersion: 33 });
     const logos = site.pages[site.homePageId]?.doc.content.find(({ type }) => type === "Logos");
     expect(logos?.props).toMatchObject({
       variant: "strip",
@@ -118,10 +152,10 @@ describe("migrateSite", () => {
     expect(error.formatVersion).toBe(32);
   });
 
-  it("opens the format 31 fixture as format 32, as it was, its Gallery a Row with text (#1667)", () => {
+  it("opens the format 31 fixture as format 33, as it was, its Gallery a Row with text (#1667)", () => {
     const site = migrateSite(v31Site);
 
-    expect(site).toEqual({ ...v31Site, formatVersion: 32 });
+    expect(site).toEqual({ ...v31Site, formatVersion: 33 });
     expect(logosStrip({ formatVersion: 31 })).toEqual({ formatVersion: 32 });
     const gallery = site.pages[site.homePageId]?.doc.content.find(({ type }) => type === "Gallery");
     expect(gallery?.props).toMatchObject({
@@ -140,10 +174,10 @@ describe("migrateSite", () => {
     expect(error.formatVersion).toBe(31);
   });
 
-  it("opens the format 30 fixture as format 32, as it was, its business a new app or product (#1634)", () => {
+  it("opens the format 30 fixture as format 33, as it was, its business a new app or product (#1634)", () => {
     const site = migrateSite(v30Site);
 
-    expect(site).toEqual({ ...v30Site, formatVersion: 32 });
+    expect(site).toEqual({ ...v30Site, formatVersion: 33 });
     expect(galleryRow({ formatVersion: 30 })).toEqual({ formatVersion: 31 });
     expect(site.settings.general).toMatchObject({
       businessType: "services",
@@ -160,10 +194,10 @@ describe("migrateSite", () => {
     expect(error.formatVersion).toBe(30);
   });
 
-  it("opens the format 29 fixture as format 32, as it was, a picture, a link and rich text in a list's item (#2942)", () => {
+  it("opens the format 29 fixture as format 33, as it was, a picture, a link and rich text in a list's item (#2942)", () => {
     const site = migrateSite(v29Site);
 
-    expect(site).toEqual({ ...v29Site, formatVersion: 32 });
+    expect(site).toEqual({ ...v29Site, formatVersion: 33 });
     expect(appOrProduct({ formatVersion: 29 })).toEqual({ formatVersion: 30 });
     const team = site.pages[site.homePageId]?.doc.content.find(
       (node) => node.type === "custom:teamcards0000000",
@@ -187,10 +221,10 @@ describe("migrateSite", () => {
     expect(error.formatVersion).toBe(29);
   });
 
-  it("opens the format 28 fixture as format 32, as it was, its testimonials one at a time and in a wall (#1597, #1601)", () => {
+  it("opens the format 28 fixture as format 33, as it was, its testimonials one at a time and in a wall (#1597, #1601)", () => {
     const site = migrateSite(v28Site);
 
-    expect(site).toEqual({ ...v28Site, formatVersion: 32 });
+    expect(site).toEqual({ ...v28Site, formatVersion: 33 });
     expect(richListItems({ formatVersion: 28 })).toEqual({ formatVersion: 29 });
     const testimonials = site.pages[site.homePageId]?.doc.content.filter(
       (node) => node.type === "Testimonials",
@@ -208,28 +242,28 @@ describe("migrateSite", () => {
     expect(error.formatVersion).toBe(28);
   });
 
-  it("opens the format 27 fixture as format 32, as it was, its features in rows (#1635)", () => {
+  it("opens the format 27 fixture as format 33, as it was, its features in rows (#1635)", () => {
     const site = migrateSite(v27Site);
 
-    expect(site).toEqual({ ...v27Site, formatVersion: 32 });
+    expect(site).toEqual({ ...v27Site, formatVersion: 33 });
     expect(testimonialLayouts({ formatVersion: 27 })).toEqual({ formatVersion: 28 });
     expect(JSON.stringify(site)).toContain('"variant":"rows"');
   });
 
-  it("opens the format 26 fixture as format 32, as it was, with its own component (C1, #1635)", () => {
+  it("opens the format 26 fixture as format 33, as it was, with its own component (C1, #1635)", () => {
     const site = migrateSite(v26Site);
 
-    expect(site).toEqual({ ...v26Site, formatVersion: 32 });
+    expect(site).toEqual({ ...v26Site, formatVersion: 33 });
     expect(featureRows({ formatVersion: 26 })).toEqual({ formatVersion: 27 });
     expect(Object.values(site.components).map((component) => component.type)).toEqual([
       "custom:pricecard0000000",
     ]);
   });
 
-  it("opens the format 25 fixture as format 32, as it was, with no components of its own (C1)", () => {
+  it("opens the format 25 fixture as format 33, as it was, with no components of its own (C1)", () => {
     const site = migrateSite(v25Site);
 
-    expect(site).toEqual({ ...v25Site, formatVersion: 32, components: {} });
+    expect(site).toEqual({ ...v25Site, formatVersion: 33, components: {} });
     expect(site.theme.animations).toBe("subtle");
     expect(siteComponents({ formatVersion: 25 })).toEqual({ formatVersion: 26, components: {} });
   });
@@ -244,10 +278,10 @@ describe("migrateSite", () => {
     expect(formatError(() => migrateSite({ ...v25Site, components })).code).toBe("invalid");
   });
 
-  it("opens the format 24 fixture as format 32, as it was, its Animations Off (MO-1)", () => {
+  it("opens the format 24 fixture as format 33, as it was, its Animations Off (MO-1)", () => {
     const site = migrateSite(v24Site);
 
-    expect(site).toEqual({ ...v24Site, formatVersion: 32, components: {} });
+    expect(site).toEqual({ ...v24Site, formatVersion: 33, components: {} });
     expect(site.theme.animations).toBeUndefined();
     expect(themeAnimations({ formatVersion: 24 })).toEqual({ formatVersion: 25 });
   });
@@ -555,6 +589,8 @@ const DOWN: Readonly<Record<number, (site: Raw) => Raw>> = {
   29: (site) => ({ ...site, formatVersion: 29 }),
   // 31 → 30: a Gallery had no Row; the sites below have none.
   30: (site) => ({ ...site, formatVersion: 30 }),
+  // 33 → 32: no Tags, turns, tilts or Hard shadow; the sites below have none.
+  32: (site) => ({ ...site, formatVersion: 32 }),
   // 32 → 31: Logos had no Strip; the sites below have none.
   31: (site) => ({ ...site, formatVersion: 31 }),
 };

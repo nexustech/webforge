@@ -1,9 +1,18 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
-import { type ImageValue, nodesIn, ONE_PLAN_CLASS } from "@webforge/model";
+import { type ImageValue, nodesIn, ONE_PLAN_CLASS, TURNED_CARD_CLASS } from "@webforge/model";
 import { type ReactNode, useContext } from "react";
 import { useBox, useFaded } from "../box-text.js";
 import { flippedCard } from "../card-colours.js";
 import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
+import {
+  CARD_COLORS_FIELD,
+  CardTurns,
+  TurnedCardGround,
+  takesTurns,
+  turnsRow,
+  useTurned,
+  withCardColors,
+} from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import {
@@ -96,7 +105,7 @@ const pricing = defineSection({
   listsPrices: true,
   name: "pricing",
   category: t("category.pricing"),
-  variants: optionsOf("field.pricingLayout.", PRICING_LAYOUTS),
+  variants: optionsOf("field.pricingLayout.", PRICING_LAYOUTS).map(withCardColors),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
@@ -130,6 +139,7 @@ const pricing = defineSection({
           ? undefined
           : componentReason("field.highlightStyle.unavailable"),
     },
+    cardColors: { ...CARD_COLORS_FIELD, help: t("field.planColors.help") },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
   },
@@ -157,6 +167,7 @@ const pricing = defineSection({
   render: ({ values, slots }) => {
     const Items = slots.items;
     const onePlanWide = values.variant === "cards" && values.onePlanWide === true;
+    const turned = values.variant === "cards" && takesTurns(values.cardColors);
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
@@ -169,9 +180,14 @@ const pricing = defineSection({
               colors: values.colors,
             }}
           >
-            <Items
-              className={`${GRID_CLASS[values.variant]}${onePlanWide ? ` ${ONE_PLAN_CLASS}` : ""}`}
-            />
+            <CardTurns value={turned}>
+              <Items
+                className={turnsRow(
+                  `${GRID_CLASS[values.variant]}${onePlanWide ? ` ${ONE_PLAN_CLASS}` : ""}`,
+                  turned,
+                )}
+              />
+            </CardTurns>
           </PlanFactsProvider>
         </PricingItems>
         {/* Closer to its plans than the plans are to the title. */}
@@ -187,7 +203,8 @@ const isReversed = (featured: boolean, { highlight }: PlanFacts) =>
 
 /**
  * What a plan's small line, marks and button sit on: a reversed plan is a surface of its own, whatever
- * its section has behind it. Always drawn, so the canvas's texts aren't mounted again.
+ * its section has behind it, and one in its turn's colour is on that (#1571), which a highlighted
+ * plan never is: it has its own look, and the others take their turns past it. Always drawn, so the canvas's texts aren't mounted again.
  */
 function PlanGround({
   featured,
@@ -201,7 +218,9 @@ function PlanGround({
   const ground = reversed ? "surface" : around;
   return (
     <TextGroundContext value={ground}>
-      <OwnGround ground={reversed ? "page" : undefined}>{children}</OwnGround>
+      <OwnGround ground={reversed ? "page" : undefined}>
+        <TurnedCardGround plain={featured}>{children}</TurnedCardGround>
+      </OwnGround>
     </TextGroundContext>
   );
 }
@@ -310,10 +329,13 @@ function PricingPlanView({
   );
   const box = useBox();
   const faded = useFaded();
+  const turned = useTurned() && !featured;
   /** The card's edge and background, `highlighted` those of an outlined highlighted plan. */
   const edge = (highlighted: string) => {
     // Faint, in its own text's colour: on a Background as dark as the plan it still has an edge.
     if (reversed !== undefined) return `border border-current/30 ${reversed.card}`;
+    // In its turn's colour (#1571), it keeps the edge's room, so the plans still line up.
+    if (turned) return `border border-transparent ${TURNED_CARD_CLASS}`;
     return featured ? box(highlighted) : "border border-base-300";
   };
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
@@ -405,6 +427,8 @@ const pricingPlan = defineComponent({
   ownSurface: [
     { draws: "flipped", when: { featured: true }, whenParent: { highlightStyle: "reversed" } },
     { draws: { box: "base-200" }, when: { featured: true } },
+    // The others, in their turns' colours (#1571).
+    { draws: "turns", whenParent: { variant: "cards", cardColors: "turns" } },
   ],
   prices: ["price"],
   fields: {

@@ -17,7 +17,7 @@ const STATS = [
 ].map((stat, index) => ({ type: "Stat", props: { id: `stat-${index}`, ...stat } }));
 
 /** The Stats section in `variant`. */
-const stats = (variant: string): Story => ({
+const stats = (variant: string, more: Readonly<Record<string, unknown>> = {}): Story => ({
   args: {
     nodes: [
       {
@@ -28,6 +28,7 @@ const stats = (variant: string): Story => ({
           text: "<p>Local, qualified and here when you need us.</p>",
           items: STATS,
           variant,
+          ...more,
         },
       },
     ],
@@ -39,6 +40,9 @@ export const Row: Story = stats("row");
 
 /** Each stat on a card of its own. */
 export const Cards: Story = stats("cards");
+
+/** Cards that take turns in the theme's three colours, in a Reversed section (#1571). */
+export const CardsTakingTurns: Story = stats("cards", { cardColors: "turns", colors: "inverse" });
 
 /** The stats beside the title and introduction. */
 export const BesideTheText: Story = stats("split");

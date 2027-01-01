@@ -32,6 +32,7 @@ import {
   TEXT_STYLES,
   type ThemeTokens,
   TICKS_CLASS,
+  TILTED_CLASS,
   TURNED_CARD_CLASS,
   textOnVariable,
   WALL_CLASS,
@@ -96,9 +97,18 @@ const BUTTON_HEIGHT: Readonly<Record<ThemeTokens["buttons"]["size"], string>> = 
   l: "3rem",
 };
 
+/** The text's colour, which a *Hard* shadow and the outline of a card with one are drawn in (#1570). */
+const TEXT_COLOUR = "var(--color-base-content)";
+
+/** A *Hard* shadow `px` down and to the right of its box (#1570), or `across` to the right. */
+function hardShadow(px: number, colour = TEXT_COLOUR, across = px): string {
+  return `${across === 0 ? "0" : `${across}px`} ${px}px 0 ${colour}`;
+}
+
 /**
  * Tailwind's shadow scale for each shadow token (#423), which every `shadow-*` class draws from:
- * none at all, Tailwind's own (soft, which needs nothing written), or twice as dark.
+ * none at all, Tailwind's own (soft, which needs nothing written), twice as dark, or hard (#1570):
+ * solid and in the text's colour, down and to the right of its box.
  */
 const SHADOW_SCALE: Readonly<Record<ThemeTokens["shadow"], Readonly<Record<string, string>>>> = {
   none: {
@@ -120,23 +130,35 @@ const SHADOW_SCALE: Readonly<Record<ThemeTokens["shadow"], Readonly<Record<strin
     xl: "0 20px 25px -5px rgb(0 0 0 / 0.2), 0 8px 10px -6px rgb(0 0 0 / 0.2)",
     "2xl": "0 25px 50px -12px rgb(0 0 0 / 0.5)",
   },
+  hard: {
+    "2xs": hardShadow(1),
+    xs: hardShadow(1),
+    sm: hardShadow(2),
+    md: hardShadow(4),
+    lg: hardShadow(6),
+    xl: hardShadow(8),
+    "2xl": hardShadow(10),
+  },
 };
 
 /**
  * Tailwind's inner shadow scale for each shadow token, which every `inset-shadow-*` class draws
  * from (the dialog's inner shadow, 3.13b): none at all for a theme without shadows, Tailwind's own,
- * or twice as dark, as {@link SHADOW_SCALE}.
+ * or twice as dark, as {@link SHADOW_SCALE}. *Hard* has the strong one: a solid edge inside a box
+ * would read as a border on two of its sides.
  */
+const STRONG_INSET_SHADOWS = {
+  "2xs": "inset 0 1px rgb(0 0 0 / 0.1)",
+  xs: "inset 0 1px 1px rgb(0 0 0 / 0.1)",
+  sm: "inset 0 2px 4px rgb(0 0 0 / 0.1)",
+};
 const INSET_SHADOW_SCALE: Readonly<
   Record<ThemeTokens["shadow"], Readonly<Record<string, string>>>
 > = {
   none: { "2xs": "inset 0 0 #0000", xs: "inset 0 0 #0000", sm: "inset 0 0 #0000" },
   soft: {},
-  strong: {
-    "2xs": "inset 0 1px rgb(0 0 0 / 0.1)",
-    xs: "inset 0 1px 1px rgb(0 0 0 / 0.1)",
-    sm: "inset 0 2px 4px rgb(0 0 0 / 0.1)",
-  },
+  strong: STRONG_INSET_SHADOWS,
+  hard: STRONG_INSET_SHADOWS,
 };
 
 /**
@@ -155,7 +177,19 @@ const HOVER_SHADOW: Readonly<Record<ThemeTokens["shadow"], string>> = {
   none: "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
   soft: "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
   strong: "0 10px 15px -3px rgb(0 0 0 / 0.2), 0 4px 6px -4px rgb(0 0 0 / 0.2)",
+  hard: hardShadow(6),
 };
+
+const hoverShadowValue = (tokens: ThemeTokens) =>
+  `  --wf-hover-shadow: ${HOVER_SHADOW[tokens.shadow]};`;
+
+/**
+ * The hover's shadow again, for a palette inside the page's (#1570): a variable's colours are those
+ * of where it's set, so a *Hard* one set on the page alone would be in the page's text colour in a
+ * reversed section too. The others are black everywhere.
+ */
+const hoverShadowInPalette = (tokens: ThemeTokens) =>
+  tokens.shadow === "hard" ? [hoverShadowValue(tokens)] : [];
 
 /**
  * A raised card's shadow (2.13d): the theme's medium shadow, or Tailwind's own where the theme has
@@ -165,14 +199,20 @@ const RAISED_SHADOW: Readonly<Record<ThemeTokens["shadow"], string>> = {
   none: "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
   soft: "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
   strong: "0 4px 6px -1px rgb(0 0 0 / 0.2), 0 2px 4px -2px rgb(0 0 0 / 0.2)",
+  hard: hardShadow(4),
 };
 
 /** A corner token in CSS, as the site draws it: for Theme Studio's corner scale (2.3b). */
 export const radiusCss = (token: ThemeTokens["radius"]["box"]): string => RADIUS[token];
 
-/** A shadow token's medium shadow in CSS, as the site draws it: for Theme Studio's scale (2.3b). */
-export function shadowCss(token: ThemeTokens["shadow"]): string {
+/**
+ * A shadow token's medium shadow in CSS, as the site draws it: for Theme Studio's scale (2.3b).
+ * `textColour` is the text's colour where it's drawn, a *Hard* one's: the editor's window has none
+ * of the site's.
+ */
+export function shadowCss(token: ThemeTokens["shadow"], textColour: string): string {
   if (token === "none") return "none";
+  if (token === "hard") return hardShadow(4, textColour);
   return (
     SHADOW_SCALE[token].md ?? "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)"
   );
@@ -732,6 +772,20 @@ function cardTurnRules(canvasChild: CanvasChild | undefined): string[] {
 }
 
 /**
+ * A section, Header or Footer that holds a tilted element (#1572) cuts what's turned past the page's
+ * own edge, where its space inside is none, or the page would scroll sideways. Only the outermost,
+ * which is as wide as the page: one in a column would cut a corner that has room. As a utility, so
+ * only a site with such an element has it.
+ */
+const TILTED_RULE = [
+  `@utility ${TILTED_CLASS} {`,
+  "  :is(section, header, footer):not(section *):has(&) {",
+  "    overflow-x: clip;",
+  "  }",
+  "}",
+] as const;
+
+/**
  * Rows whose pictures take turns on the left and the right (#1635), as utilities, so they're in the
  * stylesheet only where a page has such rows. The list says which of its rows with a picture
  * (`wf-picture-row`) have it on the right, by `--wf-picture-side`, the picture's `order`: a row
@@ -1125,11 +1179,29 @@ function staggerRules(): string[] {
 }
 
 /**
+ * The Header's *Hard* shadow (#1570), straight down: it's as wide as the window, so one to the right
+ * too would leave a gap at the window's left edge. By the classes its scroll styles have, `sm` and
+ * `md`, which a test holds to the Header's; a Shadow the person chose for it still wins. Not while
+ * it's hidden above the window, where the shadow would show as a line at the top.
+ */
+const HEADER_SHADOW_RULES: readonly string[] = (
+  [
+    ["sm", 2],
+    ["md", 4],
+  ] as const
+).flatMap(([step, px]) => [
+  `  .site-header:is(.shadow-${step}, .data-scrolled\\:shadow-${step}[data-scrolled]):not([data-hidden]) {`,
+  `    --tw-shadow: ${hardShadow(px, TEXT_COLOUR, 0)};`,
+  "  }",
+]);
+
+/**
  * The theme's style (2.13d, PH2-15), each only when it isn't as every site always looked, so the
  * default theme's stylesheet is as it was:
  * - headings (titles in the heading font) in capitals or small capitals, and their tracking;
  * - cards (`wf-card`: Features, Stats, Team and Testimonials) outlined or raised on the page's
- *   surface instead of flat on the second one;
+ *   surface instead of flat on the second one; with the *Hard* shadow (#1570), either has an
+ *   outline in the text's colour, without which a raised card's shadow has no edge to belong to;
  * - photos (an `img` with the box corners) square or softer;
  * - every second section on the second surface: one with no surface class (`@layer components`)
  *   and any section framed on the page's surface (`bg-base-100`), never one with another surface
@@ -1144,11 +1216,13 @@ function styleRules(tokens: ThemeTokens, evenSections: readonly string[]): strin
     ...(headings.case === "small-caps" ? ["    font-variant-caps: all-small-caps;"] : []),
     ...(tracking === 0 ? [] : [`    letter-spacing: ${Number(tracking.toFixed(2))}em;`]),
   ];
+  const hard = tokens.shadow === "hard";
+  const outline = `    border: var(--border) solid ${hard ? TEXT_COLOUR : "var(--color-base-300)"};`;
   const card =
     cards.style === "outlined"
-      ? ["    border: var(--border) solid var(--color-base-300);"]
+      ? [outline]
       : cards.style === "raised"
-        ? [`    box-shadow: ${RAISED_SHADOW[tokens.shadow]};`]
+        ? [...(hard ? [outline] : []), `    box-shadow: ${RAISED_SHADOW[tokens.shadow]};`]
         : [];
   const imageRadius = IMAGE_RADIUS[images.corners];
   const alternating = isStriped(tokens);
@@ -1168,6 +1242,7 @@ function styleRules(tokens: ThemeTokens, evenSections: readonly string[]): strin
     ...(card.length === 0
       ? []
       : ["  section .wf-card {", "    background-color: var(--color-base-100);", ...card, "  }"]),
+    ...(hard ? HEADER_SHADOW_RULES : []),
     ...(imageRadius === undefined
       ? []
       : ["  img.rounded-box {", `    border-radius: ${imageRadius};`, "  }"]),
@@ -1294,7 +1369,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     // 1.4.1), and in the main colour when it isn't always underlined, apart from the text.
     "  --wf-link-hover-decoration: underline;",
     ...ownPaletteValues(tokens, tokens.colors),
-    `  --wf-hover-shadow: ${HOVER_SHADOW[tokens.shadow]};`,
+    hoverShadowValue(tokens),
     // What a button with a timed hover (2.28) transitions: daisyUI's own fade of its colours, which
     // a transition of the hover's alone would replace, then the hover's at its speed and easing,
     // Fast and Smooth unless its classes say otherwise (#2572).
@@ -1307,11 +1382,13 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "}",
     `[data-theme="${INVERSE_THEME}"] {`,
     ...ownPaletteValues(tokens, inverse),
+    ...hoverShadowInPalette(tokens),
     ...shadeValues(tokens, "inverse", textsOn),
     "}",
     ...buttonRules(tokens),
     ...cardTurnRules(options.canvasChild),
     ...pictureRowRules(options.canvasChild),
+    ...TILTED_RULE,
     ...LINKS_AS_TEXT_RULE,
     ...ROUND_HOVERED_RULE,
     ...onGroundRule(tokens),
@@ -1329,6 +1406,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     // A utility, so only a site with such a card has it.
     `@utility ${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens, textsOn),
+    ...hoverShadowInPalette(tokens),
     "}",
     ...styleRules(tokens, evenSections),
     ...stripedTextRules(tokens, evenSections, textsOn),

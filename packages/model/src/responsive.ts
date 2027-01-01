@@ -51,6 +51,17 @@ export function resolveResponsive<T>(value: Responsive<T>, breakpoint: Breakpoin
   return desktop;
 }
 
+/** `value`, or with `one` applied to each device's value if it is set per device (F-ED-4). */
+export function mapDevices(value: unknown, one: (value: unknown) => unknown): unknown {
+  if (!isResponsiveValue(value as Responsive<unknown>)) return one(value);
+  const { $responsive } = value as { readonly $responsive: Readonly<Record<string, unknown>> };
+  return {
+    $responsive: Object.fromEntries(
+      Object.entries($responsive).map(([device, each]) => [device, one(each)]),
+    ),
+  };
+}
+
 /** Drops empty overrides; a value with none left is plain again. */
 export function withoutEmptyOverrides(value: ResponsiveValue<unknown>): Responsive<unknown> {
   const { desktop, tablet, mobile } = value.$responsive;

@@ -206,10 +206,18 @@ describe("the cards that say they take turns (#1641)", () => {
             return says;
           };
           // Each choice of the card's only where it takes one, which few rows' settings have it do.
-          for (const ofRow of [{}, ...choices(type)]) {
+          // Taking turns in each of its layouts too, as it isn't the first of every row's.
+          const turning = { cardColors: "turns" };
+          const layouts = choices(type).filter((each) => Object.hasOwn(each, "variant"));
+          const inLayouts = Object.hasOwn(def.fields, "cardColors")
+            ? layouts.map((layout) => ({ ...layout, ...turning }))
+            : [];
+          for (const ofRow of [{}, ...choices(type), ...inLayouts]) {
             if (!takesTurn(ofRow, {})) continue;
             turned += 1;
-            if (Object.keys(ofRow).some((name) => name !== "variant")) continue;
+            if (Object.keys(ofRow).some((name) => !["variant", "cardColors"].includes(name))) {
+              continue;
+            }
             for (const ofCard of choices(held)) takesTurn(ofRow, ofCard);
           }
         }
@@ -313,6 +321,7 @@ describe("the children that say they fill a box (#3026)", () => {
       "Feature",
       "PricingPlan",
       "Stat",
+      "Step",
       "TeamMember",
       "Testimonial",
     ]);

@@ -76,6 +76,16 @@ describe("labelFor", () => {
     ).toBe("Edited Question text");
   });
 
+  it("names the playful look's settings, each by its own words (#1574)", () => {
+    const changed = (componentType: string, field: string) =>
+      labelFor(edit("props", { componentType, field }), siteLibrary);
+
+    expect(changed("Features", "cardColors")).toBe("Changed Features card colours");
+    expect(changed("List", "style")).toBe("Changed List style");
+    expect(changed("List", "tagColors")).toBe("Changed List tag colours");
+    expect(changed("Image", "lookTilt")).toBe("Changed Image tilt");
+  });
+
   it("names the part of an image a change set, never “Image image” (#1370)", () => {
     const image = (componentType: string, from: unknown, to: unknown) =>
       labelFor(

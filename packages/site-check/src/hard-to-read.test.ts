@@ -2,7 +2,14 @@ import type { NodeDoc, TextOn } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import type * as Themes from "@webforge/themes";
-import { contrastRatio, drawnColor, resolveTextColour, themePreset } from "@webforge/themes";
+import {
+  AA_TEXT,
+  contrastRatio,
+  drawnColor,
+  resolveTextColour,
+  THEME_PRESETS,
+  themePreset,
+} from "@webforge/themes";
 import { expect, it, vi } from "vitest";
 import { hardToRead, measuredOnce } from "./hard-to-read.js";
 
@@ -75,5 +82,53 @@ it("holds an Icon that follows its Background to a drawing's 3:1, and says it's 
   expect(found(grey ?? {}, icon)).toEqual([]);
   expect(found(pale ?? {}, icon)).toMatchObject([
     { field: "lookBackground", needed: 3, graphic: true, suggested: undefined },
+  ]);
+});
+
+/** A List's tag (#1574), in its List, in a Section with `own`. */
+const tagIn = (own: Readonly<Record<string, unknown>>, list = {}) => [
+  testNode("Section", "section", own),
+  testNode("List", "list", { style: "tags", ...list }),
+  testNode("ListItem", "tag", { text: "Vegan" }),
+];
+
+it("finds nothing to say of a tag in any theme, on each surface, page and Reversed (#1574)", () => {
+  const surfaces = ["base-100", "base-200", "base-300"];
+  for (const theme of THEME_PRESETS) {
+    const measured = measuredOnce(theme);
+    for (const palette of ["colors", "inverse"] as const) {
+      for (const on of surfaces) {
+        const tint = measured({
+          text: "base-content",
+          on: "primary/20",
+          behind: { on },
+          by: "background",
+          palette,
+        });
+        expect(tint?.ratio, `${theme.preset} ${palette} ${on}`).toBeGreaterThanOrEqual(AA_TEXT);
+      }
+    }
+    for (const colors of ["page", "inverse"]) {
+      for (const lookBackground of [undefined, ...surfaces]) {
+        for (const tagColors of ["same", "turns"]) {
+          const tag = tagIn({ colors, lookBackground }, { tagColors });
+          expect(hardToRead(theme, tag, facts), theme.preset).toEqual([]);
+        }
+      }
+    }
+  }
+});
+
+it("finds a Text colour that can be read round a tag and not on it (#1574)", () => {
+  const pop = themePreset("pop");
+  if (pop === undefined) throw new Error("no pop preset");
+  // Pop's blue reads on its yellow, and not on a tag's pale blue over that.
+  const blue = { lookBackground: "base-200", lookColor: "primary" };
+  const words = testNode("Text", "text", { text: "<p>Fresh</p>" });
+  const [section, ...tag] = tagIn(blue);
+  if (section === undefined) throw new Error("no section");
+  expect(hardToRead(pop, [section, words], facts)).toEqual([]);
+  expect(hardToRead(pop, [section, ...tag], facts)).toMatchObject([
+    { field: "lookColor", how: "inBox", needed: AA_TEXT },
   ]);
 });

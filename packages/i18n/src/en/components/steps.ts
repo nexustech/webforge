@@ -7,6 +7,7 @@ export const steps = {
   "field.steps": "Steps",
   "field.stepsLayout.steps": "Numbered",
   "field.stepsLayout.timeline": "Timeline",
+  "field.stepsLayout.cards": "Cards",
   "field.stepDate": "Date",
   "field.stepDate.help": 'Shown in the Timeline layout: a date, or when it happens ("Week 1").',
   "starter.stepsTitle": "How it works",

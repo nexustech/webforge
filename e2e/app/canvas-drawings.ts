@@ -49,9 +49,31 @@ const itemsOf = (def: ComponentDef): readonly [string, readonly NodeDoc[]] | und
   return undefined;
 };
 
+/** What takes turns in the theme's colours: an item that isn't published has none (#1571, #1574). */
+const TURNING: readonly (readonly [string, Props])[] = [
+  ["Steps", { variant: "cards", cardColors: "turns" }],
+  ["List", { style: "tags", tagColors: "turns" }],
+];
+
 /** Every kind as it's first added, and again with its first item not published. */
 export function asAdded(components: Components): Drawing[] {
-  return added(components).flatMap(([type, def]) => {
+  const turning = TURNING.flatMap(([type, look]) => {
+    const def = components[type];
+    const items = def && itemsOf(def);
+    if (items === undefined) throw new Error(`${type} has no items to take turns`);
+    const [slot, [first, second, ...rest]] = items;
+    if (first === undefined || second === undefined) throw new Error(`${type} has one item`);
+    const unpublished = { ...second, props: { ...second.props, hidden: true } };
+    return {
+      name: `${type} taking turns, its second item not published`,
+      type,
+      node: {
+        type,
+        props: { ...def?.defaults, ...look, id: "", [slot]: [first, unpublished, ...rest] },
+      },
+    };
+  });
+  const kinds = added(components).flatMap(([type, def]) => {
     const node = { type, props: { ...def.defaults, id: "" } };
     const items = itemsOf(def);
     if (items === undefined) return [{ name: type, type, node }];
@@ -70,6 +92,7 @@ export function asAdded(components: Components): Drawing[] {
       },
     ];
   });
+  return [...kinds, ...turning];
 }
 
 const LINK = { kind: "url", href: "https://example.com/" } as const;
@@ -126,6 +149,16 @@ function filled(components: Components, type: string, own: Props = {}): NodeDoc 
   return { type, props };
 }
 
+/** Each section whose cards can take turns, in a layout with cards. */
+const TAKING_TURNS = [
+  ["Features", "cards"],
+  ["Stats", "cards"],
+  ["Pricing", "cards"],
+  ["Steps", "cards"],
+  ["Testimonials", "cards"],
+  ["Testimonials", "wall"],
+] as const;
+
 /** Every kind filled in, in each of its layouts, and what they don't have between them. */
 export function filledIn(components: Components): Drawing[] {
   return [
@@ -150,6 +183,27 @@ export function filledIn(components: Components): Drawing[] {
       type: "Quote",
       node: filled(components, "Quote", { lookBackground: "base-200" }),
     },
+    // Cards and tags that take turns in the theme's colours, and what stands at an angle (#1571,
+    // #1572, #1574).
+    ...TAKING_TURNS.map(([type, variant]) => ({
+      name: `${type}, ${variant} taking turns`,
+      type,
+      node: filled(components, type, { ...NUMBERED[type], variant, cardColors: "turns" }),
+    })),
+    ...[
+      { name: "List, tags", look: {} },
+      { name: "List, tags taking turns", look: { tagColors: "turns" } },
+      { name: "List, tags in the middle", look: { icon: "check", lookAlign: "centre" } },
+    ].map(({ name, look }) => ({
+      name,
+      type: "List",
+      node: filled(components, "List", { style: "tags", ...look }),
+    })),
+    ...["Image", "Button", "Icon"].map((type) => ({
+      name: `${type}, tilted`,
+      type,
+      node: filled(components, type, { lookTilt: "left" }),
+    })),
     // The picture, which is cropped in Media and has a focal point, cut again by what draws it.
     ...["square", "portrait"].map((shape) => ({
       name: `Image, ${shape}`,

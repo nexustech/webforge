@@ -57,6 +57,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   29: appOrProduct,
   30: galleryRow,
   31: logosStrip,
+  32: playfulLook,
 };
 
 /**
@@ -130,6 +131,17 @@ function galleryRow(site: RawSite): RawSite {
  */
 function logosStrip(site: RawSite): RawSite {
   return { ...site, formatVersion: 32 };
+}
+
+/**
+ * Format 32 → 33, one step for five changes: a List's `style` may be `tags` (#1574), a Steps
+ * section's layout `cards`, and cards may take turns in the theme's colours (#1571), a theme's shadow
+ * may be `hard` (#1570), and a picture, a button or an icon may tilt (#1572). No older site has any,
+ * so nothing changes but the version: a build that reads only format 32 refuses a site with one as
+ * from a newer version, rather than draw it another way and save it so.
+ */
+function playfulLook(site: RawSite): RawSite {
+  return { ...site, formatVersion: 33 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */

@@ -28,6 +28,8 @@ export const LOOK_FIELDS = [
   "lookBorderColor",
   "lookShadow",
   "lookOpacity",
+  // How an Image, a Button or an Icon sits at rest (#1572): new in format 33.
+  "lookTilt",
   "overlay",
   "overlayColor",
   "hover",

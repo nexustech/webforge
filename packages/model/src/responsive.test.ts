@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   breakpointForWidth,
   isResponsiveValue,
+  mapDevices,
   resolveResponsive,
   responsiveSchema,
 } from "./responsive.js";
@@ -46,6 +47,17 @@ describe("isResponsiveValue", () => {
     expect(isResponsiveValue(1)).toBe(false);
     expect(isResponsiveValue<unknown>(null)).toBe(false);
     expect(isResponsiveValue<unknown>({ desktop: 1 })).toBe(false);
+  });
+});
+
+describe("mapDevices", () => {
+  const loud = (value: unknown) => String(value).toUpperCase();
+
+  it("changes a plain value, or each device's own and no other", () => {
+    expect(mapDevices("small", loud)).toBe("SMALL");
+    expect(mapDevices({ $responsive: { desktop: "large", mobile: "small" } }, loud)).toEqual({
+      $responsive: { desktop: "LARGE", mobile: "SMALL" },
+    });
   });
 });
 
