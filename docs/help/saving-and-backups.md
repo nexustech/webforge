@@ -58,16 +58,26 @@ This isn't your website: to make that, see [Export](export.md).
 
 ## Backups
 
-Backups are for when your site's file is damaged; to go back to an earlier state of your site, use [Version History](version-history.md). While you work, {appName} keeps backups of your site's file on this computer: one when you open the site, then one every half hour while you edit. It keeps the last five.
+Backups are for when your site's file is damaged or can't be opened; to go back to an earlier state of your site, use [Version History](version-history.md). While you work, {appName} keeps backups of your site's file on this computer: one when you open the site, then one every half hour while you edit. It keeps the last five.
 
 If your site's file is ever damaged (for example by a sync service such as OneDrive or Dropbox), {appName} says so when you open it, and offers:
 
 - **Restore Latest Backup**;
 - **Choose a Backup…**.
 
-The damaged file is kept beside the restored one, so nothing is lost.
+The damaged file is kept beside the restored one, so nothing is lost. {appName} checks a backup before it offers it. If the newest can't be opened, the button says **Restore This Backup** and the message says when that one is from. If the newest was saved by a newer version of {appName}, the message says so: choose **Cancel** and update {appName} first if you want that one. If the newest couldn't be checked just then, the message says that too: choose **Cancel** and open the site again to try it. If a backup you choose can't be opened, {appName} says so, changes nothing and asks again.
 
-If there's no backup of it yet, {appName} says the file is damaged and can't be opened, and what to do: choose another file, or a copy of the site you saved.
+If there's no backup of it yet, or none that can be opened, {appName} says the file is damaged and can't be opened, and what to do: choose another file, or a copy of the site you saved. If the only backup that may open was saved by a newer version of {appName}, it asks you to update first.
+
+Your open site, if you have one, is saved again just before a backup is restored. If that can't be done, {appName} [asks you](#closing-while-changes-arent-saved), and **Keep Working** restores nothing.
+
+### A site this version can't open
+
+Now and then a site's file isn't damaged, but this version of {appName} can't open what's in it. {appName} says so and leaves the file as it is. Trying again is safe: it takes no backup of a site it can't open, so your earlier backups stay. An update to {appName} may open the site, so try that first.
+
+If {appName} has a backup that it can open, it says when that one is from. **Restore This Backup** opens your site as it was then, and keeps the file you have now beside it, with "before restoring" in its name. **Cancel** changes nothing.
+
+If it has none, [tell us](#reporting-a-problem) with **Help › Report a Problem…**.
 
 ## A copy from before an update
 
@@ -80,7 +90,7 @@ When it keeps one, {appName} says so, with a **Save…** button. **File › Save
 
 ## A site from a newer version
 
-A site saved by a newer version of {appName} doesn't open in an older one. {appName} says it was saved by a newer version and asks you to update, and it changes nothing in the file.
+A site saved by a newer version of {appName} doesn't open in an older one. {appName} says it was saved by a newer version and asks you to update. It changes nothing in the file, and your backups stay as they are.
 
 ## A site from an early version
 

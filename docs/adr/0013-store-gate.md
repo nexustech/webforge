@@ -78,3 +78,7 @@ A WebP, a picture over 50 megapixels and one taller than a WebP can be are chang
 - **The window** is made for the first picture that needs it and closes after five seconds without one. It has 15 seconds to start and a minute a picture. If its process goes, the picture is tried once more in a fresh one, and then left out by name; the import goes on.
 - **24 megapixels** is what a picture over 50 is reduced to. At 50 megapixels an export took 32 seconds and 2.1 GB for that one picture; at 24, 21 seconds and 1.2 GB (the development machine, 25 Dec 2026).
 - **New Site's own images** are never converted: one that would be fails the creation, and a test holds the templates to it.
+
+## Addendum (2027-01-01, #3164): a site's backups are checked in a thread
+
+**A job `check-site`** says whether this version can read a backup, before it's offered in place of a site that won't open. It runs in a thread of its own for that opening, as reading a site's ZIP does (`site-readers.ts`). A backup is never the open site's file, so the job takes no gate and no save waits behind it. It reads only, and leaves nothing beside the backup.

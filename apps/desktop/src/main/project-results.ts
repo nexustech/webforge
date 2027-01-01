@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import { t } from "@webforge/i18n/main";
+import { SiteFormatError } from "@webforge/model";
 import {
   detectSyncFolder,
   ProjectFileError,
@@ -23,6 +24,19 @@ const FAILURE_REASONS = {
   "older-format": "older-format",
 } as const satisfies Record<ProjectFileErrorCode, ProjectFailureReason>;
 
+/** Why a site whose file is whole can't be read, as it opens (#3164). */
+const UNREADABLE_REASONS = {
+  invalid: "unreadable",
+  "newer-format": "newer-format",
+  "older-format": "older-format",
+} as const satisfies Record<SiteFormatError["code"], ProjectFailureReason>;
+
+function reasonFor(error: unknown): ProjectFailureReason {
+  if (error instanceof ProjectFileError) return FAILURE_REASONS[error.code];
+  if (error instanceof SiteFormatError) return UNREADABLE_REASONS[error.code];
+  return "unknown";
+}
+
 export function summarise(store: ProjectStore, path: string, sessionId: string): ProjectSummary {
   const { name, formatVersion } = store.info;
   return {
@@ -34,11 +48,8 @@ export function summarise(store: ProjectStore, path: string, sessionId: string):
   };
 }
 
-export function failure(error: unknown): ProjectResult {
+export function failure(error: unknown): Extract<ProjectResult, { status: "failed" }> {
   // The error's name and code say what went wrong; paths and file contents are never logged.
   logFailure("Webforge could not create or open a site", error);
-  return {
-    status: "failed",
-    reason: error instanceof ProjectFileError ? FAILURE_REASONS[error.code] : "unknown",
-  };
+  return { status: "failed", reason: reasonFor(error) };
 }

@@ -10,9 +10,15 @@ import {
   utimesSync,
 } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
-import type { ProjectStore, StoredFormats } from "@webforge/storage";
+import {
+  type FileIdentity,
+  fileIdentity,
+  type ProjectStore,
+  type StoredFormats,
+} from "@webforge/storage";
 import { appEvents } from "../shared/ipc/app.js";
 import { copyContents } from "./copy-contents.js";
+import { logFailure } from "./log.js";
 import { sendEvent } from "./send-event.js";
 import { siteFileId } from "./site/site-paths.js";
 
@@ -64,6 +70,89 @@ export type BackupInfo = {
   /** When it was taken. */
   readonly takenAt: Date;
 };
+
+/** A backup put in place of a site's file: {@link Backups.restore}. */
+export type Restored = {
+  /** Where the site's own file is now; `undefined` when it had gone before the restore. */
+  readonly aside: string | undefined;
+  /**
+   * Puts the site's own file back, if there was one, and deletes the restored copy, whose backup
+   * stays in its folder: for one that won't open. Throws {@link NotPutBackError} when it can't, with
+   * nothing deleted. A file another program has put there since is never touched.
+   */
+  undo(): void;
+};
+
+/** The site's own file couldn't be put back in its place (#3164): it's whole, at `path`. */
+export class NotPutBackError extends Error {
+  readonly path: string;
+  constructor(path: string, cause: unknown) {
+    super("Webforge could not put a site's file back after a restore", { cause });
+    this.name = "NotPutBackError";
+    this.path = path;
+  }
+}
+
+/** Moves the file at `from` to `to`: `false` when there's none at `from`. */
+function moved(from: string, to: string): boolean {
+  try {
+    renameSync(from, to);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+/** Deletes the copy of a backup at `path`, if it's there. Never throws: the backup is elsewhere. */
+function discardCopy(path: string): void {
+  try {
+    rmSync(path, { force: true });
+  } catch (error) {
+    logFailure("Webforge could not remove a copy of a backup", error);
+  }
+}
+
+/** Moves the site's own file from `aside` back to `sitePath`. */
+function putBack(aside: string, sitePath: string): void {
+  try {
+    renameSync(aside, sitePath);
+  } catch (error) {
+    throw new NotPutBackError(aside, error);
+  }
+}
+
+/** Undoes a restore, whose copy was the file `placed`: see {@link Restored.undo}. */
+function undoRestore(aside: string | undefined, sitePath: string, placed: FileIdentity): void {
+  // Unknown on some network drives, where there's nothing to tell another file by: one is never
+  // deleted there, only moved for the site's own.
+  const known = placed !== undefined;
+  const ours = known && fileIdentity(sitePath) === placed;
+  if (aside === undefined) {
+    if (ours) discardCopy(sitePath);
+    return;
+  }
+  if (known && !ours && existsSync(sitePath))
+    throw new NotPutBackError(aside, new Error("Another file has taken its place"));
+  const restored = join(dirname(sitePath), `.${basename(sitePath)}.restored.tmp`);
+  // Moved, not deleted, until the site's own file is back: nothing is deleted if that can't be.
+  try {
+    moved(sitePath, restored);
+  } catch (error) {
+    throw new NotPutBackError(aside, error);
+  }
+  try {
+    putBack(aside, sitePath);
+  } catch (error) {
+    try {
+      renameSync(restored, sitePath);
+    } catch {
+      // The copy of the backup stays under its temporary name; the backup itself is in its folder.
+    }
+    throw error;
+  }
+  discardCopy(restored);
+}
 
 /** Options of {@link createBackups}. */
 export type BackupOptions = {
@@ -238,30 +327,44 @@ export function createBackups(options: BackupOptions) {
     },
 
     /**
-     * Puts `backup` in place of the damaged site file at `sitePath`. The damaged file is kept
-     * next to it as `<name> (damaged <date>).wforge`, never deleted, so nothing is lost if the
-     * backup turns out older than hoped. The backup is copied under a temporary name first, so a
-     * failed copy leaves the damaged file where it was. Returns the damaged copy's path.
+     * Puts `backup` in place of the site file at `sitePath`, which is damaged, or `refused`: this
+     * version can't read it (#3164). That file is kept next to it as `<name> (damaged <date>).wforge`,
+     * or `(before restoring <date>)`, never deleted, so nothing is lost if the backup turns out older
+     * than hoped. With no file there any more, the backup just takes its place. The backup is copied under a temporary name first, so a failed copy leaves the
+     * site's file where it was. Throws when it can't be done, the site's file back in its place, or
+     * {@link NotPutBackError} when it couldn't be put back.
      */
-    restore(backup: string, sitePath: string): string {
+    restore(backup: string, sitePath: string, why: "damaged" | "refused" = "damaged"): Restored {
       const extension = extname(sitePath);
       const stamp = backupName(now()).replace(/\.wforge$/, "");
-      const damaged = join(
+      const label = why === "damaged" ? "damaged" : "before restoring";
+      const aside = join(
         dirname(sitePath),
-        `${basename(sitePath, extension)} (damaged ${stamp})${extension}`,
+        `${basename(sitePath, extension)} (${label} ${stamp})${extension}`,
       );
       const incoming = join(dirname(sitePath), `.${basename(sitePath)}.restoring.tmp`);
       try {
         copyFileSync(backup, incoming);
       } catch (error) {
-        rmSync(incoming, { force: true });
+        discardCopy(incoming);
         throw error;
       }
-      if (existsSync(sitePath)) {
-        renameSync(sitePath, damaged);
+      let kept: string | undefined;
+      try {
+        kept = moved(sitePath, aside) ? aside : undefined;
+      } catch (error) {
+        discardCopy(incoming);
+        throw error;
       }
-      renameSync(incoming, sitePath);
-      return damaged;
+      try {
+        renameSync(incoming, sitePath);
+      } catch (error) {
+        discardCopy(incoming);
+        if (kept !== undefined) putBack(kept, sitePath);
+        throw error;
+      }
+      const placed = fileIdentity(sitePath);
+      return { aside: kept, undo: () => undoRestore(kept, sitePath, placed) };
     },
   };
 }
