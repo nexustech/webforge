@@ -15,8 +15,8 @@ import {
   type FieldDef,
   FirstShownItem,
   filledDrawing,
-  hasElementRoot,
   onlyPricesMarked,
+  onRoot,
   ownDrawingElement,
   type RenderContext,
   useTextAroundKey,
@@ -166,21 +166,11 @@ function toPuckComponent(
     // One of the site's own components with nothing to show says why in its place (C1, C4). It's
     // filled here once for both, not by its `render` too: it can hold a lot of text.
     const shown = isOwn ? filledDrawing(def, { id, values, context }) : undefined;
-    const output =
-      (isOwn ? ownNotice(def, shown) : undefined) ??
-      withAdvanced(
-        isOwn
-          ? ownDrawingElement(shown, def.place === "section")
-          : def.render({ id, values, slots, context }),
-        values.advanced,
-      );
+    const notice = isOwn ? ownNotice(def, shown) : undefined;
     const isLeftOut = shown !== undefined && "html" in shown && shown.leftOut === true;
-    const left = isLeftOut ? markedWith(output, LEFT_OUT_ATTRIBUTE) : output;
-    const marked = values.hidden === true ? markedHidden(left) : left;
-    const noted = typeof values.note === "string" ? markedWith(marked, NOTE_ATTRIBUTE) : marked;
     // A text holding an example (#1228): outlined until the person checks it.
     // Not its price alone (#3068): a menu would be all outlines. Its bar still has the chip.
-    const drawn =
+    const isExample =
       hasExamples(values.examples) &&
       !onlyPricesMarked(
         type,
@@ -188,9 +178,25 @@ function toPuckComponent(
         values.examples as ExampleMarks,
         (name) => stored(id)?.[name],
         context.language,
-      )
-        ? markedExample(noted)
-        : noted;
+      );
+    // The editor's marks on its root, which the canvas's CSS draws (`chrome.tsx`): left out of a
+    // build, unpublished (dimmed, and still selectable, so it can be shown again), noted, an example.
+    const marks = {
+      ...(isLeftOut ? { [LEFT_OUT_ATTRIBUTE]: "" } : {}),
+      ...(values.hidden === true ? { [HIDDEN_ATTRIBUTE]: "" } : {}),
+      ...(typeof values.note === "string" ? { [NOTE_ATTRIBUTE]: "" } : {}),
+      ...(isExample ? { [EXAMPLE_ATTRIBUTE]: "" } : {}),
+    };
+    // With nothing to set as well: the root is then found the same way before and after the first
+    // class or note, so React keeps what it drew (a question stays open, the caret stays put).
+    const drawn = onRoot(
+      notice ??
+        (isOwn
+          ? ownDrawingElement(shown, def.place === "section")
+          : def.render({ id, values, slots, context })),
+      (root) =>
+        withAdvanced(cloneElement(root, marks), notice === undefined ? values.advanced : undefined),
+    );
     // Set to Don't Publish: its badge after it, in Puck's wrapper, so the element is still the
     // wrapper's first, which the canvas measures (#1512). Only while Puck edits: drawn without it,
     // as in a test, there is no selection to offer Show for.
@@ -278,40 +284,6 @@ function drawWith(
   _textAround: string,
 ): ReactNode {
   return draw(props, tracker.track());
-}
-
-/**
- * A hidden element's output (Layers' Hide, F-ED-12), marked so the canvas shows it dimmed: it stays
- * on the canvas, and selectable, so it can be shown again. The export leaves it out instead.
- * Output whose root isn't an HTML element is left as it is.
- */
-function markedHidden(output: ReactNode): ReactNode {
-  return markedWith(output, HIDDEN_ATTRIBUTE);
-}
-
-/**
- * `output` marked as holding an example (#1228): its root with {@link EXAMPLE_ATTRIBUTE} when it's
- * an HTML element; otherwise (a component's own view, such as a Testimonial's) a hidden marker
- * after it, by which the canvas outlines Puck's wrapper around it. After it, so the element is
- * still its wrapper's first, which the canvas measures.
- */
-function markedExample(output: ReactNode): ReactNode {
-  if (hasElementRoot(output)) {
-    return markedWith(output, EXAMPLE_ATTRIBUTE);
-  }
-  return (
-    <>
-      {output}
-      <span hidden {...{ [EXAMPLE_ATTRIBUTE]: "" }} />
-    </>
-  );
-}
-
-/** `output` with the empty attribute `attribute`, if its root is an HTML element. */
-function markedWith(output: ReactNode, attribute: string): ReactNode {
-  return hasElementRoot(output)
-    ? cloneElement(output, { [attribute]: "" } as Record<string, unknown>)
-    : output;
 }
 
 /** `node` and the elements in its slots without their ids. */

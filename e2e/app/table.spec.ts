@@ -6,6 +6,7 @@ import {
   COMPONENT_ATTRIBUTE,
   OVERLAY,
 } from "@webforge/engine/puck-dom";
+import { testNode } from "@webforge/model/testing";
 import { OPEN_WAIT, TRY_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
@@ -413,4 +414,60 @@ test("moves a row dragged over another, as one undoable step (#1144)", async () 
 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(firsts()).toHaveText(["One", "Two", "Three"]);
+});
+
+test.describe("a row that isn't published, has a note or an example, or has a class of its own (#3202)", () => {
+  test.use({
+    siteFile: {
+      name: "Prices",
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        const rows = [
+          testNode("TableRow", "off", { cell1: "Scone", cell2: "£2", hidden: true }),
+          testNode("TableRow", "noted", { cell1: "Bun", cell2: "£3", note: "Check the price" }),
+          testNode("TableRow", "best", {
+            cell1: "Loaf",
+            cell2: "£4",
+            advanced: { className: "best-row" },
+          }),
+          testNode("TableRow", "sample", { cell1: "Pie", cell2: "£5", examples: { cell1: true } }),
+        ];
+        const table = testNode("Table", "prices", {
+          columns: "2",
+          heading1: "Item",
+          heading2: "Price",
+          rows,
+        });
+        home.doc.content = [testNode("Section", "band", { content: [table] })];
+        site.code.css =
+          ".best-row { background: rgb(1, 2, 3); }\n.best-row td:last-child { background: rgb(4, 5, 6); }\n";
+      },
+    },
+  });
+
+  /** The canvas's outlines for a note and an example (`chrome-colours.ts`). */
+  const NOTE = "rgb(245, 158, 11)";
+  const EXAMPLE = "rgb(124, 58, 237)";
+
+  // The canvas draws a row through Puck's wrapper, so what the row itself would show is its cells'
+  // or the wrapper's there.
+  test("shows each on the canvas", async () => {
+    await expect(row(2)).toHaveClass(/best-row/);
+    const cell = (n: number, column: number) => row(n).locator("td").nth(column);
+
+    await expect(cell(0, 0)).toHaveCSS("opacity", "0.35");
+    await expect(cell(1, 0)).toHaveCSS("opacity", "1");
+
+    // The note's amber and the example's violet, not *Show outlines*' magenta, which every row has.
+    await expect(wrapperOf(1)).toHaveCSS("outline-color", NOTE);
+    await expect(wrapperOf(3)).toHaveCSS("outline-color", EXAMPLE);
+    await expect(wrapperOf(2)).not.toHaveCSS("outline-color", NOTE);
+    await expect(wrapperOf(2)).not.toHaveCSS("outline-color", EXAMPLE);
+
+    await expect(cell(2, 0)).toHaveCSS("background-color", "rgb(1, 2, 3)", LAYOUT_WAIT);
+    // A cell's own background wins, and a row without one leaves its cells clear.
+    await expect(cell(2, 1)).toHaveCSS("background-color", "rgb(4, 5, 6)");
+    await expect(cell(1, 0)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  });
 });
