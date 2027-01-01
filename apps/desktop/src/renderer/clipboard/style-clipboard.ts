@@ -8,7 +8,7 @@ import { type FieldTarget, fieldTarget, nearestHolder } from "../editor/field-ta
 import { pastedStyleLabel } from "../editor/labels.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
-import { usableFields } from "./usable-fields.js";
+import { copiedValues, usableFields } from "./usable-fields.js";
 
 /** What Copy Style keeps (1.37, UX-14): the element's type, and the values of its style fields. */
 export type CopiedStyle = {
@@ -74,8 +74,16 @@ export function copyStyle(session: StyleSession): CopiedStyle | undefined {
   return {
     type: target.node.type,
     label: target.component.label,
-    values: Object.fromEntries(
-      names.map((name) => [name, structuredClone(target.storedOr(name, target.node.props[name]))]),
+    values: copiedValues(
+      target.component,
+      session.history.document.getState().theme.looks,
+      target.node,
+      Object.fromEntries(
+        names.map((name) => [
+          name,
+          structuredClone(target.storedOr(name, target.node.props[name])),
+        ]),
+      ),
     ),
   };
 }
@@ -88,7 +96,7 @@ export function canPasteStyle(session: StyleSession, copied: CopiedStyle | undef
 /**
  * Gives the selected element `copied`'s style, as one undo step "Pasted style on Heading" (D2), or
  * named as any change in a linked copy is. A field it can't use, with the style it is given, is left
- * as it is, as the Edit panel leaves it (a List's style while it has an icon). Nothing is recorded when
+ * as it is, as is a choice that would change nothing seen (a List's numbers while it has an icon). Nothing is recorded when
  * its style is the same already. Returns whether it changed.
  */
 export function pasteStyle(session: StyleSession, copied: CopiedStyle): boolean {

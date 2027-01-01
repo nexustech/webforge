@@ -69,12 +69,54 @@ test("starts its tags where its text starts, with no list's indent", async ({ pa
 test.describe("as a visitor points at it", () => {
   test.use({ motion: true, reducedMotion: "no-preference" });
 
-  test("straightens a tilted button whose hover is a tilt", async ({ page }) => {
+  /** Each tilted item's turn at rest, `rotate`, and how far from upright it stands, in degrees. */
+  const standing = (items: Locator) =>
+    items.evaluateAll((all) =>
+      all.map((item) => {
+        const { rotate, transform } = getComputedStyle(item);
+        const { a, b } = new DOMMatrix(transform === "none" ? "" : transform);
+        const from = Number.parseFloat(rotate) + (Math.atan2(b, a) * 180) / Math.PI;
+        // Never -0, which isn't 0 to a test.
+        return { rotate, from: Math.round(from * 100) / 100 + 0 };
+      }),
+    );
+
+  test("straightens a tilted picture, button and icon whose hover is a tilt, and back", async ({
+    page,
+  }) => {
     await openSite(page, PLAYFUL_SITE, "index.html");
-    const button = page.getByRole("link", { name: "Book a table" }).first();
-    const turn = () => button.evaluate((link) => getComputedStyle(link).rotate);
-    expect(await turn()).toBe("-2deg");
-    await button.hover();
-    await expect.poll(turn).toBe("0deg");
+    const turned = page.locator(".wf-tilted");
+    // At once, as the page opens: nothing turns into place.
+    const atRest = [-2, -2, -2, 2, 2, 2].map((from) => ({ rotate: `${from}deg`, from }));
+    expect(await standing(turned)).toEqual(atRest);
+    for (const [at, { rotate, from }] of atRest.entries()) {
+      const item = turned.nth(at);
+      await item.hover();
+      await expect.poll(() => standing(item)).toEqual([{ rotate, from: 0 }]);
+      await page.mouse.move(0, 0);
+      await expect.poll(() => standing(item)).toEqual([{ rotate, from }]);
+    }
+  });
+
+  test("turns nothing into place when its stylesheet comes late", async ({ page }) => {
+    await openSite(page, PLAYFUL_SITE, "index.html");
+    // As WebKit can draw a page off a slow disk: first with no stylesheet, then with it (#2572).
+    const turning = await page.locator(".wf-tilted").evaluateAll((all) => {
+      const sheets = [...document.styleSheets];
+      const read = () => all.map((item) => getComputedStyle(item).rotate);
+      for (const sheet of sheets) sheet.disabled = true;
+      const without = read();
+      for (const sheet of sheets) sheet.disabled = false;
+      const at = read();
+      const moving = all.flatMap((item) =>
+        item.getAnimations().map((each) => (each as CSSTransition).transitionProperty),
+      );
+      return { without, at, moving: moving.filter((name) => /rotate|transform/.test(name)) };
+    });
+    expect(turning).toEqual({
+      without: Array.from({ length: 6 }, () => "none"),
+      at: ["-2deg", "-2deg", "-2deg", "2deg", "2deg", "2deg"],
+      moving: [],
+    });
   });
 });

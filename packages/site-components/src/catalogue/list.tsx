@@ -15,7 +15,7 @@ import {
   entranceClasses,
 } from "../motion.js";
 import { starterItems } from "../section-items.js";
-import { takesTint } from "../text-around.js";
+import { drawnOn, takesTint } from "../text-around.js";
 import { BODY_TEXT_CLASSES, RUNNING_TEXT_CLASSES, useMark } from "../typography.js";
 import { BUTTON_ALIGN_CLASS } from "./button.js";
 
@@ -41,8 +41,9 @@ const tagsAlign = ({ lookAlign }: Readonly<Record<string, unknown>>): string =>
   ` ${perDevice(lookAlign, (one) => TAGS_ALIGN[String(one)] ?? "")}`.trimEnd();
 
 /**
- * A tag's own colour (#1574): a faint Brand, which every theme's text reads on over each of its
- * surfaces. `ownSurface` below says it to Site Check. 20% is a step Site Check can name.
+ * A tag's own colour (#1574): a faint Brand over the page's surfaces, its text in the colour the
+ * theme gives on a Background of it, which is the page's wherever that can be read. `ownSurface`
+ * below says it to Site Check. 20% is a step Site Check can name.
  */
 const TAG_TINT = "primary/20";
 const TAG_TINT_CLASS = "border-transparent bg-primary/20";
@@ -63,8 +64,13 @@ function Tag({ text }: { readonly text: ReactNode }) {
   const turned = useTurned();
   // In its turn's colour it has a faint edge there, or Brand on a Brand Background would be bare words.
   const edge = turned ? "border-current/30" : "border-current";
-  const ownEdge = turned ? "border-transparent" : TAG_TINT_CLASS;
-  const drawn = useByText((around) => (takesTint(around) ? ownEdge : edge));
+  const drawn = useByText((around, device) => {
+    if (!takesTint(around)) return edge;
+    if (turned) return "border-transparent";
+    // None where a Text colour was chosen: that one is for the tags too.
+    const text = drawnOn({ lookBackground: TAG_TINT }, around, device).rest;
+    return text === "" ? TAG_TINT_CLASS : `${TAG_TINT_CLASS} ${text}`;
+  });
   const colours = turned ? `${drawn} ${TURNED_CARD_CLASS}` : drawn;
   return (
     <li

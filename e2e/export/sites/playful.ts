@@ -8,16 +8,21 @@ const node = nodesOf("playful");
 /** No space at the sides, so what's turned reaches past the page's own edge. */
 const TO_THE_EDGE = { contentWidth: "full", padding: { left: "none", right: "none" } } as const;
 
-/** An Image as wide as the page, a Button and an Icon, each turned to `lookTilt`. */
+/** An Image as wide as the page, a Button and an Icon, each turned to `lookTilt` and straight when hovered. */
 const tilted = (lookTilt: "left" | "right"): NodeDoc[] => [
-  node("Image", { image: { mediaId: "shop", alt: "Our shop" }, width: "full", lookTilt }),
+  node("Image", {
+    image: { mediaId: "shop", alt: "Our shop" },
+    width: "full",
+    hover: "tilt",
+    lookTilt,
+  }),
   node("Button", {
     label: "Book a table",
     link: { kind: "url", href: "https://example.com/" },
     hover: "tilt",
     lookTilt,
   }),
-  node("Icon", { icon: "star", size: "xlarge", lookTilt }),
+  node("Icon", { icon: "star", size: "xlarge", hover: "tilt", lookTilt }),
 ];
 
 const tags = (words: readonly string[], props: Readonly<Record<string, unknown>> = {}) =>

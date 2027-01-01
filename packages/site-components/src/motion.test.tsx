@@ -362,14 +362,21 @@ describe("hover transitions and transforms (2.28, ST-7)", () => {
 
   it("straightens what's already tilted, on the devices where it is (#1572)", () => {
     expect(hoverClasses({ hover: "tilt", lookTilt: "left" }, "picture")).toBe(
-      " motion-safe:transition-[rotate] motion-reduce:transition-none motion-safe:hover:rotate-0",
+      " motion-safe:transition-[transform] motion-reduce:transition-none motion-safe:hover:transform-[rotate(2deg)]",
     );
     const classes = hoverClasses(
       { hover: "tilt", lookTilt: { $responsive: { desktop: "none", mobile: "right" } } },
       "button",
     );
-    expect(classes).toContain("max-md:motion-safe:hover:rotate-0");
+    expect(classes).toContain("max-md:motion-safe:hover:transform-[rotate(-2deg)]");
     expect(classes).toContain("md:motion-safe:hover:rotate-2");
+    // A tilt at rest is in no transition, or a late stylesheet would turn it into place.
+    const changing = { hover: "tilt", lookTilt: "right", lookHoverColor: "accent" };
+    for (const kind of ["button", "picture"] as const) {
+      const all = hoverClasses(changing, kind);
+      expect(all, kind).toMatch(/motion-safe:\[?transition[-:]\S*transform/);
+      expect(all, kind).not.toMatch(/transition[-:]\S*rotate/);
+    }
     // Any other effect keeps the tilt.
     for (const hover of ["lift", "grow", "liftShadow", "shadow", "darken"]) {
       expect(hoverClasses({ hover, lookTilt: "left" }, "picture"), hover).toBe(

@@ -293,7 +293,7 @@ export function isMainMark(values: Values, around: TextAround, device: Breakpoin
 
 /**
  * Whether an item with a `tint` of its own (`OwnSurface`) draws it with `around` it: on the page's
- * surfaces alone, whose text the tint is faint enough to keep. What draws one and what measures one
+ * surfaces alone. What draws one and what measures one
  * both ask this.
  */
 export const takesTint = ({ rest, hovered }: Pick<TextAround, "rest" | "hovered">): boolean =>

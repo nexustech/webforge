@@ -279,6 +279,7 @@ export const CARD_HOVER_FIELDS = {
 
 /** How an element sits at rest (#1572): upright, or turned a little to one side. */
 const TILTS = ["none", "left", "right"] as const;
+type Tilt = (typeof TILTS)[number];
 
 /**
  * *Tilt*, in the Appearance group, and {@link HOVER_FIELDS} or {@link PICTURE_HOVER_FIELDS} beside
@@ -302,14 +303,24 @@ export const withTilt = <Fields extends { readonly hover: FieldDef }>(fields: Fi
  * Each tilt's classes: the turn, and `wf-tilted`, by which what's turned past a page's edge never
  * makes the page scroll sideways (`theme-css.ts`).
  */
-const TILT_CLASS: Readonly<Record<(typeof TILTS)[number], string>> = {
+const TILT_CLASS: Readonly<Record<Tilt, string>> = {
   none: "",
   left: `${TILTED_CLASS} -rotate-2`,
   right: `${TILTED_CLASS} rotate-2`,
 };
 
-const tiltClassOf = (value: unknown): string =>
-  TILT_CLASS[TILTS.find((each) => each === value) ?? "none"];
+/**
+ * What straightens each tilt when hovered: a turn back as far, by `transform`. Never by `rotate`,
+ * which would then be in the transition: with a stylesheet that arrives after the page is first
+ * drawn, as WebKit can have it, every tilted element would be seen turning into place.
+ */
+const STRAIGHTEN_CLASS: Readonly<Record<Exclude<Tilt, "none">, string>> = {
+  left: "motion-safe:hover:transform-[rotate(2deg)]",
+  right: "motion-safe:hover:transform-[rotate(-2deg)]",
+};
+
+const tiltOf = (value: unknown): Tilt => TILTS.find((each) => each === value) ?? "none";
+const tiltClassOf = (value: unknown): string => TILT_CLASS[tiltOf(value)];
 
 /** An element's *Tilt*, with a space before it to append to others, or "" for none. */
 export function tiltClasses(values: HoverValues): string {
@@ -341,15 +352,19 @@ const HOVER_CLASS: Readonly<Record<Hover, string>> = {
  */
 type HoverKind = "button" | "picture" | "card";
 
+/** What a hover changes over time: its effect, or a tilt at rest, which it straightens (#1572). */
+type Change = Timed | "straighten";
+
 /**
  * Each effect's transition: of what the effect changes and nothing else (#2572), or a late
  * stylesheet, a focus ring and a change of theme would all animate at the hover's speed. Written
  * out whole, never assembled, as Storybook finds the classes by reading this file.
  */
-const TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
+const TRANSITION_CLASS: Readonly<Record<Change, string>> = {
   lift: "motion-safe:transition-[translate]",
   grow: "motion-safe:transition-[scale]",
   tilt: "motion-safe:transition-[rotate]",
+  straighten: "motion-safe:transition-[transform]",
   liftShadow: "motion-safe:transition-[translate,box-shadow]",
   shadow: "motion-safe:transition-[box-shadow]",
   darken: "motion-safe:transition-[filter]",
@@ -358,22 +373,26 @@ const TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
  * The same on a picture with a colour when hovered (`lookHoverColor`), which fades with it, and so
  * does an Icon's own colour, which follows it (#2974).
  */
-const COLOURED_TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
+const COLOURED_TRANSITION_CLASS: Readonly<Record<Change, string>> = {
   lift: "motion-safe:transition-[translate,background-color,color]",
   grow: "motion-safe:transition-[scale,background-color,color]",
   tilt: "motion-safe:transition-[rotate,background-color,color]",
+  straighten: "motion-safe:transition-[transform,background-color,color]",
   liftShadow: "motion-safe:transition-[translate,box-shadow,background-color,color]",
   shadow: "motion-safe:transition-[box-shadow,background-color,color]",
   darken: "motion-safe:transition-[filter,background-color,color]",
 };
 /**
  * The same on a button, after daisyUI's own fade of its colours (`--wf-button-fade`), which keeps
- * its own speed. The fade has `box-shadow` too: of two in one list, the later wins, the hover's.
+ * its own speed. The fade has `box-shadow` and `transform` too: of two in one list, the later wins,
+ * the hover's.
  */
-const BUTTON_TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
+const BUTTON_TRANSITION_CLASS: Readonly<Record<Change, string>> = {
   lift: "motion-safe:[transition:var(--wf-button-fade),translate_var(--wf-hover-speed)_var(--wf-hover-easing)]",
   grow: "motion-safe:[transition:var(--wf-button-fade),scale_var(--wf-hover-speed)_var(--wf-hover-easing)]",
   tilt: "motion-safe:[transition:var(--wf-button-fade),rotate_var(--wf-hover-speed)_var(--wf-hover-easing)]",
+  straighten:
+    "motion-safe:[transition:var(--wf-button-fade),transform_var(--wf-hover-speed)_var(--wf-hover-easing)]",
   liftShadow:
     "motion-safe:[transition:var(--wf-button-fade),translate_var(--wf-hover-speed)_var(--wf-hover-easing),box-shadow_var(--wf-hover-speed)_var(--wf-hover-easing)]",
   shadow:
@@ -432,22 +451,22 @@ export function hoverOn(values: HoverValues, device: Breakpoint): Hover {
   return isHover(hover) ? hover : "none";
 }
 
-/** The transition of `effect` on `kind`, on `device`, with its speed and easing. */
+/** The transition of `change` on `kind`, on `device`, with its speed and easing. */
 function transitionOn(
   values: HoverValues,
   kind: HoverKind,
   device: Breakpoint,
-  effect: Timed,
+  change: Change,
 ): string {
   const speed = SPEEDS.find((each) => each === on(values.hoverSpeed, device)) ?? "fast";
   const easing = EASINGS.find((each) => each === on(values.hoverEasing, device)) ?? "smooth";
   if (kind === "button") {
-    return `${BUTTON_TRANSITION_CLASS[effect]}${BUTTON_SPEED_CLASS[speed]}${BUTTON_EASING_CLASS[easing]}`;
+    return `${BUTTON_TRANSITION_CLASS[change]}${BUTTON_SPEED_CLASS[speed]}${BUTTON_EASING_CLASS[easing]}`;
   }
   // A card section's colour when hovered is the section's, not its cards'.
   const coloured = kind === "picture" && colorClass("bg", on(values.lookHoverColor, device)) !== "";
   const changes = coloured ? COLOURED_TRANSITION_CLASS : TRANSITION_CLASS;
-  return `${changes[effect]}${SPEED_CLASS[speed]}${EASING_CLASS[easing]}`;
+  return `${changes[change]}${SPEED_CLASS[speed]}${EASING_CLASS[easing]}`;
 }
 
 /**
@@ -465,9 +484,12 @@ export function hoverClassesOn(
 ): string {
   if (!takesTime(effect)) return HOVER_CLASS[effect];
   // What's already tilted straightens (#1572), so it never swings through upright to the other side.
-  const straightens = effect === "tilt" && tiltClassOf(on(values.lookTilt, device)) !== "";
-  const change = straightens ? "motion-safe:hover:rotate-0" : HOVER_CLASS[effect];
-  return `${transitionOn(values, kind, device, effect)} motion-reduce:transition-none ${change}`;
+  const tilt = effect === "tilt" ? tiltOf(on(values.lookTilt, device)) : "none";
+  const [change, hovered] =
+    tilt === "none"
+      ? [effect, HOVER_CLASS[effect]]
+      : (["straighten", STRAIGHTEN_CLASS[tilt]] as const);
+  return `${transitionOn(values, kind, device, change)} motion-reduce:transition-none ${hovered}`;
 }
 
 /**

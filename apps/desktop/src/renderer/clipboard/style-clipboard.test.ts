@@ -380,6 +380,37 @@ describe("Paste Style and fields a target can't use (2.9b)", () => {
     return top("to");
   };
 
+  it("gives the choice its source draws for one it has but doesn't offer", () => {
+    // With an icon, bullets are drawn as no markers.
+    const ticked = { icon: "check", items: [] };
+    expect(
+      pasted("List", { ...ticked, style: "bullets" }, { ...ticked, style: "tags" })?.style,
+    ).toBe("plain");
+    expect(pasted("List", { ...ticked, style: "bullets" }, { items: [] })?.style).toBe("plain");
+    // In rows, a hover is on the picture, with no text to underline.
+    const rows = { variant: "rows", hover: "underline", items: [] };
+    expect(pasted("Features", rows, { variant: "cards", hover: "lift", items: [] })).toMatchObject({
+      variant: "rows",
+      hover: "none",
+    });
+  });
+
+  it("takes off a choice its source never made, rather than setting one", () => {
+    const rows = { variant: "rows", items: [] };
+    const to = pasted("Features", rows, { variant: "rows", hover: "lift", items: [] });
+    expect(to?.variant).toBe("rows");
+    expect(to?.hover).toBeUndefined();
+  });
+
+  it("gives the source's own choice where the target draws it otherwise than its own", () => {
+    const to = pasted(
+      "List",
+      { style: "numbers", items: [] },
+      { icon: "check", style: "tags", items: [] },
+    );
+    expect(to?.style).toBe("numbers");
+  });
+
   it("gives a field that works only with another it brings: an FAQ's title beside (#1607)", () => {
     const beside = { contentWidth: "wide", titlePlace: "beside" };
     expect(pasted("Faq", { ...beside, items: [] }, { items: [] })).toMatchObject(beside);

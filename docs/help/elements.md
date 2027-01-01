@@ -51,7 +51,7 @@ An image from [Media](media.md).
   - _Browser window_ shows the image at its own shape. One that's taller than it is wide, such as a whole page's screenshot, is cut to a square.
   - _Phone_ is always as wide as a phone, so Width is hidden, and cuts the image to a phone's screen. Use a screenshot taken on a phone: a wide one shows only its middle.
   - A cut image shows its top, or its [focal point](media.md) if you've set one. **Open larger when clicked** shows the whole image, without its frame.
-- **Height** (with _Set height_), **Caption**, **Alignment** and **Rounded corners**.
+- **Height** (with _Set height_), **Caption**, **Alignment** and **Rounded corners**. A shadow from [Appearance](styling.md) follows the rounded corners, or the frame's, unless you choose **Corners** there too.
 - **Tilt:** sets the image at a slight angle, its caption and frame too (see [Styling](styling.md#tilt)).
 - **Image link:** where a click on the image goes, as a button's [link](links.md): a page, an email address, a phone number, a web address or a file. The image is the link, named by its alt text, so describe it: [Site Check](site-check.md) says when a linked image has none. An image in a Blog's design can't have one, as it would be every post's.
 - **Open larger when clicked:** on your site, a click shows the whole image larger. An image with a link goes there instead, so this is hidden while it has one, and comes back as it was if you remove the link. In the editor a click still selects it.

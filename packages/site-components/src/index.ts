@@ -139,6 +139,7 @@ export type {
   SiteBindings,
   SpareHeight,
 } from "./schema.js";
+export { asOffered } from "./schema.js";
 export { FirstShownItem } from "./section-items.js";
 export { shownHeaderIn } from "./shown-header.js";
 export { siteContentFor, siteSnapshotFor } from "./site-content.js";

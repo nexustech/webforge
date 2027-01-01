@@ -27,7 +27,7 @@ import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layou
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
-import { usableFields } from "./usable-fields.js";
+import { copiedValues, usableFields } from "./usable-fields.js";
 
 /** The option group every section and element has (2.22): its fields are the look. */
 export const APPEARANCE_GROUP_ID = APPEARANCE_FIELDS.lookShadow.optionGroup.id;
@@ -290,7 +290,12 @@ export function lookChangeIn(
   const { component } = source;
   // As the source stores them: a field it leaves to its kind's look or its default is undefined,
   // so the targets are left to them too.
-  const values = Object.fromEntries(names.map((name) => [name, source.node.props[name]]));
+  const values = copiedValues(
+    component,
+    site.theme.looks,
+    source.node,
+    Object.fromEntries(names.map((name) => [name, source.node.props[name]])),
+  );
   const from = placeOf(site, source, pageId);
   const targets = elementsOfType(site, source.node.type, pageId, scope).filter(
     ({ place, node }) =>
