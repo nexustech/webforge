@@ -317,6 +317,13 @@ describe("what the editor hears of the code an AI wrote (#2170)", () => {
     await refused.api.run("createComponent", { source: REVIEWS.source }, app);
     expect(refused.host.codeWritten).not.toHaveBeenCalled();
   });
+
+  it("is nothing for a change made from code that has changed since (#3203)", async () => {
+    const late = writing(passes(draftOf(PRICE, NEW_SOURCE)), [PRICE]);
+    const input = { type: PRICE.type, codeVersion: shortHash("before"), source: NEW_SOURCE };
+    expect(await late.api.run("changeComponent", input, app)).toMatchObject({ status: "refused" });
+    expect(late.host.codeWritten).not.toHaveBeenCalled();
+  });
 });
 
 describe("no code runs that needn't (#2169)", () => {
@@ -787,6 +794,25 @@ describe("a change made only to the code the AI read (#3203)", () => {
     expect(made.own()).toMatchObject([{ source: each.leaves }]);
     expect(made.history.state.getState()).toMatchObject({ entries, cursor });
     expect(made.host.codeWritten).not.toHaveBeenCalled();
+  });
+
+  it("fits the code a Discard put back, and no longer the code it took away", async () => {
+    const { api, own, host, history } = writing(passing, [PRICE]);
+    const discarded = versionIn(await api.run("changeComponent", change, app));
+    // As Discard does: the code from before the change is the site's again.
+    const before = host.codeWritten.mock.calls[0]?.[0].before;
+    if (before === undefined) throw new Error("nothing to go back to");
+    history.run("Put back “Price card”", (site) => {
+      site.components[PRICE.id] = before;
+    });
+
+    const late = { ...change, codeVersion: discarded, source: OTHER_SOURCE };
+    expect(await api.run("changeComponent", late, app)).toEqual(CHANGED_SINCE);
+    expect(own()).toEqual([PRICE]);
+    // An AI that had read the older code made its change from what the site has.
+    const fits = { ...change, source: OTHER_SOURCE };
+    expect(await api.run("changeComponent", fits, app)).toMatchObject({ status: "done" });
+    expect(own()).toMatchObject([{ source: OTHER_SOURCE }]);
   });
 
   it("lets one it made be changed twice with no read, and the same again on another site", async () => {
