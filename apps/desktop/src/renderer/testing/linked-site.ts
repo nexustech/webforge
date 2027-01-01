@@ -32,7 +32,7 @@ export const linkedButton = (id: string, page: PageId, anchor?: string): NodeDoc
 });
 
 /** A section `id` whose anchor is `id` too, holding `content`. */
-const section = (id: string, content: NodeDoc[] = []): NodeDoc => ({
+export const anchoredSection = (id: string, content: NodeDoc[] = []): NodeDoc => ({
   type: "Section",
   props: { id, advanced: { anchorId: id }, content },
 });
@@ -42,9 +42,16 @@ const section = (id: string, content: NodeDoc[] = []): NodeDoc => ({
  * order: sections *prices* and *team* (linked from nowhere), then a Button to
  * *prices*. *Prices* is linked from the menu, the Header and four pages too, one of them named by
  * `longName`. *Winter menu* has no section, and a Button on *About* goes to it. A Blog with no posts
- * is linked from *About*; a shared section, *Hours*, has one copy on *Contact*.
+ * is linked from *About*; a shared section, *Hours*, has one copy on *Contact*. `withPost` makes
+ * *Winter menu* a post of the Blog, whose design then has a section, *latest*.
  */
-export function linkedSite({ longName = "Contact" }: { readonly longName?: string } = {}): SiteDoc {
+export function linkedSite({
+  longName = "Contact",
+  withPost = false,
+}: {
+  readonly longName?: string;
+  readonly withPost?: boolean;
+} = {}): SiteDoc {
   const site = starterSite({ name: "Rise Bakery" });
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("no home page");
@@ -65,7 +72,7 @@ export function linkedSite({ longName = "Contact" }: { readonly longName?: strin
         title: "Home",
         doc: {
           ...home.doc,
-          content: [section("prices"), section("team"), toPrices("home-button")],
+          content: [anchoredSection("prices"), anchoredSection("team"), toPrices("home-button")],
         },
       },
       [LINKED.about]: page(LINKED.about, "About", [
@@ -80,7 +87,10 @@ export function linkedSite({ longName = "Contact" }: { readonly longName?: strin
           },
         },
       ]),
-      [LINKED.winter]: page(LINKED.winter, "Winter menu", [toPrices("winter-prices")]),
+      [LINKED.winter]: {
+        ...page(LINKED.winter, "Winter menu", [toPrices("winter-prices")]),
+        ...(withPost ? { collection: LINKED.blog } : {}),
+      } as PageEntry,
       [LINKED.contact]: page(LINKED.contact, longName, [
         toPrices("contact-button"),
         { type: SHARED_COPY_TYPE, props: { id: "copy", sharedSectionId: LINKED.hours } },
@@ -109,7 +119,7 @@ export function linkedSite({ longName = "Contact" }: { readonly longName?: strin
       ],
     } as unknown as SiteDoc["menu"],
     sharedSections: {
-      [LINKED.hours]: { id: LINKED.hours, name: "Hours", section: section("hours") },
+      [LINKED.hours]: { id: LINKED.hours, name: "Hours", section: anchoredSection("hours") },
     },
     collections: {
       [LINKED.blog]: {
@@ -118,7 +128,7 @@ export function linkedSite({ longName = "Contact" }: { readonly longName?: strin
         name: "News",
         folder: "blog",
         fields: [],
-        design: { before: [], after: [] },
+        design: { before: withPost ? [anchoredSection("latest")] : [], after: [] },
       },
     },
   };

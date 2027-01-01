@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n";
-import type { Breakpoint, NodeAdvanced, SiteDoc } from "@webforge/model";
+import { type Breakpoint, changeAnchor, type NodeAdvanced, type SiteDoc } from "@webforge/model";
 import { type FieldDef, partnersOf, withLook } from "@webforge/site-components";
 import type { EditorSession } from "../editor-session.js";
 import { fieldTarget } from "../field-target.js";
@@ -7,7 +7,12 @@ import { changedLabel, labelFor, pasteGroupLabel, resetGroupLabel, resetLabel } 
 import { applyAnchor, asLinkFieldChange, richTextChange } from "../link-change.js";
 import { placedOverlay } from "../placed-overlay.js";
 import { breakpointOf, valueAt, withoutOverride, withValueAt } from "../responsive-value.js";
-import { advancedFieldLabel, isAdvancedField, withAdvancedChange } from "./advanced-fields.js";
+import {
+  ADVANCED_FIELDS,
+  advancedFieldLabel,
+  isAdvancedField,
+  withAdvancedChange,
+} from "./advanced-fields.js";
 import { bindingLabel, boundFieldOf, isBindingField, withBinding } from "./binding-fields.js";
 import {
   acceptedListChange,
@@ -103,21 +108,30 @@ export function createEditPanelController(
   };
   type Where = NonNullable<ReturnType<typeof now>>;
 
-  /** A change on the Advanced tab: one step, "Changed Heading CSS classes". */
+  /**
+   * A change on the Advanced tab: one step, "Changed Heading CSS classes". An anchor takes the links
+   * to it with it (#3225); one cleared leaves them behind, so its step says which (#2873).
+   */
   const changeAdvanced = ({ live, selectionAfter }: Where, name: string, value: unknown) => {
     endRun();
     flush();
     const label =
       live.copyLabel ??
       changedLabel(live.editOf("props", name), session.library, advancedFieldLabel(name));
+    const anchor = name === ADVANCED_FIELDS.anchorId ? String(value) : undefined;
     session.edit(
       "props",
       label,
-      (draft) =>
+      (draft) => {
+        if (anchor !== undefined && anchor !== "") {
+          changeAnchor(draft, history.document.getState(), live.kept, anchor);
+          return;
+        }
         live.write(draft, "advanced", (stored) =>
           withAdvancedChange(stored as NodeAdvanced | undefined, name, value),
-        ),
-      { selectionAfter },
+        );
+      },
+      { selectionAfter, ...(anchor === "" ? { takesAway: true } : {}) },
     );
   };
 

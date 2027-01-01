@@ -1,9 +1,11 @@
 import {
+  type CollectionId,
   copiedNodeId,
   findBrokenLinks,
   type LinkValue,
   type MediaId,
   type NodeDoc,
+  type PageEntry,
   type PageId,
   SHARED_COPY_TYPE,
   type SharedSectionId,
@@ -100,6 +102,37 @@ describe("link targets (F-ED-18)", () => {
     const doc = site([copy("c1"), ...sections], [], hoursSection("opening-times"));
 
     expect(newAnchorFor(doc, doc.homePageId, "times", "Opening times")).toBe("opening-times-2");
+  });
+
+  it("never gives a post's section, or a shared section on a post, one its Blog's design has", () => {
+    const anchored: NodeDoc = {
+      type: "Section",
+      props: { id: "d", advanced: { anchorId: "opening-times" }, content: [] },
+    };
+    const doc = site(sections, [...sections.slice(1, 2), copy("c1")], hoursSection());
+    const post = Object.values(doc.pages).find((page) => page.id !== doc.homePageId);
+    if (post === undefined) throw new Error("no other page");
+    const blog = "blog" as CollectionId;
+    const withBlog: SiteDoc = {
+      ...doc,
+      pages: { ...doc.pages, [post.id]: { ...post, collection: blog } as PageEntry },
+      collections: {
+        [blog]: {
+          id: blog,
+          preset: "blog",
+          name: "News",
+          folder: "blog",
+          fields: [],
+          design: { before: [anchored], after: [] },
+        },
+      },
+    };
+
+    const given = (pageId: PageId, nodeId: string) =>
+      newAnchorFor(withBlog, pageId, nodeId, "Opening times");
+    expect(given(post.id, "times")).toBe("opening-times-2");
+    expect(given(post.id, copiedNodeId("c1", "s"))).toBe("opening-times-2");
+    expect(given(doc.homePageId, "times")).toBe("opening-times");
   });
 
   it("gives a section in a copy an anchor free in every copy, and links to this copy's", () => {

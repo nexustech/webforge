@@ -11,7 +11,13 @@ import { breakpointOf, DEVICES } from "../responsive-value.js";
 import { useComponents, useDocument, useUi } from "../use-document.js";
 import type { ItemRequests } from "../window-services.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
-import { type DialogGroups, fieldsFor, panelSlice, sameSlice } from "./edit-panel-fields.js";
+import {
+  anchorProblem,
+  type DialogGroups,
+  fieldsFor,
+  panelSlice,
+  sameSlice,
+} from "./edit-panel-fields.js";
 import { headerBackgroundField, headerBackgroundLine, sameLine } from "./header-background-line.js";
 import { ItemCss } from "./ItemCss.js";
 import type { ItemCssServices } from "./ItemCssView.js";
@@ -94,9 +100,9 @@ export function EditPanelHost({
   // The Advanced tab: classes, attributes and the anchor (Advanced mode, F-ED-11).
   const advanced = useEditorLevel() === "advanced";
   const { pageId, nodeId, viewport, others = [] } = useUi(session, (ui) => ui);
-  const { target, anchors, cantShow } = useDocument(
+  const { target, cantShow } = useDocument(
     session,
-    (site) => panelSlice(site, library, { pageId, nodeId }, advanced),
+    (site) => panelSlice(site, library, { pageId, nodeId }),
     (a, b) => sameSlice(a, b, library),
   );
   // The theme the section's overlay warning checks its text against (2.26).
@@ -154,7 +160,8 @@ export function EditPanelHost({
     breakpoint,
     site: { menuLinksToSections, hasLogo },
     advanced,
-    anchors,
+    anchorProblem: (anchor) =>
+      anchorProblem(session.history.document.getState(), target.kept, pageId, anchor),
     appearanceOnly,
     dialogGroups,
     openStyle: styleAction?.onSelect,

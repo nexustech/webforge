@@ -69,14 +69,15 @@ describe("advancedFields", () => {
     expect(value?.("x".repeat(1001))).toBe("Use at most 1000 characters");
   });
 
-  it("refuses an anchor another element on the page uses", () => {
+  it("refuses an anchor something else has, and lets an existing one be cleared", () => {
+    const problem = (anchor: string) =>
+      anchor === "prices" || anchor === "" ? "Taken" : undefined;
     const anchor = validateOf(
-      advancedFields(undefined, ["prices"]).find(
-        (field) => field.name === ADVANCED_FIELDS.anchorId,
-      ),
+      advancedFields(undefined, problem).find((field) => field.name === ADVANCED_FIELDS.anchorId),
     );
 
-    expect(anchor?.("prices")).toBe("Another element on this page already uses this anchor");
+    expect(anchor?.("prices")).toBe("Taken");
+    expect(anchor?.("")).toBeUndefined();
     expect(anchor?.("opening-times")).toBeUndefined();
   });
 
