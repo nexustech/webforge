@@ -5,7 +5,7 @@ import { PublishError } from "./publisher.js";
  * read, and the manifest of a site of 100,000 files is about 15 MB. A host that never stops sending
  * one would fill the memory (#2850, #2949).
  */
-export const MAX_HOST_FILE_BYTES = 32 * 1024 * 1024;
+const MAX_HOST_FILE_BYTES = 32 * 1024 * 1024;
 
 /**
  * Gathers a file as a host sends it, whatever the protocol: `add` throws `too-large` at the piece
