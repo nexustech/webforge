@@ -6,6 +6,7 @@ import { StoredText } from "./parse-rich-text.js";
 import { Quotation } from "./quotation.js";
 import { ReadCaret } from "./read-caret.js";
 import { ThemeColor, ThemeHighlight } from "./text-marks.js";
+import { TypedSpaces } from "./typed-spaces.js";
 
 /** Puck's rich-text field, whose options choose its editor's formatting. */
 type RichtextField = Extract<Field, { type: "richtext" }>;
@@ -51,12 +52,13 @@ export const RICH_TEXT_OPTIONS: NonNullable<RichtextField["options"]> = {
 /**
  * What both editors of rich text, the canvas's and the Edit panel's, have besides
  * {@link RICH_TEXT_OPTIONS}: the caret read before it's used (#3079), how a stored text is read
- * (#3056), quotations kept (#3143), the theme's highlight and text colour (ST-3), and Markdown pasted
+ * (#3056), several spaces typed in a row kept (#3204), quotations kept (#3143), the theme's highlight and text colour (ST-3), and Markdown pasted
  * as the formatting it stands for (BS9-4). A text one of them keeps, the other does.
  */
 export const RICH_TEXT_EXTENSIONS: Extensions = [
   ReadCaret,
   StoredText,
+  TypedSpaces,
   Quotation,
   ThemeHighlight,
   ThemeColor,

@@ -20,33 +20,58 @@ const page = (...bodies: [string, string][]): PageDoc => ({
 });
 
 describe("remountStale (ADR 0004, R8)", () => {
-  it("remounts the editors whose text the change replaces, and forgets elements gone", () => {
-    const revisions: EditorRevisions = new Map([["gone", 3]]);
+  const revisions = (counts: [string, number][], typedIn: string[]): EditorRevisions => ({
+    counts: new Map(counts),
+    typedIn: new Set(typedIn),
+  });
+  const at = ({ counts, typedIn }: EditorRevisions) => ({
+    counts: Object.fromEntries(counts),
+    typedIn: [...typedIn],
+  });
+
+  it("remounts an editor typed in when the change replaces its text, and forgets elements gone", () => {
+    const now = revisions([["gone", 3]], ["a", "b", "gone"]);
 
     const refocus = remountStale(
-      revisions,
+      now,
       library,
       page(["a", "<p>1</p>"], ["b", "<p>2</p>"], ["gone", "<p>x</p>"]),
       page(["a", "<p>1</p>"], ["b", "<p>3</p>"]),
       null,
     );
 
-    expect(Object.fromEntries(revisions)).toEqual({ b: 1 });
+    // The one whose text the change left alone is still typed in, for the next change.
+    expect(at(now)).toEqual({ counts: { b: 1 }, typedIn: ["a"] });
     expect(refocus).toBeNull();
   });
 
-  it("gives the focus back to the editor being typed in when it is remounted", () => {
-    const revisions: EditorRevisions = new Map([["b", 1]]);
+  it("leaves an editor nobody typed in to Puck, which puts the new text in it (#3183)", () => {
+    const now = revisions([["b", 1]], []);
 
     const refocus = remountStale(
-      revisions,
+      now,
+      library,
+      page(["b", "<p>2</p>"]),
+      page(["b", "<p>3</p>"]),
+      "a",
+    );
+
+    expect(at(now)).toEqual({ counts: { b: 1 }, typedIn: [] });
+    expect(refocus).toBeNull();
+  });
+
+  it("remounts the editor with the focus, and gives it the focus back", () => {
+    const now = revisions([["b", 1]], []);
+
+    const refocus = remountStale(
+      now,
       library,
       page(["b", "<p>2</p>"]),
       page(["b", "<p>3</p>"]),
       "b",
     );
 
-    expect(revisions.get("b")).toBe(2);
+    expect(now.counts.get("b")).toBe(2);
     expect(refocus).toBe("b");
   });
 });

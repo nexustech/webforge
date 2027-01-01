@@ -1,5 +1,5 @@
 import type { Unsubscribe } from "../canvas-engine.js";
-import { COMPONENT, COMPONENT_ATTRIBUTE, componentSelector, OVERLAY } from "./puck-dom.js";
+import { componentIdAt, componentSelector, OVERLAY } from "./puck-dom.js";
 import { ensureStyle } from "./styles.js";
 
 /** Marks the stylesheet that outlines the other selected elements (see {@link showAlsoSelected}). */
@@ -29,8 +29,7 @@ export function watchAddingClicks(
     if (editable !== null && focusedAtPress !== null && editable.contains(focusedAtPress)) {
       return undefined;
     }
-    const id = clicked.closest(COMPONENT)?.getAttribute(COMPONENT_ATTRIBUTE);
-    return typeof id === "string" ? id : undefined;
+    return componentIdAt(clicked) ?? undefined;
   };
   const onPointerDown = () => {
     focusedAtPress = target.document.activeElement;
