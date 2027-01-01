@@ -58,6 +58,13 @@ const KIND_CONTENT: Readonly<Record<string, Readonly<Record<string, unknown>>>> 
   FooterColumn: { content: [{ type: "Text", props: { id: "in-column", body: "<p>Open</p>" } }] },
 };
 
+/** One of each Advanced-mode option, for the tests that each reaches the element it is set on. */
+export const ADVANCED = {
+  className: "own-class",
+  anchorId: "own-anchor",
+  attributes: { "data-own": "1" },
+};
+
 /** `type` with its defaults, what it needs to draw something, and `own` set on it. */
 export function filledNode(type: string, own: Readonly<Record<string, unknown>> = {}): NodeDoc {
   const defaults = siteLibrary.components[type]?.defaults;

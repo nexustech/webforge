@@ -175,13 +175,9 @@ ${EMPTY_TABLE_BODY}::after {
   }
 }
 /*
- * What the row's own element can't draw without a box (#3202): an unpublished row's cells are dimmed
- * instead, and its background colour, from a class, is its cells'. With no weight and in the site's
- * lowest layer of styles, so any background a cell has of its own wins.
+ * The row's own element can't draw its background colour, from a class, without a box (#3202): its
+ * cells do. With no weight and in the site's lowest layer of styles, so any a cell has wins.
  */
-${TABLE_ROW_WRAPPER} > tr[${HIDDEN_ATTRIBUTE}] > * {
-  opacity: 0.35;
-}
 @layer base {
   :where(${TABLE_ROW_WRAPPER} > tr > *) {
     background-color: inherit;
@@ -195,8 +191,10 @@ ${TABLE_ROW_WRAPPER} > tr[${HIDDEN_ATTRIBUTE}] > * {
 :where(${WRAPPING_ROW_ELEMENT}) {
   height: 100%;
 }
-/* A hidden element (Layers' Hide): dimmed, still there to select and show again. */
-[${HIDDEN_ATTRIBUTE}] {
+/* A hidden element (Layers' Hide): dimmed, still there to select and show again. A table's row by
+   its cells, as it has no box of its own. */
+[${HIDDEN_ATTRIBUTE}],
+${TABLE_ROW_WRAPPER} > tr[${HIDDEN_ATTRIBUTE}] > * {
   opacity: 0.35;
 }
 /*

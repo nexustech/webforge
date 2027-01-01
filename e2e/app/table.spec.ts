@@ -454,21 +454,20 @@ test.describe("a row that isn't published, has a note or an example, or has a cl
   // or the wrapper's there.
   test("shows each on the canvas", async () => {
     await expect(row(2)).toHaveClass(/best-row/);
-    const drawn = (on: Locator, name: "opacity" | "outlineColor" | "backgroundColor") => () =>
-      on.evaluate((element, each) => getComputedStyle(element)[each], name);
     const cell = (n: number, column: number) => row(n).locator("td").nth(column);
 
-    await expect.poll(drawn(cell(0, 0), "opacity")).toBe("0.35");
-    expect(await drawn(cell(1, 0), "opacity")()).toBe("1");
+    await expect(cell(0, 0)).toHaveCSS("opacity", "0.35");
+    await expect(cell(1, 0)).toHaveCSS("opacity", "1");
 
     // The note's amber and the example's violet, not *Show outlines*' magenta, which every row has.
-    expect(await drawn(wrapperOf(1), "outlineColor")()).toBe(NOTE);
-    expect(await drawn(wrapperOf(3), "outlineColor")()).toBe(EXAMPLE);
-    expect([NOTE, EXAMPLE]).not.toContain(await drawn(wrapperOf(2), "outlineColor")());
+    await expect(wrapperOf(1)).toHaveCSS("outline-color", NOTE);
+    await expect(wrapperOf(3)).toHaveCSS("outline-color", EXAMPLE);
+    await expect(wrapperOf(2)).not.toHaveCSS("outline-color", NOTE);
+    await expect(wrapperOf(2)).not.toHaveCSS("outline-color", EXAMPLE);
 
-    await expect.poll(drawn(cell(2, 0), "backgroundColor"), LAYOUT_WAIT).toBe("rgb(1, 2, 3)");
+    await expect(cell(2, 0)).toHaveCSS("background-color", "rgb(1, 2, 3)", LAYOUT_WAIT);
     // A cell's own background wins, and a row without one leaves its cells clear.
-    expect(await drawn(cell(2, 1), "backgroundColor")()).toBe("rgb(4, 5, 6)");
-    expect(await drawn(cell(1, 0), "backgroundColor")()).toBe("rgba(0, 0, 0, 0)");
+    await expect(cell(2, 1)).toHaveCSS("background-color", "rgb(4, 5, 6)");
+    await expect(cell(1, 0)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   });
 });

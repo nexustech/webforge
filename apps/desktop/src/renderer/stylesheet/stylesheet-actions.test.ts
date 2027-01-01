@@ -3,6 +3,7 @@ import { t } from "@webforge/i18n";
 import {
   copiedNodeId,
   eachNode,
+  findNode,
   type NodeDoc,
   SHARED_COPY_TYPE,
   type SharedSectionId,
@@ -300,7 +301,7 @@ describe("moveLookToCss (CT-8)", () => {
       const done = await moveLookToCss(session, drawing);
       const site = session.history.document.getState();
       const content = site.pages[site.homePageId]?.doc.content ?? [];
-      const node = [...eachNode(content)].find((each) => each.node.props.id === id)?.node;
+      const node = findNode(content, (each) => each.props.id === id);
       return {
         done,
         rule: [...css().matchAll(/--was: "([^"]+)"/g)].map((match) => match[1]),
@@ -585,7 +586,7 @@ describe("a class given to an element whose root is drawn by something else (#32
   /** The element `id` of the site's home page, as the export draws it, not a made-up one. */
   const drawn = (site: SiteDoc, id: string) => {
     const content = site.pages[site.homePageId]?.doc.content ?? [];
-    const node = [...eachNode(content)].find((each) => each.node.props.id === id)?.node;
+    const node = findNode(content, (each) => each.props.id === id);
     return node === undefined ? "" : renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT);
   };
   const real = (session: ReturnType<typeof setUp>["session"]): ItemCssApi => ({

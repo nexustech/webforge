@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
@@ -95,24 +95,20 @@ test.describe("on a List and its items, whose root is drawn by something else (#
     page,
     context,
   }) => {
-    const { canvas, drawer, left, right } = editor(page);
-    const layer = (name: RegExp) =>
-      left.getByRole("tree", { name: "Layers" }).getByRole("treeitem", { name }).first();
-    const style = (on: Locator, name: "opacity" | "color") => () =>
-      on.evaluate((element, each) => getComputedStyle(element)[each], name);
+    const { canvas, drawer, right, layersRow } = editor(page);
     const list = canvas.locator("ul").first();
     const item = list.locator("li").first();
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await chooseFromMenu(app, page, "Site", "Stylesheet");
-    await expect.poll(style(list, "opacity")).toBe("0.5");
+    await expect(list).toHaveCSS("opacity", "0.5");
 
     // Numbered, as daisyUI has a `list` of its own.
-    await layer(/^List(?! item)/).click();
+    await (await layersRow(/^List(?! item)/)).click();
     await drawer.getByRole("button", { name: "Move This Look to CSS" }).click();
     await expect(stylesheet(page)).toContainText(".list-2 {");
     await expect(list).toHaveClass(/(^| )list-2( |$)/);
     await expect(list).not.toHaveClass(/opacity-50/);
-    await expect.poll(style(list, "opacity")).toBe("0.5");
+    await expect(list).toHaveCSS("opacity", "0.5");
 
     // On the canvas, as an item isn't in Layers.
     await clickOnCanvas(item);
@@ -120,12 +116,12 @@ test.describe("on a List and its items, whose root is drawn by something else (#
     await drawer.getByRole("button", { name: "Target This Element" }).click();
     await expect(stylesheet(page)).toBeFocused();
     await page.keyboard.type("color: rgb(4, 5, 6);");
-    await expect.poll(style(item, "color")).toBe("rgb(4, 5, 6)");
+    await expect(item).toHaveCSS("color", "rgb(4, 5, 6)");
 
     const site = await context.newPage();
     await openPreview(site, await previewAddress(app, page));
     const shown = site.locator("main ul").first();
-    await expect.poll(style(shown, "opacity")).toBe("0.5");
-    await expect.poll(style(shown.locator("li").first(), "color")).toBe("rgb(4, 5, 6)");
+    await expect(shown).toHaveCSS("opacity", "0.5");
+    await expect(shown.locator("li").first()).toHaveCSS("color", "rgb(4, 5, 6)");
   });
 });

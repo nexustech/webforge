@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 
-/** What to do to the HTML element at a root. */
+/** What to do to the element found. */
 type Change = (root: ReactElement) => ReactNode;
 
 /** A component as React calls it, when it's a function: no class, `memo` or `lazy` one. */
@@ -37,10 +37,23 @@ function isDrawing(type: unknown): type is Drawing {
 }
 
 /** Whether `type` only passes its one child through: a fragment, or a context's provider. */
-export function passesThrough(type: unknown): boolean {
+function passesThrough(type: unknown): boolean {
   if (type === Fragment) return true;
   const kind = (type as { readonly $$typeof?: unknown } | null)?.$$typeof;
   return kind === Symbol.for("react.context") || kind === Symbol.for("react.provider");
+}
+
+/**
+ * `output` with `change` made to the first element in it that isn't a fragment or a context's
+ * provider, through those around one child. Output with no one element there is left as it is.
+ */
+export function throughWrappers(output: ReactNode, change: Change): ReactNode {
+  if (!isValidElement(output)) return output;
+  if (!passesThrough(output.type)) return change(output);
+  const { children } = output.props as { readonly children?: ReactNode };
+  return isValidElement(children)
+    ? cloneElement(output, {}, throughWrappers(children, change))
+    : output;
 }
 
 /**
@@ -52,14 +65,11 @@ export function passesThrough(type: unknown): boolean {
  * kind in the catalogue has one.
  */
 export function onRoot(output: ReactNode, change: Change): ReactNode {
-  if (!isValidElement(output)) return output;
-  const { type } = output;
-  if (typeof type === "string") return change(output);
-  if (passesThrough(type)) {
-    const { children } = output.props as { readonly children?: ReactNode };
-    return isValidElement(children) ? cloneElement(output, {}, onRoot(children, change)) : output;
-  }
-  if (!isDrawing(type)) return output;
-  const Root = rootedOf(type);
-  return <Root key={output.key} props={output.props} change={change} />;
+  return throughWrappers(output, (element) => {
+    const { type } = element;
+    if (typeof type === "string") return change(element);
+    if (!isDrawing(type)) return element;
+    const Root = rootedOf(type);
+    return <Root key={element.key} props={element.props} change={change} />;
+  });
 }

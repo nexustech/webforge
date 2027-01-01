@@ -2,19 +2,13 @@ import { choicesOf, type NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import type { ComponentDef } from "./component-def.js";
-import { pageOf } from "./component-test-kit.test-helper.js";
+import { drawnPage } from "./component-test-kit.test-helper.js";
 import { renderNodesToHtml } from "./render-static.js";
-import { filledNode, KIND_CONTEXT } from "./testing.js";
+import { ADVANCED, filledNode, KIND_CONTEXT } from "./testing.js";
 
 // A class, an anchor and an attribute set in Advanced mode (F-ED-11) reach the site on one element
 // of every kind, its outermost (#3202): a List and 13 kinds of item dropped them. The canvas's
 // test of the same is the engine's advanced-every-kind.test.tsx.
-
-const ADVANCED = {
-  className: "own-class",
-  anchorId: "own-anchor",
-  attributes: { "data-own": "1" },
-};
 
 const KINDS = Object.entries(siteLibrary.components);
 
@@ -64,7 +58,7 @@ describe("what's set in Advanced mode (#3202)", () => {
     for (const { holder, slot, def } of holders) {
       for (const choice of [{}, ...choices(def)]) {
         const item = filledNode(type, { advanced: ADVANCED });
-        const page = pageOf(drawn(filledNode(holder, { ...choice, [slot]: [item] })));
+        const page = drawnPage([filledNode(holder, { ...choice, [slot]: [item] })], KIND_CONTEXT);
         const found = [".own-class", "#own-anchor", "[data-own]"].map((each) => [
           ...page.querySelectorAll(each),
         ]);
