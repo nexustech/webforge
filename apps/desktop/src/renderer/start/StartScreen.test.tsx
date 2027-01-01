@@ -95,6 +95,7 @@ const MCP_OFF: McpStatus = {
   enabled: false,
   address: null,
   moved: false,
+  lost: false,
   apps: [],
   unlisted: false,
 };
@@ -102,7 +103,7 @@ const mcp = {
   status: vi.fn(async () => MCP_OFF),
   setEnabled: vi.fn(async () => MCP_OFF),
   add: vi.fn(async () => ({ status: "off" as const })),
-  seenMoved: vi.fn(async () => null),
+  seen: vi.fn(async () => null),
   setUnasked: vi.fn(async () => MCP_OFF),
   install: vi.fn(async () => ({ status: "opened" as const })),
   remove: vi.fn(async () => MCP_OFF),

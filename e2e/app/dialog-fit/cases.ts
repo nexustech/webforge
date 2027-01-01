@@ -176,6 +176,14 @@ export const KEPT_ELSEWHERE = storedOwn(
 /** Has main keep code again, once a case has held that. */
 let trustAgain: (() => Promise<void>) | undefined;
 
+/** Has main answer for itself again, once a case has given its list as damaged (#3165). */
+let wholeAgain: (() => Promise<void>) | undefined;
+const answersAgain = async () => {
+  const again = wholeAgain;
+  wholeAgain = undefined;
+  await again?.();
+};
+
 /** `source` as a file called `name`, removed once the round is done. */
 function codeFile(name: string, source: string): string {
   const folder = mkdtempSync(join(tmpdir(), "webforge-fit-code-"));
@@ -781,6 +789,21 @@ export const CASES: readonly FitCase[] = [
     ],
   },
   {
+    name: "Theme Studio, the list of the person's own themes damaged",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      wholeAgain = await answerInMain(app, "themes:list", {
+        answer: { themes: [], damaged: true },
+      });
+      await chooseFromMenu(app, page, "Site", "Theme Studio…");
+      const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
+      await studio.getByRole("tab", { name: "Themes", exact: true }).click();
+      await expect(studio.getByRole("alert")).toBeVisible();
+      return studio;
+    },
+    after: answersAgain,
+  },
+  {
     name: "Colour picker",
     kind: "dialog",
     open: async ({ app, page }) => {
@@ -1160,6 +1183,29 @@ export const CASES: readonly FitCase[] = [
         },
       },
     ],
+  },
+  {
+    // Its file damaged (#3165): its longest message, over the switch.
+    name: "AI Apps, the list it had lost",
+    kind: "dialog",
+    windows: BOTH,
+    open: async ({ app, page }) => {
+      wholeAgain = await answerInMain(app, "mcp:status", {
+        answer: {
+          enabled: false,
+          address: null,
+          moved: false,
+          lost: true,
+          apps: [],
+          unlisted: false,
+        },
+      });
+      await chooseFromMenu(app, page, "File", "AI Apps…");
+      const dialog = await shown(page.getByRole("dialog", { name: "AI Apps" }));
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      return dialog;
+    },
+    after: answersAgain,
   },
   {
     name: "Preview on Your Phone",

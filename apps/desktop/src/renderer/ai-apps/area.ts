@@ -19,16 +19,17 @@ export const aiAppsArea: ShellArea = {
     const request = createDialogRequest();
     // Until it's removed: an area registered again (StrictMode, a story drawn again) says it once.
     let current = true;
-    // The address moved since AI apps was last open (S27): said as the window starts, until seen.
+    // The address moved since AI apps was last open (S27), or the list of apps was lost (#3165):
+    // said as the window starts, until seen.
     void api.mcp
       .status()
       .then((status) => {
-        if (!current || !status.moved) return;
-        toast(t("aiApps.movedToast"), {
+        if (!current || !(status.moved || status.lost)) return;
+        toast(t(status.lost ? "aiApps.lostToast" : "aiApps.movedToast"), {
           action: { label: t("aiApps.command"), onClick: () => request.open() },
         });
       })
-      // silent: only a notice that the address moved; AI apps reads it again, and says so there.
+      // silent: only a notice of what AI Apps says itself; it reads it again, and says so there.
       .catch((error: unknown) => reportFailure("aiApps.status", error));
     const removeDialog = registerCommandDialog(
       { commands, windowDialogs },

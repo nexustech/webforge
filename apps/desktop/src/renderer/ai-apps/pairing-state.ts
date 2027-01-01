@@ -46,6 +46,8 @@ type PairingState = {
   readonly status: Loaded<McpStatus>;
   /** The address moved (S27): said for as long as the dialog stays open, though main forgets it. */
   readonly moved: boolean;
+  /** The list of apps was lost (#3165): said as `moved` is, for as long as the dialog stays open. */
+  readonly lost: boolean;
   /** The app being added, while its form shows. */
   readonly adding: Adding | null;
   /** Why the app being added wasn't, said by its name. */
@@ -91,7 +93,7 @@ type PairingStateDeps = {
 type PairingStateApi = {
   readonly state: StoreApi<PairingState>;
   /**
-   * The dialog opened: no *moved* note, copied address or count of statuses without one from last
+   * The dialog opened: no *moved* or *lost* note, copied address or count of statuses without one from last
    * time; the status read at once, then every {@link STATUS_EVERY_MS}.
    */
   open(): void;
@@ -172,6 +174,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
   const state = createStore<PairingState>(() => ({
     status: { status: "loading" },
     moved: false,
+    lost: false,
     adding: null,
     addError: undefined,
     pairing: false,
@@ -221,10 +224,11 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
           status: next === undefined ? { status: "failed" } : { status: "ready", value: next },
           withoutAddress: next?.enabled === true && next.address === null ? withoutAddress + 1 : 0,
         }));
-        if (next?.moved === true) {
-          set({ moved: true });
+        for (const what of ["moved", "lost"] as const) {
+          if (next?.[what] !== true) continue;
+          set({ [what]: true });
           // silent: it was shown; at worst the notice comes again next time.
-          void mcp.seenMoved().catch((error: unknown) => reportFailure("aiApps.seenMoved", error));
+          void mcp.seen(what).catch((error: unknown) => reportFailure("aiApps.seen", error));
         }
       },
       (error: unknown) => {
@@ -258,7 +262,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       isOpen = true;
       openings.end();
       failing = false;
-      state.setState({ moved: false, copiedLine: null, withoutAddress: 0 });
+      state.setState({ moved: false, lost: false, copiedLine: null, withoutAddress: 0 });
       refresh();
       poll = setInterval(refresh, STATUS_EVERY_MS);
     },
