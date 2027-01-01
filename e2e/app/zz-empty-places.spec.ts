@@ -1,4 +1,5 @@
 import { EMPTY_DROP_ZONE } from "@webforge/engine/puck-dom";
+import type { NodeDoc } from "@webforge/model";
 import { siteComponents } from "../export/sites/site.js";
 import { showDevice } from "./canvas-click.js";
 import { asAdded, drawnSite, END, pageOf } from "./canvas-drawings.js";
@@ -15,7 +16,36 @@ test.beforeAll(async () => {
 test.use({
   siteFile: drawnSite(
     () => components,
-    () => pageOf(components, asAdded(components)),
+    () =>
+      pageOf(
+        components,
+        asAdded(components).flatMap((drawing) => {
+          const slots = (type: string) =>
+            Object.entries(components[type]?.fields ?? {})
+              .filter(([, field]) => field.kind === "slot")
+              .map(([name]) => name);
+          if (drawing.name.includes("not published")) return [];
+          const own = slots(drawing.type);
+          if (own.length === 0) return [];
+          const none = Object.fromEntries(own.map((name) => [name, []]));
+          const hollow = Object.fromEntries(
+            own.map((name) => [
+              name,
+              ((drawing.node.props[name] ?? []) as readonly NodeDoc[]).map((node) => ({
+                ...node,
+                props: {
+                  ...node.props,
+                  ...Object.fromEntries(slots(node.type).map((slot) => [slot, []])),
+                },
+              })),
+            ]),
+          );
+          return [none, hollow].map((props) => ({
+            ...drawing,
+            node: { ...drawing.node, props: { ...drawing.node.props, ...props } },
+          }));
+        }),
+      ),
     "empty",
   ),
 });

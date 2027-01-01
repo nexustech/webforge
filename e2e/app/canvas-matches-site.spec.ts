@@ -282,7 +282,6 @@ test.describe("everything filled in, in each layout", () => {
         const apart = here.map((colour, at) => colourDistance(colour, there[at] ?? [0, 0, 0]));
         // A few points fall on an edge in the picture, which each side draws at its own size.
         const differs = apart.filter((distance) => distance > 24).length > 4;
-        console.log(shape, apart.filter((distance) => distance > 24).length);
         expect(differs, shape).toBe(shape in KNOWN_PICTURE_FAULTS);
       }
     });
@@ -297,7 +296,9 @@ test("sees a part that's 2 px out, and lets half a pixel and an empty line be", 
     const [canvas, site] = [await context.newPage(), await context.newPage()];
     const draw = async (page: Page, moved: number, line: string) => {
       const box = `<div style="margin-top:${moved}px;border:1px solid">Words</div>`;
-      await page.setContent(`<body style="margin:0"><h2>${MARK}0</h2>${line}${box}</body>`);
+      await page.setContent(
+        `<body style="margin:0"><h2 style="margin:0">${MARK}0</h2>${line}${box}</body>`,
+      );
       await styled(page.locator("head"), hiding(ONLY_ON_THE_CANVAS));
       return (await drawnBy(page.locator("body")))[0] ?? [];
     };
