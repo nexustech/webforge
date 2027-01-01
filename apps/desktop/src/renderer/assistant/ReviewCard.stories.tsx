@@ -54,7 +54,7 @@ export const MovedOn: Story = card({ kind: "moved-on" });
 /** Undone already. */
 export const Undone: Story = card({ kind: "undone" });
 
-/** Held changes applied (6.9e), one of them refused as the page had changed since. */
+/** Held changes applied (6.9e), one of them refused as the site had changed since. */
 export const AppliedWithRefused: Story = card({ kind: "undo", to: "e0" }, [
   { label: "AI (Assistant): Removed Text from Hero" },
 ]);

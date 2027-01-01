@@ -228,6 +228,8 @@ export type CommandResult =
       readonly label: string;
       /** What it made: the new element's or page's id. */
       readonly id?: string;
+      /** Which version of a component's code it wrote (#3203): its next change sends it back. */
+      readonly codeVersion?: string;
       /** Its undo step's id in the history, which _Undo these changes_ goes back past (6.9b). */
       readonly entryId?: string;
       /** The page, and the element on it, that it changed, for the assistant's _Show_ (6.9b). */
