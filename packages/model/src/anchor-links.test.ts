@@ -4,7 +4,8 @@ import { type AnchorClash, anchorTaken, changeAnchor } from "./anchor-links.js";
 import { eachLink, findBrokenLinks, type KeptElement } from "./broken-links.js";
 import type { NodeDoc } from "./documents.js";
 import { type CollectionId, newId, type PageId, type SharedSectionId } from "./ids.js";
-import { SHARED_COPY_TYPE } from "./shared-sections.js";
+import { eachNode } from "./node-tree.js";
+import { expandSharedCopies, SHARED_COPY_TYPE } from "./shared-sections.js";
 import type { PageEntry, SiteDoc } from "./site-doc.js";
 import { elementAt } from "./site-elements.js";
 import { testNode, testSite } from "./testing.js";
@@ -349,9 +350,37 @@ describe("changeAnchor (#3225)", () => {
     expect(after).toEqual(site);
   });
 
-  it("never breaks a link, whatever has which anchor", () => {
-    const anchor = fc.constantFrom("a", "b", "a-2", "b-2", "c");
-    const held = fc.record({ anchor: fc.option(anchor, { nil: undefined }), hidden: fc.boolean() });
+  /** What each of the Footer's links goes to, of what's shown: an element's id, each copy's its own. */
+  function linkedTo(site: SiteDoc): string[][] {
+    return site.layout.footer.flatMap(({ props }) => {
+      const to = props.link as ReturnType<typeof link> | undefined;
+      if (to === undefined) return [];
+      const page = site.pages[to.pageId];
+      const design = page?.collection === BLOG ? site.collections[BLOG]?.design.before : undefined;
+      const shown = eachNode([
+        ...site.layout.header,
+        ...(design ?? []),
+        ...expandSharedCopies(page?.doc.content ?? [], site.sharedSections),
+        ...site.layout.footer,
+      ]);
+      return [
+        Array.from(shown)
+          .filter(({ node }) => node.props.hidden !== true)
+          .filter(({ node }) => node.props.advanced?.anchorId === to.anchor)
+          .map(({ node }) => node.props.id),
+      ];
+    });
+  }
+
+  it("never breaks a link, or sends it elsewhere, whatever has which anchor", () => {
+    const anchors = ["a", "b", "a-2", "b-2", "c"] as const;
+    type Anchor = (typeof anchors)[number];
+    type Held = { anchor: Anchor | undefined; hidden: boolean };
+    const anchor = fc.constantFrom(...anchors);
+    const held: fc.Arbitrary<Held> = fc.record({
+      anchor: fc.option(anchor, { nil: undefined }),
+      hidden: fc.boolean(),
+    });
     const names = ["home", "one", "post", "header", "footer", "before", "shared"] as const;
     const on: Record<(typeof names)[number], KeptElement["on"]> = {
       home: HOME,
@@ -362,6 +391,20 @@ describe("changeAnchor (#3225)", () => {
       before: BLOG,
       shared: SHARED,
     };
+    /** A site always tried: what has which anchor, the links, and whose anchor becomes `next`. */
+    const tried = (
+      has: Record<number, Held>,
+      links: ["home" | "one" | "post", Anchor][],
+      index: number,
+      next: Anchor,
+    ): [Held[], typeof links, number, string] => [
+      Array.from({ length: 14 }, (_, n) => has[n] ?? { anchor: undefined, hidden: false }),
+      links,
+      index,
+      next,
+    ];
+    const [home, one, shared] = [0, names.indexOf("one") * 2, names.indexOf("shared") * 2];
+    const a = { anchor: "a", hidden: false } as const;
     fc.assert(
       fc.property(
         fc.array(held, { minLength: 14, maxLength: 14 }),
@@ -405,9 +448,30 @@ describe("changeAnchor (#3225)", () => {
           expect(anchorAt(after, element)).toBe(next);
           const broken = (site: SiteDoc) => findBrokenLinks(site).map(({ nodeId }) => nodeId);
           expect(broken(base)).toEqual(expect.arrayContaining(broken(after)));
+          const now = linkedTo(after);
+          for (const [n, before] of linkedTo(base).entries()) {
+            if (before.length === 1) expect(now[n]).toEqual(before);
+          }
         },
       ),
-      { numRuns: 300 },
+      {
+        numRuns: 300,
+        examples: [
+          // A shared section given the anchor its other copy on the page has, both linked to.
+          tried(
+            { [shared]: a },
+            [
+              ["one", "a"],
+              ["one", "a-2"],
+            ],
+            shared,
+            "a-2",
+          ),
+          tried({ [shared]: { ...a, anchor: "a-2" } }, [["one", "a-2"]], shared, "a"),
+          // The same anchor on another page, on an element set to Don't publish.
+          tried({ [one]: a, [home]: { ...a, hidden: true } }, [["home", "a"]], one, "c"),
+        ],
+      },
     );
   });
 });

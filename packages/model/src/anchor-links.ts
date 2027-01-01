@@ -95,10 +95,11 @@ export type AnchorClash = { readonly on: ElementPlace; readonly pageId?: PageId 
 
 /**
  * What says, for an anchor, what else has it where `element` would show it (F-ED-11), if anything
- * does: in its own shared section or design, or on any page that shows the element, as the page
- * shows both. The one answer to whether an anchor is free: for the Edit panel's field, the anchor
- * the link dialog gives and {@link changeAnchor}. Page `first` is looked at before the others. Each
- * page is read once, however many anchors are asked about.
+ * does: in its own shared section or design, or on any page that shows the element. The Header and
+ * Footer count as on every page, one that hides them too. The one answer to whether an anchor is
+ * free: for the Edit panel's field, the anchor the link dialog gives and {@link changeAnchor}. Page
+ * `first` is looked at before the others. Each page is read once, however many anchors are asked
+ * about.
  */
 export function anchorClashes(
   site: SiteDoc,
@@ -171,12 +172,13 @@ function movedWith(
       new Map(shown.map((as) => [as(from), as(next)])),
     ]),
   );
-  const anchorAfter = anchorFinder(withAnchor(site, node, next));
+  // Without its own, as a copy of it may be given the one that another copy had.
+  const anchorElsewhere = anchorFinder(withAnchor(site, node, ""));
   return ({ pageId, anchor }) => {
     if (anchor === undefined) return undefined;
     const to = moves.get(pageId)?.get(anchor);
     // Something else shown there has the old anchor too: the link still works.
-    if (to === undefined || to === anchor || anchorAfter(pageId, anchor) === "shown") {
+    if (to === undefined || to === anchor || anchorElsewhere(pageId, anchor) === "shown") {
       return undefined;
     }
     return { pageId, anchor: to };
@@ -186,11 +188,10 @@ function movedWith(
 /**
  * Gives `element` the anchor `next` in `draft`, an Immer draft of `site`, and points every link to
  * its old one at it (#3225), wherever they are: a page's links hold its id, so they survive a
- * rename, while a section's hold the anchor itself. So nothing may give an element
- * that has one another anchor any other way. A
- * link to an old anchor that something else shown on the page has stays as it is. Changes nothing,
- * and returns false, for an element that isn't there, or an anchor that isn't valid or is taken
- * ({@link anchorTaken}).
+ * rename, while a section's hold the anchor itself. So nothing may give an element that has an
+ * anchor another one any other way. A link to an old anchor that something else shown on the page
+ * has stays as it is. Changes nothing, and returns false, for an element that isn't there, or an
+ * anchor that isn't valid or is taken ({@link anchorTaken}).
  *
  * It writes the fields holding such a link and no others, so the step stays as small as the change
  * (ADR 0007); and it leaves a text's example marks, as none of its words change.
@@ -208,7 +209,7 @@ export function changeAnchor(
   if (anchorTaken(site, element, next) !== undefined) return false;
   target.props.advanced = { ...node.props.advanced, anchorId: next };
   const from = anchorOf(node);
-  // Its first: nothing links to it yet.
+  // It has none, so no link goes to it: those to one it had were left behind as it was cleared.
   if (from === undefined) return true;
   const move = movedWith(site, element.on, node, from, next);
   eachElement(site, ({ props }, on) => {
