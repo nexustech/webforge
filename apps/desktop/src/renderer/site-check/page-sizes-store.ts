@@ -2,7 +2,7 @@ import type { ReadonlyStore } from "@webforge/history";
 import type { DisabledReasonText } from "@webforge/i18n";
 import { reason } from "@webforge/i18n";
 import { type SiteCodePiece, type SiteDoc, sameJson } from "@webforge/model";
-import { type ComponentLibrary, type SiteContent, siteContentFor } from "@webforge/site-components";
+import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import { createStore } from "zustand/vanilla";
 import type { MeasuredSite } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -12,6 +12,16 @@ import { RECHECK_DELAY_MS, whenIdle } from "./site-check-store.js";
 
 /** What only the editor shows of an element: no build has them. */
 const EDITOR_ONLY: ReadonlySet<string> = new Set(["layerName", "editorHidden"]);
+
+/**
+ * What `site`'s pages are built from, to compare: without the day each was last changed, which any
+ * edit sets, a layer's name too, and no size depends on.
+ */
+function builtFrom(site: SiteDoc, library: ComponentLibrary) {
+  const { snapshot, ...rest } = siteContentFor(site, library);
+  const pages = snapshot.pages.map(({ updated: _updated, ...page }) => page);
+  return { ...rest, snapshot: { ...snapshot, pages } };
+}
 
 /** What Site Check's *Page size on a phone* shows (#2286). */
 export type PageSizesState = {
@@ -79,7 +89,7 @@ export function createPageSizes(
 
   let disposed = false;
   /** What the sizes' site was built from, worked out once it's compared. */
-  let content: { readonly of: SiteDoc; readonly is: SiteContent } | undefined;
+  let content: { readonly of: SiteDoc; readonly is: ReturnType<typeof builtFrom> } | undefined;
   /** Its components then. */
   let libraryThen = library();
   /** More of its code is trusted than when it was built. */
@@ -91,9 +101,9 @@ export function createPageSizes(
     const isSame = () => {
       if (now === latest.site) return true;
       if (content?.of !== latest.site) {
-        content = { of: latest.site, is: siteContentFor(latest.site, libraryThen) };
+        content = { of: latest.site, is: builtFrom(latest.site, libraryThen) };
       }
-      return sameJson(siteContentFor(now, library()), content.is, EDITOR_ONLY);
+      return sameJson(builtFrom(now, library()), content.is, EDITOR_ONLY);
     };
     state.setState({ now, changed: codeKept || !isSame() });
   };

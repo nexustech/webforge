@@ -84,9 +84,13 @@ describe("runPageSizes (#2286)", () => {
         if (outcome.type !== "measured") throw new Error(JSON.stringify(outcome));
         return outcome.sizes;
       };
-      const drawn = await sizesWith({ html: `<p>${"Cakes ".repeat(5_000)}</p>` });
+      // Words that differ: a host sends the same ones over and over as next to nothing.
+      const words = Array.from({ length: 6_000 }, (_, at) => ((at * 7_919) % 1e6).toString(36));
+      const drawn = await sizesWith({ html: `<p>${words.join(" ")}</p>` });
       const left = await sizesWith({ problem: "untrusted" });
-      expect((drawn.pages[0]?.total ?? 0) - (left.pages[0]?.total ?? 0)).toBeGreaterThan(25_000);
+      const homeIn = ({ pages }: typeof drawn) =>
+        pages.find(({ path }) => path === home.path)?.total ?? 0;
+      expect(homeIn(drawn) - homeIn(left)).toBeGreaterThan(10_000);
       expect(drawn.leftOut.untrusted).toBe(0);
       expect(left.leftOut.untrusted).toBe(1);
     },
