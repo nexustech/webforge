@@ -132,6 +132,23 @@ for (const { where, open } of SIDES) {
       await expect(page.getByRole("dialog", { name: "Link", exact: true })).toBeVisible();
     });
 
+    test("a caret moved just after the focus stays, and Backspace acts there (#3094)", async () => {
+      const { text } = await open();
+      await placeCaret(text, "start");
+      await holdNotices(text);
+      await text.evaluate(async (element) => {
+        const selection = element.ownerDocument.getSelection();
+        element.blur();
+        element.focus();
+        selection?.selectAllChildren(element);
+        selection?.collapseToEnd();
+        // The editor's own timer, 20 ms after the focus, has run by then.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      await page.keyboard.press("Backspace");
+      await expect(text.locator("p")).toHaveText(["First words here", "Second words her"]);
+    });
+
     test("a format button works on the text just selected", async () => {
       const { text, tools } = await open();
       await placeCaret(text, "start");

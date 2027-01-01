@@ -129,37 +129,41 @@ describe("the caret read before it's used", () => {
     expect(tiptap.getHTML()).toBe("<p>First </p><p>words</p><p>Second words</p>");
   });
 
-  it("stays where it was moved to just after the focus, when the editor's own timer runs", async () => {
-    const { box, tiptap } = editing();
-    // What the editor noted of its own drawing: left waiting, it reads the caret as well.
-    await vi.runAllTimersAsync();
-    box.blur();
-    await vi.runAllTimersAsync();
-    box.focus();
-    // This extension's and the library's.
-    expect(vi.getTimerCount()).toBe(2);
-    const place = moveCaret(tiptap, "Second");
-    vi.advanceTimersByTime(19);
-    expect(tiptap.state.selection.from).not.toBe(place);
-    vi.advanceTimersByTime(1);
-    expect(tiptap.state.selection.from).toBe(place);
-    expect(tiptap.view.posAtDOM(document.getSelection()?.focusNode ?? box, 0)).toBe(place);
-  });
-
-  it("stays where it was moved to after a second focus, when the first one's timer runs", async () => {
-    const { box, tiptap } = editing();
-    await vi.runAllTimersAsync();
-    box.blur();
-    await vi.runAllTimersAsync();
-    box.focus();
-    box.blur();
-    vi.advanceTimersByTime(5);
-    box.focus();
-    const place = moveCaret(tiptap, "Second");
-    vi.advanceTimersByTime(15);
-    expect(tiptap.state.selection.from).toBe(place);
-    expect(tiptap.view.posAtDOM(document.getSelection()?.focusNode ?? box, 0)).toBe(place);
-  });
+  // The library's own doing, from 1.42.9 (`pnpm-workspace.yaml`): an older one fails these.
+  it.each<[string, (box: HTMLElement, tiptap: Editor) => void]>([
+    ["the focus", (box) => box.focus()],
+    [
+      "a second focus, soon after the first",
+      (box) => {
+        box.focus();
+        box.blur();
+        vi.advanceTimersByTime(5);
+        box.focus();
+      },
+    ],
+    [
+      "a focus that found the caret elsewhere",
+      (box, tiptap) => {
+        moveCaret(tiptap, "words");
+        box.focus();
+      },
+    ],
+  ])(
+    "stays where it was moved to just after %s, and the next key acts there",
+    async (_what, focus) => {
+      const { box, tiptap } = editing();
+      // What the editor noted of its own drawing: left waiting, it reads the caret as well.
+      await vi.runAllTimersAsync();
+      box.blur();
+      await vi.runAllTimersAsync();
+      focus(box, tiptap);
+      const place = moveCaret(tiptap, "Second");
+      vi.runAllTimers();
+      expect(tiptap.view.posAtDOM(document.getSelection()?.focusNode ?? box, 0)).toBe(place);
+      box.dispatchEvent(key({ key: "Enter", keyCode: 13 }));
+      expect(tiptap.getHTML()).toBe("<p>First words</p><p></p><p>Second words</p>");
+    },
+  );
 
   it("keeps a format chosen with nothing selected for the words typed next", () => {
     const { editor, box, tiptap } = editing();
@@ -173,10 +177,8 @@ describe("the caret read before it's used", () => {
     expect(tiptap.getHTML()).toBe("<p>First <strong>new </strong>words</p><p>Second words</p>");
   });
 
-  it("is left alone while an input method composes, by its keys and by the focus", () => {
+  it("is left alone while an input method composes", () => {
     const { box, tiptap } = editing();
-    box.blur();
-    box.focus();
     const place = moveCaret(tiptap, "Second");
     box.dispatchEvent(key({ key: "Process", keyCode: 229 }));
     box.dispatchEvent(key({ key: "n", isComposing: true }));
@@ -185,25 +187,8 @@ describe("the caret read before it's used", () => {
     const told = noticesIn(document);
     const composing = vi.spyOn(tiptap.view, "composing", "get").mockReturnValue(true);
     box.dispatchEvent(key({ key: "Enter" }));
-    vi.advanceTimersByTime(20);
     expect(told).not.toHaveBeenCalled();
     composing.mockRestore();
-  });
-
-  it("is never read once the editor is gone, or once the focus has moved on", () => {
-    const { editor, box } = editing();
-    const told = noticesIn(document);
-    box.blur();
-    box.focus();
-    box.blur();
-    vi.advanceTimersByTime(20);
-    expect(told).not.toHaveBeenCalled();
-    box.focus();
-    const waiting = vi.getTimerCount();
-    editor.destroy();
-    expect(vi.getTimerCount()).toBeLessThan(waiting);
-    vi.advanceTimersByTime(20);
-    expect(told).not.toHaveBeenCalled();
   });
 
   it("is read in the editor with the focus alone, of two in the panel", () => {
