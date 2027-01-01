@@ -263,9 +263,11 @@ describe("publishToFolder: the host's .htaccess (5.15, CC-7)", () => {
     as: Parameters<typeof publishToFolder>[3],
   ) {
     const output: BuildOutput = { ...build(site), ...(htaccess === undefined ? {} : { htaccess }) };
-    for await (const _ of publishToFolder(folder, output, new AbortController().signal, as)) {
-      // Each event, until it's published.
+    let last: PublishEvent | undefined;
+    for await (const event of publishToFolder(folder, output, new AbortController().signal, as)) {
+      last = event;
     }
+    return last;
   }
 
   it("writes the rules into the host's file once the pages are there, keeping its own", async () => {
@@ -296,10 +298,13 @@ describe("publishToFolder: the host's .htaccess (5.15, CC-7)", () => {
     const { folder, stored, log } = memoryFolder();
     await publishRules(folder, RULES, withRules);
     log.length = 0;
-    await publishRules(folder, RULES, withRules);
+    const same = await publishRules(folder, RULES, withRules);
     expect(log.filter((entry) => entry.endsWith(".htaccess"))).toEqual([]);
+    expect(same).toHaveProperty("nothingChanged", true);
 
-    await publishRules(folder, undefined, publishing());
+    // Only the rules go, which visitors can notice (#3197).
+    const tidied = await publishRules(folder, undefined, publishing());
+    expect(tidied).not.toHaveProperty("nothingChanged");
     expect(stored.has(".htaccess")).toBe(false);
     expect(log).toContain("remove .htaccess");
   });
@@ -313,7 +318,9 @@ describe("publishToFolder: the host's .htaccess (5.15, CC-7)", () => {
         return folder.read(path);
       },
     };
-    await expect(publishRules(refusing, RULES, publishing())).resolves.toBeUndefined();
+    await expect(publishRules(refusing, RULES, publishing())).resolves.toMatchObject({
+      type: "published",
+    });
     await expect(publishRules(refusing, RULES, withRules)).rejects.toMatchObject({
       code: "rules-refused",
       cause: DENIED,

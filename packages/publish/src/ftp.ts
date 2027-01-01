@@ -153,7 +153,8 @@ function fileFinder(client: Client, at: (path: string) => string) {
   const list = async (folder: string) => {
     if (!listed.has(folder)) {
       const entries = await client.list(at(folder)).catch((error: unknown) => {
-        // A lost connection ends the publish. A refusal, or a list nobody can read, is no answer.
+        // A lost connection ends the publish, or a host that says it's closing, which is found out
+        // here whichever question it said so to. A refusal, or a list nobody can read, is no answer.
         if (client.closed || (error instanceof FTPError && error.code === CLOSING)) throw error;
         return undefined;
       });
@@ -164,7 +165,6 @@ function fileFinder(client: Client, at: (path: string) => string) {
   return async (path: string): Promise<boolean> => {
     const size = await client.sendIgnoringError(`SIZE ${at(path)}`);
     if (size.code === FILE_STATUS) return true;
-    if (size.code === CLOSING) throw new FTPError(size);
     for (let looked = path; looked !== "."; looked = posix.dirname(looked)) {
       const entries = await list(posix.dirname(looked));
       if (entries === undefined) continue;
@@ -229,7 +229,7 @@ function remoteFolder(client: Client, root: string, maxReadBytes?: number): Remo
         await client.remove(at(path));
         return "removed";
       } catch (error) {
-        if (!(error instanceof FTPError) || error.code === CLOSING) throw error;
+        if (!(error instanceof FTPError)) throw error;
       }
       return (await mayBeThere(path)) ? "refused" : "gone";
     },

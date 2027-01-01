@@ -216,28 +216,30 @@ describe.each([
     expect(refused).toEqual(["about.html", "assets/old.css", "old.html"]);
   });
 
-  it("doesn't take a hidden file for gone when it isn't in a list", async () => {
+  /** A `.htaccess` with nothing but the app's own lines, so the next publish removes it. */
+  const ownRules = () => {
     const block = "# BEGIN Webforge redirects\nRewriteEngine On\n# END Webforge redirects\n";
-    const { ended } = await publishOver(
-      noSize,
-      () => {
-        writeFileSync(at(".htaccess"), block);
-        onTestFinished(() => remove(".htaccess"));
-      },
-      true,
-    );
+    writeFileSync(at(".htaccess"), block);
+    onTestFinished(() => remove(".htaccess"));
+  };
+
+  it("doesn't take a hidden file for gone when it isn't in a list", async () => {
+    const { ended } = await publishOver(noSize, ownRules, true);
 
     expect(ended).toMatchObject({ code: "rules-refused" });
   });
 
   it.each(["DELE", "SIZE", how])("stops when the host is closing, at %s", async (command) => {
-    const { ended } = await publishOver((each) =>
-      each === command ? "421 Closing" : command === how && noSize(each),
-    );
-
+    const closing = (each: string) =>
+      each === command ? "421 Closing" : command === how && noSize(each);
     // The library doesn't always say that it was the network.
     const code = expect.stringMatching(/^(network|failed)$/);
+
+    const { ended } = await publishOver(closing);
     expect(ended).toMatchObject({ name: "PublishError", code, partWay: true });
+    // Never that it refused its .htaccess, asked about first.
+    const { ended: rules } = await publishOver(closing, ownRules, true);
+    expect(rules).toMatchObject({ name: "PublishError", code });
   });
 });
 
