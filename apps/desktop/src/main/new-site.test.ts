@@ -291,13 +291,13 @@ describe("makeNewSite (2.14a)", () => {
 
   // The café's eight photos twice, through the storage writer: as slow as the first test.
   it(
-    "makes the same site as staging it, storing its images and saving it on main did (#1852, #2614)",
+    "makes the same site as storing its images and saving it, each on its own, does (#1852, #2614)",
     async () => {
-      // The old way: a staged file, each prepared image stored through the writer, the site saved
-      // on main's connection, then placed. As a site's ZIP still fills one (#1870).
+      // One thing at a time: an empty file, each prepared image stored through the writer, then the
+      // site saved on main's connection.
       const [folder] = templates as [TemplateFolder];
       const oldPath = join(dir, "Old.wforge");
-      const staged = ProjectStore.stage(oldPath, { name: "Rosa's Bakery" });
+      const stepped = ProjectStore.create(oldPath, { name: "Rosa's Bakery" });
       const inline = inlineStorageWriter();
       for (const image of folder.images) {
         const prepared = await inline.ask("prepare", {
@@ -307,17 +307,17 @@ describe("makeNewSite (2.14a)", () => {
         if (prepared.status !== "prepared") throw new Error(`${image.file} wasn't prepared`);
         const stored = await inline.ask("store", {
           prepared: prepared.token,
-          sitePath: staged.tempPath,
+          sitePath: oldPath,
           mediaId: image.mediaId,
           originalName: image.file,
         });
         expect(stored.status).toBe("stored");
       }
       const theme = themePreset("atelier") ?? DEFAULT_THEME;
-      staged.store.saveSite(
+      stepped.saveSite(
         siteFromTemplate(folder.template, folder.images, { name: "Rosa's Bakery", theme }),
       );
-      staged.place().close();
+      stepped.close();
       // The new way: the writer builds it whole.
       const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe" } as const;
       await makeNewSite(writer(), sitePath, request, shipped, AMERICAN);

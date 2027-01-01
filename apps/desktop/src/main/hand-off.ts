@@ -87,6 +87,9 @@ export function createHandOff(options: HandOffOptions) {
     /**
      * What came of a site asked for by a page a hand-off has replaced since (#3162): the window
      * starts over with it, or the person is told why it didn't open, as nobody else would.
+     * Not yet said: a new site saved but not opened, as they kept working on the open one (`made`
+     * of a `canceled` answer, #2751). It takes a hand-off while the Save dialog was up, then a save
+     * that failed. An AI app waiting on its brief hears that no site was made.
      */
     answered(result: ProjectResult): void {
       if (result.status === "opened") options.show(true);

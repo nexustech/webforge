@@ -1,13 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  openSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-} from "node:fs";
+import { closeSync, fsyncSync, openSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { type SiteDoc, siteDocuments } from "@webforge/model";
 import type Database from "better-sqlite3";
@@ -21,11 +13,25 @@ import {
   UPSERT_DOCUMENT,
 } from "./connection.js";
 import { stampContent } from "./content-check.js";
-import { StoreWriteError } from "./errors.js";
 import { type FileIdentity, fileIdentity } from "./file-identity.js";
 import { sha256 } from "./hash.js";
+import {
+  type MetaValue,
+  metaRow,
+  PACKAGED_META,
+  type PackagedMetaName,
+  UPSERT_META,
+} from "./meta.js";
 import { APPLICATION_ID, FORMAT_VERSION, SCHEMA } from "./schema.js";
-import type { CreateStepTimer, NewAsset } from "./store-types.js";
+import { siteFormatOf } from "./store-rows.js";
+import type {
+  CreateStepTimer,
+  NewAsset,
+  NewVersion,
+  StoredBlob,
+  VersionManifest,
+} from "./store-types.js";
+import { INSERT_VERSION, versionRow } from "./version-rows.js";
 
 /** Each step run as it is, untimed. */
 export const untimed: CreateStepTimer = (_step, run) => run();
@@ -54,8 +60,8 @@ export async function writeInPlace(
 
 /**
  * The hidden files a create left beside `path` when it stopped before its rename (a crash, the
- * power going): `.<name>.<uuid>.tmp`, as {@link tempPathFor} names them, and the journal a fill of
- * one may have left beside it (`.tmp-journal`, #1870). Only `path`'s own: another site's in the
+ * power going): `.<name>.<uuid>.tmp`, as {@link tempPathFor} names them, and the journal an earlier
+ * Webforge may have left beside one (`.tmp-journal`, #1870). Only `path`'s own: another site's in the
  * same folder has another name. Nothing opens them.
  */
 function leftoversOf(path: string): string[] {
@@ -68,6 +74,14 @@ function leftoversOf(path: string): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Deletes what a create of the site at `path` left beside it, unfinished ({@link leftoversOf}): the
+ * next create of the same site does it first, and so does stopping a build part-way (#2751).
+ */
+export function removeUnfinished(path: string): void {
+  for (const leftover of leftoversOf(path)) rmSync(leftover, { force: true });
 }
 
 /** Flushes `path`'s bytes to the disk. */
@@ -100,13 +114,19 @@ function flushFolderOf(path: string): void {
 }
 
 /**
- * What {@link buildSiteFile} fills a New Site file with (#2614): the template's images, as their
- * Media items' assets, each with the hash its bytes have when the caller has it already, and the
- * site.
+ * What {@link buildSiteFile} fills a new site's file with (#2614): its images, as their Media items'
+ * assets, each with the hash its bytes have when the caller has it already, and the site. One from
+ * a site's ZIP or a version (#2751) also brings the rest of what it had.
  */
 export type NewSiteContent = {
   readonly assets: readonly { readonly asset: NewAsset; readonly hash?: string }[];
   readonly site: SiteDoc;
+  /** The other files the site names by their hash, such as bundled code (3.9). */
+  readonly files?: readonly StoredBlob[];
+  /** The person's choices for the site, which a round trip keeps (A26). */
+  readonly project?: { readonly [K in PackagedMetaName]: MetaValue<K> };
+  /** Its versions, newest first, as `ProjectStore.listVersions` lists them. */
+  readonly versions?: readonly { readonly version: NewVersion; readonly site: SiteDoc }[];
 };
 
 /**
@@ -116,8 +136,9 @@ export type NewSiteContent = {
  * exception): on Windows runners, those flushes and their journals now and then took seconds. In
  * this order:
  * 1. built in one transaction, with `journal_mode = OFF` and `synchronous = OFF` on this
- *    connection only: the tables and metadata ("make the file"), then any images ("store the
- *    images") and the site's documents ("save the site"), and the content fingerprint;
+ *    connection only: the tables and metadata ("make the file"), then any images and files ("store the
+ *    images"), the site's documents, choices and versions ("save the site"), and the content
+ *    fingerprint;
  * 2. the connection closed;
  * 3. the file flushed (`fsyncSync`): from here, its bytes are on the disk.
  *
@@ -160,9 +181,15 @@ function buildProjectFile(
     const { db } = file;
     if (content !== undefined && db !== undefined) {
       // The images' blobs before the documents', as they always were (#1852).
-      timed("store the images", () => insertAssets(db, content.assets));
+      timed("store the images", () => {
+        const store = blobStorer(db);
+        for (const { data, mime } of content.files ?? []) store(data, mime);
+        insertAssets(db, content.assets);
+      });
       timed("save the site", () => {
         insertDocuments(db, content.site);
+        insertChoices(db, content.project);
+        insertVersions(db, content.versions ?? []);
         finish(db);
       });
     }
@@ -178,46 +205,72 @@ function finish(db: Database.Database): void {
   db.exec("COMMIT");
 }
 
+/** Stores a file's bytes in `db`, giving their hash; bytes it has already are stored once. */
+function blobStorer(db: Database.Database) {
+  const blob = db.prepare(INSERT_BLOB);
+  return (data: Uint8Array, mime: string): string => {
+    const hash = sha256(data);
+    blob.run(...blobRow(hash, mime, data));
+    return hash;
+  };
+}
+
+/** Stores the bytes of each of `site`'s documents, giving what a version's manifest lists. */
+function storeDocuments(db: Database.Database, site: SiteDoc): VersionManifest {
+  const store = blobStorer(db);
+  return siteDocuments(site).map(({ id, kind, content }) => ({
+    id,
+    kind,
+    hash: store(documentBytes(id, content), JSON_MIME),
+  }));
+}
+
 /** Stores the site's documents as `ProjectStore.saveSite` commits them to a new file. */
 function insertDocuments(db: Database.Database, site: SiteDoc): void {
-  const blob = db.prepare(INSERT_BLOB);
   const document = db.prepare(UPSERT_DOCUMENT);
-  for (const { id, kind, content } of siteDocuments(site)) {
-    const data = documentBytes(id, content);
-    const hash = sha256(data);
-    blob.run(...blobRow(hash, JSON_MIME, data));
-    document.run(id, kind, hash);
+  for (const { id, kind, hash } of storeDocuments(db, site)) document.run(id, kind, hash);
+}
+
+/** Records the person's choices for the site, if it brings any, as `ProjectStore.writeMeta` does. */
+function insertChoices(db: Database.Database, project: NewSiteContent["project"]): void {
+  if (project === undefined) return;
+  const record = db.prepare(UPSERT_META);
+  for (const name of PACKAGED_META) record.run(...metaRow(name, project[name]));
+}
+
+/**
+ * Stores the versions a site brings (4.7), each with its own id, name, reason and time: oldest
+ * first, so they list in the order given.
+ */
+function insertVersions(
+  db: Database.Database,
+  versions: NonNullable<NewSiteContent["versions"]>,
+): void {
+  const record = db.prepare(INSERT_VERSION);
+  for (const { version, site } of versions.toReversed()) {
+    // Sorted by id, as `ProjectStore.readManifest` lists them.
+    const documents = storeDocuments(db, site).toSorted((a, b) =>
+      a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    );
+    const siteFormat = siteFormatOf(siteDocuments(site));
+    record.run(...versionRow({ ...version, siteFormat, thumbnailHash: undefined }, documents));
   }
 }
 
 /**
  * Renames the finished file at `tempPath` over `path`, the one moment a file there is replaced, and
- * on macOS and Linux flushes its folder, so the rename is kept too. Every connection to it must be
- * closed: a journal left beside it would be named for the temporary file, and no longer match its
- * database once it's moved (#1870), so one there fails the move, which leaves `path` as it was.
+ * on macOS and Linux flushes its folder, so the rename is kept too.
  *
  * Answers the file's identity, for whoever may have to remove it: taken before the rename, so no
  * other file put at `path` since can be taken for it (#3162).
  */
 function moveIntoPlace(tempPath: string, path: string, timed: CreateStepTimer): FileIdentity {
-  if (existsSync(`${tempPath}-journal`)) {
-    throw new StoreWriteError(
-      "unfinished-file",
-      "The new site's file still has a journal: it isn't finished",
-    );
-  }
   const identity = fileIdentity(tempPath);
   timed("move into place", () => {
     renameSync(tempPath, path);
     flushFolderOf(path);
   });
   return identity;
-}
-
-/** Deletes the unfinished file at `tempPath`, and any journal beside it. */
-function discardFile(tempPath: string): void {
-  rmSync(tempPath, { force: true });
-  rmSync(`${tempPath}-journal`, { force: true });
 }
 
 /**
@@ -232,77 +285,39 @@ export function createProjectFile(
   name: string,
   timed: CreateStepTimer = untimed,
 ): FileIdentity {
-  const { place, discard } = stageProjectFile(path, name, timed);
-  try {
-    return place();
-  } catch (error) {
-    discard();
-    throw error;
-  }
-}
-
-/** A new project built under a temporary name beside where it goes: {@link stageProjectFile}. */
-export type StagedFile = {
-  /** Where it is until it's placed. */
-  readonly tempPath: string;
-  /** Renames it over the path it's for ({@link moveIntoPlace}): every connection closed first. */
-  readonly place: () => FileIdentity;
-  /** Deletes it, and any journal beside it, leaving the path it was for as it was. */
-  readonly discard: () => void;
-};
-
-/**
- * Builds a new, empty project named `name` beside `path`, under a temporary name, to be filled and
- * then placed (#1870): a file at `path` is replaced only once the new one is whole, so a fill that
- * fails (a damaged template image, a full disk) or a crash leaves it as it was. First deletes what
- * an earlier create of the same site left ({@link leftoversOf}).
- */
-export function stageProjectFile(
-  path: string,
-  name: string,
-  timed: CreateStepTimer = untimed,
-): StagedFile {
-  const tempPath = builtBeside(path, name, timed);
-  return {
-    tempPath,
-    place: () => moveIntoPlace(tempPath, path, timed),
-    discard: () => discardFile(tempPath),
-  };
+  return makeFile(path, name, timed);
 }
 
 /**
- * Builds the new project named `name` beside `path`, under a temporary name, and gives that name:
- * empty, or filled with `content`. First deletes what an earlier create of the same site left
- * ({@link leftoversOf}). A failed build deletes its file.
+ * Makes the new project's file at `path`: empty, or filled with `content`. First deletes what an
+ * earlier create of the same site left ({@link removeUnfinished}). One that fails deletes its file.
+ * Answers the made file's identity.
  */
-function builtBeside(
+function makeFile(
   path: string,
   name: string,
   timed: CreateStepTimer,
   content?: NewSiteContent,
-): string {
-  for (const leftover of leftoversOf(path)) {
-    rmSync(leftover, { force: true });
-  }
+): FileIdentity {
+  removeUnfinished(path);
   const tempPath = tempPathFor(path);
   try {
     buildProjectFile(tempPath, name, timed, content);
+    return moveIntoPlace(tempPath, path, timed);
   } catch (error) {
     // With no journal, a failed build can't be rolled back: the whole file goes.
-    discardFile(tempPath);
+    rmSync(tempPath, { force: true });
     throw error;
   }
-  return tempPath;
 }
 
 /**
- * Writes a New Site file named `name` at `path`, whole: its tables, the template's images and the
- * site's documents in one transaction, with no journal and one flush, then renamed over `path`
- * (#2614, ADR 0029). The storage writer runs it, off the main thread, while nothing has the file
- * open. A file at `path` is replaced only by a whole new site: a build that fails, or a crash,
- * leaves it as it was, and the temporary file goes (or, after a crash, goes with the next create
- * of the same site). The made file holds what staging it, storing its images with the writer's
- * `store-all` and `ProjectStore.saveSite` did, row for row. Answers the made file's identity.
+ * Writes a new site's file named `name` at `path`, whole: its tables and all of `content` in one
+ * transaction, with no journal and one flush, then renamed over `path` (#2614, #2751, ADR 0029). A
+ * thread runs it, off the main thread, while nothing has the file open. A file at `path` is
+ * replaced only by a whole new site: a build that fails, or a crash, leaves it as it was, and the
+ * temporary file goes (or, after a crash, goes with the next create of the same site). The made
+ * file holds what `ProjectStore`'s own writes would have, row for row. Answers its identity.
  */
 export function buildSiteFile(
   path: string,
@@ -310,11 +325,5 @@ export function buildSiteFile(
   content: NewSiteContent,
   timed: CreateStepTimer = untimed,
 ): FileIdentity {
-  const tempPath = builtBeside(path, name, timed, content);
-  try {
-    return moveIntoPlace(tempPath, path, timed);
-  } catch (error) {
-    discardFile(tempPath);
-    throw error;
-  }
+  return makeFile(path, name, timed, content);
 }

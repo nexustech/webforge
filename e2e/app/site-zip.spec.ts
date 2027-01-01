@@ -2,10 +2,11 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import type { MediaId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import { ProjectStore, writeSiteZip } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { OPEN_WAIT } from "./budget.js";
-import { waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
@@ -66,6 +67,29 @@ const test = fixture.extend({
   },
 });
 
+/**
+ * Holds the building of a new site from a ZIP until the function it returns lets it go (#2751), as
+ * a slow disk would: the message that asks the thread for it waits in main.
+ */
+async function holdBuild(app: WebforgeApp): Promise<() => Promise<void>> {
+  await app.evaluate(() => {
+    const { Worker } = process.getBuiltinModule("node:worker_threads");
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: InstanceType<typeof Worker>, message, transfer) {
+      const send = () => post.call(this, message, transfer);
+      if ((message as { type?: unknown }).type === "build-read-site") {
+        Object.assign(globalThis, { e2eHeldBuild: send });
+      } else send();
+    };
+  });
+  return async () => {
+    const held = () =>
+      app.evaluate(() => typeof (globalThis as { e2eHeldBuild?: unknown }).e2eHeldBuild);
+    await expect.poll(held).toBe("function");
+    await app.evaluate(() => (globalThis as { e2eHeldBuild?: () => void }).e2eHeldBuild?.());
+  };
+}
+
 /** The open site's name and file, as the renderer knows them. */
 const current = (page: Page) =>
   page
@@ -92,15 +116,7 @@ test("saves a copy of the site as a ZIP and opens it again as a new site", async
   expect(existsSync(zip)).toBe(true);
 
   // Opened from the ZIP the open dialog gives, as a new site where the save dialog says.
-  await app.evaluate(
-    ({ dialog }, paths) => {
-      Object.assign(dialog, {
-        showOpenDialog: async () => ({ canceled: false, filePaths: [paths.zip] }),
-        showSaveDialog: async () => ({ canceled: false, filePath: paths.copy }),
-      });
-    },
-    { zip, copy },
-  );
+  await stubFileDialogs(app, zip, copy);
   await chooseFromMenu(app, page, "File", "Open Site from ZIP");
   await expect
     .poll(() => current(page), { timeout: OPEN_WAIT })
@@ -123,4 +139,41 @@ test("saves a copy of the site as a ZIP and opens it again as a new site", async
     before.close();
     after.close();
   }
+});
+
+test("saves what's changed in the open site while the one from the ZIP is made (#2751)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const zip = join(folder, "Rosa's Bakery.zip");
+  const store = ProjectStore.open(original, { readOnly: true });
+  try {
+    await writeSiteZip(store, zip);
+  } finally {
+    store.close();
+  }
+  await stubFileDialogs(app, zip, join(folder, "Copy.wforge"));
+  const letGo = await holdBuild(app);
+  await chooseFromMenu(app, page, "File", "Open Site from ZIP");
+  await expect(page.getByText(/Opening your site/).first()).toBeVisible();
+
+  // The window still works; the build ends before autosave would have saved this by itself.
+  await editor(page).addFromPanel("Sections", "Hero");
+  await letGo();
+
+  await expect
+    .poll(() => current(page), { timeout: OPEN_WAIT })
+    .toBe("Rosa's Bakery (Copy.wforge)");
+  await app.close();
+  const heroes = (path: string) => {
+    const closed = ProjectStore.open(path, { readOnly: true });
+    try {
+      return JSON.stringify(closed.readSite()).split('"type":"Hero"').length - 1;
+    } finally {
+      closed.close();
+    }
+  };
+  // The ZIP's site, as it was before the change.
+  expect(heroes(original)).toBe(heroes(join(folder, "Copy.wforge")) + 1);
 });

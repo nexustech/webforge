@@ -8,9 +8,9 @@ import type { SiteStore } from "./site/site-store.js";
 import {
   addVersionPicture,
   deleteVersion,
+  readVersionToOpen,
   saveVersion,
   updateVersion,
-  versionPackage,
 } from "./site/site-versions.js";
 import { saveSiteZip } from "./site/site-zip.js";
 
@@ -49,8 +49,8 @@ export const SITE_OPERATIONS = {
   addVersionPicture,
   /** Deletes a version (4.6). */
   deleteVersion,
-  /** A version as a site of its own, to open as a new site (4.6, P5). */
-  versionPackage,
+  /** Reads a version off main, to open as a new site (4.6, P5). */
+  readVersionToOpen,
 } as const satisfies SiteOperations;
 
 /**

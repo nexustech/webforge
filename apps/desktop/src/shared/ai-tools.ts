@@ -141,7 +141,7 @@ export const MAIN_TOOLS = [
     name: "createSiteFromBrief",
     kind: "command",
     input: siteBriefSchema,
-    description: `Starts a new site from a brief: Webforge opens its quick start filled in with these answers, for the person to check, change and create, or not. Nothing is made until they click Create; the site open now is saved first. Answers once they have: done, with the new site open, or declined. Answers busy at once while the person is starting a site of their own, New Site or the quick start: try again once they've finished. If they haven't decided within ${WAITS}, it answers waiting with a briefId: ask briefStatus with it a little later. Give the business type, and its kind, name and what it does; a template, theme, brand colour (or palette), pages to leave out and recipes to add, and contact details, each optional, as siteChoices lists them; and styleBrief, how the person said the site should look and feel, in their words: leave it out if they didn't say. Refused in Content mode.`,
+    description: `Starts a new site from a brief: Webforge opens its quick start filled in with these answers, for the person to check, change and create, or not. Nothing is made until they click Create; the site open now is saved first. Answers once they have: done, with the new site open (or saved but not open, when it says open: false), or declined. Answers busy at once while the person is starting a site of their own, New Site or the quick start: try again once they've finished. If they haven't decided within ${WAITS}, it answers waiting with a briefId: ask briefStatus with it a little later. Give the business type, and its kind, name and what it does; a template, theme, brand colour (or palette), pages to leave out and recipes to add, and contact details, each optional, as siteChoices lists them; and styleBrief, how the person said the site should look and feel, in their words: leave it out if they didn't say. Refused in Content mode.`,
     answeredBy: "main",
     savesVersionFirst: false,
     forAssistant: false,
@@ -151,7 +151,7 @@ export const MAIN_TOOLS = [
     kind: "query",
     input: briefStatusSchema,
     description:
-      "What became of a brief createSiteFromBrief answered waiting for: waiting still, done with the new site open, or declined. Takes its briefId; an app reads only its own briefs, each outcome once.",
+      "What became of a brief createSiteFromBrief answered waiting for: waiting still, done with the new site open (or saved but not open, when it says open: false), or declined. Takes its briefId; an app reads only its own briefs, each outcome once.",
     answeredBy: "main",
     savesVersionFirst: false,
     forAssistant: false,

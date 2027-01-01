@@ -27,6 +27,7 @@ import {
 import {
   chosen,
   resetStart,
+  SAVED_NOT_OPENED,
   startApi,
   startScreen,
   told,
@@ -157,6 +158,27 @@ export const projectEntries = {
       long: OPENS_A_FILE,
     },
     {
+      name: "Create, in New Site, with a site open",
+      draw: siteCommand(COMMAND_IDS.newSite),
+      before: async () => {
+        await click(button(t("command.newSite")));
+        await settle();
+        await type(SITE_NAME, "Rosa's Bakery");
+      },
+      reasons: ["not-made"],
+      answers: SAVED_NOT_OPENED,
+      press: () => button(t("newSite.create")),
+      meanwhileSent: chosen,
+      long: OPENS_A_FILE,
+      excused: [
+        {
+          when: "answers canceled, once saved",
+          what: `what was typed is gone: ${SITE_NAME}`,
+          why: "The site was made with it, and the form closes as it does for one that opens",
+        },
+      ],
+    },
+    {
       name: "Create Site, in Start a Site",
       draw: startScreen("project"),
       before: quickStart,
@@ -194,6 +216,7 @@ export const projectEntries = {
       name: "File › Open Site from ZIP…",
       draw: siteCommand(COMMAND_IDS.openSiteZip),
       reasons: ["not-made", "too-large"],
+      answers: SAVED_NOT_OPENED,
       press: () => button(t("command.openSiteZip")),
       meanwhileSent: chosen,
       long: OPENS_A_FILE,

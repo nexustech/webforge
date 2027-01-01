@@ -1,7 +1,9 @@
 import { copyFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createSite } from "@webforge/model";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { expect, it } from "vitest";
+import { buildSiteFile } from "../src/create-project.js";
 import { type FileIdentity, fileIdentity } from "../src/file-identity.js";
 import { ProjectStore } from "../src/project-store.js";
 
@@ -28,19 +30,22 @@ it("can't be told of no file, or where any part of it is 0", () => {
   expect(fileIdentity(path)).toBeUndefined();
 });
 
-it("is told of a new site once it's at its path, before it opens, made or filled", () => {
-  const dir = tempDir();
+it("is told of a new site once it's at its path, before it opens", () => {
+  const made = join(tempDir(), "made.wforge");
   const told: FileIdentity[] = [];
-  const placed = (file: FileIdentity) => void told.push(file);
 
-  const made = join(dir, "made.wforge");
-  ProjectStore.create(made, { name: "Made", placed }).close();
+  ProjectStore.create(made, { name: "Made", placed: (file) => told.push(file) }).close();
+
   expect(told).toEqual([fileIdentity(made)]);
+  expect(told[0]).toBeDefined();
+});
 
-  const filled = join(dir, "filled.wforge");
-  const staged = ProjectStore.stage(filled, { name: "Filled", placed });
-  expect(told).toHaveLength(1);
-  staged.place().close();
-  expect(told[1]).toBe(fileIdentity(filled));
-  expect(told[1]).toBeDefined();
+it("is answered by a build of a whole site's file (#2751)", () => {
+  const made = join(tempDir(), "made.wforge");
+  const site = createSite({ name: "A", language: "en", homeTitle: "Home", notFoundTitle: "Oops" });
+
+  const file = buildSiteFile(made, "Made", { assets: [], site });
+
+  expect(file).toBeDefined();
+  expect(file).toBe(fileIdentity(made));
 });

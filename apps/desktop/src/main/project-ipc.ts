@@ -1,19 +1,9 @@
-import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import { errnoOf } from "@webforge/errors";
 import { t } from "@webforge/i18n/main";
 import { safeFileName } from "@webforge/model";
-import {
-  fillFromSiteZip,
-  readSiteZip,
-  SITE_ZIP_MAX_BYTES,
-  type SiteZip,
-  SiteZipError,
-  writeInPlace,
-} from "@webforge/storage";
+import { writeInPlace } from "@webforge/storage";
 import type { NewSiteRequest, ProjectResult, ReadSiteResult } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
-import type { ProjectFailureReason } from "../shared/ipc-contract.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { Backups } from "./backups.js";
 import { copyContents } from "./copy-contents.js";
@@ -26,8 +16,10 @@ import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
+import { openReadSite } from "./site/open-read-site.js";
 import { samePath } from "./site/site-paths.js";
-import type { LeaveAnswer } from "./site/site-switch.js";
+import type { SiteReaders } from "./site/site-readers.js";
+import { type LeaveAnswer, replaceOpenSite } from "./site/site-switch.js";
 import { recordUsage, type UsageEvent } from "./usage/usage.js";
 import { staleCanceled, staleFailure, withSite } from "./with-site.js";
 
@@ -53,31 +45,6 @@ export type ProjectDialogs = {
    */
   chooseKeptCopyToSave(fileName: string): Promise<string | undefined>;
 };
-
-/** Why a site's ZIP can't be opened, as the open dialog's failure says it. */
-const SITE_ZIP_FAILURES = {
-  "not-a-site-zip": "not-a-project",
-  damaged: "corrupt",
-  "newer-format": "newer-format",
-  "older-format": "older-format",
-  "too-large": "too-large",
-} as const satisfies Record<SiteZipError["code"], ProjectFailureReason>;
-
-/** The site in the ZIP at `path`, read and checked, or why it can't be opened. */
-async function readSiteZipFile(
-  path: string,
-): Promise<SiteZip | { readonly reason: ProjectFailureReason }> {
-  try {
-    const { size } = await stat(path);
-    if (size > SITE_ZIP_MAX_BYTES) return { reason: "too-large" };
-    return readSiteZip(await readFile(path));
-  } catch (error) {
-    if (error instanceof SiteZipError) return { reason: SITE_ZIP_FAILURES[error.code] };
-    if (errnoOf(error) === "ENOENT") return { reason: "not-found" };
-    logFailure("Webforge could not read a site's ZIP", error);
-    return { reason: "unknown" };
-  }
-}
 
 /**
  * How a new site was made, for the usage summary (5.40): from an AI app's brief, empty, the quick
@@ -128,6 +95,13 @@ export type ProjectDeps = {
    * kept working (#3018): nothing replaces the site then.
    */
   readonly beforeSwitch: () => Promise<LeaveAnswer>;
+  /**
+   * Saves the open site again once a new site's file is made (#2751), just before it takes its
+   * place, given what `beforeSwitch` answered.
+   */
+  readonly saveAgain: (left: LeaveAnswer) => Promise<LeaveAnswer>;
+  /** Reads a site's ZIP, and builds the new site from it, in a thread of its own (#2751). */
+  readonly readers: Pick<SiteReaders, "withReader">;
   /** Reads a template the app ships, which New Site makes a site from (2.14a, 2.15c). */
   readonly template: TemplateReader;
   /**
@@ -182,6 +156,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         recovery,
         recent,
         beforeSwitch,
+        readers,
         queue,
         forPage,
         flush,
@@ -253,19 +228,18 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
               return { status: "canceled" };
             }
             deps.chosen();
-            return queue.run(async () => {
-              if ((await beforeSwitch()) === "stay") return canceled();
+            return replaceOpenSite(deps, async (beforeOpen) => {
               about = undefined;
               const result = await session.create(path, {
-                name: request.name,
                 build: (writer, at) => makeNewSite(writer, at, request, template, country()),
+                beforeOpen,
               });
               if (result.status === "opened" && request.about !== undefined) {
                 about = { sessionId: result.project.sessionId, text: request.about };
               }
               if (result.status === "opened") recordUsage(siteStarted(request));
               return result;
-            }, canceled);
+            });
           }),
         // Every template is stored in plain English (`new-site.test.ts`).
         newSiteLanguage: () => newSiteLanguage("en", country()),
@@ -369,21 +343,13 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             if (zipPath === undefined) return { status: "canceled" };
             // The ZIP chosen: the window says the site is opening while a large one is read (#1788).
             deps.chosen();
-            const site = await readSiteZipFile(zipPath);
-            if ("reason" in site) return { status: "failed", reason: site.reason };
-            // Where to save it is the person's to choose: nothing shows under that dialog.
-            deps.asking();
-            const path = await dialogs.chooseNewProjectPath(site.name);
-            if (path === undefined) return { status: "canceled" };
-            deps.chosen();
-            return queue.run(async () => {
-              if ((await beforeSwitch()) === "stay") return canceled();
-              about = undefined;
-              return session.create(path, {
-                name: site.name,
-                fill: async ({ store }) => fillFromSiteZip(store, site),
+            return readers.withReader(async (reader) => {
+              const site = await reader.readZip(zipPath);
+              if (site.status !== "read") return site;
+              return openReadSite(deps, site, () => {
+                about = undefined;
               });
-            }, canceled);
+            });
           }),
         listRecent: () => recent.list(session.currentPath()),
         openRecent: (id) =>

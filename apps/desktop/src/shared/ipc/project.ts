@@ -60,15 +60,25 @@ const projectFailureReasonSchema = z.enum([
 /** Why a site could not be created or opened. */
 export type ProjectFailureReason = z.infer<typeof projectFailureReasonSchema>;
 
+/** A new site's file that was saved but isn't open: its name, and its folder's. */
+const madeFileSchema = z.strictObject({ fileName: z.string(), folder: z.string() });
+
+/** See {@link madeFileSchema}. */
+export type MadeFile = z.infer<typeof madeFileSchema>;
+
 /** Outcome of asking the main process to create or open a site. */
 export const projectResultSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("opened"), project: projectSummarySchema }),
-  z.strictObject({ status: z.literal("canceled") }),
+  z.strictObject({
+    status: z.literal("canceled"),
+    /** The new site, when the person kept working on the open one once it was saved (#2751). */
+    made: madeFileSchema.optional(),
+  }),
   z.strictObject({
     status: z.literal("failed"),
     reason: projectFailureReasonSchema,
-    /** A new site's file that was saved but wouldn't open, and its folder's name (#3162). */
-    made: z.strictObject({ fileName: z.string(), folder: z.string() }).optional(),
+    /** The new site, when it was saved but wouldn't open (#3162). */
+    made: madeFileSchema.optional(),
   }),
 ]);
 
@@ -344,9 +354,11 @@ export type NewSiteRequest = z.infer<typeof newSiteRequestSchema>;
 /**
  * What main tells the window of the `project` domain while a site is made or opened (#1745,
  * #1788). Until `chosen` the window says nothing is opening: the dialog is the person's.
- * - `chosen`: the person has chosen a file in the dialog New Site, Open, Open Site from ZIP or Open
- *   as New Site showed, and the site is being read, made or opened; or where to save a copy of the
- *   open one (Save a Copy as ZIP, the copy from before an update), which is being saved (#3162).
+ * - `chosen`: the person has chosen what to open or where to save it, and main is at work on it. A
+ *   file in the dialog New Site, Open, Open Site from ZIP or Open as New Site showed, so the site is
+ *   being read, made or opened; a version to open as a new site, before any dialog, so it's being
+ *   read (#2751); or where to save a copy of the open site (Save a Copy as ZIP, the copy from before
+ *   an update), which is being saved (#3162).
  * - `asking`: main asks the person something again (Open Site from ZIP's Save dialog, a damaged
  *   site's backups), so the window hides its notice until the next `chosen`; or the person kept the
  *   open site when asked `askingUnsaved`, so what they were at before is up again.

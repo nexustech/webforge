@@ -201,6 +201,13 @@ export function registerSiteCommands({
       { choosing: true, saidByForm: true, notice: "siteCreated" },
     );
     if (outcome.status === "opened") return;
+    if (outcome.status === "saved") {
+      // The site is there, with a notice of where: an AI app told otherwise might make it again.
+      // An example isn't what it asked for.
+      void shown.brief?.answer(fromBrief === undefined ? "declined" : "saved");
+      if (open.getState() === asked) show(null);
+      return;
+    }
     const refused = outcome.status === "failed" ? { message: outcome.message } : undefined;
     if (open.getState() === asked) {
       open.setState({ ...shown, refused }, true);

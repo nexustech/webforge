@@ -226,10 +226,6 @@ class ProjectStore {
   saveVersion(name: string, reason: VersionReason, options?: SaveVersionOptions): VersionInfo;
   // reason: 'manual' | 'daily' | 'before-restore' | 'before-site-wide' | 'on-publish' (ADR 0020);
   // options: { documents, thumbnailHash, publishedTo }
-  addVersion(
-    version: NewVersion,
-    documents: readonly { id: string; kind: string; content: unknown }[],
-  ): void; // a version from a site's ZIP (4.7)
   recordPublish(id: string, publishedTo: VersionPublish): boolean; // where a version went live (ADR 0018)
   deleteVersion(id: string): boolean;
   pruneAutoVersions(keep: number): number; // automatic ones only, never the live site's (P3)
@@ -247,7 +243,8 @@ class ProjectStore {
   close(): void;
 }
 // Site zips are separate functions (packages/storage/src/site-zip.ts: writeSiteZip, readSiteZip,
-// fillFromSiteZip).
+// siteZipContent), and buildSiteFile (create-project.ts) writes a new site's whole file from one, a
+// version or a template (ADR 0029).
 
 // apps/desktop/src/main/site/site-store.ts. Main reaches the open site's store only through the store
 // gate (ADR 0013), on its shared or exclusive side, checked against the opening it was given for.

@@ -125,6 +125,32 @@ export type MetaRead<K extends MetaName> =
 /** Every setting's `meta` key. */
 export const META_KEYS = Object.values(META).map((each) => each.key);
 
+/**
+ * {@link META}'s entry for `name`, which must be one of its own: never `constructor` or another
+ * name an object has from its prototype (#1968).
+ */
+export function metaEntry(name: string): AnyMetaEntry {
+  if (!Object.hasOwn(META, name)) throw new TypeError(`"${name}" isn't one of the site's settings`);
+  return META[name as MetaName];
+}
+
+/** Records one of the site's settings, over the one there, if any. */
+export const UPSERT_META = `INSERT INTO meta (key, value) VALUES (?, ?)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+/**
+ * {@link UPSERT_META}'s parameters for setting `name` as `value`, checked first: `ProjectStore` and
+ * `buildSiteFile` both record a setting with it (#2751).
+ */
+export function metaRow<K extends MetaName>(
+  name: K,
+  value: MetaValue<K>,
+): readonly [string, string] {
+  const entry = metaEntry(name);
+  const checked: unknown = entry.schema.parse(value);
+  return [entry.key, entry.json ? JSON.stringify(checked) : z.string().parse(checked)];
+}
+
 /** The name of a setting a site's package and ZIP carry. */
 export type PackagedMetaName = {
   [K in MetaName]: (typeof META)[K]["packaged"] extends true ? K : never;

@@ -1,8 +1,15 @@
 import { rmSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { type FileIdentity, fileIdentity } from "@webforge/storage";
+import type { MadeFile } from "../../shared/ipc/project.js";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
 import { logFailure } from "../log.js";
+
+/** What the window is told of the new site saved at `path`: never its whole path. */
+export const madeFile = (path: string): MadeFile => ({
+  fileName: basename(path),
+  folder: basename(dirname(path)),
+});
 
 /** Whether nothing is at `path` for certain: one that can't be looked at may hold a file. */
 function nothingAt(path: string): boolean {
@@ -55,7 +62,7 @@ export function beforeMaking(path: string): Making {
           logFailure("Webforge could not remove a new site it couldn't open", error);
         }
       }
-      return { ...notMade, made: { fileName: basename(path), folder: basename(dirname(path)) } };
+      return { ...notMade, made: madeFile(path) };
     },
   };
 }
