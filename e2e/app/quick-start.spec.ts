@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
 import { listenOnUsablePort } from "@webforge/publish/ports";
@@ -14,6 +14,7 @@ import { chooseFromMenu } from "./menus.js";
 import { draftedTexts, heldAnswer, turnOnAssistant } from "./model-server.js";
 import { closeSite, type RendererWindow, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
+import { wordsForOnePage } from "./words-dialog.js";
 
 // The quick start (QS-1…QS-4, 3.11b): from the start screen's Start a site, through its four steps,
 // into the editor on a site that is already the person's.
@@ -375,22 +376,6 @@ test("makes the site in the language chosen: the assistant is asked for French w
 /** The words the stand-in gives text `nth` of `part`, found in the saved site by {@link WRITTEN}. */
 const wordsOf = (part: number, nth: number) => `Part ${part}, text ${nth}.`;
 const WRITTEN = /Part \d+, text \d+\./g;
-
-/** A one-page café made from _Start a Site_ with its business described: its words' dialog. */
-async function wordsForOnePage(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: /^Start a Site…/ }).click();
-  const quickStart = page.getByRole("dialog", { name: "Start a site" });
-  await quickStart.getByRole("radio", { name: "Food and drink" }).click();
-  await quickStart
-    .getByRole("textbox", { name: "Tell us about your business" })
-    .fill("A family bakery in Leeds.");
-  await quickStart.getByRole("button", { name: "Next" }).click();
-  await quickStart.getByRole("button", { name: "Next" }).click();
-  await quickStart.getByText("One page", { exact: true }).click();
-  await quickStart.getByRole("button", { name: "Create site" }).click();
-
-  return page.getByRole("dialog", { name: "Words for Your Pages" });
-}
 
 for (const { ends, failing, step } of [
   { ends: "all of them", failing: undefined, step: "Wrote the home and About pages' words" },

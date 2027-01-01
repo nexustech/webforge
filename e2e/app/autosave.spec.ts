@@ -19,7 +19,7 @@ import {
 } from "./save-status.js";
 import { sessionEnder } from "./session-end.js";
 import { settled } from "./settled.js";
-import type { RendererWindow } from "./sites.js";
+import { closeWindow, type RendererWindow } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
 // Periodic autosave (P2, F-SITE-3): the site is saved about 2 s after editing pauses and when the
@@ -107,16 +107,6 @@ async function closedByItself(
   } finally {
     clearInterval(looking);
   }
-}
-
-/** Closes the window as the user does (the title bar's close button), then waits for the app. */
-async function closeWindow(app: WebforgeApp): Promise<void> {
-  // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
-  const closed = app.untilClosed();
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.close();
-  });
-  await closed;
 }
 
 const canvas = (page: Page) => editor(page).canvas;

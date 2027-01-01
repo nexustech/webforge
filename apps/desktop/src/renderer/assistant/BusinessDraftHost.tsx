@@ -1,13 +1,15 @@
 import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useEffect, useEffectEvent, useState } from "react";
+import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { reportFailure } from "../log.js";
 import { BusinessDraftDialog } from "./BusinessDraftDialog.js";
 import { businessTexts, draftExamples, keepBusinessWords } from "./business-draft.js";
 import { type BusinessProgress, restOf, startProgress, withWord } from "./business-parts.js";
-import { type DraftApi, useAssistantStatus, useDraft } from "./use-draft.js";
+import { mayPutRight } from "./error-actions.js";
+import { type DraftApi, type DraftState, useAssistantStatus, useDraft } from "./use-draft.js";
 
 /** Props of {@link BusinessDraftHost}. */
 export type BusinessDraftHostProps = {
@@ -17,6 +19,8 @@ export type BusinessDraftHostProps = {
   readonly takeAbout: (sessionId: string) => Promise<string | null>;
   /** The open site's session in main. */
   readonly sessionId: string;
+  /** Opens the assistant's settings, over the dialog. */
+  readonly onSettings: () => void;
 };
 
 /**
@@ -25,8 +29,15 @@ export type BusinessDraftHostProps = {
  * About pages' words, asking this site's question first. It's asked for them in parts, one after
  * another (#3155), and what's written stays if a later one fails or is stopped. The person reviews
  * and changes them, and *Use These* keeps them as one undo step; Cancel keeps the template's.
+ * The assistant's settings open over it (#3181), so what's written and said is here to go on from.
  */
-export function BusinessDraftHost({ session, api, takeAbout, sessionId }: BusinessDraftHostProps) {
+export function BusinessDraftHost({
+  session,
+  api,
+  takeAbout,
+  sessionId,
+  onSettings,
+}: BusinessDraftHostProps) {
   const { status, isUnread } = useAssistantStatus(api);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const draft = useDraft(api, sessionId, siteName, status);
@@ -35,6 +46,14 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
   const [about, setAbout] = useState<{ readonly text: string } | "unread" | null>(null);
   const [progress, setProgress] = useState<BusinessProgress | null>(null);
   const [stopped, setStopped] = useState(false);
+  // The failure the person opened the settings from, with the status then: only one since is their
+  // doing. Main sends one as it counts what a cut request cost, too.
+  const [settingsFrom, setSettingsFrom] = useState<{
+    readonly state: DraftState;
+    readonly status: AssistantStatus | null;
+    /** Something since may have put it right: what it said is no longer said. */
+    readonly changed: boolean;
+  } | null>(null);
 
   // Main gives it once, to this opening's editor; a page that loads again gets none.
   useEffect(() => {
@@ -79,6 +98,15 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
     if (about !== null && known) start(about);
   }, [about, known]);
 
+  // Each status as it comes: a key replaced can look like a cost counted, and be followed by a
+  // change of the limit alone.
+  if (settingsFrom?.state === draft.state && settingsFrom.status !== status) {
+    const { state, status: was } = settingsFrom;
+    const changed =
+      settingsFrom.changed || state.step !== "failed" || mayPutRight(state.error, was, status);
+    setSettingsFrom({ state, status, changed });
+  }
+
   if (progress === null) return null;
   const close = () => {
     draft.close();
@@ -90,9 +118,17 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
       progress={progress}
       state={draft.state}
       stopped={stopped}
+      changedTo={settingsFrom?.state === draft.state && settingsFrom.changed ? status : null}
       examples={draftExamples(site(), progress.texts, progress.draft, progress.words)}
       onSiteAnswer={draft.answerSite}
       onWord={(index, word) => setProgress(withWord(progress, index, word))}
+      onSettings={() => {
+        // As first opened: opened again, what stopped it then is still not what's said.
+        if (settingsFrom?.state !== draft.state) {
+          setSettingsFrom({ state: draft.state, status, changed: false });
+        }
+        onSettings();
+      }}
       onStop={() => {
         draft.close();
         setStopped(true);
