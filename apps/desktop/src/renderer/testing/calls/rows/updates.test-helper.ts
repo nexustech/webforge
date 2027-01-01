@@ -5,7 +5,7 @@ import type { RowsOf } from "../call-row.test-helper.js";
 export const updatesRows: RowsOf<typeof ipcDomains.updates> = {
   status: {
     nobodyWaits: "work behind the scenes",
-    why: "Only for the notice that an update has downloaded, which main also sends once one has",
+    why: "Only for the notice that an update has downloaded, which main also sends once one has. One downloaded before this window opened goes unsaid if this fails, and is installed as Webforge closes all the same",
   },
   automatic: {
     nobodyWaits: "work behind the scenes",

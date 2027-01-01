@@ -791,8 +791,9 @@ export function connectSiteCss(
           shown = order;
           failures = 0;
           status.failed.setState(false, true);
-          // Not by an older one's, come late: the latest has failed.
           if (key === requested) status.outdated.setState(false, true);
+          // An older one's, come late: the latest has failed, with no other try to come.
+          else if (requested === null && retrying === null) status.outdated.setState(true, true);
           engine.setSiteCss(result.css, result.bodyClass);
           // One the compile refused counts too: no later CSS will have it.
           compiled = new Set([...candidates, ...ownCandidates]);

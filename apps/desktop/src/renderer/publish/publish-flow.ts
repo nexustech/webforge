@@ -1,6 +1,7 @@
 import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
+  DEFAULT_PORTS,
   type OwnDrawingsByKey,
   type PublishDestination,
   type SiteDoc,
@@ -151,15 +152,19 @@ async function publishThrough(
   }
 }
 
-/** Where a publish to `destination` goes: another website once it's edited to go elsewhere. */
-const websiteOf = (destination: PublishDestination): string =>
-  destination.kind === "netlify"
-    ? (destination.siteId ?? "")
-    : `${destination.settings.host}${destination.settings.folder}`;
+/**
+ * Where a publish to `destination` goes: another website once it's edited to go elsewhere. On a host
+ * of many sites the user decides which one a folder is in, as main's `destinationFingerprint` has it.
+ */
+function websiteOf(destination: PublishDestination): string {
+  if (destination.kind === "netlify") return destination.siteId ?? "";
+  const { protocol, user, host, port, folder } = destination.settings;
+  return `${protocol}://${user}@${host.toLowerCase()}:${port ?? DEFAULT_PORTS[protocol]}${folder}`;
+}
 
 /** The one notice that a publish to `destination`'s `website` that stopped may have changed it. */
-const mayHaveChangedId = (destination: PublishDestination, website = websiteOf(destination)) =>
-  `publish.run.mayHaveChanged.${destination.id}.${website}`;
+const mayHaveChangedId = (destination: PublishDestination) =>
+  `publish.run.mayHaveChanged.${destination.id}.${websiteOf(destination)}`;
 
 /**
  * Says that a publish to `destination` that stopped may have changed the website (#3144, #3177).
@@ -251,8 +256,6 @@ async function publishChecked(
         toast.dismiss(progress);
         // What's live there is known now, whatever a stopped publish before it did.
         toast.dismiss(mayHaveChangedId(destination));
-        // A first publish's too, told before Netlify had given it a site.
-        toast.dismiss(mayHaveChangedId(destination, ""));
         const { status: _published, leftOut, ...live } = result;
         const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
         flow.showLive({ ...live, ...lines, operationId }, destination);

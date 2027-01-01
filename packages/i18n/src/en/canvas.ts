@@ -17,8 +17,8 @@ export const canvas = {
     "This page can't be shown with its theme yet, but your work is saved. Try again, or close the site and open it again.",
   "canvas.stylesFailed.retry": "Try Again",
   // The page shows with styles from before the last changes, as newer ones couldn't be had (#3162).
-  "canvas.stylesOutdated.message":
-    "Some of your last changes may not look right here yet, but your work is saved.",
+  // It says nothing of whether they're saved: the title bar does, and they may not be.
+  "canvas.stylesOutdated.message": "Some of your last changes may not look right here yet.",
   // Quick actions on the selected element (1.12).
   "canvas.moveUp": "Move up",
   "canvas.moveDown": "Move down",
