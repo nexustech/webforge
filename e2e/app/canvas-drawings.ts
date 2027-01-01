@@ -1,0 +1,232 @@
+import type { NodeDoc, PageId, SiteDoc } from "@webforge/model";
+import type { ComponentDef } from "@webforge/site-components";
+import { withIds } from "../export/box-text-pages.js";
+import { blogSite } from "./blog-site.js";
+import { SHOP } from "./shop-front.js";
+import type { SiteFile } from "./test.js";
+
+// What canvas-matches-site.spec.ts draws: every kind of section and element, made from the
+// component library, so a new kind joins by itself.
+
+type Props = Readonly<Record<string, unknown>>;
+type Components = Readonly<Record<string, ComponentDef>>;
+
+/** One thing drawn on the page, under a heading that says where it starts. */
+export type Drawing = {
+  /** What the check calls it: `Hero, split`. */
+  readonly name: string;
+  readonly type: string;
+  readonly node: NodeDoc;
+};
+
+/** The heading before drawing `index`, which tells the reader where that one starts. */
+export const MARK = "¶";
+/** The heading after the last drawing. */
+export const END = `${MARK}end`;
+
+const placeOf = (def: ComponentDef) => def.place ?? "element";
+
+/** The kinds a person adds to a page, by type: not the Header, the Footer or an item of another. */
+const added = (components: Components) =>
+  Object.entries(components).filter(
+    ([, def]) =>
+      def.stored === undefined && (placeOf(def) === "section" || placeOf(def) === "element"),
+  );
+
+const layoutsOf = (def: ComponentDef): readonly (string | undefined)[] => {
+  const variant = def.fields.variant;
+  return variant?.kind === "select" ? variant.options.map(({ value }) => value) : [undefined];
+};
+
+/** What shows an item's number, for the kinds that only number their items when told to. */
+const NUMBERED: Readonly<Record<string, Props>> = {
+  Faq: { numbered: true },
+  List: { style: "numbers" },
+};
+
+/** The slot of `def` that starts with two items or more, which can have one not published. */
+const itemsOf = (def: ComponentDef): readonly [string, readonly NodeDoc[]] | undefined => {
+  for (const [name, field] of Object.entries(def.fields)) {
+    const held: unknown = def.defaults[name];
+    if (field.kind === "slot" && Array.isArray(held) && held.length > 1) return [name, held];
+  }
+  return undefined;
+};
+
+/** Every kind as it's first added, and again with its first item not published. */
+export function asAdded(components: Components): Drawing[] {
+  return added(components).flatMap(([type, def]) => {
+    const node = { type, props: { ...def.defaults, id: "" } };
+    const items = itemsOf(def);
+    if (items === undefined) return [{ name: type, type, node }];
+    const [slot, [first, ...rest]] = items;
+    if (first === undefined) throw new Error(`${type} has no first item`);
+    const unpublished = { ...first, props: { ...first.props, hidden: true } };
+    return [
+      { name: type, type, node },
+      {
+        name: `${type}, its first item not published`,
+        type,
+        node: {
+          type,
+          props: { ...node.props, ...NUMBERED[type], [slot]: [unpublished, ...rest] },
+        },
+      },
+    ];
+  });
+}
+
+const LINK = { kind: "url", href: "https://example.com/" } as const;
+const PHONE = "+44 1632 960001";
+const EMAIL = "hello@rosasbakery.co.uk";
+
+/** What only a kind's own settings say, so {@link filled} can't work it out. */
+const FILLED: Readonly<Record<string, Props>> = {
+  Video: { address: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
+  EmbedVideo: { address: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
+  Map: { address: "1 High Street, Hightown" },
+  EmbedMap: { address: "1 High Street, Hightown" },
+  BuyButton: { link: "https://example.com/pay" },
+  Newsletter: { action: "https://example.com/subscribe" },
+  Hero: { action: "https://example.com/subscribe" },
+  CustomCode: { code: '<p style="margin:0">Code of their own</p>' },
+  ContactButtons: {
+    call: true,
+    whatsapp: true,
+    email: true,
+    phone: PHONE,
+    whatsappNumber: PHONE,
+    emailAddress: EMAIL,
+  },
+};
+
+/** What goes in a slot that starts empty and takes any element. */
+const CONTENT = ["Heading", "Text"];
+
+/**
+ * A kind with nothing left to fill in: a picture and a link wherever it takes one, words in every
+ * text on the page that starts empty, and something in every slot, filled in the same way.
+ */
+function filled(components: Components, type: string, own: Props = {}): NodeDoc {
+  const def = components[type];
+  if (def === undefined) throw new Error(`There's no component ${type}`);
+  const props: NodeDoc["props"] = { ...def.defaults, id: "", ...FILLED[type], ...own };
+  for (const [name, field] of Object.entries(def.fields)) {
+    // A Background's picture is #3026's check, in the exported pages.
+    if (field.kind === "media" && name !== "backgroundImage") props[name] = { mediaId: SHOP };
+    if (field.kind === "link") props[name] = LINK;
+    const empty = props[name] === undefined || props[name] === "";
+    if (field.kind === "text" && field.inline === true && empty) props[name] = "Some words";
+    if (field.kind === "richtext" && empty) props[name] = "<p>Some words</p>";
+    if (field.kind !== "slot") continue;
+    const held = (props[name] ?? []) as readonly NodeDoc[];
+    const kinds = field.allow?.length === 1 ? Array(3).fill(field.allow[0]) : CONTENT;
+    props[name] =
+      held.length > 0
+        ? held.map((node) => filled(components, node.type, node.props))
+        : kinds.map((kind: string) => filled(components, kind));
+  }
+  return { type, props };
+}
+
+/** Every kind filled in, in each of its layouts, and a few more that have gone wrong before. */
+export function filledIn(components: Components): Drawing[] {
+  return [
+    ...added(components).flatMap(([type, def]) =>
+      layoutsOf(def).map((variant) => ({
+        name: variant === undefined ? type : `${type}, ${variant}`,
+        type,
+        node: filled(components, type, {
+          ...NUMBERED[type],
+          ...(variant === undefined ? {} : { variant }),
+        }),
+      })),
+    ),
+  ];
+}
+
+/** The page of `drawings`, each in a Section unless it's a section itself, after its heading. */
+export function pageOf(components: Components, drawings: readonly Drawing[]): NodeDoc[] {
+  const inSection = (...content: NodeDoc[]): NodeDoc => ({
+    type: "Section",
+    props: { ...components.Section?.defaults, id: "", content },
+  });
+  const heading = (text: string) => inSection({ type: "Heading", props: { id: "", text } });
+  return withIds(
+    [
+      ...drawings.flatMap(({ type, node }, index) => {
+        const def = components[type];
+        return [
+          heading(`${MARK}${index}`),
+          def !== undefined && placeOf(def) === "section" ? node : inSection(node),
+        ];
+      }),
+      heading(END),
+    ],
+    "drawn",
+  );
+}
+
+/** A Footer with a text, two links and `columns`. */
+const footer = (links: readonly PageId[], columns: readonly NodeDoc[]): NodeDoc => ({
+  type: "Footer",
+  props: { id: "footer", text: "© Rosa's Bakery", variant: "columns", links, columns },
+});
+
+/** A site whose home page holds `content`, its Site Settings filled in or as they start. */
+export const drawnSite = (
+  components: () => Components,
+  content: () => readonly NodeDoc[],
+  settings: "filled" | "empty",
+): SiteFile => ({
+  name: "Everything",
+  build: (site, store) => {
+    // A Blog with a post, for Latest posts, and the shop's picture.
+    blogSite(site, store);
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content = [...content()];
+    const links = [site.homePageId, addTerms(site)];
+    site.layout.footer = [footer(links, [])];
+    if (settings === "empty") return;
+    site.settings.contact = {
+      ...site.settings.contact,
+      address: "1 High Street\nHightown",
+      phone: PHONE,
+      email: EMAIL,
+      openingHours: [{ days: ["tue", "wed"], opens: "07:00", closes: "15:00" }],
+    };
+    site.settings.social.profiles = [{ network: "instagram", url: "https://example.com/rosa" }];
+    site.settings.forms.service = { kind: "formspree", formId: "rosa1" };
+    const column = (...kinds: string[]) => ({
+      type: "FooterColumn",
+      props: { id: "", content: kinds.map((kind) => filled(components(), kind)) },
+    });
+    site.layout.footer = withIds(
+      [
+        footer(links, [
+          column("Heading", "Text"),
+          column("ContactDetails"),
+          column("MenuLinks", "List"),
+        ]),
+      ],
+      "footer",
+    );
+  },
+});
+
+/** A second page, for the Footer's links and the menu. */
+function addTerms(site: SiteDoc): PageId {
+  const home = site.pages[site.homePageId];
+  if (home === undefined) throw new Error("no home page");
+  const terms = "terms" as PageId;
+  site.pages[terms] = {
+    ...structuredClone(home),
+    id: terms,
+    slug: "terms",
+    title: "Terms",
+    doc: { root: { props: {} }, content: [] },
+  };
+  site.pageOrder.splice(1, 0, terms);
+  return terms;
+}

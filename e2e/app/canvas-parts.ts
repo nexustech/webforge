@@ -1,0 +1,233 @@
+import type { Locator, Page } from "@playwright/test";
+import { COMPONENT_DROP_ZONE } from "@webforge/engine/puck-dom";
+import { MARK } from "./canvas-drawings.js";
+
+// Reads what a page draws, on the canvas or on the site, and says where the two differ, for
+// canvas-matches-site.spec.ts.
+
+/** Something a page draws: a text, a picture or a control, or a box with a fill, border or shadow. */
+type Part = {
+  readonly what: string;
+  /** Its edges, down the page from the heading before it, in CSS pixels. */
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly height: number;
+  /** A text's own width isn't compared: a line's last space counts in it on one side only. */
+  readonly isText: boolean;
+  /** Its look: a text's font and colour, a box's fill and border. */
+  readonly look: Readonly<Record<string, string>>;
+};
+
+/** What each drawing draws, by its number; `header` before the first and `end` after the last. */
+export type Drawn = Readonly<Record<string, readonly Part[]>>;
+
+/** Reads what the page whose body is `body` draws. Runs in the page, so it's self-contained. */
+function readParts(body: Element, mark: string): Record<string, Part[]> {
+  const view = body.ownerDocument.defaultView;
+  if (view === null) throw new Error("the page has gone");
+  const drawn: Record<string, Part[]> = { header: [] };
+  let parts: Part[] = [];
+  let start = 0;
+  drawn.header = parts;
+  const isClear = (colour: string) => /(?:, |\/ )0\)$|^transparent$/.test(colour);
+  const edges = (box: DOMRect, fixed: boolean) => ({
+    left: box.left,
+    right: box.right,
+    top: box.top + view.scrollY - (fixed ? 0 : start),
+    height: box.height,
+  });
+  const readText = (text: string, node: Node, style: CSSStyleDeclaration, fixed: boolean) => {
+    const range = body.ownerDocument.createRange();
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (box.width * box.height === 0) return;
+    if (text.startsWith(mark)) {
+      start = box.bottom + view.scrollY;
+      parts = [];
+      drawn[text.slice(mark.length)] = parts;
+      return;
+    }
+    parts.push({
+      what: `“${text}”`,
+      isText: true,
+      ...edges(box, fixed),
+      look: {
+        font: style.fontFamily,
+        size: style.fontSize,
+        weight: style.fontWeight,
+        slant: style.fontStyle,
+        line: style.lineHeight,
+        spacing: style.letterSpacing,
+        colour: style.color,
+        underline: style.textDecorationLine,
+        capitals: style.textTransform,
+      },
+    });
+  };
+  const readBox = (element: Element, style: CSSStyleDeclaration, fixed: boolean) => {
+    const box = element.getBoundingClientRect();
+    if (box.width * box.height === 0) return;
+    const border = (["Top", "Right", "Bottom", "Left"] as const).map((side) => {
+      const width = style[`border${side}Width`];
+      const colour = style[`border${side}Color`];
+      const none = Number.parseFloat(width) === 0 || isClear(colour);
+      return none ? "none" : `${width} ${style[`border${side}Style`]} ${colour}`;
+    });
+    const look = {
+      fill: style.backgroundColor,
+      // Each side has its own address for the same picture.
+      picture: style.backgroundImage.replace(/url\([^)]*\)/g, "url()"),
+      border: border.join(", "),
+      shadow: style.boxShadow,
+      corners: style.borderRadius,
+      opacity: style.opacity,
+    };
+    const name = element.tagName.toLowerCase();
+    if (/^(?:img|svg|input|textarea|select|iframe|video|hr)$/.test(name)) {
+      parts.push({ what: `<${name}>`, isText: false, ...edges(box, fixed), look });
+    } else if (
+      !isClear(look.fill) ||
+      look.picture !== "none" ||
+      look.shadow !== "none" ||
+      border.some((side) => side !== "none")
+    ) {
+      parts.push({ what: `a box (${name})`, isText: false, ...edges(box, fixed), look });
+    }
+  };
+  const walk = (element: Element, within: boolean) => {
+    if (element.matches("script, style, template, noscript")) return;
+    const style = view.getComputedStyle(element);
+    if (style.display === "none") return;
+    const fixed = within || style.position === "fixed";
+    const seen = style.visibility !== "hidden";
+    if (seen) readBox(element, style, fixed);
+    if (element.tagName.toLowerCase() === "svg") return;
+    for (const child of element.childNodes) {
+      const text =
+        child.nodeType === 3 ? (child.textContent ?? "").replace(/\s+/g, " ").trim() : "";
+      if (child.nodeType === 1) walk(child as Element, fixed);
+      else if (seen && text !== "") readText(text, child, style, fixed);
+    }
+  };
+  for (const child of body.children) walk(child, false);
+  return drawn;
+}
+
+/** What the page whose body is `body` draws now. */
+export const drawnBy = (body: Locator): Promise<Drawn> => body.evaluate(readParts, MARK);
+
+/** How far apart the same thing may be on the two sides, in CSS pixels. */
+const NEAR = 1;
+
+/** How `here`, on the canvas, differs from the same part on the site. */
+function partDifferences(here: Part, there: Part): string[] {
+  const apart = (a: number, b: number) => Math.abs(a - b) > NEAR;
+  const px = (name: string, a: number, b: number) =>
+    `${name} ${a.toFixed(1)}, on the site ${b.toFixed(1)}`;
+  const found: string[] = [];
+  const middle = (part: Part) => (part.left + part.right) / 2;
+  // A text is where it should be when it starts, ends or is centred there: its width isn't compared.
+  const moved = here.isText
+    ? apart(here.left, there.left) &&
+      apart(here.right, there.right) &&
+      apart(middle(here), middle(there))
+    : apart(here.left, there.left);
+  if (moved) found.push(px("left", here.left, there.left));
+  if (!here.isText && apart(here.right - here.left, there.right - there.left)) {
+    found.push(px("width", here.right - here.left, there.right - there.left));
+  }
+  if (apart(here.top, there.top)) found.push(px("top", here.top, there.top));
+  if (apart(here.height, there.height)) found.push(px("height", here.height, there.height));
+  for (const [name, value] of Object.entries(here.look)) {
+    if (value !== there.look[name]) found.push(`${name} ${value}, on the site ${there.look[name]}`);
+  }
+  return found;
+}
+
+/** How a drawing's `canvas` differs from its `site`: nothing when they're the same. */
+export function differencesOf(canvas: readonly Part[], site: readonly Part[]): string[] {
+  const names = (parts: readonly Part[]) => parts.map(({ what }) => what);
+  const at = names(canvas).findIndex((what, index) => what !== site[index]?.what);
+  const first = at === -1 && canvas.length < site.length ? canvas.length : at;
+  if (first !== -1) {
+    const from = (parts: readonly Part[]) =>
+      names(parts)
+        .slice(first, first + 3)
+        .join(", ") || "nothing more";
+    return [
+      `from its part ${first + 1}, the canvas draws ${from(canvas)}; the site, ${from(site)}`,
+    ];
+  }
+  return canvas.flatMap((here, index) => {
+    const there = site[index];
+    const found = there === undefined ? [] : partDifferences(here, there);
+    return found.length === 0 ? [] : [`${here.what}: ${found.join("; ")}`];
+  });
+}
+
+/** The places to drop into on the canvas, empty now, that are less than a pixel wide or high. */
+export const tooSmallToDropInto = (body: Locator, emptyPlace: string): Promise<string[]> =>
+  body.locator(emptyPlace).evaluateAll(
+    (places, zone) =>
+      places.flatMap((place) => {
+        const { width, height } = place.getBoundingClientRect();
+        const name = `${place.parentElement?.closest("[class*='site-']")?.className} ${place.matches(zone)}`;
+        return width >= 1 && height >= 1 ? [] : [`${name}: ${width} × ${height}`];
+      }),
+    COMPONENT_DROP_ZONE,
+  );
+
+/** The part of Chromium's accessibility tree this reads. */
+type AxNode = {
+  readonly nodeId: string;
+  readonly childIds?: readonly string[];
+  readonly parentId?: string;
+  readonly role?: { readonly value?: unknown };
+  readonly name?: { readonly value?: unknown };
+};
+
+/**
+ * The numbers each drawing shows, in order: a numbered list's, and any text that's only a number.
+ * From the browser's accessibility tree, which says each as it's drawn: neither a list's marker nor
+ * a CSS counter is in the page's own text. With `within`, the page's one frame, the editor's
+ * canvas, is read instead of the page.
+ */
+export async function numbersIn(
+  page: Page,
+  within?: "its canvas",
+): Promise<Readonly<Record<string, readonly string[]>>> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { frameTree } = await cdp.send("Page.getFrameTree");
+    const [child] = within === undefined ? [] : (frameTree.childFrames ?? []);
+    if (within !== undefined && child === undefined) throw new Error("There's no canvas");
+    const { nodes } = (await cdp.send("Accessibility.getFullAXTree", {
+      ...(child === undefined ? {} : { frameId: child.frame.id }),
+    })) as { nodes: readonly AxNode[] };
+    const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+    const shown: Record<string, string[]> = {};
+    let numbers: string[] = [];
+    const walk = (node: AxNode) => {
+      const text = String(node.name?.value ?? "").trim();
+      const role = node.role?.value;
+      const isMarker = role === "ListMarker";
+      if (role === "StaticText" && text.startsWith(MARK)) {
+        numbers = [];
+        shown[text.slice(MARK.length)] = numbers;
+      } else if ((isMarker || role === "StaticText") && /^\d+\.?$/.test(text)) {
+        numbers.push(text);
+      }
+      // A marker's own text is the same number again.
+      if (isMarker) return;
+      for (const id of node.childIds ?? []) {
+        const next = byId.get(id);
+        if (next !== undefined) walk(next);
+      }
+    };
+    for (const node of nodes) if (node.parentId === undefined) walk(node);
+    return shown;
+  } finally {
+    await cdp.detach();
+  }
+}

@@ -12,7 +12,7 @@
 import { HIDDEN_ATTRIBUTE, PICTURE_STRIP_CLASS } from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
-export { drawnHintBox } from "./canvas-hint.js";
+export { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
 
 /** The attribute on each component's wrapper on the canvas, which holds the element's id. */
 export const COMPONENT_ATTRIBUTE = "data-puck-component";
@@ -147,6 +147,9 @@ export const COMPONENT_DROP_ZONE = `[${DROP_ZONE_ATTRIBUTE}]`;
  */
 const DROP_ZONE_WITH_CHILDREN = '[class*="_DropZone--hasChildren_"]';
 
+/** A drop zone with nothing in it: an empty place to drop into. */
+export const EMPTY_DROP_ZONE = `${COMPONENT_DROP_ZONE}:not(${DROP_ZONE_WITH_CHILDREN})`;
+
 /**
  * A table row's wrapper on the canvas (6.16c): the wrapper of an element in a table's body, which
  * is the slot's drop zone (`as: "tbody"`) and holds only rows. The canvas styles (`chrome.tsx`)
@@ -178,7 +181,7 @@ export const STACKED_SLIDE = `[data-wf-carousel-track] > ${COMPONENT_DROP_ZONE}:
  * A table's body with no rows on the canvas (6.16c): a slot's drop zone, which Puck keeps open
  * with a minimum height that a table's body, laid out as one, doesn't take (`chrome.tsx`).
  */
-export const EMPTY_TABLE_BODY = `tbody${COMPONENT_DROP_ZONE}:not(${DROP_ZONE_WITH_CHILDREN})`;
+export const EMPTY_TABLE_BODY = `tbody${EMPTY_DROP_ZONE}`;
 
 /** A rich-text editor (Tiptap's ProseMirror) on the canvas. */
 export const RICH_TEXT = ".ProseMirror";
