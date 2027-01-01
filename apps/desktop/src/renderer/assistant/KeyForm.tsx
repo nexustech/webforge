@@ -10,6 +10,7 @@ import {
 import { callMain } from "../call-main.js";
 import { useOpeningState } from "../shell/command-dialog.js";
 import { useRunning } from "../use-running.js";
+import { errorMessage } from "./error-actions.js";
 import { SignInOutcome } from "./SignInOutcome.js";
 import type { SignInStatus } from "./sign-in-words.js";
 
@@ -35,10 +36,8 @@ type KeyProvider = Extract<AssistantStatus["provider"], { kind: "openrouter" | "
 /** What a key's check says when `provider` didn't answer: a server is named (#2652, #3135). */
 function offlineWords(provider: KeyProvider): string {
   if (provider.kind === "openrouter") return t("assistant.signIn.offline");
-  const host = serverHost(provider.baseUrl);
-  return provider.onLocalNetwork
-    ? t("assistant.error.offline-server", { host })
-    : t("assistant.provider.saveKey.offline", { host });
+  if (provider.onLocalNetwork) return errorMessage("offline", provider);
+  return t("assistant.provider.saveKey.offline", { host: serverHost(provider.baseUrl) });
 }
 
 /**

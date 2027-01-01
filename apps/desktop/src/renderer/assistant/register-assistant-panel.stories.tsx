@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { takingClicks } from "@webforge/editor-ui/stories";
+import { expectWithinHeight, takingClicks } from "@webforge/editor-ui/stories";
 import type { ComponentId, StoredComponent } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { configure, expect, getConfig, screen, waitFor, within } from "storybook/test";
@@ -525,6 +525,15 @@ export const MessageLongSent: Story = {
   },
 };
 
+/** Pastes `text` into `box` and holds it to send after the reply; returns the button that did. */
+async function holdOne({ canvas, userEvent }: PlayContext, box: HTMLTextAreaElement, text: string) {
+  pasteInto(box, text);
+  const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
+  await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
+  await userEvent.click(sendAfter);
+  return sendAfter;
+}
+
 /**
  * A brief waiting to send while the reply runs, and another pasted into the box, at 960 × 600: the
  * tightest the panel gets. The box keeps to its three lines, the waiting message gives way, both
@@ -533,12 +542,9 @@ export const MessageLongSent: Story = {
 export const MessageLongWhileOneWaits: Story = {
   ...story({ delayMs: 1_000_000 }, undefined, {}, SMALLEST + FRAME),
   play: async (context) => {
-    const { canvas, userEvent } = context;
+    const { canvas } = context;
     const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
-    pasteInto(box, BRIEF);
-    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
-    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
-    await userEvent.click(sendAfter);
+    const sendAfter = await holdOne(context, box, BRIEF);
     const waiting = await canvas.findByRole("region", { name: "Message waiting to send" });
     await waitFor(() => expect(box.value).toBe(""));
     pasteInto(box, BRIEF);
@@ -567,10 +573,7 @@ const stopFailedWhileOneWaits = (slot: number, lines: 1 | 3): Story => ({
   play: async (context) => {
     const { canvas, userEvent } = context;
     const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
-    pasteInto(box, BRIEF);
-    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
-    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
-    await userEvent.click(sendAfter);
+    await holdOne(context, box, BRIEF);
     const waiting = await canvas.findByRole("region", { name: "Message waiting to send" });
     const stop = canvas.getByRole("button", { name: "Stop" });
     await userEvent.click(stop);
@@ -596,12 +599,9 @@ export const StopFailedWhileOneWaitsLargerWindow: Story = stopFailedWhileOneWait
  * be applied or discarded; returns the panel as {@link shownBox}.
  */
 async function heldWhileOneWaits(context: PlayContext, text: string) {
-  const { canvas, userEvent } = context;
+  const { canvas } = context;
   const shown = await sentFromBox(context, "Say we open on Saturdays");
-  pasteInto(shown.box, text);
-  const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
-  await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
-  await userEvent.click(sendAfter);
+  await holdOne(context, shown.box, text);
   const [replying] = (await drawnWith?.conversation("story")) ?? [];
   if (replying === undefined) throw new Error("no reply is under way");
   drawnWith?.emit({
@@ -695,22 +695,18 @@ const changesWait = (
       await userEvent.click(canvas.getByRole("button", { name: failure }));
       await canvas.findByRole("alert");
     }
-    const within = (name: string, around: HTMLElement) => {
-      const button = canvas.getByRole("button", { name }).getBoundingClientRect();
-      const { top, bottom } = around.getBoundingClientRect();
-      expect(button.top, `${name}'s top edge`).toBeGreaterThanOrEqual(top);
-      expect(button.bottom, `${name}'s bottom edge`).toBeLessThanOrEqual(bottom);
-    };
+    const inView = (name: string, around: HTMLElement) =>
+      expectWithinHeight(canvas.getByRole("button", { name }), around);
     await waitFor(() => {
-      within("Apply Changes", conversation);
-      within("Discard", conversation);
+      inView("Apply Changes", conversation);
+      inView("Discard", conversation);
     });
     const waiting = canvas.getByRole("region", { name: "Message waiting to send" });
-    within("Send", panel);
+    inView("Send", panel);
     // In a column dragged narrower there isn't room for it all: the waiting message scrolls.
     if (column === COLUMN) {
-      within("Remove", waiting);
-      within("Edit", waiting);
+      inView("Remove", waiting);
+      inView("Edit", waiting);
       await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
     }
     if (slot === LARGER) {

@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { pressKeepsSizes, takingClicks } from "@webforge/editor-ui/stories";
+import {
+  expectWithinHeight,
+  expectWrapsInside,
+  pressKeepsSizes,
+  takingClicks,
+} from "@webforge/editor-ui/stories";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import {
@@ -362,7 +367,7 @@ export const KeyServerOffline: Story = {
     await userEvent.click(save);
     const said = await screen.findByText(/didn't answer/);
     await expect(said).toBeVisible();
-    await expect(said.scrollWidth).toBeLessThanOrEqual(said.clientWidth);
+    expectWrapsInside(said, '[role="dialog"]');
     await expect(screen.getByLabelText(KEY)).toHaveValue("sample-key");
     await scrollToTop(save);
   },
@@ -412,12 +417,7 @@ export const OpenRouterKeyProviderChanged: Story = {
     save.scrollIntoView({ block: "start" });
     await userEvent.click(save);
     const said = await screen.findByText(/^The provider changed before/);
-    await waitFor(() => {
-      const { top, bottom } = said.getBoundingClientRect();
-      const around = dialog.getBoundingClientRect();
-      expect(top).toBeGreaterThanOrEqual(around.top);
-      expect(bottom).toBeLessThanOrEqual(around.bottom);
-    });
+    await waitFor(() => expectWithinHeight(said, dialog));
     await scrollToTop(said);
   },
 };

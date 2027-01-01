@@ -306,7 +306,7 @@ export function ProviderSection({
       ) : null}
       {providerChanged ? (
         <div ref={changedSaid}>
-          <ErrorText role="alert" message={t("assistant.signIn.provider-changed")} />
+          <SignInOutcome said="provider-changed" />
         </div>
       ) : null}
       <SignInOutcome said={said} />

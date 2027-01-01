@@ -142,13 +142,17 @@ const statusSchema = z.strictObject({
 /** See {@link statusSchema}. */
 export type AssistantStatus = z.infer<typeof statusSchema>;
 
+/** The choice of OpenRouter, and of another server with its address. */
+const openRouterSchema = z.strictObject({ kind: z.literal("openrouter") });
+const serverSchema = z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema });
+
 /** What Settings changes; what's left out stays as it is. */
 const settingsSchema = z.strictObject({
   provider: z
     .discriminatedUnion("kind", [
-      z.strictObject({ kind: z.literal("openrouter") }),
+      openRouterSchema,
       z.strictObject({ kind: z.enum(["ollama", "lmstudio"]), baseUrl: baseUrlSchema.optional() }),
-      z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema }),
+      serverSchema,
     ])
     .optional(),
   modelId: assistantModelSchema.shape.id.optional(),
@@ -193,10 +197,7 @@ export type SignInResult = z.infer<typeof signInResultSchema>;
  * Which provider a key was typed for (#3135): its kind, with its address if it has one, as another
  * provider may have none either.
  */
-const keyForSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("openrouter") }),
-  z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema }),
-]);
+const keyForSchema = z.discriminatedUnion("kind", [openRouterSchema, serverSchema]);
 
 /** See {@link keyForSchema}. */
 export type KeyFor = z.infer<typeof keyForSchema>;

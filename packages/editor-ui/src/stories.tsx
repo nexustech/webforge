@@ -144,3 +144,12 @@ export function expectWrapsInside(label: HTMLElement, inside: string): void {
   const lines = [...range.getClientRects()].filter((box) => box.width > 0);
   expect(wrapFaults(lines, holder.getBoundingClientRect()), "how the label wraps").toEqual([]);
 }
+
+/** Expects `element` not to be cut off above or below `around`, which scrolls or clips it. */
+export function expectWithinHeight(element: HTMLElement, around: HTMLElement): void {
+  const { top, bottom } = element.getBoundingClientRect();
+  const holder = around.getBoundingClientRect();
+  const name = element.textContent;
+  expect(top, `the top edge of "${name}"`).toBeGreaterThanOrEqual(holder.top);
+  expect(bottom, `the bottom edge of "${name}"`).toBeLessThanOrEqual(holder.bottom);
+}
