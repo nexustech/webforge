@@ -34,7 +34,7 @@ const scrollingText = defineSection({
       label: t("field.phrases"),
       help: t("field.phrases.help"),
       itemLabel: t("field.phrase"),
-      fields: { text: { kind: "text", label: t("field.phrase") } },
+      fields: { text: { kind: "text", label: t("field.text") } },
       defaults: { text: t("starter.phraseOne") },
     },
     symbol: {
@@ -68,6 +68,7 @@ const scrollingText = defineSection({
     if (phrases.length === 0) {
       return context.emptyImage === undefined ? null : <div className="h-14" />;
     }
+    // Standing still on a phone, each is often on a line of its own: its symbol keeps close to it.
     const { icon, size } = SYMBOLS[values.symbol];
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} py-3`}>
@@ -81,10 +82,10 @@ const scrollingText = defineSection({
           <ul
             // biome-ignore lint/a11y/noRedundantRoles: Safari and VoiceOver drop a list's semantics once its markers are gone.
             role="list"
-            className="flex list-none flex-wrap items-center justify-center gap-x-12 gap-y-2 px-4 font-heading text-h4"
+            className="flex list-none flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 font-heading text-h4 md:gap-x-12"
           >
             {phrases.map(({ id, text }) => (
-              <li key={id} className="flex min-w-0 items-center gap-x-12">
+              <li key={id} className="flex min-w-0 items-center gap-x-4 md:gap-x-12">
                 <span className="min-w-0 wrap-anywhere">{text}</span>
                 <span data-wf-strip-symbol="">
                   <LucideIcon name={icon} className={`${size} shrink-0 fill-current`} />

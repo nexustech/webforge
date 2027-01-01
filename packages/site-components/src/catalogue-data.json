@@ -12365,7 +12365,7 @@
           "fields": {
             "text": {
               "kind": "text",
-              "label": "Phrase"
+              "label": "Text"
             }
           },
           "defaults": {

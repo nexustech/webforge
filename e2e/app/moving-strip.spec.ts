@@ -83,7 +83,7 @@ test("adds Scrolling text and changes its phrases, each one undo step (#1573)", 
   const list = right.getByRole("group", { name: "Phrases" });
   await list.getByRole("button", { name: "Add Phrase" }).click();
   await expect(phrases).toHaveCount(4);
-  await list.getByRole("textbox", { name: "Phrase" }).last().fill("Open till late");
+  await list.getByRole("textbox", { name: "Text" }).last().fill("Open till late");
   await expect(phrases.last()).toHaveText("Open till late");
 
   // Whole on the canvas, on as many lines as it takes, and still.
@@ -98,7 +98,7 @@ test("adds Scrolling text and changes its phrases, each one undo step (#1573)", 
   await expect(band.locator("[data-wf-strip-play]")).toBeHidden();
 
   await expect(await steps()).toHaveText([
-    "Edited Scrolling text phrases",
+    "Edited Phrase text",
     "Added Phrase",
     "Added Scrolling text",
     "Opened page",

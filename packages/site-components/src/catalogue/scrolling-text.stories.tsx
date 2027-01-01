@@ -44,7 +44,7 @@ export const Symbols: Story = {
 export const OnBackgrounds: Story = {
   args: {
     nodes: ["primary", "secondary", "accent", "base-200"].map((background) =>
-      band(`on-${background}`, { background, symbol: "star", colors: "page" }),
+      band(`on-${background}`, { lookBackground: background, symbol: "star", colors: "page" }),
     ),
   },
 };
