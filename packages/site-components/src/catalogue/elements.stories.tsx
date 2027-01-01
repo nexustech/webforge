@@ -323,6 +323,94 @@ export const Lists: Story = {
   },
 };
 
+const TAGS = ["Vegan", "Gluten free", "Same-day repair", "Nut free", "Dogs welcome"];
+/** A List of `words` as tags, with `props`. */
+const tags = (
+  id: string,
+  props: Readonly<Record<string, unknown>> = {},
+  words: readonly string[] = TAGS,
+): NodeDoc => ({
+  type: "List",
+  props: {
+    id,
+    style: "tags",
+    ...props,
+    items: words.map((text, index) => ({
+      type: "ListItem",
+      props: { id: `${id}-${index}`, text },
+    })),
+  },
+});
+
+/**
+ * A List's Tags (#1574): in one colour, with an icon, taking turns, in the middle, and with words
+ * too long for one line of a phone.
+ */
+export const Tags: Story = {
+  args: {
+    nodes: inSection([
+      tags("same"),
+      tags("icon", { icon: "check" }),
+      tags("turns", { tagColors: "turns" }),
+      tags("turns-icon", { tagColors: "turns", icon: "check" }),
+      tags("centred", { lookAlign: "centre" }, [...TAGS, ...TAGS]),
+      tags("long", {}, [
+        "Donaudampfschifffahrtsgesellschaftskapitänsmütze",
+        "Everything we bake is made by hand in our own kitchen, every morning, from flour milled nearby",
+      ]),
+    ]),
+  },
+};
+
+/** Tags on each of the page's surfaces, on a Background, where they're outlined, and Reversed (#1574). */
+export const TagsOnBackgrounds: Story = {
+  args: {
+    nodes: [
+      { lookBackground: "base-200" },
+      { lookBackground: "base-300" },
+      { lookBackground: "primary" },
+      { lookBackground: "[#1f2937]" },
+      { colors: "inverse" },
+    ].map((props, at) => ({
+      type: "Section",
+      props: {
+        id: `on-${at}`,
+        ...props,
+        content: [tags(`same-${at}`), tags(`turns-${at}`, { tagColors: "turns" })],
+      },
+    })),
+  },
+};
+
+/** An Image, a Button and an Icon at a slight angle, each way (#1572). */
+export const Tilted: Story = {
+  args: {
+    nodes: inSection(
+      (["left", "right"] as const).flatMap((lookTilt) => [
+        {
+          type: "Image",
+          props: {
+            id: `image-${lookTilt}`,
+            image: { mediaId: "photo", alt: "Our shop" },
+            caption: "Our shop on the high street",
+            width: "small",
+            rounded: true,
+            lookTilt,
+          },
+        },
+        {
+          type: "Button",
+          props: { id: `button-${lookTilt}`, label: "Book a table", link: "about", lookTilt },
+        },
+        {
+          type: "Icon",
+          props: { id: `icon-${lookTilt}`, icon: "ice-cream-cone", size: "xlarge", lookTilt },
+        },
+      ]),
+    ),
+  },
+};
+
 /** Icons in each size, in the text's colour or primary; a Button with one, and a List with one for markers. */
 export const Icons: Story = {
   args: {

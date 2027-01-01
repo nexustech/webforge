@@ -366,6 +366,8 @@ const SHAPES: Readonly<Record<number, string>> = {
   31: "62d0947f25d8a0ad",
   // A Logos section's Strip (#2093): the components part is as it was.
   32: "62d0947f25d8a0ad",
+  // Tags, turns, tilts and a Hard shadow (#1574): the components part is as it was.
+  33: "62d0947f25d8a0ad",
 };
 
 /** A short hash of `text` (FNV-1a, 32 bits, twice over): enough to tell two shapes apart. */

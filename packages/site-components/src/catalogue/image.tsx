@@ -1,6 +1,7 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
 import { type Breakpoint, hasLink, type Responsive, resolveResponsive } from "@webforge/model";
 import { useContext } from "react";
+import { byDevices, hasShadowOn } from "../appearance.js";
 import { boundImage } from "../bindings.js";
 import { FooterColumnContext } from "../column-form.js";
 import type { ComponentDef } from "../component-def.js";
@@ -22,8 +23,11 @@ import {
   entranceAttributes,
   entranceBehaviours,
   entranceClasses,
+  hoverAddsShadow,
   hoverClasses,
   PICTURE_HOVER_FIELDS,
+  tiltClasses,
+  withTilt,
 } from "../motion.js";
 import { EMPTY_PICTURE_CLASSES, Picture, pictureRatio, placedPicture } from "../picture.js";
 import {
@@ -239,7 +243,7 @@ const image = defineComponent({
       group: "content",
       shownWhen: (values, site) => site.inDesign === true || !hasLink(values.link),
     },
-    ...PICTURE_HOVER_FIELDS,
+    ...withTilt(PICTURE_HOVER_FIELDS),
     margin: MARGIN_FIELD,
     ...ENTRANCE_FIELDS,
   },
@@ -313,6 +317,14 @@ const image = defineComponent({
     const corners =
       drawn !== undefined ? FRAME_CORNERS[drawn] : values.rounded ? "rounded-box" : "";
     const linked = pictureLinkAttributes(values.link, context, corners);
+    // A shadow, or a hover's, is the figure's, so it has the picture's corners, or its frame's.
+    // Corners chosen in Appearance are marked to win over these, on the devices they're chosen for.
+    const shadowed =
+      corners === ""
+        ? ""
+        : byDevices((device) =>
+            hasShadowOn(values, device) || hoverAddsShadow(values, device) ? corners : "",
+          );
     // Opened larger (3.20): a link to its largest JPEG or PNG, which any browser shows. With the
     // script, the page's one single-picture lightbox shows it whole whatever its shape, with the
     // figure's caption: the export adds it once to a page with such an Image (#646).
@@ -320,7 +332,7 @@ const image = defineComponent({
     const name = alt.trim() !== "" ? alt : caption;
     return (
       <figure
-        className={`${frame}${hoverClasses(values, "picture")}`}
+        className={`${frame}${shadowed === "" ? "" : ` ${shadowed}`}${tiltClasses(values)}${hoverClasses(values, "picture")}`}
         {...entrance}
         {...(enlarge ? { [ENLARGE_ATTRIBUTE]: "" } : {})}
       >

@@ -776,10 +776,14 @@ export type ValuesOf<
  * element still sits in Puck's wrapper inside the list, so the list's layout is a grid or flex,
  * never a rule for its own `li`s. `tbody` makes it a table's body, for a slot whose elements are
  * each a `<tr>` (a Table's rows, 6.16c): the canvas styles draw each row's wrapper as the row.
+ *
+ * `role` says a `<ul>` without markers is a list (a List's tags, #1574), which Safari and VoiceOver
+ * forget once its markers are gone.
  */
 export type SlotComponent = ComponentType<{
   readonly className?: string;
   readonly as?: "ol" | "ul" | "tbody";
+  readonly role?: "list" | undefined;
 }>;
 
 /** What a component's `render` gets, from `defineComponent`'s fields. */

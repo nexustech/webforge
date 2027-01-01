@@ -120,6 +120,7 @@ const FILLED = {
     "Carousel, images": CROPPED,
     "LatestPosts, cards": CROPPED,
     "Pricing, cards": CROPPED,
+    "Pricing, cards taking turns": CROPPED,
   },
 } satisfies Record<string, Reasons>;
 

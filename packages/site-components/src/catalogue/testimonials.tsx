@@ -1,8 +1,15 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { type ImageValue, WALL_CLASS } from "@webforge/model";
 import type { ReactNode } from "react";
-import { useBox } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
+import {
+  CARD_COLORS_FIELD,
+  CardTurns,
+  TurnedCardGround,
+  takesTurns,
+  turnsRow,
+  useCard,
+} from "../card-turns.js";
 import { CAROUSEL_DOTS_FIELD, CAROUSEL_SLIDE_CLASSES, carouselFrame } from "../carousel-frame.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -40,16 +47,19 @@ const GRID_CLASS = {
   wall: `${CARD_ROWS.twoThreeLgGap6} items-start ${WALL_CLASS}`,
 } as const satisfies Record<TestimonialsLayout, string | undefined>;
 
-/** What a layout has no use for: dots without a strip, and a hover the strip would cut. */
+/**
+ * What a layout has no use for: dots without a strip, a hover the strip would cut, and a card's
+ * colours without cards.
+ */
 const HIDDEN_IN = {
   cards: ["dots"],
-  large: ["dots"],
-  photos: ["dots"],
-  single: ["hover", "hoverSpeed", "hoverEasing"],
+  large: ["dots", "cardColors"],
+  photos: ["dots", "cardColors"],
+  single: ["hover", "hoverSpeed", "hoverEasing", "cardColors"],
   wall: ["dots"],
 } as const satisfies Record<
   TestimonialsLayout,
-  readonly ("dots" | keyof typeof CARD_HOVER_FIELDS)[]
+  readonly ("dots" | "cardColors" | keyof typeof CARD_HOVER_FIELDS)[]
 >;
 
 /** The layout of the Testimonials section a testimonial is in, and its cards' hover effect's classes. */
@@ -79,6 +89,7 @@ const testimonials = defineSection({
     ratingLine: smallLineField(t("field.ratingLine"), t("field.ratingLine.help")),
     items: { kind: "slot", label: t("field.testimonials"), allow: ["Testimonial"] },
     dots: { ...CAROUSEL_DOTS_FIELD, help: t("field.testimonialsDots.help") },
+    cardColors: CARD_COLORS_FIELD,
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
   },
@@ -105,6 +116,7 @@ const testimonials = defineSection({
   render: ({ values, slots, context }) => {
     const Items = slots.items;
     const layout = values.variant;
+    const turned = (layout === "cards" || layout === "wall") && takesTurns(values.cardColors);
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader
@@ -124,18 +136,20 @@ const testimonials = defineSection({
           layout={layout}
           hover={layout === "single" ? "" : hoverClasses(values, "card")}
         >
-          {layout === "single" ? (
-            carouselFrame({
-              // The canvas has an editor for a title, not its text.
-              label: plainText(values.title) ?? context.siteText("siteText.testimonials"),
-              siteText: context.siteText,
-              className: "mx-auto max-w-3xl",
-              dots: values.dots,
-              children: <Items />,
-            })
-          ) : (
-            <Items className={GRID_CLASS[layout]} />
-          )}
+          <CardTurns value={turned}>
+            {layout === "single" ? (
+              carouselFrame({
+                // The canvas has an editor for a title, not its text.
+                label: plainText(values.title) ?? context.siteText("siteText.testimonials"),
+                siteText: context.siteText,
+                className: "mx-auto max-w-3xl",
+                dots: values.dots,
+                children: <Items />,
+              })
+            ) : (
+              <Items className={turnsRow(GRID_CLASS[layout], turned)} />
+            )}
+          </CardTurns>
         </TestimonialsItems>
       </div>
     );
@@ -166,21 +180,23 @@ function Photo({
 
 /**
  * The quote mark a card starts with, and its rating at the far end of the same line. Both are in the
- * card, a surface of the page whatever its section has behind it.
+ * card: a surface of the page whatever its section has behind it (`inBox`), or its turn's colour.
  */
 function CardMarks({
   rating,
+  inBox,
   context,
 }: {
+  readonly inBox: boolean;
   readonly rating: unknown;
   readonly context: RenderContext;
 }) {
-  const mark = <QuoteMark inBox />;
+  const mark = <QuoteMark inBox={inBox} />;
   // On a line of its own without a rating, so a card has the element it had before there were any.
   return ratingOf(rating) !== undefined ? (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       {mark}
-      <Stars value={rating} context={context} inBox />
+      <Stars value={rating} context={context} inBox={inBox} />
     </div>
   ) : (
     mark
@@ -204,7 +220,7 @@ function TestimonialView({
   readonly context: RenderContext;
 }) {
   const { layout, hover } = useTestimonialsItems();
-  const box = useBox();
+  const { box, colours, inBox } = useCard();
   const caption = (
     <figcaption>
       <QuotedBy name={name} line={role} />
@@ -246,10 +262,10 @@ function TestimonialView({
   return (
     <figure
       className={box(
-        `site-testimonial wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6${hover}`,
+        `site-testimonial wf-card flex flex-col gap-4 rounded-box ${colours.card} p-6${hover}`,
       )}
     >
-      <CardMarks rating={rating} context={context} />
+      <CardMarks rating={rating} inBox={inBox} context={context} />
       <blockquote className={`flex-1 ${BODY_TEXT_CLASSES}`}>
         <p>{quote}</p>
       </blockquote>
@@ -266,8 +282,10 @@ const testimonial = defineComponent({
   label: t("element.testimonial"),
   icon: "message-square-text",
   place: "child",
-  // Its card, as `useBox` fills it: what its text is measured on (#3026).
+  // Its card, in its turn's colour (#1571) or as `useBox` fills it: what its text is measured on (#3026).
   ownSurface: [
+    { draws: "turns", whenParent: { variant: "cards", cardColors: "turns" } },
+    { draws: "turns", whenParent: { variant: "wall", cardColors: "turns" } },
     { draws: { box: "card" }, whenParent: { variant: "cards" } },
     { draws: { box: "card" }, whenParent: { variant: "wall" } },
   ],
@@ -288,14 +306,16 @@ const testimonial = defineComponent({
   // Its samples read as a real customer's, so they're examples too (#1228).
   saidBy: { fields: ["quote", "name", "role"], samplesAreExamples: true },
   render: ({ values, context }) => (
-    <TestimonialView
-      quote={values.quote}
-      name={values.name}
-      role={values.role}
-      photo={values.photo}
-      rating={values.rating}
-      context={context}
-    />
+    <TurnedCardGround>
+      <TestimonialView
+        quote={values.quote}
+        name={values.name}
+        role={values.role}
+        photo={values.photo}
+        rating={values.rating}
+        context={context}
+      />
+    </TurnedCardGround>
   ),
 });
 

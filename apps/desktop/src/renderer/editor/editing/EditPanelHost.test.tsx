@@ -1439,30 +1439,27 @@ describe("an option that's off (#2272)", () => {
   it("says why under it, after the mark, in place of its help, and not once it's on", async () => {
     const site = siteWithHero();
     site.pages[site.homePageId]?.doc.content.push({
-      type: "List",
-      props: {
-        id: "list",
-        ...structuredClone(siteLibrary.components.List?.defaults ?? {}),
-        icon: "check",
-      },
+      type: "Button",
+      props: { id: "button", ...structuredClone(siteLibrary.components.Button?.defaults ?? {}) },
     });
     const session = sessionWith(site);
-    session.select("list");
+    session.select("button");
     render(<EditPanelHost session={session} flush={vi.fn()} />);
     await userEvent.setup({ delay: null }).click(screen.getByRole("tab", { name: "Style" }));
     const why = () =>
-      document.querySelector('[data-field="style"] [data-slot="disabled-reason"]')?.textContent;
-    expect(why()).toBe(componentReason("field.listStyle.unavailable"));
+      document.querySelector('[data-field="hoverSpeed"] [data-slot="disabled-reason"]')
+        ?.textContent;
+    expect(why()).toBe(componentReason("field.hoverTiming.unavailable"));
 
     act(() => {
-      session.history.run("Removed the icon", (draft) => {
-        const list = draft.pages[draft.homePageId]?.doc.content.find(
-          (each) => each.props.id === "list",
+      session.history.run("Changed Button when hovered", (draft) => {
+        const button = draft.pages[draft.homePageId]?.doc.content.find(
+          (each) => each.props.id === "button",
         );
-        if (list !== undefined) delete list.props.icon;
+        if (button !== undefined) button.props.hover = "lift";
       });
     });
-    expect(document.querySelector('[data-field="style"]')).not.toBeNull();
+    expect(document.querySelector('[data-field="hoverSpeed"]')).not.toBeNull();
     expect(why()).toBeUndefined();
   });
 });

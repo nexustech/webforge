@@ -15,6 +15,8 @@ import {
   hoverClasses,
   hoverClassesOn,
   hoverOn,
+  tiltClasses,
+  withTilt,
 } from "../motion.js";
 import { useOnGround } from "../on-ground.js";
 import type { FieldDef } from "../schema.js";
@@ -85,7 +87,7 @@ const button = defineComponent({
       options: optionsOf("field.size.", BUTTON_SIZES),
     },
     alignment: ALIGNMENT_FIELD,
-    ...HOVER_FIELDS,
+    ...withTilt(HOVER_FIELDS),
     margin: MARGIN_FIELD,
     ...ENTRANCE_FIELDS,
   },
@@ -124,7 +126,7 @@ const button = defineComponent({
     );
     const onGround = useOnGround("around", values);
     const classes = onGround(
-      `${BUTTON_CLASSES[BUTTON_KIND[values.style][values.size]]}${hoverClasses(values, "button")}${own}`,
+      `${BUTTON_CLASSES[BUTTON_KIND[values.style][values.size]]}${tiltClasses(values)}${hoverClasses(values, "button")}${own}`,
     );
     const content = (
       <>

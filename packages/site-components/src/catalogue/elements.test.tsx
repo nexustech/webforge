@@ -1,10 +1,19 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
-import type { NodeDoc } from "@webforge/model";
+import type { NodeDoc, ThemeTokens } from "@webforge/model";
+import {
+  AA_TEXT,
+  contrastOn,
+  hexToOklch,
+  resolveTextColour,
+  seenBehind,
+  themePreset,
+} from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { fieldsHiddenBy } from "../component-def.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { holdsOverfullSlot, overfillsSlots } from "../slots.js";
+import { textDownTo, textNameIn } from "../text-around.js";
 import { columnLayoutsFor, imageSizes, MAX_COLUMNS, MIN_COLUMNS } from "./column-layouts.js";
 import { siteLibrary } from "./index.js";
 
@@ -55,6 +64,70 @@ describe("the Image element (2.9)", () => {
     expect(html).toContain(
       '<figcaption class="mt-2 text-center text-sm">On Mill Street</figcaption>',
     );
+  });
+
+  describe("its shadow's corners (#1571)", () => {
+    const BARE = "site-image w-full mx-auto max-w-none";
+    /** The figure's own classes, which its shadow is drawn round. */
+    const figure = (props: Record<string, unknown>) => {
+      const html = render("Image", { image: { mediaId: "shop" }, ...props });
+      return /<figure class="([^"]*)"/.exec(html)?.[1];
+    };
+
+    it("are the picture's where it has Rounded corners, a caption under it or not", () => {
+      const rounded = { rounded: true, lookShadow: "large" };
+      expect(figure(rounded)).toBe(`${BARE} rounded-box shadow-lg!`);
+      expect(figure({ ...rounded, caption: "On Mill Street" })).toBe(
+        `${BARE} rounded-box shadow-lg!`,
+      );
+      expect(figure({ rounded: true, lookShadowInner: true })).toContain(" rounded-box ");
+    });
+
+    it("leave an Image with no shadow, or without Rounded corners, as it was", () => {
+      expect(figure({ rounded: true })).toBe(BARE);
+      expect(figure({ rounded: true, lookShadow: "default" })).toBe(BARE);
+      expect(figure({ rounded: true, lookShadow: "none" })).toBe(`${BARE} shadow-none!`);
+      expect(figure({ rounded: true, lookBorder: "thin" })).not.toContain("rounded-box");
+      expect(figure({ rounded: false, lookShadow: "large" })).toBe(`${BARE} shadow-lg!`);
+    });
+
+    it("are only on the devices with a shadow", () => {
+      const lookShadow = { $responsive: { desktop: "large", mobile: "none" } };
+      expect(figure({ rounded: true, lookShadow })).toBe(
+        `${BARE} md:rounded-box max-md:shadow-none! md:shadow-lg!`,
+      );
+    });
+
+    it("are there for a shadow it has only when hovered, on the devices with that hover", () => {
+      expect(figure({ rounded: true, hover: "shadow" })).toContain(`${BARE} rounded-box `);
+      expect(figure({ rounded: true, hover: "liftShadow" })).toContain(`${BARE} rounded-box `);
+      expect(figure({ rounded: true, hover: "lift" })).not.toContain("rounded-box");
+      const hover = { $responsive: { desktop: "shadow", mobile: "none" } };
+      expect(figure({ rounded: true, hover })).toContain(`${BARE} md:rounded-box `);
+      expect(figure({ rounded: false, hover: "shadow" })).not.toContain("rounded-box");
+    });
+
+    it("give way to Corners chosen in Appearance, on the devices they're chosen for", () => {
+      const rounded = { rounded: true, lookShadow: "large" };
+      // Marked to win (`!`), over a class that isn't.
+      expect(figure({ ...rounded, lookCorners: "none" })).toBe(
+        `${BARE} rounded-box rounded-none! shadow-lg!`,
+      );
+      const lookCorners = { $responsive: { desktop: "default", mobile: "none" } };
+      expect(figure({ ...rounded, lookCorners })).toBe(
+        `${BARE} rounded-box max-md:rounded-none! shadow-lg!`,
+      );
+    });
+
+    it("are its frame's, whatever Rounded corners says under it", () => {
+      expect(figure({ frame: "browser", lookShadow: "large" })).toBe(
+        `${BARE} rounded-box shadow-lg!`,
+      );
+      expect(figure({ frame: "phone", lookShadow: "large" })).toContain(
+        "max-w-70 rounded-[2.5rem] shadow-lg!",
+      );
+      expect(figure({ frame: "phone" })).not.toContain("rounded");
+    });
   });
 
   it("is as wide as its width token per device, where its alignment puts it", () => {
@@ -708,6 +781,133 @@ describe("the List element (2.9)", () => {
   });
 });
 
+describe("a List's Tags (#1574)", () => {
+  const items = ["Vegan", "Gluten free"].map((text, index) => ({
+    type: "ListItem",
+    props: { id: `i${index}`, text },
+  }));
+  const tags = (props: Record<string, unknown> = {}) =>
+    render("List", { items, style: "tags", ...props });
+
+  it("are a list of pills that wrap, a fixed space apart in the theme's spacing", () => {
+    expect(tags()).toMatch(
+      /^<div class="site-list text-body"><ul class="inline-flex max-w-full flex-wrap gap-2 align-top [^"]*" role="list"><li class="site-list-item [^"]*rounded-selector border px-3 py-1 wrap-anywhere border-transparent bg-primary\/20 text-\(--wf-on-primary-o20--from--base-content--over--base-100\)!">Vegan<\/li><li /,
+    );
+  });
+
+  it("show the List's icon before their words, in the text's colour", () => {
+    const html = tags({ icon: "check" });
+    expect(html.match(/<svg [^>]*class="size-\[1em\] shrink-0"/g)).toHaveLength(2);
+    expect(html).toContain("Vegan</span></li>");
+  });
+
+  it("sit where the List's own Align puts them, on each device", () => {
+    expect(tags()).not.toContain("justify-");
+    expect(tags({ lookAlign: "centre" })).toContain("align-top justify-center ");
+    expect(tags({ lookAlign: { $responsive: { desktop: "right", mobile: "centre" } } })).toContain(
+      "align-top max-md:justify-center md:justify-end ",
+    );
+  });
+
+  it("have the List's Appearance on the element round them, as its other styles do", () => {
+    const look = { lookAlign: "centre", lookWeight: "bold", lookBorder: "thin" };
+    const root = (html: string) => /^<\w+ class="([^"]*)"/.exec(html)?.[1]?.split(" ") ?? [];
+    for (const html of [tags(look), tags({ ...look, tagColors: "turns", icon: "check" })]) {
+      expect(root(html)).toEqual(
+        expect.arrayContaining(["site-list", "text-center!", "font-bold!", "border!"]),
+      );
+    }
+  });
+
+  it("are outlined in the text's colour where a faint Brand can't be told or read", () => {
+    const on = (section: Record<string, unknown>, tagColors = "same") =>
+      render("Section", {
+        ...section,
+        content: [{ type: "List", props: { id: "list", items, style: "tags", tagColors } }],
+      });
+    for (const surface of ["base-100", "base-200", "base-300"]) {
+      expect(on({ lookBackground: surface }), surface).toContain("bg-primary/20");
+      expect(on({ lookBackground: surface }, "turns"), surface).not.toContain("border-current");
+    }
+    for (const section of [
+      { lookBackground: "primary" },
+      { lookBackground: "[#1f2937]" },
+      { backgroundImage: { mediaId: "shop" } },
+    ]) {
+      const html = on(section);
+      expect(html, JSON.stringify(section)).toContain("border-current");
+      expect(html, JSON.stringify(section)).not.toContain("bg-primary/20");
+      // One in its turn's colour has a faint edge, as that colour may be the Background's own.
+      const turned = on(section, "turns");
+      expect(turned, JSON.stringify(section)).toContain("border-current/30 wf-turned-card");
+      expect(turned, JSON.stringify(section)).not.toContain("border-transparent");
+    }
+  });
+});
+
+describe("a tag's text on its pale Brand, as it's drawn and as it's measured (#1574)", () => {
+  const studio = themePreset("studio");
+  if (studio === undefined) throw new Error("No Studio theme");
+  /** A theme of someone's own whose text can be read on its surfaces, and not on a pale Brand. */
+  const theme: ThemeTokens = {
+    ...studio,
+    colors: {
+      ...studio.colors,
+      primary: hexToOklch("#1d4ed8"),
+      "base-100": hexToOklch("#ffffff"),
+      "base-200": hexToOklch("#f8f8f8"),
+      "base-300": hexToOklch("#f0f0f0"),
+      "base-content": hexToOklch("#666666"),
+    },
+  };
+  const item = { type: "ListItem", props: { id: "tag", text: "Vegan" } } as NodeDoc;
+  const nodes = (section: Record<string, unknown>): NodeDoc[] => {
+    const list = { type: "List", props: { id: "list", style: "tags", items: [item] } } as NodeDoc;
+    return [
+      { type: "Section", props: { id: "it", ...section, content: [list] } } as NodeDoc,
+      list,
+      item,
+    ];
+  };
+  const facts = {
+    componentOf: (type: string) => siteLibrary.components[type],
+    valuesOf: (node: NodeDoc) => node.props,
+  };
+  /** The text colour's name in the tag's classes, none where it takes the text's round it. */
+  const drawnName = (section: Record<string, unknown>) => {
+    const classes = /class="(site-list-item[^"]*)"/.exec(
+      renderNodesToHtml(nodes(section).slice(0, 1), siteLibrary, context),
+    )?.[1];
+    return classes?.split(" ").flatMap((each) => textNameIn(each) ?? [])[0]?.name;
+  };
+
+  it("is the colour the theme gives a Background of it, which can be read on any theme", () => {
+    for (const lookBackground of [undefined, "base-100", "base-200", "base-300"]) {
+      const there = textDownTo(nodes({ lookBackground }), facts);
+      const name = drawnName({ lookBackground });
+      expect(name, lookBackground).toBe(there.rest.text);
+      const seen = seenBehind(theme, there.rest, "colors");
+      if (seen === undefined) throw new Error("Nothing known behind the tag");
+      const ratio = (text: string) => {
+        const shown = resolveTextColour(theme, { ...there.rest, text }, "colors");
+        return shown === undefined ? 0 : contrastOn(seen, shown.color, shown.opacity);
+      };
+      expect(ratio("base-content"), lookBackground).toBeLessThan(AA_TEXT);
+      expect(ratio(name ?? ""), lookBackground).toBeGreaterThanOrEqual(AA_TEXT);
+    }
+  });
+
+  it("is a Text colour chosen round it, as that is measured", () => {
+    for (const section of [
+      { lookColor: "accent" },
+      { lookBackground: "base-200", lookColor: "primary" },
+    ]) {
+      expect(drawnName(section)).toBeUndefined();
+      expect(textDownTo(nodes(section), facts).rest.text).toBe(section.lookColor);
+    }
+  });
+});
+
 describe("icons (2.9b, F-ED-22)", () => {
   it("draws an Icon as inline SVG, with no icon font or request (C8)", () => {
     const html = render("Icon", { icon: "phone", size: "large", color: "primary" });
@@ -756,16 +956,16 @@ describe("icons (2.9b, F-ED-22)", () => {
 });
 
 describe("a List's style while it has an icon (2.9b)", () => {
-  const unavailable = (values: Record<string, unknown>) =>
-    siteLibrary.components.List?.fields.style?.unavailable?.(values);
+  const offered = (values: Record<string, unknown>) => {
+    const style = siteLibrary.components.List?.fields.style;
+    return style?.kind === "select" ? style.offered?.(values) : undefined;
+  };
 
-  it("is unavailable while an icon takes the place of its markers, saying why", () => {
-    expect(unavailable({ icon: "check" })).toBe(
-      "The list's icon takes the place of its markers: remove the icon to choose a style.",
-    );
-    expect(unavailable({})).toBeUndefined();
+  it("is none or tags while an icon takes the place of its markers (#1574)", () => {
+    expect(offered({ icon: "check" })).toEqual(["plain", "tags"]);
+    expect(offered({})).toBeUndefined();
     // A name Lucide doesn't have draws no icon, so the markers, and their style, stay.
-    expect(unavailable({ icon: "not-an-icon" })).toBeUndefined();
+    expect(offered({ icon: "not-an-icon" })).toBeUndefined();
   });
 });
 

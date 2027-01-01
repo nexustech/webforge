@@ -7,8 +7,16 @@ import {
   PICTURE_ROWS_RIGHT_CLASS,
 } from "@webforge/model";
 import { type ReactNode, useContext } from "react";
-import { useBox } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
+import {
+  CARD_COLORS_FIELD,
+  CARDS_SURFACE,
+  CardTurns,
+  TurnedCardGround,
+  takesTurns,
+  turnsRow,
+  useCard,
+} from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { type DrawnFrame, FRAME_FIELD, FramedPicture } from "../device-frame.js";
@@ -52,6 +60,17 @@ function gridClass(layout: FeaturesLayout, cardHeight: unknown): string {
   return cardHeight === "fit" ? `${CARD_ROWS.threeGap6} items-start` : CARD_ROWS.threeGap6EveryRow;
 }
 
+/** What a layout has no use for: a card's colours without cards, and an image's frame and side. */
+const HIDDEN_IN = {
+  cards: ["frame", "firstImageRight"],
+  centred: ["frame", "firstImageRight", "cardColors"],
+  list: ["frame", "firstImageRight", "cardColors"],
+  rows: ["cardColors"],
+} as const satisfies Record<
+  FeaturesLayout,
+  readonly ("frame" | "firstImageRight" | "cardColors")[]
+>;
+
 /** The layout of the Features section a feature is in, and its cards' hover effect's classes. */
 const [FeaturesItems, useFeaturesItems] = createItemsContext<FeaturesLayout>("cards");
 
@@ -89,9 +108,10 @@ const features = defineSection({
   themeControls: ["cardStyle"],
   name: "features",
   category: t("category.features"),
-  variants: optionsOf("field.featuresLayout.", FEATURES_LAYOUTS).map((layout) =>
-    layout.value === "rows" ? layout : { ...layout, hides: ["frame", "firstImageRight"] as const },
-  ),
+  variants: optionsOf("field.featuresLayout.", FEATURES_LAYOUTS).map((layout) => ({
+    ...layout,
+    hides: HIDDEN_IN[layout.value],
+  })),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
@@ -104,6 +124,7 @@ const features = defineSection({
       // Only cards have a box whose height shows.
       shownWhen: (values) => values.variant === "cards",
     },
+    cardColors: CARD_COLORS_FIELD,
     // One for every row (product owner, 27 Dec 2026): the rows match, as cards do (#1636).
     frame: FRAME_FIELD,
     firstImageRight: {
@@ -141,7 +162,8 @@ const features = defineSection({
   },
   render: ({ values, slots, context }) => {
     const Items = slots.items;
-    const layout = gridClass(values.variant, values.cardHeight);
+    const turned = values.variant === "cards" && takesTurns(values.cardColors);
+    const layout = turnsRow(gridClass(values.variant, values.cardHeight), turned);
     const items =
       values.variant === "rows" ? (
         <RowsFrame facts={{ frame: values.frame }}>
@@ -159,7 +181,7 @@ const features = defineSection({
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
         <FeaturesItems layout={values.variant} hover={hoverClasses(values, "card")}>
-          {items}
+          <CardTurns value={turned}>{items}</CardTurns>
         </FeaturesItems>
       </div>
     );
@@ -264,8 +286,8 @@ function FeatureRow({
 /** A feature as its section's layout draws it. */
 function FeatureView({ icon, title, text, image, context }: FeatureViewProps) {
   const { layout, hover } = useFeaturesItems();
-  const box = useBox();
-  const mark = useMark(layout === "cards");
+  const { box, colours, inBox } = useCard();
+  const mark = useMark(layout === "cards" && inBox);
   const symbol =
     icon === undefined ? null : layout === "centred" ? (
       <span className="mx-auto grid size-14 place-items-center rounded-full bg-primary text-primary-content">
@@ -292,7 +314,7 @@ function FeatureView({ icon, title, text, image, context }: FeatureViewProps) {
     <div
       className={`${
         layout === "cards"
-          ? box("site-feature wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6")
+          ? box(`site-feature wf-card flex flex-col gap-4 rounded-box ${colours.card} p-6`)
           : "site-feature flex flex-col gap-4 text-center"
       }${hover}`}
     >
@@ -308,8 +330,8 @@ const feature = defineComponent({
   label: t("element.feature"),
   icon: "badge-check",
   place: "child",
-  // Its card, as `useBox` fills it: what its text is measured on (#3026).
-  ownSurface: [{ draws: { box: "card" }, whenParent: { variant: "cards" } }],
+  // Its card, in its turn's colour (#1571) or as `useBox` fills it: what its text is measured on (#3026).
+  ownSurface: CARDS_SURFACE,
   fields: {
     icon: { kind: "icon", label: t("field.icon") },
     title: TITLE_FIELD,
@@ -325,13 +347,15 @@ const feature = defineComponent({
     text: `<p>${t("starter.featureText")}</p>`,
   },
   render: ({ values, context }) => (
-    <FeatureView
-      icon={values.icon}
-      title={values.title}
-      text={values.text}
-      image={values.image}
-      context={context}
-    />
+    <TurnedCardGround>
+      <FeatureView
+        icon={values.icon}
+        title={values.title}
+        text={values.text}
+        image={values.image}
+        context={context}
+      />
+    </TurnedCardGround>
   ),
 });
 

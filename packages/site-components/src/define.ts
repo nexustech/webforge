@@ -4,6 +4,7 @@ import {
   imageValueSchema,
   isResponsiveValue,
   linkValueSchema,
+  mapDevices,
   RESERVED_ITEM_FIELDS,
   type Responsive,
   responsiveBoxOf,
@@ -169,17 +170,6 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   readonly ownText?: true;
 };
 
-/** `value`, or with `one` applied to each device's value if it is set per device (F-ED-4). */
-function eachDevice(value: unknown, one: (value: unknown) => unknown): unknown {
-  if (!isResponsiveValue(value as Responsive<unknown>)) return one(value);
-  const { $responsive } = value as { readonly $responsive: Readonly<Record<string, unknown>> };
-  return {
-    $responsive: Object.fromEntries(
-      Object.entries($responsive).map(([device, each]) => [device, one(each)]),
-    ),
-  };
-}
-
 /** The Desktop value of a value that may be set per device. */
 function desktopOf(value: unknown): unknown {
   return isResponsiveValue(value as Responsive<unknown>)
@@ -246,7 +236,7 @@ function valueReader(field: FieldDef, initial: unknown): (value: unknown) => unk
   };
   // A box reads its older forms too, per device or not (1.32).
   if (field.kind === "box") return (value) => responsiveBoxOf(value);
-  return field.responsive === true ? (value) => eachDevice(value, one) : one;
+  return field.responsive === true ? (value) => mapDevices(value, one) : one;
 }
 
 /**

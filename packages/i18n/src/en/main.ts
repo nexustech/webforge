@@ -278,6 +278,8 @@ export const main = {
   "theme.preset.playground": "Playground",
   "theme.preset.playground.about":
     "Bright and friendly, for nurseries, children's clubs and parties",
+  "theme.preset.pop": "Pop",
+  "theme.preset.pop.about": "Loud and playful, for ice-cream parlours and games cafés",
   "theme.preset.studio": "Studio",
   "theme.preset.studio.about": "Stark and modern, for CVs, designers and architects",
   "theme.preset.workshop": "Workshop",

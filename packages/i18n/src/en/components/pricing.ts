@@ -32,6 +32,8 @@ export const pricing = {
     "A single plan is as wide as the section, with what's included beside its price.",
   "field.onePlanWide.unavailable":
     "This section has more than one plan: remove or unpublish the others to use this.",
+  "field.planColors.help":
+    "Take turns gives each plan the next of the theme's three colours: Brand, Accent and Second accent. A highlighted plan keeps its own style.",
   "field.highlightStyle": "Highlighted plan",
   "field.highlightStyle.help":
     "Reversed shows it in your theme's opposite colours: dark on a light page, light on a dark one.",

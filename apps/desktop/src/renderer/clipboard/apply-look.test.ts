@@ -282,6 +282,27 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(labels()).toEqual(["Applied the Button look to 1 other"]);
   });
 
+  it("gives a hover set per device to one in another layout as it is (#1574)", async () => {
+    const features = (id: string, props: Record<string, unknown>): NodeDoc => ({
+      type: "Features",
+      props: { id, items: [], ...props },
+    });
+    const hover = { $responsive: { desktop: "lift", mobile: "grow" } };
+    const { session, home, props } = setUp((site) => {
+      site.pages[site.homePageId]?.doc.content.push(
+        features("rows", { variant: "rows", hover }),
+        features("cards", { variant: "cards", hover: "none" }),
+        features("lifted", { variant: "rows", hover: "lift" }),
+      );
+    });
+    session.select("rows");
+
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
+
+    expect(props(home, "cards")?.hover).toEqual(hover);
+    expect(props(home, "lifted")?.hover).toEqual(hover);
+  });
+
   it("takes away a look the source doesn't have: the theme's look everywhere", async () => {
     const { session, home, about, props } = setUp((site, aboutId) => {
       const other = site.pages[aboutId]?.doc.content[0]?.props.content as NodeDoc[];

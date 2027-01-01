@@ -3,7 +3,7 @@
   "category": "services",
   "example": false,
   "site": {
-    "formatVersion": 32,
+    "formatVersion": 33,
     "settings": {
       "general": {
         "name": "Hartley Advisory",

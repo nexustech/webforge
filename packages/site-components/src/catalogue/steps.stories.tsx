@@ -49,3 +49,22 @@ export const Timeline: Story = {
     ],
   },
 };
+
+const STEPS = siteLibrary.components.Steps?.defaults;
+
+/** Each step on a card, with its number (#1571). */
+export const Cards: Story = {
+  args: { nodes: [{ type: "Steps", props: { id: "steps", ...STEPS, variant: "cards" } }] },
+};
+
+/** The same, the cards taking turns in the theme's three colours: each number in its card's. */
+export const CardsTakingTurns: Story = {
+  args: {
+    nodes: [
+      {
+        type: "Steps",
+        props: { id: "steps", ...STEPS, variant: "cards", cardColors: "turns" },
+      },
+    ],
+  },
+};
