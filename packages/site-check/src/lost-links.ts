@@ -82,13 +82,16 @@ type TakenAway = {
 /** The anchors of a list of elements: those on the website, and with them those off it. */
 type AnchorsOf = { readonly shown: ReadonlySet<string>; readonly all: ReadonlySet<string> };
 
+/** Whether an element is off the website by itself: not published, or left out of a build. */
+const isOffIn = (catalogue: Seen["catalogue"]) => (node: NodeDoc) =>
+  node.props.hidden === true || leftOutBy(catalogue, node) !== undefined;
+
 /** The anchors of `nodes` in `seen`, a linked copy's as they are on its page. */
 function anchorsOf(nodes: readonly NodeDoc[], { site, catalogue }: Seen): AnchorsOf {
   const drawn = nodes.some(isSharedCopy) ? expandSharedCopies(nodes, site.sharedSections) : nodes;
   const shown = new Set<string>();
   const all = new Set<string>();
-  const isOff = (node: NodeDoc) =>
-    node.props.hidden === true || leftOutBy(catalogue, node) !== undefined;
+  const isOff = isOffIn(catalogue);
   for (const { node, ancestors } of eachNode(drawn)) {
     const anchor = node.props.advanced?.anchorId;
     if (anchor === undefined || anchor === "") continue;
@@ -204,9 +207,7 @@ function linksThere(
   }
   const chain = nodesDownTo(seen.site, on, nodeId);
   const node = chain.at(-1);
-  const isOff = (each: NodeDoc) =>
-    each.props.hidden === true || leftOutBy(seen.catalogue, each) !== undefined;
-  if (node === undefined || chain.some(isOff)) return found;
+  if (node === undefined || chain.some(isOffIn(seen.catalogue))) return found;
   linksOf(
     { node, on, ancestors: chain.slice(0, -1) },
     (link, at, item) => found.push({ at, link, ...(item === undefined ? {} : { item }) }),
