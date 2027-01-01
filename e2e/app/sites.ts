@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
-import { findNode, type NodeDoc, type SiteDoc } from "@webforge/model";
+import { findNode, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { expectGone } from "./gone.js";
 import type { WebforgeApp } from "./launch.js";
@@ -207,4 +207,20 @@ export async function closeWindow(app: WebforgeApp): Promise<void> {
     BrowserWindow.getAllWindows()[0]?.close();
   });
   await closed;
+}
+
+/** Adds a second page, Terms, with nothing on it, for links and the menu to go to. */
+export function addTerms(site: SiteDoc): PageId {
+  const home = site.pages[site.homePageId];
+  if (home === undefined) throw new Error("no home page");
+  const terms = "terms" as PageId;
+  site.pages[terms] = {
+    ...structuredClone(home),
+    id: terms,
+    slug: "terms",
+    title: "Terms",
+    doc: { root: { props: {} }, content: [] },
+  };
+  site.pageOrder.splice(1, 0, terms);
+  return terms;
 }

@@ -1,9 +1,9 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import type { NodeDoc, PageId } from "@webforge/model";
+import type { NodeDoc } from "@webforge/model";
 import { canvasPageWidth, clickOnCanvas, showDevice } from "./canvas-click.js";
 import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
-import { openPreview, previewAddress } from "./sites.js";
+import { addTerms, openPreview, previewAddress } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
 
 // A Footer with nothing in its columns (#2983): on the canvas its text and links are where the site
@@ -13,11 +13,7 @@ import { expect, type SiteFile, test } from "./test.js";
 const siteWith = (variant: string, columns: readonly NodeDoc[] = []): SiteFile => ({
   name: "Bakery",
   build: (site) => {
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    const terms = "terms" as PageId;
-    site.pages[terms] = { ...structuredClone(home), id: terms, slug: "terms", title: "Terms" };
-    site.pageOrder.splice(1, 0, terms);
+    const terms = addTerms(site);
     site.layout.footer = [
       {
         type: "Footer",

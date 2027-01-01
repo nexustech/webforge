@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { EMPTY_DROP_ZONE } from "@webforge/engine/puck-dom";
-import { type Colour, coloursOf, type Point } from "../screen-colour.js";
+import { type Colour, coloursOf, type Point, pngSize } from "../screen-colour.js";
 import { MARK } from "./canvas-drawings.js";
 
 // Reads what a page draws, on the canvas or on the site, and says where the two differ, for
@@ -21,16 +21,15 @@ type Part = {
 };
 
 /** What each drawing draws, by its number; `header` before the first and `end` after the last. */
-export type Drawn = Readonly<Record<string, readonly Part[]>>;
+type Drawn = Readonly<Record<string, readonly Part[]>>;
 
 /** Reads what the page whose body is `body` draws. Runs in the page, so it's self-contained. */
 function readParts(body: Element, mark: string): Record<string, Part[]> {
   const view = body.ownerDocument.defaultView;
   if (view === null) throw new Error("the page has gone");
-  const drawn: Record<string, Part[]> = { header: [] };
   let parts: Part[] = [];
+  const drawn: Record<string, Part[]> = { header: parts };
   let start = 0;
-  drawn.header = parts;
   const isClear = (colour: string) => /^rgba\(.*, 0\)$|\/ 0\)$|^transparent$/.test(colour);
   const edges = (box: DOMRect, fixed: boolean) => ({
     left: box.left,
@@ -202,8 +201,7 @@ const POINTS = 12;
 export async function pictureIn(image: Locator, reader: Page): Promise<Colour[]> {
   const shot = await image.screenshot({ animations: "disabled" });
   const at = (index: number, size: number) => ((index + 0.5) / POINTS) * size;
-  // A PNG says its size in its first bytes.
-  const [width, height] = [shot.readUInt32BE(16), shot.readUInt32BE(20)];
+  const { width, height } = pngSize(shot);
   const points = Array.from(
     { length: POINTS * POINTS },
     (_, index) => [at(index % POINTS, width), at(Math.floor(index / POINTS), height)] as const,

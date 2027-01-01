@@ -1,8 +1,9 @@
-import type { NodeDoc, PageId, SiteDoc } from "@webforge/model";
+import type { NodeDoc, PageId } from "@webforge/model";
 import type { ComponentDef } from "@webforge/site-components";
-import { withIds } from "../export/box-text-pages.js";
+import { layoutsOf, withIds } from "../export/box-text-pages.js";
 import { blogSite } from "./blog-site.js";
 import { SHOP } from "./shop-front.js";
+import { addTerms } from "./sites.js";
 import type { SiteFile } from "./test.js";
 
 // What canvas-matches-site.spec.ts draws: every kind of section and element, made from the
@@ -32,11 +33,6 @@ const added = (components: Components) =>
     ([, def]) =>
       def.stored === undefined && (placeOf(def) === "section" || placeOf(def) === "element"),
   );
-
-const layoutsOf = (def: ComponentDef): readonly (string | undefined)[] => {
-  const variant = def.fields.variant;
-  return variant?.kind === "select" ? variant.options.map(({ value }) => value) : [undefined];
-};
 
 /** What shows an item's number, for the kinds that only number their items when told to. */
 const NUMBERED: Readonly<Record<string, Props>> = {
@@ -251,19 +247,3 @@ export const drawnSite = (
     );
   },
 });
-
-/** A second page, for the Footer's links and the menu. */
-function addTerms(site: SiteDoc): PageId {
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  const terms = "terms" as PageId;
-  site.pages[terms] = {
-    ...structuredClone(home),
-    id: terms,
-    slug: "terms",
-    title: "Terms",
-    doc: { root: { props: {} }, content: [] },
-  };
-  site.pageOrder.splice(1, 0, terms);
-  return terms;
-}

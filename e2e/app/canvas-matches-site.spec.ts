@@ -20,7 +20,6 @@ import {
   pageOf,
 } from "./canvas-drawings.js";
 import {
-  type Drawn,
   differencesOf,
   drawnBy,
   numbersIn,
@@ -131,7 +130,11 @@ const CUT_PICTURES = [
   "Image, square",
   "Gallery, grid",
   "Team, cards",
-  ...Object.keys(KNOWN_PICTURE_FAULTS),
+  "Image, portrait",
+  "Gallery, grid of portraits",
+  "Hero, its picture filling its half",
+  "LatestPosts, cards",
+  "Pricing, cards",
 ];
 
 let components: Awaited<ReturnType<typeof siteComponents>>;
@@ -203,11 +206,8 @@ async function expectTheSame(
           }));
           if (device === "Mobile" && size.width > 600) return [`${size.width} px wide still`];
           await site.setViewportSize(size);
-          const [here, there]: Drawn[] = [
-            await drawnBy(canvas.locator("body")),
-            await drawnBy(site.locator("body")),
-          ];
-          if (here === undefined || there === undefined) return ["not read"];
+          const here = await drawnBy(canvas.locator("body"));
+          const there = await drawnBy(site.locator("body"));
           const keys = Object.keys(here);
           seen = new Map(
             keys.map((key) => [nameOf(key), differencesOf(here[key] ?? [], there[key] ?? [])]),

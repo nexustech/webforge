@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { mainLogPath } from "../app-output.js";
+import { pngSize } from "../screen-colour.js";
 import { LOOK_WAIT, timeForRun } from "./budget.js";
 import { editor } from "./editor.js";
 import { userDataOf, type WebforgeApp } from "./launch.js";
@@ -36,9 +37,6 @@ async function savedOrFailed(app: WebforgeApp, page: Page, name: string): Promis
     `The app couldn't save ${name}: ${await failed.first().textContent()} (took too long: ${steps})`,
   );
 }
-
-/** A PNG's width and height, from its header. */
-const pngSize = (data: Buffer) => ({ width: data.readUInt32BE(16), height: data.readUInt32BE(20) });
 
 test("saves the page shown as one picture of all of it, at Mobile's width, and as a PDF", async ({
   app,
