@@ -1,11 +1,14 @@
 import type { EnginePatch } from "@webforge/engine";
 import {
   clearEditedExamples,
+  copyHolding,
   elementAt,
   exampleFields,
   isChildList,
   type NodeDoc,
+  nodeIdInShared,
   type PageDoc,
+  pageEntryOf,
   type SiteDoc,
 } from "@webforge/model";
 
@@ -71,18 +74,32 @@ export function applyPatch(draft: PageDoc, page: PageDoc, patch: EnginePatch): b
 }
 
 /** A node a canvas edit reaches that has a mark on the edited field: where, and its value before. */
-export type MarkedEdit = { readonly on: string; readonly before: unknown };
+export type MarkedEdit = {
+  readonly on: string;
+  /** Its id there, which in a shared section isn't the canvas's. */
+  readonly nodeId: string;
+  readonly before: unknown;
+};
 
 /** Whether the node with `props` has a mark on `field`, or on one of its list's items. */
 const markedOn = (props: NodeDoc["props"], field: string) =>
   exampleFields(props).some((key) => key === field || key.startsWith(`${field}.`));
 
-/** The node `nodeId` of `site` and where it's kept: the page `first`, or what every page shares. */
+/**
+ * The node the canvas calls `nodeId` in `site`, and where it's kept: the page `first`, or what every
+ * page shares. One shown in a linked copy is its shared section's, by its id there (#3120).
+ */
 export function placeOf(
   site: SiteDoc,
   first: string,
   nodeId: string,
 ): { readonly on: string; readonly node: NodeDoc } | undefined {
+  const copy = copyHolding(pageEntryOf(site.pages, first)?.doc.content ?? [], nodeId);
+  if (copy !== undefined) {
+    const on = copy.props.sharedSectionId;
+    const node = elementAt(site, on, nodeIdInShared(copy.props.id, nodeId));
+    return node === undefined ? undefined : { on, node };
+  }
   const places = [
     first,
     "header",
@@ -111,21 +128,16 @@ export function markedPlaceOf(
 ): MarkedEdit | undefined {
   const place = placeOf(site, first, nodeId);
   return place !== undefined && markedOn(place.node.props, field)
-    ? { on: place.on, before: place.node.props[field] }
+    ? { on: place.on, nodeId: place.node.props.id, before: place.node.props[field] }
     : undefined;
 }
 
 /**
- * Clears the marks the edit of `field` on the node `nodeId` edited, once it's written in `draft`
+ * Clears the marks the edit of `field` on the node `marked` edited, once it's written in `draft`
  * (see {@link markedPlaceOf}): the field's own, or each list item's whose text changed. After the
  * write, which may have copied the canvas's tree, marks and all.
  */
-export function clearEditedIn(
-  draft: SiteDoc,
-  marked: MarkedEdit,
-  nodeId: string,
-  field: string,
-): void {
-  const node = elementAt(draft, marked.on, nodeId);
+export function clearEditedIn(draft: SiteDoc, marked: MarkedEdit, field: string): void {
+  const node = elementAt(draft, marked.on, marked.nodeId);
   if (node !== undefined) clearEditedExamples(node.props, field, marked.before, node.props[field]);
 }

@@ -826,6 +826,7 @@ describe("createPuckEngine", () => {
             dish("roll", "£1 each", { price: true, text: true }),
             dish("egg", "Voted best in Kendal. Add an egg for £1", { price: true, text: true }),
             dish("cake", "Baked by Nell at 9am", { price: true, text: true }),
+            dish("pie", "45–60 € each", { price: true, text: true }),
           ],
         },
       }),
@@ -835,7 +836,7 @@ describe("createPuckEngine", () => {
     const marked = [...element.querySelectorAll(".t-dish")].map((each) =>
       each.hasAttribute("data-webforge-example"),
     );
-    expect(marked).toEqual([false, false, true, true]);
+    expect(marked).toEqual([false, false, true, true, false]);
   });
 
   it("shows a bound element's Site Settings value, or the hint, as they change (1.17)", async () => {

@@ -3,6 +3,7 @@ import type { PuckHandle } from "./engine-support.js";
 import { createFormatToolbar } from "./rich-text.js";
 import { createTextKeys, type PickLink } from "./text-keys.js";
 import type { Rewrite } from "./text-rewrite.js";
+import type { UsedRewrites } from "./used-rewrites.js";
 
 /**
  * The rich-text field being edited in Puck (`puck`): the selected element, and the inline field
@@ -22,12 +23,13 @@ function editingRichText(puck: PuckHandle): RichTextAt | null {
  * links picked by the app's picker once it gives one, and the keys Mod + K, Alt + Enter and
  * Shift + Space. A split (Alt + Enter) is reported through `split` once `whenSent` says the last
  * keystrokes Puck still held back have gone, so the step before it has them and undoing the split
- * gives back all that was typed.
+ * gives back all that was typed. A rewrite the person uses is told to `rewrites` as it goes in.
  */
 export function createRichTextTools(
   puck: PuckHandle,
   split: (split: TextSplit) => void,
   whenSent: (run: () => void) => void,
+  rewrites: Pick<UsedRewrites, "used">,
 ) {
   /** Picks links for the format toolbar; none until the app gives one. */
   let linkPicker: LinkPicker | null = null;
@@ -43,7 +45,19 @@ export function createRichTextTools(
     const rewriter = textRewriter;
     return rewriter === null
       ? null
-      : (request) => rewriter({ ...request, at: editingRichText(puck) });
+      : async (request) => {
+          const at = editingRichText(puck);
+          const answer = await rewriter({ ...request, at });
+          if (answer === undefined || at === null) return answer;
+          return {
+            ...answer,
+            applying: () => {
+              // The app's first: it may send on what was typed before, an edit of its own.
+              answer.applying?.();
+              rewrites.used(at);
+            },
+          };
+        };
   };
   return {
     tools: {

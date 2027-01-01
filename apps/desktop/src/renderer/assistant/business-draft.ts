@@ -1,10 +1,11 @@
 import { t } from "@webforge/i18n";
 import {
-  detailKeysOf,
   escapeHtmlText,
   factKeysIn,
   findNode,
+  type GivenFacts,
   givenKeysIn,
+  holdsMadeUp,
   isChildList,
   itemExampleKey,
   languageTagSchema,
@@ -16,7 +17,13 @@ import {
   type SiteDoc,
   settingsFactKeys,
 } from "@webforge/model";
-import { type ComponentLibrary, MAX_TEXT_LENGTH, type SaidBy } from "@webforge/site-components";
+import {
+  asParent,
+  type ComponentLibrary,
+  MAX_TEXT_LENGTH,
+  type SaidBy,
+  saidFieldsOf,
+} from "@webforge/site-components";
 import {
   DRAFT_RESULT_MAX,
   DRAFT_TEXT_MAX,
@@ -86,6 +93,9 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
         if (node.props.hidden === true) continue;
         const nodeId = node.props.id;
         const component = library.components[node.type];
+        const holder =
+          parent === undefined ? undefined : asParent(library.components[parent.type], parent);
+        const said = component === undefined ? [] : saidFieldsOf(component, node.props, holder);
         for (const field of textFieldsOf(node, library, parent)) {
           const sample = field.rich ? plain(field.value) : field.value.trim();
           if (sample === "" || typeof nodeId !== "string" || component === undefined) continue;
@@ -102,7 +112,7 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
             ...(field.item === undefined ? {} : { item: field.item }),
             rich: field.rich,
             price: field.item === undefined && component.prices?.includes(field.field) === true,
-            saidBy: component.saidBy?.fields.includes(field.field) ? component.saidBy : undefined,
+            saidBy: said.includes(field.field) ? component.saidBy : undefined,
             starter: field.item === undefined ? component.defaults[field.field] : undefined,
             pageId,
             nodeId,
@@ -254,7 +264,7 @@ function holdsExample(
   draft: BusinessDraft,
   index: number,
   text: BusinessText | undefined,
-  known: () => ReadonlySet<string>,
+  given: GivenFacts,
 ) {
   const words = draft.texts[index] ?? "";
   if (words.trim() === "") return false;
@@ -263,8 +273,7 @@ function holdsExample(
     const isStarter = fieldValue(words, text.rich) === text.starter;
     if (text.saidBy.samplesAreExamples === true || !isStarter) return true;
   }
-  const details = detailKeysOf(plainText(words), text?.price === true);
-  return details.some((key) => !known().has(key));
+  return holdsMadeUp(plainText(words), text?.price === true, given);
 }
 
 /**
@@ -276,9 +285,9 @@ function givenFacts(
   site: SiteDoc,
   draft: BusinessDraft | undefined,
   words: readonly string[],
-): () => ReadonlySet<string> {
+): GivenFacts {
   let known: ReadonlySet<string> | undefined;
-  return () => {
+  const keys = () => {
     known ??= new Set([
       ...settingsFactKeys(site.settings),
       ...givenKeysIn([draft?.told ?? ""]),
@@ -291,6 +300,7 @@ function givenFacts(
     ]);
     return known;
   };
+  return { has: (key) => keys().has(key), language: languageOf(site) };
 }
 
 /**
@@ -304,11 +314,11 @@ export function draftExamples(
   draft: BusinessDraft,
   words: readonly string[],
 ): boolean[] {
-  const known = givenFacts(site, draft, words);
+  const given = givenFacts(site, draft, words);
   return draft.texts.map(
     (_, index) =>
       isAsDrafted(draft, index, words[index] ?? "") &&
-      holdsExample(draft, index, texts[index], known),
+      holdsExample(draft, index, texts[index], given),
   );
 }
 

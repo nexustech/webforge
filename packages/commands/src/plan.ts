@@ -36,6 +36,8 @@ export type Plan = {
   readonly clearedAlt?: readonly ClearedAlt[];
   /** The fields flagged as examples whose text came back as it was, so weren't marked (#3081). */
   readonly lateFlags?: readonly LateFlag[];
+  /** The elements whose new layout shows the words in them as somebody's, marked for it (#3142). */
+  readonly nowSaid?: readonly string[];
   /** What else the app is told once it has run, in sentences: of a component it wrote (#2169). */
   readonly notes?: readonly string[];
   /** The component it wrote, and what's known of its starting words (#2169). */
@@ -67,15 +69,24 @@ function lateFlagsNote(late: readonly LateFlag[]): string {
   return `Not marked as holding an example, because the text came back as it was, in ${[...places].join(", ")}. If one does hold a detail you weren't given, tell the person, or write that text anew and flag it.`;
 }
 
+/** What an app is told of the elements {@link Plan.nowSaid} names, each once. */
+function nowSaidNote(elements: readonly string[]): string {
+  const places = [...new Set(elements)].map((id) => `element "${id}"`).join(", ");
+  // pieces: an answer to an AI app, in English
+  return `The words and names of the slides in ${places} are now marked as examples, as they're shown as customers' words: tell the person to check them.`;
+}
+
 /** What the app should tell the person, or ask them, once `plan` has run: none for most. */
 export function noteOf({
   clearedAlt = [],
   lateFlags = [],
+  nowSaid = [],
   notes: more = [],
 }: Plan): string | undefined {
   const notes = [
     ...(clearedAlt.length === 0 ? [] : [clearedAltNote(clearedAlt)]),
     ...(lateFlags.length === 0 ? [] : [lateFlagsNote(lateFlags)]),
+    ...(nowSaid.length === 0 ? [] : [nowSaidNote(nowSaid)]),
     ...more,
   ];
   return notes.length === 0 ? undefined : notes.join(" ");

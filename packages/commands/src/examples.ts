@@ -1,10 +1,12 @@
 import {
   clearEditedExamples,
   clearExample,
-  detailKeysOf,
   eachNode,
   exampleFields,
+  type GivenFacts,
+  holdsMadeUp,
   isExample,
+  isGivenDetail,
   itemExampleKey,
   itemExampleOf,
   itemFieldsOfKind,
@@ -20,10 +22,14 @@ import {
   TEXTS,
 } from "@webforge/model";
 import {
+  asParent,
   type Catalogue,
   type CatalogueComponent,
+  type HidingParent,
+  isPriceField,
   kindIn,
   ratingOf,
+  saidFieldsOf,
   withCleanText,
 } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
@@ -41,8 +47,8 @@ export const examplesInput = z.array(z.string().min(1).max(64)).max(50).optional
 export const EXAMPLES_FIELD =
   "List in examples the fields whose text this request changes and whose new text holds an example for a fact you weren't given: a list's own name marks every text you change in its items. A text sent back as it was keeps the mark it has, or stays without one.";
 
-/** Whether the detail with a key (`detailKeysOf`) was given: by the person, or by the site as it was. */
-export type Given = (key: string) => boolean;
+/** What was given, by the person or by the site as it was, and the site's language. */
+export type Given = GivenFacts;
 
 /**
  * What a generated change to `site` may repeat without having made it up: the facts its Site
@@ -54,9 +60,12 @@ export type Given = (key: string) => boolean;
  * put with what the site gives, which is remembered for whoever asks next.
  */
 export function givenBy(site: SiteDoc, { catalogue, before = site, told }: PlanContext): Given {
-  return (key) =>
-    told?.has(key) === true ||
-    keysOf(key.startsWith("amount:") ? before : site, catalogue).has(key);
+  return {
+    language: site.settings.general.language,
+    has: (key) =>
+      told?.has(key) === true ||
+      keysOf(key.startsWith("amount:") ? before : site, catalogue).has(key),
+  };
 }
 
 /** {@link KNOWN}'s for `site`, worked out the first time. */
@@ -96,6 +105,10 @@ export type Written = {
   readonly values: Values;
   /** The fields the app said hold an example. */
   readonly flagged: readonly string[] | undefined;
+  /** The marks of the starting words in it that are taken for made up (`placedWith`). */
+  readonly starting?: ReadonlySet<string> | undefined;
+  /** What holds the element, which may say its words are somebody's (#3142): none for nothing. */
+  readonly parent?: HidingParent | undefined;
   /** None for a new element: all of it is judged. */
   readonly before?: Before | undefined;
 };
@@ -134,6 +147,10 @@ const itemTexts = (name: string, value: unknown, fields: readonly string[]) =>
     ),
   );
 
+/** Whether `name` holds the starter text it has by default, where that's no example. */
+const isStarter = (written: Pick<Written, "component" | "values">, name: string) =>
+  written.component.saidBy?.samplesAreExamples !== true && unchanged(written, name, {});
+
 /**
  * Marks the fields of `node`, a draft, that a command wrote and that hold an example (#1228, WN-3).
  *
@@ -142,14 +159,16 @@ const itemTexts = (name: string, value: unknown, fields: readonly string[]) =>
  * plan of many commands, one put back as it was before the whole plan gets back the state it had.
  *
  * Of what changed, a rating (#1532), the text beside one ("from 312 reviews") and what somebody said
- * (`saidBy`: a testimonial's texts, a Quote's) are always examples, but not starter text sent back,
+ * (`saidBy`: a testimonial's texts, a Quote's, a slide's in a Carousel of testimonials) are always
+ * examples, but not starter text sent back,
  * which only asks for words; any other text is one if the app `flagged` it or it holds a detail
  * that wasn't `given`, a price field's compared as amounts (#3069). A text without one is the app's
  * own, and loses a mark it had, as a rating taken off does. The texts in a list's items are marked
  * by each item's id.
  */
 export function markWritten(node: NodeDoc, written: Written, given: Given): void {
-  const { component, values, before } = written;
+  const { component, values, before, starting } = written;
+  const said = saidFieldsOf(component, { ...node.props, ...values }, written.parent);
   const flags = new Set(written.flagged);
   const marked: string[] = [];
   const settle = (mark: string, example: boolean) => {
@@ -160,19 +179,16 @@ export function markWritten(node: NodeDoc, written: Written, given: Given): void
    * Whether `text` holds an example: the app says so, or it has a detail nobody gave. An empty one
    * holds none: Site Check has no row for it, so its mark could never be cleared.
    */
-  const madeUp = (field: string, text: string) => {
+  const madeUp = (field: string, text: string, mark = field) => {
     const plain = plainText(text);
     if (plain.trim() === "") return false;
-    const price = component.prices?.includes(field) === true;
-    return flags.has(field) || detailKeysOf(plain, price).some((key) => !given(key));
+    const price = isPriceField(component, field);
+    return flags.has(field) || starting?.has(mark) === true || holdsMadeUp(plain, price, given);
   };
   /** Whether what's written in `name`, once changed, is an example whatever it says. */
   const always = (name: string) =>
     component.ratings?.includes(name) === true ||
-    (component.saidBy?.fields.includes(name) === true && !isStarter(name));
-  /** Whether `name` is written as the starter text it has by default, where that's no example. */
-  const isStarter = (name: string) =>
-    component.saidBy?.samplesAreExamples !== true && unchanged(written, name, {});
+    (said.includes(name) && !isStarter(written, name));
 
   for (const [name, value] of Object.entries(values)) {
     const field = component.fields[name];
@@ -191,7 +207,7 @@ export function markWritten(node: NodeDoc, written: Written, given: Given): void
         if (step.get(mark) === text) continue;
         if (before?.request !== undefined && request?.get(mark) === text) {
           settle(mark, isExample(before.request, mark));
-        } else if (madeUp(name, text)) marked.push(mark);
+        } else if (madeUp(name, text, mark)) marked.push(mark);
       }
       continue;
     }
@@ -228,51 +244,120 @@ const startingTexts = ({ fields, defaults }: Starting): readonly string[] =>
 export const startingUnchanged = (before: Starting, next: Starting): readonly string[] =>
   startingTexts(next).filter((name) => sameJson(before.defaults[name], next.defaults[name]));
 
-/** The texts of each item of a list's `value`, in the item fields `fields`: its id left out. */
-function textsByItem(value: unknown, fields: readonly string[]): readonly string[] {
-  const items = new Map<number, unknown[]>();
-  for (const { index, field, value: text } of listItemValues(value, fields)) {
-    items.set(index, [...(items.get(index) ?? []), [field, text]]);
+/** An item of a list: its id, and its texts as they're compared, its id left out. */
+type ItemTexts = { readonly id: string | undefined; readonly texts: string };
+
+/** Each item of a list's `value`, by its texts in the item fields `fields`. */
+function textsByItem(value: unknown, fields: readonly string[]): readonly ItemTexts[] {
+  const items = new Map<number, { readonly id: string | undefined; readonly texts: unknown[] }>();
+  for (const { index, id, field, value: text } of listItemValues(value, fields)) {
+    const item = items.get(index) ?? { id, texts: [] };
+    item.texts.push([field, text]);
+    items.set(index, item);
   }
-  return [...items.values()].map((texts) => JSON.stringify(texts));
+  return [...items.values()].map(({ id, texts }) => ({ id, texts: JSON.stringify(texts) }));
 }
 
-/** Whether `values` gives in `name` the very words `component` starts with: a list's, or some of its items'. */
-function repeatsStarting(component: CatalogueComponent, values: Values, name: string): boolean {
+/**
+ * The texts in `values`' field `name` that are the very words `component` starts with, by their
+ * marks: a field's own, or those of each item of a list that's one of its starting items, whatever
+ * new ones are beside it (#3142).
+ */
+function startingWords(
+  component: CatalogueComponent,
+  values: Values,
+  name: string,
+): readonly (readonly [mark: string, text: string])[] {
+  const value = values[name];
   const inItems = textsInItems(component, name);
-  if (inItems.length === 0) return unchanged({ component, values }, name, {});
-  const starting = new Set(textsByItem(heldIn(component, name, {}), inItems));
-  return textsByItem(values[name], inItems).every((texts) => starting.has(texts));
+  if (inItems.length === 0) {
+    return typeof value === "string" && unchanged({ component, values }, name, {})
+      ? [[name, value]]
+      : [];
+  }
+  const starting = new Set(
+    textsByItem(heldIn(component, name, {}), inItems).map(({ texts }) => texts),
+  );
+  const repeated = new Set(
+    textsByItem(value, inItems).flatMap(({ id, texts }) =>
+      id !== undefined && starting.has(texts) ? [id] : [],
+    ),
+  );
+  return [...itemTexts(name, value, inItems)].filter(([mark]) =>
+    repeated.has(itemExampleOf(mark)?.id ?? ""),
+  );
 }
 
 /**
  * What an app wrote by placing one of the site's own components with `values`: those, and the
  * starting words it left, which are as made up as any it could write (#2169). `known` is what's
  * known of them; without it nobody said, so each one is taken for made up, as one not known is. Its
- * starting words sent back in `values` are the same words, so they're judged as if it left them.
- * None of Webforge's own components' starting words are the app's.
+ * starting words sent back in `values` are the same words, so they're judged as if it left them. One
+ * that's a detail and nothing else isn't made up once it's `given`, unless the app says so in
+ * `examples` (#3142). None of Webforge's own components' starting words are the app's.
  */
 export function placedWith(
   component: CatalogueComponent,
   values: Values,
   examples: readonly string[] = [],
   known: StartingWords | undefined,
-): Pick<Written, "values" | "flagged"> {
-  const starting = component.stored === true ? startingTexts(component) : [];
-  const left = starting.filter((name) => !Object.hasOwn(values, name));
-  const shown = starting.filter(
-    (name) => left.includes(name) || repeatsStarting(component, values, name),
-  );
+  given: Given,
+): Pick<Written, "values" | "flagged" | "starting"> {
+  const names = component.stored === true ? startingTexts(component) : [];
+  const shown: Values = {
+    ...Object.fromEntries(
+      names
+        .filter((name) => !Object.hasOwn(values, name))
+        .map((name) => [name, component.defaults[name]]),
+    ),
+    ...values,
+  };
   const mayBeMadeUp = (name: string) =>
     known === undefined || known.madeUp.includes(name) || known.notKnown.includes(name);
-  return {
-    values: {
-      ...Object.fromEntries(left.map((name) => [name, component.defaults[name]])),
-      ...values,
-    },
-    flagged: [...examples, ...shown.filter(mayBeMadeUp)],
-  };
+  const starting = names
+    .filter(mayBeMadeUp)
+    .flatMap((name) =>
+      startingWords(component, shown, name).flatMap(([mark, text]) =>
+        isGivenDetail(plainText(text), isPriceField(component, name), given) ? [] : [mark],
+      ),
+    );
+  return { values: shown, flagged: examples, starting: new Set(starting) };
 }
+
+/** An element as it was before a step or a request, and what held it: its words may be somebody's. */
+type SaidBefore = { readonly node: NodeDoc; readonly parent: HidingParent | undefined };
+
+/**
+ * The fields of `node` with words that are shown as somebody's in `parent` and weren't in any of
+ * `before` (#3142): a Carousel's slide once an app gives it its Testimonials layout, or moves the
+ * slide into one. Only the person knows whether anybody said them. Not its starter text.
+ */
+export function nowSaid(
+  node: NodeDoc,
+  component: Written["component"],
+  parent: HidingParent | undefined,
+  before: readonly SaidBefore[],
+): readonly string[] {
+  const { props } = node;
+  return saidFieldsOf(component, props, parent).filter((name) => {
+    const value = props[name];
+    return (
+      typeof value === "string" &&
+      plainText(value).trim() !== "" &&
+      !isExample(props, name) &&
+      !isStarter({ component, values: props }, name) &&
+      !before.some(
+        (had) =>
+          saidFieldsOf(component, had.node.props, had.parent).includes(name) &&
+          sameJson(had.node.props[name], value),
+      )
+    );
+  });
+}
+
+/** `node` of `catalogue`'s, as what holds another (`saidFieldsOf`): none for none. */
+export const holder = (catalogue: Catalogue, node: NodeDoc | null): HidingParent | undefined =>
+  node === null ? undefined : asParent(kindIn(catalogue, node.type), node);
 
 /** The fields of `node` marked as examples, a list's for a mark in one of its items. */
 const markedFields = (node: NodeDoc): ReadonlySet<string> =>
@@ -326,6 +411,9 @@ export function markStarting(
   return judged;
 }
 
+/** Every detail taken as given: its language is never asked. */
+const ALL_GIVEN: Given = { has: () => true, language: "en" };
+
 /**
  * Marks as examples `names`, the starting words an AI said it made up, on `node`: one of the site's
  * own components, `component`, that the person has just placed with them (#2169).
@@ -337,7 +425,7 @@ export function markMadeUp(node: NodeDoc, component: Starting, names: readonly s
       .map((name) => [name, node.props[name]]),
   );
   // Only those: its details were compared with what it was given when it wrote them (`madeUpIn`).
-  markWritten(node, { component, values, flagged: names }, () => true);
+  markWritten(node, { component, values, flagged: names }, ALL_GIVEN);
 }
 
 /**

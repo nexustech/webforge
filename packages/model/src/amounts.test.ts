@@ -4,6 +4,7 @@ import {
   factDetailsIn,
   factKeysIn,
   givenKeysIn,
+  holdsMadeUp,
   settingsFactKeys,
   siteFactKeys,
 } from "./facts.js";
@@ -11,9 +12,13 @@ import { testNode, testSite } from "./testing.js";
 
 /** The amounts a price field's `text` is compared by, as numbers. */
 const amounts = (text: string) =>
-  detailKeysOf(text, true).flatMap((key) =>
-    key.startsWith("amount:") ? [Number(key.slice("amount:".length))] : [],
-  );
+  detailKeysOf(text, true)
+    .flat()
+    .flatMap((key) => (key.startsWith("amount:") ? [Number(key.slice("amount:".length))] : []));
+
+/** Whether `text` holds a detail that isn't in `known`, on a site in `language`. */
+const isMadeUp = (text: string, price: boolean, known: ReadonlySet<string>, language = "en-GB") =>
+  holdsMadeUp(text, price, { has: (key) => known.has(key), language });
 
 /** The amounts someone's own words `text` give. */
 const gives = (text: string) =>
@@ -70,10 +75,10 @@ describe("the amount in a price field (#3069)", () => {
   });
 
   it("takes a number with a dot for an amount, and a time only when it says it's one", () => {
-    expect(detailKeysOf("4.50", true)).toEqual(["amount:4.50"]);
-    expect(detailKeysOf("£9 before 5.30pm", true)).toEqual(["time:17:30", "amount:9.00"]);
-    // Any other field as before.
-    expect(detailKeysOf("4.50", false)).toEqual(["time:04:50"]);
+    expect(detailKeysOf("4.50", true)).toEqual([["amount:4.50"]]);
+    expect(detailKeysOf("£9 before 5.30pm", true)).toEqual([["time:17:30"], ["amount:9.00"]]);
+    // In any other field it's either, so what was given as one or the other gives it (#3123).
+    expect(detailKeysOf("4.50", false)).toEqual([["time:04:50", "amount:4.50"]]);
     expect(detailKeysOf("850", false)).toEqual([]);
   });
 });
@@ -178,27 +183,36 @@ const FORMS = {
   10.5: ["£10.50", "€10,50", "10.50 EUR", "from £10.50", "10.50", "10,50", "10.50 kr"],
 } as const;
 
+/** The prices read before any other currency was (#3069): a sign or a code, and figures. */
+const FIRST_PRICES = /[£$€]\s?\d[\d,]*(?:\.\d{1,2})?|\b\d[\d,]*(?:\.\d{1,2})?\s?(?:GBP|USD|EUR)\b/g;
+/** The details `main` found in `text` then. */
+const firstDetails = (text: string) => [
+  ...Array.from(text.matchAll(FIRST_PRICES), ([price]) => ({
+    kind: "price",
+    key: `price:${Number(price.replace(/[^\d.]/g, "")).toFixed(2)}`,
+  })),
+  ...factDetailsIn(text.replace(FIRST_PRICES, " ")).filter(({ kind }) => kind !== "price"),
+];
+
 /** Whether `main` marked `written` when the person's words were `given`: every field, one rule. */
 const wasMarked = (written: string, given: string) => {
-  const known = new Set(factDetailsIn(given).map(({ key }) => key));
-  return factDetailsIn(written).some(({ key }) => !known.has(key));
+  const known = new Set(firstDetails(given).map(({ key }) => key));
+  return firstDetails(written).some(({ key }) => !known.has(key));
 };
-const isMarked = (written: string, given: string, price: boolean) => {
-  const known = givenKeysIn([given]);
-  return detailKeysOf(written, price).some((key) => !known.has(key));
-};
+const isMarked = (written: string, given: string, price: boolean) =>
+  isMadeUp(written, price, givenKeysIn([given]));
 /** Whether a text's amount had a sign `main` knew. */
-const signed = (text: string) => factDetailsIn(text).some(({ kind }) => kind === "price");
+const signed = (text: string) => firstDetails(text).some(({ kind }) => kind === "price");
 
-/** An amount that may be a time where it isn't a price field. */
-const BY_ITSELF = /^10\.50$/;
 /** The forms of {@link FORMS} a text that isn't a price field is now asked about. */
 const NEWLY_READ = ["1.200,00", "1200 kr", "CHF 1200", "10,50", "10.50 kr"];
 
 describe("a sentence's numbers that aren't prices (#3069)", () => {
   /** What a sentence is asked about beyond what `main` finds in it. */
   const asked = (text: string) =>
-    detailKeysOf(text, false).filter((key) => key.startsWith("amount:"));
+    detailKeysOf(text, false)
+      .filter((keys) => keys.every((key) => key.startsWith("amount:")))
+      .flat();
 
   it.each([
     "A 1.25 litre jug, 2.50 m of oak, 3.75 kg of flour and 12.50 cm tiles",
@@ -227,17 +241,15 @@ describe("a sentence's numbers that aren't prices (#3069)", () => {
       const site = testSite([testNode("Words", "a", { text })]);
       const given = siteFactKeys(site, { Words: { fields: { text: { kind: "text" } } } });
       const gives = [...given].some((key) => key.startsWith("amount:"));
-      const marked = detailKeysOf(text, false).some((key) => key.startsWith("amount:"));
+      const marked = asked(text).length > 0;
       expect(marked, text).toBe(gives);
     }
   });
 });
 
 describe("a price written its own way each time (PR 3107's review)", () => {
-  const isMade = (text: string, told: string, price: boolean) => {
-    const known = givenKeysIn([told]);
-    return detailKeysOf(text, price).some((key) => !known.has(key));
-  };
+  const isMade = (text: string, told: string, price: boolean) =>
+    isMadeUp(text, price, givenKeysIn([told]));
 
   it.each([
     // A number with a currency beside it is never a time.
@@ -271,9 +283,9 @@ describe("a price written its own way each time (PR 3107's review)", () => {
 
   it("leaves a time a time beside a price", () => {
     expect(detailKeysOf("£9 before 5pm", false)).toEqual(
-      expect.arrayContaining(["time:17:00", "amount:9.00"]),
+      expect.arrayContaining([["time:17:00"], ["amount:9.00"]]),
     );
-    expect(detailKeysOf("Open until 9 pm", true)).toEqual(["time:21:00"]);
+    expect(detailKeysOf("Open until 9 pm", true)).toEqual([["time:21:00"]]);
   });
 
   it("is given in a sentence by a price field on the site, never by a picture's alt text", () => {
@@ -286,7 +298,7 @@ describe("a price written its own way each time (PR 3107's review)", () => {
       Plan: { fields: { price: text }, prices: ["price"] },
       Pic: { fields: { image: { kind: "image" } } },
     });
-    const made = (written: string) => detailKeysOf(written, false).some((key) => !known.has(key));
+    const made = (written: string) => isMadeUp(written, false, known);
     expect([made("Ours is £850"), made("Cuts are £47")]).toEqual([false, true]);
   });
 });
@@ -307,8 +319,8 @@ describe("every form of an amount against every other (#3069)", () => {
         const marked = isMarked(written.text, given.text, false);
         const same = written.amount === given.amount;
         const pair = `${written.text} / ${given.text}`;
-        // One they gave is never marked, but "10.50" by itself, which may be a time.
-        if (same && !BY_ITSELF.test(written.text)) expect(marked, pair).toBe(false);
+        // One they gave is never marked, "10.50" by itself included, which may be a time (#3123).
+        if (same) expect(marked, pair).toBe(false);
         if (marked === wasMarked(written.text, given.text)) continue;
         // Now marked: a price `main` didn't read, which nobody gave. Not any more: they gave it.
         expect(marked, pair).toBe(!same);
@@ -356,5 +368,147 @@ describe("every form of an amount against every other (#3069)", () => {
       "a bare price nobody gave",
       "given in another form",
     ]);
+  });
+});
+
+/** The amounts a sentence on a site in `language` is asked about. */
+const sentence = (text: string, language = "en-GB") =>
+  detailKeysOf(text, false, language)
+    .filter((keys) => keys.every((key) => key.startsWith("amount:")))
+    .map(([key = ""]) => Number(key.slice("amount:".length)));
+
+describe("a number beside a price (#3123)", () => {
+  it.each<[string, readonly number[]]>([
+    ["Ring 0113 496 0071 £45 callout", [45]],
+    ["Service 2026 £95", [95]],
+    ["Pack of 6 £12", [12]],
+    // The currency between two amounts is the first's when a space follows it.
+    ["Coffee 45 kr and cake", [45]],
+    ["Doors 9pm CHF 15", [15]],
+    ["Doors 9:30 CHF 15", [15]],
+    ["£9 pm", [9]],
+    ["CHF 45 pm", [45]],
+  ])("%s: asked about %j", (text, expected) => {
+    expect(new Set(sentence(text))).toEqual(new Set(expected));
+  });
+
+  it("leaves the time before a price a time", () => {
+    expect(detailKeysOf("Doors 9pm CHF 15", false)).toContainEqual(["time:21:00"]);
+    expect(isMadeUp("Doors 9pm CHF 15", false, givenKeysIn(["9pm, CHF 15"]))).toBe(false);
+    expect(isMadeUp("Doors 9pm CHF 15", false, givenKeysIn(["9, CHF 15"]))).toBe(true);
+  });
+
+  it("takes 4.50 by itself as given by the price or by the time", () => {
+    const isMade = (given: string) => isMadeUp("Flat white 4.50", false, givenKeysIn([given]));
+    expect(["£4.50", "Flat white 4.50", "4:50am"].map(isMade)).toEqual([false, false, false]);
+    expect(isMade("£4.60")).toBe(true);
+  });
+});
+
+describe("a price in words, or beside a currency's word (#3117)", () => {
+  it.each<[string, readonly number[]]>([
+    ["Our full service is two hundred pounds", [200]],
+    ["A hundred pounds, or a hundred thousand pounds", [100, 100_000]],
+    ["Eight hundred and fifty pounds", [850]],
+    ["Twelve hundred dollars", [1200]],
+    ["One thousand two hundred and fifty pounds", [1250]],
+    ["Twenty-five pounds", [25]],
+    ["Four pounds fifty", [4.5]],
+    ["Four pounds five pence", [4.05]],
+    ["One pound fifty", [1.5]],
+    ["Ninety-nine pence", [0.99]],
+    ["Fifty p", [0.5]],
+    ["99 cents", [0.99]],
+    ["Fifty quid", [50]],
+    ["Eight hundred to nine hundred pounds", [800, 900]],
+    ["200 pounds", [200]],
+    ["850 euros, or 45 to 60 euros", [850, 45, 60]],
+    ["200 Franken", [200]],
+    ["£\u0664\u0665", [45]],
+    ["\u20b9\u096a\u096b\u0966", [450]],
+    ["£\u0661\u066c\u0662\u0660\u0660\u066b\u0665\u0660", [1200.5]],
+    // A word for a payment after it, or "one" before it: the singular is a price.
+    ["A fifty pound deposit", [50]],
+    ["A 20 pound call-out fee", [20]],
+    ["A fifty-pound gift voucher", [50]],
+    ["Only one pound", [1]],
+    // The minutes are no pence.
+    ["Ten pounds thirty minutes", [10]],
+    // No currency, or a weight, or another thing that's described.
+    ["Two for one, three courses, and our two chairs", []],
+    ["One of our hundred years of baking", []],
+    ["Ten pounds of flour, 12 pounds of brisket", []],
+    ["5 pounds heavier", []],
+    ["A 20 pound sack and a ten dollar note", []],
+    ["20 pesos, 2 Kronen and a crown", []],
+  ])("%s: asked about %j", (text, expected) => {
+    expect(sentence(text)).toEqual(expected);
+  });
+
+  it.each<[string, readonly string[]]>([
+    // Pounds are a weight in American and Canadian English, and in English of no country.
+    ["Dogs under 30 pounds", ["en-GB", "en-IE", "en-AU", "en-NZ", "en-ZA"]],
+    ["From two hundred pounds", ["en-GB", "en-IE", "en-AU", "en-NZ", "en-ZA"]],
+    ["A fifty pound deposit", ["en-GB", "en-IE", "en-AU", "en-NZ", "en-ZA"]],
+    ["A 100 dollar voucher", ["en", "en-US", "en-CA", "en-GB", "en-IE", "en-AU", "en-NZ", "en-ZA"]],
+    // The singular is how German, Dutch and Italian write a price.
+    ["850 Euro", ["de", "fr", "es"]],
+    [
+      "850 euros",
+      ["en", "en-US", "en-CA", "en-GB", "en-IE", "en-AU", "en-NZ", "en-ZA", "de", "fr", "es"],
+    ],
+  ])("%s is a price on a site in %j", (text, expected) => {
+    const all = ["en", "en-US", "en-CA", "en-GB", "en-IE", "en-AU", "en-NZ", "en-ZA"];
+    const languages = [...all, "de", "fr", "es"].filter((each) => sentence(text, each).length > 0);
+    expect(languages.toSorted()).toEqual([...expected].toSorted());
+  });
+
+  it("is a price in a price field whatever the language, and with no currency by itself", () => {
+    const none = new Set<string>();
+    for (const language of ["en", "en-GB", "de"]) {
+      expect(isMadeUp("Two hundred pounds", true, none, language), language).toBe(true);
+    }
+    expect(isMadeUp("Two hundred pounds", false, none, "en")).toBe(false);
+    expect(amounts("From two hundred")).toEqual([200]);
+    expect(amounts("Two hundred each")).toEqual([200]);
+    expect(amounts("Two hundred to three hundred a day")).toEqual([200, 300]);
+    expect(amounts("One price for all")).toEqual([]);
+    expect(amounts("Two for one")).toEqual([]);
+  });
+
+  it("is given by someone's words beside a currency, or from twenty up without one", () => {
+    expect(gives("The full service is eight hundred and fifty")).toEqual([850]);
+    expect(gives("A tea is five pounds")).toEqual([5]);
+    expect(gives("Our two chairs, twenty percent off, a hundred years")).toEqual([]);
+    // Either way it's written, once it's given.
+    const isMade = (text: string, told: string) => isMadeUp(text, false, givenKeysIn([told]));
+    expect(isMade("It's two hundred pounds", "The service is £200")).toBe(false);
+    expect(isMade("It's £200", "The service is two hundred")).toBe(false);
+    expect(isMade("It's two hundred pounds", "The service is £250")).toBe(true);
+  });
+
+  it("is given by the site's text only as the site's language reads it", () => {
+    const given = (language: string) => {
+      const site = testSite([testNode("Words", "a", { text: "Cuts are forty pounds" })]);
+      site.settings.general.language = language;
+      return siteFactKeys(site, { Words: { fields: { text: { kind: "text" } } } });
+    };
+    expect(given("en-GB").has("amount:40.00")).toBe(true);
+    expect(given("en").has("amount:40.00")).toBe(false);
+  });
+
+  it.each([
+    ["Our service is two hundred pounds.", ["two hundred pounds"]],
+    ["£45–60 a visit", ["£45–60"]],
+    ["from 850 €", ["850 €"]],
+    ["Stickers, 85p", ["85p"]],
+    ["Four pounds fifty", ["Four pounds fifty"]],
+    ["Haircuts are 40 kr.", ["40 kr"]],
+    ["45 CHF 60 CHF", ["45 CHF", "60 CHF"]],
+    ["45 to 60 euros", ["45 to 60 euros"]],
+    ["£45 to £60", ["£45", "£60"]],
+  ])("%s is named whole, as %j", (text, expected) => {
+    const prices = factDetailsIn(text, "en-GB").filter(({ kind }) => kind === "price");
+    expect(prices.map(({ text: named }) => named)).toEqual(expected);
   });
 });

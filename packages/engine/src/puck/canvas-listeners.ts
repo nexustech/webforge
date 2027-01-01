@@ -23,7 +23,7 @@ export type FrameListenerOptions = CanvasListenerOptions & {
   /** Runs Undo, Redo and Esc's cancel (see `installHistoryKeys`). */
   readonly runCommand: HistoryCommandHandler;
   /** Times the keys typed on the canvas, which splits typing into undo chunks (#307). */
-  readonly pauses: TypingPauses;
+  readonly keystroke: TypingPauses["keystroke"];
   /** Reports the element menu asked for on the canvas (1.35). */
   readonly contextMenu: (menu: CanvasContextMenu) => void;
   /** Whether the element menu opens: not in Content mode, where right-clicks get the browser's. */
@@ -64,7 +64,7 @@ export function listenInFrame(frame: Window, options: FrameListenerOptions): () 
   const stops = [
     listenInEditor(frame, options),
     installHistoryKeys(frame, options.runCommand),
-    timeKeystrokes(frame, options.pauses),
+    timeKeystrokes(frame, options.keystroke),
     startEditingOnType(frame, { selected: options.selected, several: options.several }),
     installContextMenu(frame.document, options.contextMenu, {
       enabled: options.menuEnabled,

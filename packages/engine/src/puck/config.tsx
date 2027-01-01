@@ -182,7 +182,13 @@ function toPuckComponent(
     // Not its price alone (#3068): a menu would be all outlines. Its bar still has the chip.
     const drawn =
       hasExamples(values.examples) &&
-      !onlyPricesMarked(type, def, values.examples as ExampleMarks, (name) => stored(id)?.[name])
+      !onlyPricesMarked(
+        type,
+        def,
+        values.examples as ExampleMarks,
+        (name) => stored(id)?.[name],
+        context.language,
+      )
         ? markedExample(noted)
         : noted;
     // Set to Don't Publish: its badge after it, in Puck's wrapper, so the element is still the

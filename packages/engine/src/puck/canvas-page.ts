@@ -1,5 +1,12 @@
 import type { AppState, PuckAction } from "@puckeditor/core";
-import { type NodeDoc, type PageDoc, type SharedCopyNode, sameJson } from "@webforge/model";
+import {
+  copyHolding,
+  type NodeDoc,
+  nodeIdInShared,
+  type PageDoc,
+  type SharedCopyNode,
+  sameJson,
+} from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import { type ComponentLibrary, overfillsSlots } from "@webforge/site-components";
 import type { EngineEdit, Unsubscribe } from "../canvas-engine.js";
@@ -18,6 +25,7 @@ import { composePage, EMPTY_LAYOUT, sameOrder } from "./shared-layout.js";
 import { focusedRichTextId } from "./stale-rich-text.js";
 import { findNode } from "./tree.js";
 import type { TypingPauses } from "./typing-pauses.js";
+import type { UsedRewrites } from "./used-rewrites.js";
 
 /** What {@link createCanvasPage} works with. */
 export type CanvasPageOptions = {
@@ -35,7 +43,9 @@ export type CanvasPageOptions = {
   /** Undo or Redo waiting for an edit to be recorded (see `deferredCommands`). */
   readonly commands: Pick<DeferredCommands, "edited">;
   /** The pauses in typing, which split typing into undo steps (#307). */
-  readonly pauses: TypingPauses;
+  readonly pauses: Pick<TypingPauses, "take">;
+  /** The assistant's rewrite just used, whose edit is still to come (#3122). */
+  readonly rewrites: Pick<UsedRewrites, "take">;
   /** The keys held while dragging on the canvas: Ctrl or Cmd copies (see `drag-copies.ts`). */
   readonly dragKeys: DragKeys;
   /** Per node, bumped to remount its rich-text editors (see `toPuckConfig`). */
@@ -81,11 +91,11 @@ const CHECK_ECHOES = import.meta.env.DEV;
 const sameMarks = (shown: PageDoc, wanted: PageDoc, id: string): boolean =>
   sameJson(findNode(shown, id)?.props.examples, findNode(wanted, id)?.props.examples);
 
-/** `docs` without the marks as examples of the element `id`: editing its text clears one (#1228). */
-const withoutMarksOf = (id: string | null, docs: unknown): unknown =>
+/** `docs` without the marks as examples of the element `ids` name: editing its text clears one (#1228). */
+const withoutMarksOf = (ids: readonly (string | null)[], docs: unknown): unknown =>
   JSON.parse(
     JSON.stringify(docs, (_, value) =>
-      typeof value === "object" && value !== null && "examples" in value && value.id === id
+      typeof value === "object" && value !== null && "examples" in value && ids.includes(value.id)
         ? { ...value, examples: undefined }
         : value,
     ),
@@ -95,11 +105,17 @@ const withoutMarksOf = (id: string | null, docs: unknown): unknown =>
  * Throws unless `next`, the docs the app handed back while an edit was being reported, are `shown`,
  * the docs that edit left the canvas with: the app must take an edit over unchanged and at once
  * (`CanvasEngine.onUserEdit`, A24), as the canvas shows nothing new for its echo, but for the marks
- * of `edited`, the element it edited, which an edit clears (see `putBack`). Names no content.
+ * of `edited`, the element it edited, which an edit clears (see `putBack`): one in a linked copy in
+ * its shared section, where it has an id of its own (#3120). Names no content.
  */
 function checkEcho(shown: CanvasDocs, next: CanvasDocs, edited: string | null): void {
+  const copy = edited === null ? undefined : copyHolding(shown.page.content, edited);
+  const ids = [
+    edited,
+    ...(edited === null || copy === undefined ? [] : [nodeIdInShared(copy.props.id, edited)]),
+  ];
   const differs = (["page", "layout", "shared"] as const).filter(
-    (part) => !sameJson(withoutMarksOf(edited, shown[part]), withoutMarksOf(edited, next[part])),
+    (part) => !sameJson(withoutMarksOf(ids, shown[part]), withoutMarksOf(ids, next[part])),
   );
   if (differs.length > 0) {
     // pieces: a developer's error, in English, never shown in the app
@@ -111,7 +127,18 @@ function checkEcho(shown: CanvasDocs, next: CanvasDocs, edited: string | null): 
 
 /** A new {@link CanvasPage}, showing an empty page until the app loads one. */
 export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
-  const { sync, puck, dispatch, library, slotsOf, selection, commands, pauses, dragKeys } = options;
+  const {
+    sync,
+    puck,
+    dispatch,
+    library,
+    slotsOf,
+    selection,
+    commands,
+    pauses,
+    rewrites,
+    dragKeys,
+  } = options;
   let docs: CanvasDocs = { page: EMPTY_PAGE, layout: EMPTY_LAYOUT, shared: {} };
   const edits = emitter<EngineEdit>();
   /** The element of the edit last reported, for {@link checkEcho}. */
@@ -161,7 +188,11 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
     reporting = edit.nodeId;
     sync.report(() => {
       const typingPauseMs = edit.kind === "text" ? pauses.take() : undefined;
-      edits.emit(typingPauseMs === undefined ? edit : { ...edit, typingPauseMs });
+      edits.emit({
+        ...edit,
+        ...(typingPauseMs === undefined ? {} : { typingPauseMs }),
+        ...(rewrites.take(edit) ? { rewritten: true } : {}),
+      });
     });
   };
 

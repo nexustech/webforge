@@ -260,6 +260,9 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     const catalogue = drawings.catalogueOf(draft);
     expect(leftOutBy(catalogue, of(made, "m"))).toBeUndefined();
     expect(leftOutBy(catalogue, of(card, "any"))).toBe("values");
+    // One it changed is known by its new code, not by what was drawn of the old (#3142).
+    expect(leftOutBy(catalogue, of(other, "b"))).toBeUndefined();
+    expect(kindIn(catalogue, other.type)).toBeDefined();
     expect(kindIn(drawings.catalogue(), made.type)).toBeUndefined();
     // The open site's own is the one kept.
     expect(drawings.catalogueOf(site)).toBe(drawings.catalogue());

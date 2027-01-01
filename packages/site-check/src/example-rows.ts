@@ -7,7 +7,7 @@ import {
   shortened,
   shortHash,
 } from "@webforge/model";
-import type { Catalogue } from "@webforge/site-components/catalogue-data";
+import { type Catalogue, isPriceField } from "@webforge/site-components/catalogue-data";
 import { elementPlace, type PlacedValue } from "./fields.js";
 import type { ConfirmedExamples, Finding } from "./types.js";
 
@@ -49,9 +49,12 @@ export const markOf = ({ field, item }: Pick<PlacedValue, "field" | "item">): st
 
 type Named = NonNullable<ConfirmedExamples["named"]>[number];
 
-/** What `plain`, a marked text, is named by: each detail in it, or how it starts. */
-function namesOf(plain: string): Named[] {
-  const details = [...new Set(factDetailsIn(plain).map(({ text }) => text))];
+/**
+ * What `plain`, a marked text, is named by: each detail in it, or how it starts. `language` is the
+ * site's, or none for a price field, where any currency's word is one (#3117).
+ */
+function namesOf(plain: string, language: string | undefined): Named[] {
+  const details = [...new Set(factDetailsIn(plain, language).map(({ text }) => text))];
   return details.length > 0
     ? details.map((text) => ({ text }))
     : [{ text: shortened(plain, EXAMPLE_TEXT_SHOWN), words: true }];
@@ -83,14 +86,14 @@ type Row = {
 /**
  * The findings for `list`: its texts in order, each row as many as it has room to name. A text with
  * no room starts the next row, so it's never cleared unseen. Only one text with more details than a
- * row holds has some counted, as it has one mark for them all.
+ * row holds has some counted, as it has one mark for them all. `language` is the site's.
  */
-export function exampleRows({ texts, byItem, known }: MarkedInList): Finding[] {
+export function exampleRows({ texts, byItem, known }: MarkedInList, language: string): Finding[] {
   const rows: Row[] = [];
   const itemsMax = byItem ? 1 : CHOICES_MAX;
   for (const text of texts) {
     const { index } = text.placed.item;
-    const names = namesOf(text.plain);
+    const names = namesOf(text.plain, language);
     const row = rows.at(-1);
     const named = together(row?.named ?? [], names);
     if (
@@ -162,9 +165,15 @@ function knownBy(section: NodeDoc, catalogue: Catalogue): string | undefined {
 
 /**
  * The findings for a section's marked prices (#3068): one row naming each of them, a second only for
- * more than {@link PRICES_MAX}. An element's texts are always in one row.
+ * more than {@link PRICES_MAX}. An element's texts are always in one row. `language` is the site's.
  */
-export function priceRows({ section, prices }: MarkedPrices, catalogue: Catalogue): Finding[] {
+export function priceRows(
+  { section, prices }: MarkedPrices,
+  catalogue: Catalogue,
+  language: string,
+): Finding[] {
+  const namesIn = ({ placed: { node, field }, plain }: MarkedPrice) =>
+    namesOf(plain, isPriceField(catalogue[node.type], field) ? undefined : language);
   const byElement = new Map<string, MarkedPrice[]>();
   for (const price of prices) {
     const { id } = price.placed.node.props;
@@ -173,7 +182,7 @@ export function priceRows({ section, prices }: MarkedPrices, catalogue: Catalogu
   const rows: { readonly elements: MarkedPrice[][]; named: readonly Named[] }[] = [];
   for (const texts of byElement.values()) {
     const names = texts.reduce<readonly Named[]>(
-      (named, { plain }) => together(named, namesOf(plain)),
+      (named, price) => together(named, namesIn(price)),
       [],
     );
     const row = rows.at(-1);

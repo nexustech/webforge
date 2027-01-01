@@ -8,10 +8,11 @@
 
 import {
   currencyAmountKeys,
+  decimalPriceKeys,
   givenAmountKeys,
   hasCurrencyBeside,
   priceAmountKeys,
-  writtenPriceKeys,
+  pricesIn,
 } from "./amounts.js";
 import type { NodeDoc } from "./documents.js";
 import { isExample, itemExampleKey } from "./examples.js";
@@ -37,8 +38,6 @@ const WEB =
   /\b(?:https?:\/\/|www\.)[^\s<>"')]+|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|org\.uk|org|net|uk|io|shop|biz|info|ie)\b(?:\/[^\s<>"')]*)?/gi;
 /** A phone number: digits, with the spaces, brackets and dashes they're written with. */
 const PHONE = /\+?\d[\d\s().-]{6,}\d/g;
-/** A price: a currency sign and an amount, or an amount and a currency's code. */
-const PRICE = /[£$€]\s?\d[\d,]*(?:\.\d{1,2})?|\b\d[\d,]*(?:\.\d{1,2})?\s?(?:GBP|USD|EUR)\b/g;
 /** A time: `9am`, `9.30 pm`, `17:30`. */
 const TIME = /\b(\d{1,2})(?:[:.](\d{2}))?\s?([ap])\.?m\.?\b|\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/gi;
 /** A day of the week, in full or as written short with a capital: `Monday`, `Tue`. */
@@ -69,19 +68,26 @@ function timeKey(match: RegExpMatchArray): string {
   return `${String(hour).padStart(2, "0")}:${minutes12 ?? "00"}`;
 }
 
+/** What goes in `found`'s place while other details are looked for: as long as it, and none. */
+const blank = (found: string) => "·".repeat(found.length);
+
 /** The three-letter key of a day's name: `mon`… `sun`. */
 const dayKey = (day: string) => day.slice(0, 3).toLowerCase();
 
-/** Every detail shaped like a fact in `text`, plain text, in the order of kinds above. */
-export function factDetailsIn(text: string): readonly FactDetail[] {
+/**
+ * Every detail shaped like a fact in `text`, plain text, in the order of kinds above. Prices are
+ * read as `language`'s words have them (#3117): every currency's word without one, as where a text
+ * is a price by what it's for.
+ */
+export function factDetailsIn(text: string, language?: string): readonly FactDetail[] {
   const found: FactDetail[] = [];
   const add = (kind: FactKind, written: string, key: string) =>
     found.push({ kind, text: written.trim(), key: `${kind}:${key}` });
   const emails = [...text.matchAll(EMAIL)].map(([email]) => email);
   for (const email of emails) add("email", email, email.toLowerCase());
-  // The rest are looked for with the email addresses out of the way: their hosts aren't web
-  // addresses, nor their digits phone numbers.
-  let rest = emails.reduce((left, email) => left.replace(email, " "), text);
+  // The rest are looked for with what's found out of the way: an email address's host isn't a web
+  // address, nor its digits a phone number.
+  let rest = text.replace(EMAIL, blank);
   for (const [found] of rest.matchAll(WEB)) {
     // Not the full stop or colon after it.
     const web = found.replace(/[.,:;!?]+$/, "");
@@ -95,22 +101,17 @@ export function factDetailsIn(text: string): readonly FactDetail[] {
         .replace(/\/$/, ""),
     );
   }
-  rest = rest.replace(WEB, " ");
-  for (const [price] of rest.matchAll(PRICE)) {
-    const amount = Number(price.replace(/[^\d.]/g, ""));
-    // Not the comma or full stop after it: "£45, or £60".
-    add("price", price.replace(/[.,]+$/, ""), amount.toFixed(2));
+  rest = rest.replace(WEB, blank);
+  for (const { start, end, key } of pricesIn(withoutNumbersOfOtherKinds(text), language)) {
+    const price = text.slice(start, end);
+    // Not the full stop after it, which may be a short name's: "40 kr."
+    add("price", price.replace(/[.,]+$/, ""), key);
+    rest = `${rest.slice(0, start)}${blank(price)}${rest.slice(end)}`;
   }
-  rest = rest.replace(PRICE, " ");
   for (const [phone] of rest.matchAll(PHONE)) {
     if (isPhone(phone)) add("phone", phone, phoneKey(phone));
   }
-  for (const time of rest.matchAll(TIME)) {
-    // "CHF 45 pm" is a price a month.
-    if (!hasCurrencyBeside(rest, time.index, time.index + time[0].length)) {
-      add("time", time[0], timeKey(time));
-    }
-  }
+  for (const time of rest.matchAll(TIME)) add("time", time[0], timeKey(time));
   for (const [day] of rest.matchAll(DAY)) add("day", day, dayKey(day));
   for (const [postcode] of rest.matchAll(POSTCODE)) {
     add("postcode", postcode, postcode.replace(/\s/g, ""));
@@ -169,12 +170,12 @@ const saysTime = (text: string) =>
   text.includes(":") || (/[ap]\.?m/i.test(text) && Number.parseInt(text, 10) <= 12);
 
 /**
- * `text` with what holds figures and is no amount taken out: email and web addresses, phone numbers,
- * postcodes, and times that say they are. "4.50" stays, though it may be a time too, and so does
+ * `text`, as long as it was, with what holds figures and is no amount blanked: email and web
+ * addresses, phone numbers, postcodes, and times that say they are. "4.50" stays, though it may be a time too, and so does
  * whatever has a currency beside it: "£9 pm" is a price a month.
  */
 function withoutNumbersOfOtherKinds(text: string): string {
-  let rest = text.replace(EMAIL, " · ").replace(WEB, " · ").replace(POSTCODE, " · ");
+  let rest = text.replace(EMAIL, blank).replace(WEB, blank).replace(POSTCODE, blank);
   for (const [kind, isOne] of [
     [TIME, saysTime],
     [WRITTEN_PHONE, () => true],
@@ -183,7 +184,7 @@ function withoutNumbersOfOtherKinds(text: string): string {
     rest = Array.from(from.matchAll(kind)).reduceRight(
       (left, { 0: found, index }) =>
         isOne(found) && !hasCurrencyBeside(from, index, index + found.length)
-          ? `${left.slice(0, index)} · ${left.slice(index + found.length)}`
+          ? `${left.slice(0, index)}${blank(found)}${left.slice(index + found.length)}`
           : left,
       from,
     );
@@ -191,27 +192,61 @@ function withoutNumbersOfOtherKinds(text: string): string {
   return rest;
 }
 
+/** What was given, to tell a made-up detail by: its keys, as the readers here make them. */
+export type GivenFacts = {
+  readonly has: (key: string) => boolean;
+  /** The site's language, which says how a price in words is read (#3117). */
+  readonly language: string;
+};
+
+/**
+ * Whether `text`, plain text, holds a detail nobody gave, so one that was made up (#1228): one with
+ * no key in `given`. The one answer for what an app writes, the assistant and the quick start.
+ * `price` is whether the text is a price by what it's for.
+ */
+export const holdsMadeUp = (text: string, price: boolean, given: GivenFacts): boolean =>
+  detailKeysOf(text, price, given.language).some((keys) => !keys.some((key) => given.has(key)));
+
+/**
+ * Whether `text`, plain text, is one detail and nothing else, and was given: "£30", never "Cuts from
+ * £30" (#3142). In a price field, a number by itself is one too.
+ */
+export function isGivenDetail(text: string, price: boolean, given: GivenFacts): boolean {
+  const written = text.trim();
+  const details = factDetailsIn(written, price ? undefined : given.language);
+  const isWhole = details.length === 1 && details[0]?.text === written;
+  const isNumber = price && /^\d[\d\s.,'’]*$/.test(written);
+  return (isWhole || isNumber) && !holdsMadeUp(written, price, given);
+}
+
 /**
  * The keys to look for in what the person gave (from {@link siteFactKeys} and the others here), of
- * every detail in `text`, plain text: one that isn't there was made up. Prices are compared as
+ * every detail in `text`, plain text: given if any of its keys is there. Prices are compared as
  * amounts, whatever is written round them (#3069), so "£850" is given by "850". In a price field
  * (`price`) any number is one, and "4.50" is never a time; in any other text those written as a
- * price is, and "4.50" is compared as the time it may be. What a site's text gives is what would be
- * looked for in it, or a made-up price would vouch for the next.
+ * price is, in the site's `language`, and "4.50" is the time or the amount it may be (#3123). What a
+ * site's text gives is what would be looked for in it, or a made-up price would vouch for the next.
  */
-export function detailKeysOf(text: string, price: boolean): readonly string[] {
-  const details = factDetailsIn(text).filter(({ kind }) => kind !== "price");
+export function detailKeysOf(
+  text: string,
+  price: boolean,
+  language?: string,
+): readonly (readonly string[])[] {
+  const details = factDetailsIn(text, price ? undefined : language).filter(
+    ({ kind }) => kind !== "price",
+  );
   const amounts = withoutNumbersOfOtherKinds(text);
   /** Whether the detail is a number that's compared as an amount here: "4.50". */
   const maybeTime = ({ kind, text: written }: FactDetail) => kind === "time" && !saysTime(written);
   if (!price) {
-    const asTimes = new Set(
-      details.filter(maybeTime).flatMap((each) => priceAmountKeys(each.text)),
+    const keys = details.map((each) =>
+      maybeTime(each) ? [each.key, ...priceAmountKeys(each.text)] : [each.key],
     );
+    const asTimes = new Set(keys.flat());
     return [
-      ...details.map(({ key }) => key),
-      ...currencyAmountKeys(amounts),
-      ...writtenPriceKeys(amounts).filter((key) => !asTimes.has(key)),
+      ...keys,
+      ...currencyAmountKeys(amounts, language).map((key) => [key]),
+      ...decimalPriceKeys(amounts, language).flatMap((key) => (asTimes.has(key) ? [] : [[key]])),
     ];
   }
   return [
@@ -219,9 +254,9 @@ export function detailKeysOf(text: string, price: boolean): readonly string[] {
       maybeTime(each) ||
       (each.kind === "phone" && withoutNumbersOfOtherKinds(each.text) === each.text)
         ? []
-        : [each.key],
+        : [[each.key]],
     ),
-    ...priceAmountKeys(amounts),
+    ...priceAmountKeys(amounts).map((key) => [key]),
   ];
 }
 
@@ -297,8 +332,15 @@ type FieldsShape = {
  * text that could have been marked: not another setting, such as a grid's `columns: "4"` or a
  * picture's alt text, or an app could write a price there and have it count as given.
  */
-function givenAmountsOf({ props }: NodeDoc, component: FieldsShape): readonly string[] {
-  const written = (value: string) => writtenPriceKeys(withoutNumbersOfOtherKinds(plainText(value)));
+function givenAmountsOf(
+  { props }: NodeDoc,
+  component: FieldsShape,
+  language: string,
+): readonly string[] {
+  const written = (value: string) => {
+    const amounts = withoutNumbersOfOtherKinds(plainText(value));
+    return [...currencyAmountKeys(amounts, language), ...decimalPriceKeys(amounts, language)];
+  };
   return Object.entries(component.fields).flatMap(([name, field]) => {
     const value = Object.hasOwn(props, name) ? props[name] : undefined;
     if (typeof value === "string") {
@@ -334,6 +376,7 @@ export function siteFactKeys(
   components: Readonly<Record<string, FieldsShape | undefined>>,
 ): ReadonlySet<string> {
   const keys = new Set<string>();
+  const { language } = site.settings.general;
   const add = (found: Iterable<string>) => {
     for (const key of found) keys.add(key);
   };
@@ -344,7 +387,7 @@ export function siteFactKeys(
   eachElement(site, (node) => {
     add(detailsIn(givenTextsOf(node).map(plainText)));
     const component = Object.hasOwn(components, node.type) ? components[node.type] : undefined;
-    if (component !== undefined) add(givenAmountsOf(node, component));
+    if (component !== undefined) add(givenAmountsOf(node, component, language));
   });
   return keys;
 }

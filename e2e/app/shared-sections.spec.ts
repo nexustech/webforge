@@ -1,12 +1,17 @@
 import type { Page } from "@playwright/test";
+import { EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
+import { copiedNodeId, SHARED_COPY_TYPE, type SharedSectionId } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { UNTIL_SAVED } from "./budget.js";
-import { clickOnCanvas, selectSection } from "./canvas-click.js";
+import { clickOnCanvas, editRichText, selectSection } from "./canvas-click.js";
+import { placeCaret } from "./caret.js";
 import { type Box, below, boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { settled } from "./settled.js";
+import { readSite } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Shared sections (1.29, F-ED-23): a section saved once and placed as linked copies; editing any
@@ -313,4 +318,46 @@ test("Ctrl/Cmd+Shift-drag of a copy places another linked copy; Ctrl/Cmd-drag a 
   await expect(steps().first()).toHaveText("Duplicated Section");
   await expect(headings()).toHaveCount(3);
   await expect(banner()).toHaveCount(0);
+});
+
+test.describe("An example in a shared section", () => {
+  const HOURS = "shared-hours" as SharedSectionId;
+  const COPIES = ["first", "second"] as const;
+  test.use({
+    siteFile: {
+      name: "Hours",
+      build: (site) => {
+        const text = { text: "<p>Open from 9am</p>", examples: { text: true } as const };
+        const section = testNode("Section", "around", {
+          content: [testNode("Text", "said", text)],
+        });
+        site.sharedSections = { [HOURS]: { id: HOURS, name: "Hours", section } };
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content = COPIES.map((id) => ({
+          type: SHARED_COPY_TYPE,
+          props: { id, sharedSectionId: HOURS },
+        }));
+      },
+    },
+  });
+
+  test("loses its mark in every copy once it's typed over in one (#3120)", async () => {
+    const outlined = canvas().locator(`[${EXAMPLE_ATTRIBUTE}]`);
+    await expect(outlined).toHaveCount(2);
+
+    const text = editor(page).richText(copiedNodeId("second", "said"));
+    await editRichText(text);
+    await placeCaret(text, "end");
+    await page.keyboard.type(" to 5pm");
+    await expect(outlined).toHaveCount(0);
+    await expect
+      .poll(async () => JSON.stringify((await readSite(page))?.sharedSections[HOURS]?.section))
+      .toContain("Open from 9am to 5pm");
+    const section = (await readSite(page))?.sharedSections[HOURS]?.section;
+    expect(JSON.stringify(section)).not.toContain("examples");
+
+    await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(outlined).toHaveCount(2);
+  });
 });

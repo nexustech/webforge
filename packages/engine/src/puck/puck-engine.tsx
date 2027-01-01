@@ -83,6 +83,7 @@ import { shownBox } from "./shown-box.js";
 import { focusedRichTextId, richTextArrived } from "./stale-rich-text.js";
 import { placeOf } from "./tree.js";
 import { typingPauses } from "./typing-pauses.js";
+import { usedRewrites } from "./used-rewrites.js";
 
 /** Options of {@link createPuckEngine}. */
 export type PuckEngineOptions = {
@@ -227,6 +228,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     RICH_TEXT_FLUSH_TIMEOUT_MS,
   );
   const pauses = typingPauses();
+  const rewrites = usedRewrites();
   /** The keys held while dragging on the canvas: Ctrl or Cmd copies (see `drag-copies.ts`). */
   const dragKeys: DragKeys = { copy: false, linked: false, pressed: false };
 
@@ -240,6 +242,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     selection,
     commands,
     pauses,
+    rewrites,
     dragKeys,
     editorRevisions,
     frameDocument: frame.document,
@@ -375,7 +378,10 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       dragKeys,
       watchClicks: selection.watchClicks,
       runCommand: commands.run,
-      pauses,
+      keystroke: (at) => {
+        pauses.keystroke(at);
+        rewrites.typed();
+      },
       contextMenu: contextMenus.emit,
       menuEnabled: () => frame.mode() === "design",
       selected: selection.current,
@@ -399,7 +405,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
   const viewportOptions = puckViewports();
 
   /** The format toolbar and text keys of rich text on the canvas (see `rich-text-tools.ts`). */
-  const richText = createRichTextTools(puck, textSplits.emit, commands.whenSent);
+  const richText = createRichTextTools(puck, textSplits.emit, commands.whenSent, rewrites);
 
   /** The Puck config for `library`, rendering with the current editor revisions and context. */
   const configFor = (forLibrary: ComponentLibrary) =>

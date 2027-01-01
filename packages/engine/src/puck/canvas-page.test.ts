@@ -8,11 +8,13 @@ import {
 } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
+import type { EngineEdit } from "../canvas-engine.js";
 import { createCanvasPage } from "./canvas-page.js";
 import { createCanvasSelection } from "./canvas-selection.js";
 import { createCanvasSync } from "./canvas-sync.js";
 import type { PuckApi } from "./engine-support.js";
 import { typingPauses } from "./typing-pauses.js";
+import { usedRewrites } from "./used-rewrites.js";
 
 const heading = (id: string, text = id): NodeDoc => ({ type: "Heading", props: { id, text } });
 const pageOf = (...content: NodeDoc[]): PageDoc => ({ root: { props: {} }, content });
@@ -32,6 +34,7 @@ function canvasPage(ready = true, library: ComponentLibrary | null = null) {
     index: Number(id.at(-1)),
   }));
   const editorRevisions = new Map([["a", 2]]);
+  const rewrites = usedRewrites();
   const dragKeys = { copy: false, linked: false, pressed: false };
   const page = createCanvasPage({
     sync,
@@ -43,11 +46,12 @@ function canvasPage(ready = true, library: ComponentLibrary | null = null) {
     selection,
     commands: { edited: vi.fn() },
     pauses: typingPauses(),
+    rewrites,
     dragKeys,
     editorRevisions,
     frameDocument: () => null,
   });
-  return { page, sync, dispatched, selection, puck, editorRevisions, dragKeys };
+  return { page, sync, dispatched, selection, puck, editorRevisions, dragKeys, rewrites };
 }
 
 describe("CanvasPage (R8)", () => {
@@ -131,6 +135,54 @@ describe("CanvasPage (R8)", () => {
     for (const node of marked.page.content) node.props.examples = { text: true };
     page.load(marked);
     expect(() => sync.report(() => page.apply(changed))).toThrow(/took it over \(page\)/);
+  });
+
+  it("reports a rewrite's edit as one, and not one typed in after it (#3122)", async () => {
+    const library = {
+      components: {
+        Heading: {
+          label: "Heading",
+          fields: { text: { kind: "text", label: "Text" } },
+          defaults: {},
+          render: () => null,
+        },
+      },
+    } as ComponentLibrary;
+    const { page, rewrites } = canvasPage(true, library);
+    page.load({ page: pageOf(heading("a0")), layout: NO_LAYOUT, shared: {} });
+    const edits: EngineEdit[] = [];
+    page.onEdit((edit) => edits.push(edit));
+    const state = (text: string) =>
+      ({
+        data: pageOf(heading("a0", text)),
+        ui: { isDragging: false, itemSelector: null },
+      }) as unknown as AppState;
+    const write = async (from: string, to: string) => {
+      const data = heading("a0", to);
+      const place = { destinationIndex: 0, destinationZone: "root:default-zone" };
+      page.handleAction({ type: "replace", ...place, data }, state(to), state(from));
+      await Promise.resolve();
+    };
+
+    rewrites.used({ nodeId: "a0", field: "text" });
+    await write("a0", "Rewritten");
+    await write("Rewritten", "Typed");
+    expect(edits.map(({ rewritten }) => rewritten)).toEqual([true, undefined]);
+  });
+
+  it("takes over an edit in a linked copy that clears its shared section's mark (#3120)", () => {
+    const { page, sync } = canvasPage();
+    const id = "shared-hours" as SharedSectionId;
+    const copy: NodeDoc = { type: SHARED_COPY_TYPE, props: { id: "c0", sharedSectionId: id } };
+    const docs = (examples?: Record<string, true>) => {
+      const section = heading("s");
+      if (examples !== undefined) section.props.examples = examples;
+      const shared = { [id]: { id, name: "Hours", section } };
+      return { page: pageOf(copy), layout: NO_LAYOUT, shared };
+    };
+    page.load(docs({ text: true }));
+    // No edit of it is being reported: its mark gone is a change like any other.
+    expect(() => sync.report(() => page.apply(docs()))).toThrow(/took it over \(shared\)/);
   });
 
   it("waits for Puck to be ready, then shows the latest page whole", () => {

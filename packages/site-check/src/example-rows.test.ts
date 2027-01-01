@@ -225,9 +225,19 @@ describe("a section's prices (#3068)", () => {
       { text: "£160" },
       { text: "£850" },
       { text: "850", words: true },
-      { text: "40 kr", words: true },
+      { text: "40 kr" },
     ]);
     expect(rows(confirmed(node, row))).toEqual([]);
+  });
+
+  it("are named whole, in words, as a range or with their sign after (#3117, #3123)", () => {
+    const node = pricing(["two hundred pounds", "£45–60", "from 850 €", "85p"]);
+    expect(rows(node)[0]?.examples?.named).toEqual([
+      { text: "two hundred pounds" },
+      { text: "£45–60" },
+      { text: "850 €" },
+      { text: "85p" },
+    ]);
   });
 
   it("name the ones left once some are edited, and nothing once all are; ignored, they come back", () => {

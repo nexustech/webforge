@@ -89,9 +89,10 @@ export {
 // Where in its source a component's check says a thing is (#2166).
 export { problemsFoundIn } from "./own-findings.js";
 // Whether an element's examples are its prices, and which of them (#3068).
-export { isPriceMark, onlyPricesMarked } from "./price-marks.js";
+export { isPriceField, isPriceMark, onlyPricesMarked } from "./price-marks.js";
 export { ratingOf } from "./ratings.js";
 export { withCleanText } from "./rich-text-html.js";
+export { asParent, saidFieldsOf } from "./said-by.js";
 export { type DrawingsOf, drawnForBuild, shownComponentName } from "./stored-data.js";
 // What an element's text is on, and its colour there (#3026).
 export { textDownTo } from "./text-around.js";
@@ -249,6 +250,8 @@ export const catalogueComponentSchema = z.strictObject({
     .strictObject({
       fields: z.array(z.string()),
       samplesAreExamples: z.literal(true).optional(),
+      when: whenSchema.optional(),
+      of: z.literal("parent").optional(),
     })
     .optional(),
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */

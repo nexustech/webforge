@@ -1,9 +1,11 @@
 import { t } from "@webforge/i18n";
 import {
+  childListsOf,
   clearsDescription,
   itemFieldsOfKind,
   type ListItemValue,
   listItemValues,
+  markExamples,
   PICTURES,
   type SiteDoc,
 } from "@webforge/model";
@@ -36,8 +38,10 @@ import {
   EXAMPLES_FIELD,
   examplesInput,
   givenBy,
+  holder,
   lateFlags,
   markWritten,
+  nowSaid,
   type Written,
 } from "./examples.js";
 import { fieldInLabel } from "./field-label.js";
@@ -102,6 +106,34 @@ function beforeOf(placed: Placed, location: Location, { before }: PlanContext): 
   };
 }
 
+/**
+ * The fields of each element in `placed`, by its id, whose words `values` make somebody's (#3142), as
+ * a Carousel's Testimonials layout does its slides'. Not those that were before the whole plan, and
+ * are as they were.
+ */
+function saidInside(
+  { node }: Placed,
+  values: Readonly<Record<string, unknown>>,
+  location: Location,
+  { catalogue, before }: PlanContext,
+): ReadonlyMap<string, readonly string[]> {
+  const nodes = before === undefined ? undefined : nodesAt(before, location);
+  const parent = holder(catalogue, { ...node, props: { ...node.props, ...values } });
+  const found = childListsOf(node)
+    .flatMap(([, children]) => children)
+    .flatMap((child) => {
+      const component = kindIn(catalogue, child.type);
+      if (component === undefined) return [];
+      const had = nodes === undefined ? undefined : locate(nodes, child.props.id);
+      const names = nowSaid(child, component, parent, [
+        { node: child, parent: holder(catalogue, node) },
+        ...(had === undefined ? [] : [{ node: had.node, parent: holder(catalogue, had.parent) }]),
+      ]);
+      return names.length === 0 ? [] : [[child.props.id, names] as const];
+    });
+  return new Map(found);
+}
+
 /** What to say of the flags in `written`, to the element `nodeId`, that came too late (#3081). */
 const lateFlagsOf = (nodeId: string, written: Written): Pick<Plan, "lateFlags"> => {
   const late = lateFlags(written).map((field) => ({ nodeId, field }));
@@ -146,6 +178,7 @@ export const ELEMENT_COMMANDS = {
         component,
         input.values,
         input.examples,
+        holder(catalogue, parent),
       );
       if (failed(built)) return built;
       const wrong = canGo(catalogue, input.type, input.location, parent, input.slot, {
@@ -203,7 +236,9 @@ export const ELEMENT_COMMANDS = {
         values,
         flagged: input.examples,
         before: beforeOf(placed, location, context),
+        parent: holder(catalogue, placed.parent),
       };
+      const said = saidInside(placed, values, location, context);
       // A new picture's placement loses the alt text that described the old one (#1371).
       const cleared = names.flatMap((name) =>
         clearedIn(site, component, name, placed.node.props[name], values[name]),
@@ -213,6 +248,7 @@ export const ELEMENT_COMMANDS = {
           ? {}
           : { clearedAlt: cleared.map((each) => ({ nodeId: id, ...each })) }),
         ...lateFlagsOf(id, written),
+        ...(said.size === 0 ? {} : { nowSaid: [id] }),
         action:
           fields.length === 1 && only !== undefined
             ? t("history.editedField", {
@@ -237,6 +273,10 @@ export const ELEMENT_COMMANDS = {
           Object.assign(node.props, structuredClone(values));
           // Judged by the facts the site gives as it is, to tell what the text made up (#1228).
           markWritten(node, written, givenBy(site, context));
+          for (const [childId, fields] of said) {
+            const child = locate([node], childId)?.node;
+            if (child !== undefined) markExamples(child.props, fields);
+          }
         },
       };
     },
@@ -275,6 +315,7 @@ export const ELEMENT_COMMANDS = {
         values: { [input.field]: text },
         flagged: input.example === true ? [input.field] : [],
         before: beforeOf(placed, location, context),
+        parent: holder(catalogue, placed.parent),
       };
       return {
         ...lateFlagsOf(id, written),
@@ -308,7 +349,7 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.moved += 1;
     },
-    plan(site, input, { catalogue }) {
+    plan(site, input, { catalogue, before }) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       const kept = untouchable(catalogue, placed.node, site.sharedSections);
@@ -330,6 +371,23 @@ export const ELEMENT_COMMANDS = {
       });
       if (wrong !== undefined) return wrong;
       const { location, nodeId: id, slot, index } = input;
+      // A slide moved into a Carousel of testimonials is somebody's words from now on (#3142).
+      const component = kindIn(catalogue, placed.node.type);
+      const started = before === undefined ? undefined : nodesAt(before, location);
+      const had = started === undefined ? undefined : locate(started, id);
+      const said =
+        component === undefined
+          ? []
+          : nowSaid(
+              placed.node,
+              component,
+              holder(catalogue, parent),
+              [placed, had].flatMap((each) =>
+                each === undefined
+                  ? []
+                  : [{ node: each.node, parent: holder(catalogue, each.parent) }],
+              ),
+            );
       // A linked copy by its shared section, never as an item that can't be shown (#2158).
       const label = itemInSentence(catalogue, placed.node, site.sharedSections);
       return {
@@ -349,7 +407,9 @@ export const ELEMENT_COMMANDS = {
               : childrenOf(catalogue, top, parent.props.id, slot);
           if (into === undefined) return;
           const [node] = from.list.splice(from.index, 1);
-          if (node !== undefined) into.splice(Math.min(index, into.length), 0, node);
+          if (node === undefined) return;
+          markExamples(node.props, said);
+          into.splice(Math.min(index, into.length), 0, node);
         },
       };
     },

@@ -558,6 +558,50 @@ describe("the starting words an AI made up (#1228, #2169)", () => {
     expect(props?.examples).not.toHaveProperty("price");
   });
 
+  it("are marked item by item, whatever new ones are beside them (#3142)", async () => {
+    const { place } = await reviewsMade(["reviews"]);
+    const again = [
+      { id: "a", words: "The best bread in town", by: "Ann" },
+      { id: "b", words: "Always friendly", by: "Bob" },
+      { id: "c", words: "Great", by: "Dee" },
+      { id: "d", words: "Here since 9am", by: "Eve" },
+    ];
+    const props = await place({ reviews: again, price: "Ask us" });
+    const reviews = props?.reviews as { id: string }[];
+    const ids = reviews.map(({ id }) => id);
+    expect(Object.keys(props?.examples ?? {})).toEqual([
+      `reviews.${ids[0]}.words`,
+      `reviews.${ids[0]}.by`,
+      `reviews.${ids[1]}.words`,
+      `reviews.${ids[1]}.by`,
+      // New, and judged as any text is: the hour's made up.
+      `reviews.${ids[3]}.words`,
+    ]);
+  });
+
+  it("aren't marked once the whole text is a detail the person gave, unless the AI says so (#3142)", async () => {
+    const { place } = await reviewsMade(["reviews", "price"]);
+    const told = { told: ["amount:30.00"] };
+    // The starting "From £30" says more than the price, so it's still the AI's.
+    expect((await place({}, {}, told))?.examples).toHaveProperty("price");
+    expect((await place({ price: "From £30" }, {}, told))?.examples).toHaveProperty("price");
+
+    const { host, location, api, node } = writing({ status: "failed" }, [PRICE]);
+    host.madeUp.set(PRICE, { madeUp: ["price"], notKnown: [] });
+    const marks = async (values: object, more: object, context: object) => {
+      const placing = { location, type: PRICE.type, values, ...more };
+      const result = await api.run("addNode", placing, { ...app, ...context });
+      if (!("id" in result) || result.id === undefined) throw new Error("not placed");
+      return node(result.id)?.props.examples?.price;
+    };
+    const { price } = PRICE.descriptor.defaults;
+    expect(price).toBe("£30");
+    expect(await marks({}, {}, {})).toBe(true);
+    expect(await marks({}, {}, told)).toBeUndefined();
+    expect(await marks({ price }, {}, told)).toBeUndefined();
+    expect(await marks({ price }, { examples: ["price"] }, told)).toBe(true);
+  });
+
   it("are all marked when nobody knows, as for one from before Webforge was opened", async () => {
     const { host, location, api, node } = writing({ status: "failed" }, [REVIEWS]);
     expect(host.madeUp.of(REVIEWS)).toBeUndefined();
