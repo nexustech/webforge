@@ -7,11 +7,11 @@ import { canvasAxe } from "./canvas-axe.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
+import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
-import { closeSite, type RendererWindow, stubFileDialogs } from "./sites.js";
+import { closeSite, closeWindow, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
 import { expect, test } from "./test.js";
 
@@ -38,16 +38,6 @@ async function startScreen(page: Page): Promise<Page> {
     timeout: APP_START_TIMEOUT_MS,
   });
   return page;
-}
-
-/** Closes `app`'s window as the user does, which saves and captures the Recent thumbnail. */
-async function closeWindow(app: WebforgeApp): Promise<void> {
-  // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
-  const closed = app.untilClosed();
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.close();
-  });
-  await closed;
 }
 
 test("opens Settings on the start screen, and File › Close Site goes back to it, saved (#1016)", async ({

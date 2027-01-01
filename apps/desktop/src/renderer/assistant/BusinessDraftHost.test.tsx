@@ -1,14 +1,25 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DraftRequest, DraftResult } from "../../shared/ipc/assistant.js";
+import {
+  ASSISTANT_ERRORS,
+  type AssistantErrorCode,
+  type AssistantStatus,
+  type DraftRequest,
+  type DraftResult,
+} from "../../shared/ipc/assistant.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
-import { createFakeAssistant, type FakeAssistantOptions } from "../testing/fake-assistant.js";
+import {
+  createFakeAssistant,
+  FAKE_STATUS,
+  type FakeAssistantOptions,
+  serverStatus,
+} from "../testing/fake-assistant.js";
 import { BusinessDraftHost } from "./BusinessDraftHost.js";
 
 afterEach(cleanup);
@@ -31,7 +42,13 @@ function setUp(options: FakeAssistantOptions = {}, about: string | null = ABOUT,
   });
   const takeAbout = vi.fn(async () => about);
   render(
-    <BusinessDraftHost session={session} api={api} takeAbout={takeAbout} sessionId={SESSION} />,
+    <BusinessDraftHost
+      session={session}
+      api={api}
+      takeAbout={takeAbout}
+      sessionId={SESSION}
+      onSettings={() => undefined}
+    />,
   );
   return { session, api, asked, takeAbout, user: userEvent.setup({ delay: null }) };
 }
@@ -77,6 +94,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
           api={api}
           takeAbout={() => Promise.reject(new Error("gone"))}
           sessionId={SESSION}
+          onSettings={() => undefined}
         />,
       );
       await vi.waitFor(() => expect(read).toHaveBeenCalled());
@@ -99,6 +117,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
         api={api}
         takeAbout={async () => ABOUT}
         sessionId={SESSION}
+        onSettings={() => undefined}
       />,
     );
     await vi.waitFor(() =>
@@ -224,7 +243,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
      * A site with 100 headings to write, so three parts, each answered when the test says: the
      * texts asked with "written" after each, unless it gives something else.
      */
-    async function inParts() {
+    async function inParts(options: FakeAssistantOptions = {}) {
       const site = starterSite({ name: "Rise Bakery" });
       const home = site.pages[site.homePageId];
       if (home === undefined) throw new Error("No home page");
@@ -237,19 +256,21 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       const waiting: ((result: DraftResult) => void)[] = [];
       const cancelDraft = vi.fn(async () => null);
       const api = {
-        ...createFakeAssistant({ delayMs: 0 }),
+        ...createFakeAssistant({ delayMs: 0, ...options }),
         cancelDraft,
         draft: (_session: string, request: DraftRequest) => {
           asked.push(request as Business);
           return new Promise<DraftResult>((resolve) => waiting.push(resolve));
         },
       };
+      const onSettings = vi.fn();
       render(
         <BusinessDraftHost
           session={session}
           api={api}
           takeAbout={async () => ABOUT}
           sessionId={SESSION}
+          onSettings={onSettings}
         />,
       );
       /** Answers the part asked `nth`, once it has been. */
@@ -267,7 +288,19 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       const inside = within(dialog);
       const boxes = () => inside.queryAllByRole<HTMLTextAreaElement>("textbox");
       const press = (name: string) => user.click(inside.getByRole("button", { name }));
-      return { session, asked, answer, cancelDraft, headings, user, inside, boxes, press };
+      return {
+        session,
+        api,
+        asked,
+        answer,
+        cancelDraft,
+        onSettings,
+        headings,
+        user,
+        inside,
+        boxes,
+        press,
+      };
     }
     const labels = (session: ReturnType<typeof createEditorSession>) =>
       session.history.entries().map((entry) => entry.label);
@@ -381,7 +414,8 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       const { answer, inside, press } = await inParts();
       const stop = () => inside.getByRole("button", { name: "Stop Writing" });
       /** The box the message and Stop Writing are in, which the stopped or failed one keeps. */
-      const box = (role: "status" | "alert") => inside.getByRole(role).parentElement as HTMLElement;
+      const box = (role: "status" | "alert") =>
+        inside.getByRole(role).parentElement?.parentElement as HTMLElement;
       await answer(1);
       expect(box("status").contains(stop())).toBe(true);
       expect(stop().closest('[data-slot="dialog-footer"]')).toBeNull();
@@ -422,6 +456,341 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       await user.keyboard("{Escape}");
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
+
+    it("leaves no empty space above the list once more is written after the last example goes", async () => {
+      const { answer, user, inside, boxes, press } = await inParts();
+      const texts = Array.from({ length: 34 }, (_, nth) => (nth === 0 ? "From £3.50" : "Bread"));
+      await answer(1, { status: "ok", texts, costUsd: 0 });
+      await answer(2, { status: "offline" });
+      await user.type(boxes()[0] as HTMLElement, "0");
+      expect(inside.queryByText(/holds an example/)).not.toBeNull();
+      await press("Write the Rest");
+      await answer(3, { status: "offline" });
+      expect(inside.queryByText(/holds an example/)).toBeNull();
+    });
+
+    describe("on to the assistant's settings and back (#3181)", () => {
+      const REACHED = {
+        ...FAKE_STATUS,
+        month: { ...FAKE_STATUS.month, spentUsd: 5, reached: true },
+      };
+      const LOCAL: AssistantStatus = {
+        ...FAKE_STATUS,
+        provider: { kind: "lmstudio", baseUrl: "http://localhost:1234/v1", onLocalNetwork: true },
+        reach: "this-computer",
+      };
+      const AWAY = serverStatus("ai.example.com", { enabled: true });
+      const SETTINGS = "Assistant Settings…";
+
+      /** Part 1 written and its first text changed, then part 2 refused with `error`. */
+      async function refusedPartWay(error: AssistantErrorCode, options?: FakeAssistantOptions) {
+        const made = await inParts(options);
+        await made.answer(1);
+        await made.answer(2, { status: error });
+        const first = made.boxes()[0] as HTMLElement;
+        await made.user.clear(first);
+        await made.user.type(first, "Rise and shine");
+        /** That the words, the change and the texts still to write are as they were. */
+        const expectKept = () => {
+          expect(made.boxes().map((box) => box.value)).toEqual([
+            "Rise and shine",
+            ...Array.from({ length: 33 }, (_, nth) => `Sample ${nth + 1}, written`),
+          ]);
+          const left = made.inside.getByRole("region", { name: "Still the template's words" });
+          expect(within(left).getAllByRole("listitem")).toHaveLength(66);
+        };
+        /** That the part asked `nth` is part 2, from what was told, with the change in it. */
+        const expectRestAsked = async (nth: number) => {
+          await vi.waitFor(() => expect(made.asked).toHaveLength(nth));
+          const request = made.asked[nth - 1];
+          expect(request?.business.about).toBe(ABOUT);
+          expect(request?.texts[0]?.sample).toBe("Sample 34");
+          expect(request?.written?.[0]?.text).toBe("Rise and shine");
+        };
+        const change = (status: AssistantStatus) =>
+          act(async () => made.api.emit({ type: "status", status }));
+        const alert = () => made.inside.getByRole("alert").textContent;
+        return { ...made, expectKept, expectRestAsked, change, alert };
+      }
+
+      /** {@link refusedPartWay} by a model on this computer, on a site not asked yet. */
+      const refusedLocal = () =>
+        refusedPartWay("model-unavailable", {
+          status: LOCAL,
+          siteConsent: { asked: false, allowed: false },
+        });
+
+      it("keeps the words, the changes and what's left, and has only the rest written", async () => {
+        const kept = await refusedPartWay("limit-reached");
+        await kept.press(SETTINGS);
+        expect(kept.onSettings).toHaveBeenCalledOnce();
+        expect(kept.alert()).toContain("This month's limit is reached");
+        await kept.change(FAKE_STATUS);
+        kept.expectKept();
+        // Not that the limit is reached, which it no longer is; and nothing is asked by itself.
+        expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+        expect(kept.alert()).not.toContain("limit");
+        expect(kept.inside.getByRole("button", { name: SETTINGS })).toBeDefined();
+        expect(kept.asked).toHaveLength(2);
+
+        await kept.press("Write the Rest");
+        await kept.expectRestAsked(3);
+        await kept.answer(3);
+        await kept.answer(4);
+        await kept.press("Use These");
+        expect(kept.headings()?.[0]).toBe("Rise and shine");
+        expect(kept.headings()?.[99]).toBe("Sample 99, written");
+        expect(labels(kept.session)).toHaveLength(1);
+      });
+
+      it("asks again from the same description when nothing was written", async () => {
+        const { api, asked, answer, inside, press } = await inParts();
+        await answer(1, { status: "limit-reached" });
+        await press(SETTINGS);
+        await act(async () => api.emit({ type: "status", status: { ...FAKE_STATUS } }));
+        expect(inside.getByRole("alert").textContent).toBe(t("assistant.business.settingsChanged"));
+        await press("Try Again");
+        await answer(2);
+        expect(asked[1]).toEqual(asked[0]);
+      });
+
+      it("says what stops it now, when the settings changed and something still does", async () => {
+        const kept = await refusedPartWay("limit-reached");
+        await kept.press(SETTINGS);
+        for (const [status, says] of [
+          [REACHED, "assistant.error.limit-reached"],
+          [{ ...REACHED, model: null }, "assistant.error.no-model"],
+          [
+            { ...REACHED, model: null, provider: { kind: "openrouter", signedIn: false } },
+            "assistant.error.not-signed-in",
+          ],
+          [{ ...REACHED, enabled: false }, "assistant.error.consent-needed"],
+        ] as const) {
+          await kept.change(status);
+          expect(kept.alert(), says).toContain(t(says));
+          expect(kept.inside.getByRole("button", { name: SETTINGS })).toBeDefined();
+          kept.expectKept();
+        }
+        // Turned on again, the rest is written.
+        await kept.change(FAKE_STATUS);
+        await kept.press("Write the Rest");
+        await kept.expectRestAsked(3);
+      });
+
+      it.each(["offline", "limit-reached"] as const)(
+        "still says why it failed (%s) when main counts what a cut request cost",
+        async (error) => {
+          const kept = await refusedPartWay(error);
+          const said = kept.alert();
+          await kept.change({ ...FAKE_STATUS, month: { ...FAKE_STATUS.month, spentUsd: 0.02 } });
+          expect(kept.alert()).toBe(said);
+        },
+      );
+
+      it("still says why it failed when the settings are opened and nothing in them changed", async () => {
+        const kept = await refusedPartWay("limit-reached");
+        const said = kept.alert();
+        await kept.change({ ...FAKE_STATUS, month: { ...FAKE_STATUS.month, spentUsd: 0.02 } });
+        await kept.press(SETTINGS);
+        expect(kept.alert()).toBe(said);
+      });
+
+      it("doesn't go back to the old reason when the settings are opened again", async () => {
+        const kept = await refusedPartWay("limit-reached");
+        await kept.press(SETTINGS);
+        await kept.change({ ...FAKE_STATUS });
+        await kept.press(SETTINGS);
+        expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+      });
+
+      it("asks this site's question before another provider writes the rest", async () => {
+        const kept = await refusedLocal();
+        await kept.change(AWAY);
+        await kept.press("Write the Rest");
+        const allow = await kept.inside.findByRole("button", { name: "Use on This Site" });
+        expect(kept.asked).toHaveLength(2);
+        await kept.user.click(allow);
+        await kept.expectRestAsked(3);
+        await kept.answer(3, { status: "offline" });
+        kept.expectKept();
+      });
+
+      it("keeps the words written when the answer to that question is no", async () => {
+        const kept = await refusedLocal();
+        await kept.change(AWAY);
+        await kept.press("Write the Rest");
+        await kept.inside.findByRole("button", { name: "Use on This Site" });
+        await kept.press("Not Now");
+        await kept.inside.findByText(t("assistant.siteDenied"));
+        kept.expectKept();
+        expect(kept.asked).toHaveLength(2);
+        // Another server is still the site's no; a model on this computer asks nothing.
+        await kept.press(SETTINGS);
+        await kept.change({ ...AWAY });
+        expect(kept.alert()).toContain(t("assistant.siteDenied"));
+        await kept.change(LOCAL);
+        expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+        await kept.press("Write the Rest");
+        await kept.expectRestAsked(3);
+      });
+
+      it("leads on from a no to that question with nothing written", async () => {
+        const { inside, asked, press } = await inParts({
+          siteConsent: { asked: true, allowed: false },
+        });
+        await inside.findByText(t("assistant.siteDenied"));
+        expect(inside.getByRole("button", { name: SETTINGS })).toBeDefined();
+        await press("Try Again");
+        await inside.findByText(t("assistant.siteDenied"));
+        expect(asked).toHaveLength(0);
+      });
+
+      it("throws nothing away on the second click of a double-click on the settings' Close", async () => {
+        const kept = await refusedPartWay("limit-reached");
+        const keep = kept.inside.getByRole("button", { name: "Keep the Template's Words" });
+        for (const name of ["Write the Rest", "Use These", "Keep the Template's Words"]) {
+          fireEvent.click(kept.inside.getByRole("button", { name }), { detail: 2 });
+        }
+        kept.expectKept();
+        expect(kept.asked).toHaveLength(2);
+        expect(labels(kept.session)).toEqual([]);
+        // One click of its own does.
+        fireEvent.click(keep, { detail: 1 });
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+
+      it("says what stops it, not this site's question, once the settings turned it off", async () => {
+        const kept = await refusedLocal();
+        await kept.press(SETTINGS);
+        await kept.change({ ...AWAY, enabled: false });
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await vi.waitFor(() => expect(kept.alert()).toContain(t("assistant.error.consent-needed")));
+        expect(kept.inside.queryByRole("button", { name: "Use on This Site" })).toBeNull();
+        kept.expectKept();
+      });
+
+      it.each(["unauthorized", "model-unavailable", "insecure-server"] as const)(
+        "still says %s when only the limit or the review was changed, and not once more was",
+        async (error) => {
+          const kept = await refusedPartWay(error);
+          const said = kept.alert();
+          await kept.press(SETTINGS);
+          const month = { ...FAKE_STATUS.month, limitUsd: 10, spentUsd: 0.02 };
+          await kept.change({ ...FAKE_STATUS, month });
+          expect(kept.alert()).toBe(said);
+          const reviewBeforeApplying = !FAKE_STATUS.reviewBeforeApplying;
+          await kept.change({ ...FAKE_STATUS, month, reviewBeforeApplying });
+          expect(kept.alert()).toBe(said);
+          // A key put in place of another: the same status again, but for what main has counted.
+          await kept.change({
+            ...FAKE_STATUS,
+            month: { ...month, spentUsd: 0.03 },
+            reviewBeforeApplying,
+          });
+          expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+          // Which the limit, changed again after it, doesn't take back.
+          await kept.change({ ...FAKE_STATUS, reviewBeforeApplying });
+          expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+        },
+      );
+
+      it("words a failure for the provider it learned of as it asked", async () => {
+        const kept = await refusedPartWay("model-unavailable", { status: LOCAL });
+        vi.spyOn(kept.api, "status").mockResolvedValue(FAKE_STATUS);
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await kept.answer(4, { status: "unauthorized" });
+        expect(kept.alert()).toContain(t("assistant.error.unauthorized"));
+      });
+
+      it("asks this site's question even when it never heard the provider had changed", async () => {
+        const kept = await refusedLocal();
+        vi.spyOn(kept.api, "status").mockResolvedValue(AWAY);
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await kept.user.click(await kept.inside.findByRole("button", { name: "Use on This Site" }));
+        await kept.expectRestAsked(4);
+      });
+
+      it("asks no site question while the assistant is off, though it never heard so", async () => {
+        const kept = await refusedLocal();
+        vi.spyOn(kept.api, "status").mockResolvedValue({ ...AWAY, enabled: false });
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await vi.waitFor(() => expect(kept.alert()).toContain(t("assistant.error.consent-needed")));
+        expect(kept.inside.queryByRole("button", { name: "Use on This Site" })).toBeNull();
+        kept.expectKept();
+      });
+
+      it("asks this site's question when it never heard the assistant was on again", async () => {
+        const kept = await refusedLocal();
+        await kept.change({ ...AWAY, enabled: false });
+        vi.spyOn(kept.api, "status").mockResolvedValue(AWAY);
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await kept.user.click(await kept.inside.findByRole("button", { name: "Use on This Site" }));
+        await kept.expectRestAsked(4);
+      });
+
+      it("keeps everything when the status can't be read after the settings close", async () => {
+        const kept = await refusedPartWay("model-unavailable", { status: LOCAL });
+        vi.spyOn(kept.api, "status").mockRejectedValue(new Error("gone"));
+        await kept.press("Write the Rest");
+        await kept.expectRestAsked(3);
+        await kept.answer(3, { status: "consent-needed" });
+        await vi.waitFor(() => expect(kept.alert()).toContain(t("assistant.error.consent-needed")));
+        kept.expectKept();
+      });
+    });
+  });
+
+  it.each(ASSISTANT_ERRORS)(
+    "leads to the assistant's settings from %s only where they put it right (#3181)",
+    async (error) => {
+      setUp({ draft: { status: error } });
+      const dialog = await screen.findByRole("dialog", { name: "Words for Your Pages" });
+      const alert = await within(dialog).findByRole("alert");
+      const forSettings: readonly AssistantErrorCode[] = [
+        "consent-needed",
+        "not-signed-in",
+        "no-model",
+        "limit-reached",
+        "unauthorized",
+        "model-unavailable",
+        "insecure-server",
+      ];
+      const shown = within(dialog).queryByRole("button", { name: "Assistant Settings…" }) !== null;
+      expect(shown).toBe(forSettings.includes(error));
+      // Whatever sends the person to Settings has the way there.
+      if (alert.textContent?.includes("Settings ›")) expect(shown).toBe(true);
+    },
+  );
+
+  it("keeps nothing of what they said once its editor has gone (#3181)", async () => {
+    // As main gives it: once.
+    let about: string | null = ABOUT;
+    const takeAbout = vi.fn(async () => {
+      const given = about;
+      about = null;
+      return given;
+    });
+    const host = () => (
+      <BusinessDraftHost
+        session={createEditorSession(() => siteLibrary, starterSite())}
+        api={createFakeAssistant({ delayMs: 0, draft: { status: "limit-reached" } })}
+        takeAbout={takeAbout}
+        sessionId={SESSION}
+        onSettings={() => undefined}
+      />
+    );
+    const first = render(host());
+    await screen.findByRole("dialog", { name: "Words for Your Pages" });
+    first.unmount();
+    render(host());
+    await vi.waitFor(() => expect(takeAbout).toHaveBeenCalledTimes(2));
+    await act(async () => undefined);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("shows nothing without a paragraph, or while the assistant is off", async () => {
