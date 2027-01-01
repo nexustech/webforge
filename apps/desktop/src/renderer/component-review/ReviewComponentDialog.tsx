@@ -36,7 +36,7 @@ function About({ shown, isPastEdge }: { readonly shown: Open; readonly isPastEdg
       })}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls
       tabIndex={0}
-      className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-sm text-sm [overflow-wrap:anywhere] outline-none focus-visible:focus-ring"
+      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-sm text-sm [overflow-wrap:anywhere] outline-none focus-visible:focus-ring-inset"
     >
       {changed ? (
         <p role="status" className="m-0 font-medium">
@@ -116,7 +116,8 @@ function Review({
   const [pastEdge, setPastEdge] = useState<typeof previews>();
   return (
     <StylingFrame
-      title={t("componentImport.keep.title", { name })}
+      // A long name wraps before it reaches the **?** beside the X.
+      title={<span className="block pr-8">{t("componentImport.keep.title", { name })}</span>}
       // Its line is there before its words, so nothing under it moves.
       description={shown.whose === undefined ? "\u00A0" : whoseCodeText(shown.whose)}
       aria-busy={picture.status === "drawing"}

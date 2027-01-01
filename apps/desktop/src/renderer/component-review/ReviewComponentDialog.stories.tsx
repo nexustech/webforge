@@ -7,6 +7,7 @@ import { expect, screen, waitFor } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
 import { DEFAULT_ITEM_CONTEXT } from "../add/index.js";
+import { HelpProvider } from "../help/index.js";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import type { DraftPicture, ReviewState } from "./component-review.js";
 import type { DraftPreviewSource } from "./draft-previews.js";
@@ -73,7 +74,11 @@ function Shown({ shown }: { readonly shown: Partial<Open> }) {
     close: () => undefined,
     dispose: () => undefined,
   }));
-  return <ReviewComponentDialog controller={controller} previews={previews} />;
+  return (
+    <HelpProvider open={() => undefined}>
+      <ReviewComponentDialog controller={controller} previews={previews} />
+    </HelpProvider>
+  );
 }
 
 const meta = {
