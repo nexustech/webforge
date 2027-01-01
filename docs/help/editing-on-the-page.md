@@ -51,13 +51,14 @@ While you type, a small toolbar offers:
 
 **Link…** and **Rewrite…** work on the words you select, so they're greyed out until you select some. With the caret in a link, **Link…** changes that link and **Remove link** takes it away; elsewhere, **Remove link** is greyed out.
 
-If something else changes the text, such as _Undo_ at the top of the window or [Find and Replace](find-and-replace.md), the toolbar goes away. Click in the text to bring it back.
+If something else changes the text you've been typing in, such as _Undo_ at the top of the window or [Find and Replace](find-and-replace.md), the toolbar goes away. Click in the text to bring it back.
 
 Keys while typing:
 
 - **Shift+Enter** starts a new line.
 - **Alt+Enter** splits the text into two elements.
 - **Shift+Space** types a space that never breaks across lines, for "10 am" or "£ 5".
+- Several spaces in a row stay, here and on your site. This works in the Edit panel too.
 
 Right-click while typing to see spelling suggestions.
 

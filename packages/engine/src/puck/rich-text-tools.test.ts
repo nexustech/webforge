@@ -28,7 +28,7 @@ describe("a rewrite from the format toolbar (#3122)", () => {
   it("is told of as it goes in, after the app has sent on what was typed before it", async () => {
     const told: string[] = [];
     const used = vi.fn(() => void told.push("used"));
-    const tools = createRichTextTools(puck, vi.fn(), vi.fn(), { used });
+    const tools = createRichTextTools(puck, vi.fn(), vi.fn(), vi.fn(), { used });
     expect(rewriter()).toBeNull();
     const applying = () => void told.push("applying");
     tools.setTextRewriter(async () => ({ text: "Shut", applying }));
@@ -44,7 +44,9 @@ describe("a rewrite from the format toolbar (#3122)", () => {
 
   it("is nothing when the person turns it down", async () => {
     const used = vi.fn();
-    createRichTextTools(puck, vi.fn(), vi.fn(), { used }).setTextRewriter(async () => undefined);
+    createRichTextTools(puck, vi.fn(), vi.fn(), vi.fn(), { used }).setTextRewriter(
+      async () => undefined,
+    );
     expect(await rewriter()?.(request)).toBeUndefined();
     expect(used).not.toHaveBeenCalled();
   });

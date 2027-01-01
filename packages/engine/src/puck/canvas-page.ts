@@ -17,7 +17,7 @@ import { copyDrop, planCopyDrop } from "./copy-drop.js";
 import type { DeferredCommands } from "./deferred-commands.js";
 import type { DragKeys, Drop } from "./drag-copies.js";
 import { editFromAction, selectedNodeId, toPageDoc } from "./edit-from-action.js";
-import { remountStale } from "./editor-revisions.js";
+import { type EditorRevisions, remountStale } from "./editor-revisions.js";
 import { EMPTY_PAGE, type PuckHandle, toPuckData } from "./engine-support.js";
 import { pageActions, type SlotsOf } from "./page-actions.js";
 import { type CanvasDocs, type RoutedEdit, routeEdit, routeLinkedCopy } from "./route-edit.js";
@@ -48,8 +48,8 @@ export type CanvasPageOptions = {
   readonly rewrites: Pick<UsedRewrites, "take">;
   /** The keys held while dragging on the canvas: Ctrl or Cmd copies (see `drag-copies.ts`). */
   readonly dragKeys: DragKeys;
-  /** Per node, bumped to remount its rich-text editors (see `toPuckConfig`). */
-  readonly editorRevisions: Map<string, number>;
+  /** Which rich-text editors to make again (see `remountStale`). */
+  readonly editorRevisions: EditorRevisions;
   /** The canvas iframe's document, once Puck has created it. */
   readonly frameDocument: () => Document | null;
   /** Called with the docs each time they change, from the app or from Puck. */
@@ -317,7 +317,7 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
     load(next) {
       setDocs(next);
       sync.changed();
-      options.editorRevisions.clear();
+      options.editorRevisions.counts.clear();
       selection.report(null);
       show();
       selection.show();
