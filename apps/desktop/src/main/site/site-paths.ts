@@ -4,9 +4,9 @@ import { sha256 } from "@webforge/storage/hash";
 /** File extension of a Webforge site (P1). */
 export const PROJECT_EXTENSION = ".wforge";
 
-/** Adds `.wforge` unless the path already ends with it (any letter case). */
-export function withProjectExtension(path: string): string {
-  return extname(path).toLowerCase() === PROJECT_EXTENSION ? path : `${path}${PROJECT_EXTENSION}`;
+/** `path`, with `extension` (".zip") added unless it ends with it already, in any letter case. */
+export function withExtension(path: string, extension: string): string {
+  return extname(path).toLowerCase() === extension ? path : `${path}${extension}`;
 }
 
 /**

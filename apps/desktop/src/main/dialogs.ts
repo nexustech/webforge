@@ -1,20 +1,23 @@
+import { basename } from "node:path";
 import { t } from "@webforge/i18n/main";
 import { safeFileName } from "@webforge/model";
-import type { BaseWindow, Dialog, OpenDialogOptions, SaveDialogOptions } from "electron";
+import type { BaseWindow, Dialog, OpenDialogOptions } from "electron";
 import type { E2eDialog } from "./e2e-dialogs.js";
 import type { ExportDialogs } from "./export/export-ipc.js";
 import type { MediaDialogs } from "./media/media-ipc.js";
+import { messageBox } from "./message-box.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { PublishParts } from "./publish/publish-ipc.js";
-import { PROJECT_EXTENSION } from "./site/site-paths.js";
+import { nothingAt } from "./site/made-file.js";
+import { PROJECT_EXTENSION, withExtension } from "./site/site-paths.js";
 
 /** What the native dialogs are made with; fakes in tests. */
 export type DialogParts = {
   /**
    * Electron's `dialog`. Its methods are looked up at call time: the unpacked E2E tests replace
-   * `showSaveDialog` and `showOpenDialog` on it.
+   * `showSaveDialog`, `showOpenDialog` and `showMessageBox` on it.
    */
-  readonly dialog: Pick<Dialog, "showSaveDialog" | "showOpenDialog">;
+  readonly dialog: Pick<Dialog, "showSaveDialog" | "showOpenDialog" | "showMessageBox">;
   /** The window a dialog is modal to: the focused one, if any. */
   focusedWindow(): BaseWindow | null;
   /**
@@ -44,18 +47,23 @@ export type NativeDialogs = {
   };
 };
 
+/** What a file is saved as: what the save dialog says and offers. */
+type FileToSave = {
+  readonly title: string;
+  /** The name offered, without its ending. */
+  readonly name: string;
+  /** The ending the file must have, as ".zip". */
+  readonly extension: string;
+  /** What files with that ending are called, in the dialog's list of kinds. */
+  readonly fileType: string;
+};
+
 /** The native file dialogs, each modal to the focused window when there is one. */
 export function createNativeDialogs(parts: DialogParts): NativeDialogs {
   const { dialog } = parts;
   const projectFilters = [{ name: t("site.fileType"), extensions: [PROJECT_EXTENSION.slice(1)] }];
   const siteZipFilters = [{ name: t("site.zip.fileType"), extensions: ["zip"] }];
 
-  const save = (options: SaveDialogOptions) => {
-    const parent = parts.focusedWindow();
-    return parent === null
-      ? dialog.showSaveDialog(options)
-      : dialog.showSaveDialog(parent, options);
-  };
   const open = (options: OpenDialogOptions) => {
     const parent = parts.focusedWindow();
     return parent === null
@@ -64,14 +72,62 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
   };
 
   /**
-   * Asks where to save: a test's answer, if it has one, else the system's dialog, which asks before
-   * replacing a file of that name. None when cancelled.
+   * Whether to replace the file at `path`, whose ending the person didn't type, so the system didn't
+   * ask about it. Esc and the box's X keep it.
    */
-  const saveFile = async (options: SaveDialogOptions): Promise<string | undefined> => {
+  const agreesToReplace = async (
+    parent: BaseWindow | undefined,
+    path: string,
+    extension: string,
+  ): Promise<boolean> => {
+    const response = await messageBox(dialog, parent, {
+      type: "warning",
+      message: t("site.replaceFile.question", { file: basename(path) }),
+      detail: t("site.replaceFile.detail", { ending: extension }),
+      buttons: [t("site.replaceFile.another"), t("site.replaceFile.replace")],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    return response === 1;
+  };
+
+  /**
+   * Asks where to save: a test's answer, if it has one, else the system's dialog. The path has the
+   * file's ending, and on Windows and macOS any file there is one the person agreed to replace. None
+   * when cancelled.
+   *
+   * Windows and macOS ask before replacing a file of the name they give back; Linux, which isn't
+   * supported yet, may not. That name may have no ending: Windows adds none to "bakery.com", nor to
+   * a name in quotation marks (macOS adds it itself, and asks about the whole name). So it's added
+   * here, and the file it then names is asked about here too, or it would be lost without a word
+   * (#3208). Choose Another Name… shows the dialog again with the whole name in it, which the
+   * system asks about.
+   */
+  const saveFile = async (file: FileToSave): Promise<string | undefined> => {
+    const { title, name, extension, fileType } = file;
     const answer = await parts.testAnswer("save");
-    if (answer !== undefined) return answer.path;
-    const result = await save(options);
-    return result.canceled || result.filePath === "" ? undefined : result.filePath;
+    if (answer !== undefined) {
+      return answer.path === undefined ? undefined : withExtension(answer.path, extension);
+    }
+    // Once, for all of it: no window may have the focus just after one of the system's closes.
+    const parent = parts.focusedWindow() ?? undefined;
+    let defaultPath = `${name}${extension}`;
+    for (;;) {
+      const options = {
+        title,
+        defaultPath,
+        filters: [{ name: fileType, extensions: [extension.slice(1)] }],
+      };
+      const { canceled, filePath } = await (parent === undefined
+        ? dialog.showSaveDialog(options)
+        : dialog.showSaveDialog(parent, options));
+      if (canceled || filePath === "") return undefined;
+      const path = withExtension(filePath, extension);
+      if (path === filePath || nothingAt(path)) return path;
+      if (await agreesToReplace(parent, path, extension)) return path;
+      defaultPath = path;
+    }
   };
   /** Asks for one file, or a folder: a test's answer, if it has one, else the system's dialog. */
   const openFile = async (
@@ -96,8 +152,9 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
       chooseNewProjectPath: (siteName) =>
         saveFile({
           title: t("site.newDialogTitle"),
-          defaultPath: `${safeFileName(siteName, t("site.untitledName"))}${PROJECT_EXTENSION}`,
-          filters: projectFilters,
+          name: safeFileName(siteName, t("site.untitledName")),
+          extension: PROJECT_EXTENSION,
+          fileType: t("site.fileType"),
         }),
       chooseProjectToOpen: () =>
         openFile({
@@ -108,14 +165,16 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
       chooseSiteZipToSave: (siteName) =>
         saveFile({
           title: t("site.zip.saveDialogTitle"),
-          defaultPath: `${safeFileName(siteName, t("site.untitledName"))}.zip`,
-          filters: siteZipFilters,
+          name: safeFileName(siteName, t("site.untitledName")),
+          extension: ".zip",
+          fileType: t("site.zip.fileType"),
         }),
       chooseKeptCopyToSave: (fileName) =>
         saveFile({
           title: t("site.keptCopy.saveDialogTitle"),
-          defaultPath: `${fileName}${PROJECT_EXTENSION}`,
-          filters: projectFilters,
+          name: fileName,
+          extension: PROJECT_EXTENSION,
+          fileType: t("site.fileType"),
         }),
       chooseSiteZipToOpen: () =>
         openFile({
@@ -136,8 +195,9 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
       chooseExportZip: (siteName) =>
         saveFile({
           title: t("export.zipDialogTitle"),
-          defaultPath: `${safeFileName(siteName, t("site.untitledName"))}.zip`,
-          filters: [{ name: t("export.zipFileType"), extensions: ["zip"] }],
+          name: safeFileName(siteName, t("site.untitledName")),
+          extension: ".zip",
+          fileType: t("export.zipFileType"),
         }),
     },
     media: {
@@ -174,29 +234,27 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
       chooseReportToSave: () =>
         saveFile({
           title: t("diagnostics.save.title"),
-          defaultPath: `${safeFileName(t("diagnostics.save.fileName"), "diagnostics")}.json`,
-          filters: [{ name: t("diagnostics.save.fileType"), extensions: ["json"] }],
+          name: safeFileName(t("diagnostics.save.fileName"), "diagnostics"),
+          extension: ".json",
+          fileType: t("diagnostics.save.fileType"),
         }),
     },
     preview: {
       choosePageFileToSave: (pageName, kind) =>
         saveFile({
           title: t(kind === "png" ? "preview.save.imageTitle" : "preview.save.pdfTitle"),
-          defaultPath: `${safeFileName(pageName, t("preview.save.untitled"))}.${kind}`,
-          filters: [
-            {
-              name: t(kind === "png" ? "preview.save.imageType" : "preview.save.pdfType"),
-              extensions: [kind],
-            },
-          ],
+          name: safeFileName(pageName, t("preview.save.untitled")),
+          extension: `.${kind}`,
+          fileType: t(kind === "png" ? "preview.save.imageType" : "preview.save.pdfType"),
         }),
     },
     report: {
       chooseScreenshotToSave: () =>
         saveFile({
           title: t("help.report.screenshot.saveTitle"),
-          defaultPath: `${safeFileName(t("help.report.screenshot.fileName"), "screenshot")}.png`,
-          filters: [{ name: t("help.report.screenshot.fileType"), extensions: ["png"] }],
+          name: safeFileName(t("help.report.screenshot.fileName"), "screenshot"),
+          extension: ".png",
+          fileType: t("help.report.screenshot.fileType"),
         }),
     },
     publish: {
