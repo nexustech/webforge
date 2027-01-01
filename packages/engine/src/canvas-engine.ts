@@ -176,6 +176,11 @@ export type EngineEdit = {
    * when edits arrive, which on a busy computer can be late (#307). Unset if no key was pressed.
    */
   readonly typingPauseMs?: number;
+  /**
+   * Set on the `text` edit a rewrite the person used makes (#3122), with nothing typed in it: the
+   * words are the assistant's, so a mark as an example stays on them.
+   */
+  readonly rewritten?: true;
   /** The selection after the edit. */
   readonly selection: string | null;
 };

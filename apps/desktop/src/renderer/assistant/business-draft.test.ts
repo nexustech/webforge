@@ -236,6 +236,29 @@ describe("a business draft's examples (#1228, WN-3)", () => {
     expect(Object.keys(kept).toSorted()).toEqual(marks);
   });
 
+  it.each([
+    ["testimonials", [true, true]],
+    ["images", [false, false]],
+  ] as const)(
+    "marks a slide drafted in a Carousel's %s layout as it's shown (#3142)",
+    (variant, marks) => {
+      const site = bakery();
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("No home page");
+      const slide = {
+        type: "CarouselSlide",
+        props: { id: "said", text: "Old.", name: "Old name" },
+      };
+      const carousel = { type: "Carousel", props: { id: "slides", variant, slides: [slide] } };
+      home.doc.content = [{ type: "Section", props: { id: "around", content: [carousel] } }];
+      const texts = businessTexts(site, siteLibrary).filter(({ nodeId }) => nodeId === "said");
+      expect(texts.map(({ field }) => field)).toEqual(["text", "name"]);
+      const drafted = ["Warm and kind", "A regular"];
+      const draft = { texts: drafted, examples: [false, false], told: "" };
+      expect(draftExamples(site, texts, draft, drafted)).toEqual(marks);
+    },
+  );
+
   it("lists and marks no text left empty, nor a Quote's starter words sent back (#1533)", () => {
     const site = bakery();
     const home = site.pages[site.homePageId];

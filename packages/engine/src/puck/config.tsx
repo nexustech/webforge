@@ -172,7 +172,13 @@ function toPuckComponent(
     // Not its price alone (#3068): a menu would be all outlines. Its bar still has the chip.
     const isExample =
       hasExamples(values.examples) &&
-      !onlyPricesMarked(type, def, values.examples as ExampleMarks, (name) => stored(id)?.[name]);
+      !onlyPricesMarked(
+        type,
+        def,
+        values.examples as ExampleMarks,
+        (name) => stored(id)?.[name],
+        context.language,
+      );
     // The editor's marks on its root, which the canvas's CSS draws (`chrome.tsx`): left out of a
     // build, unpublished (dimmed, and still selectable, so it can be shown again), noted, an example.
     const marks = {

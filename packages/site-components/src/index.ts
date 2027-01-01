@@ -45,7 +45,7 @@ export {
 } from "./catalogue/index.js";
 export { POSTS_PER_PAGE } from "./catalogue/latest-posts.js";
 export { catalogueOf } from "./catalogue-of.js";
-export type { ComponentDef, ComponentLibrary, SaidBy, ThemeControl } from "./component-def.js";
+export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-def.js";
 export { fieldsHiddenBy, libraryFields, undrawnFields } from "./component-def.js";
 export { componentIcon, componentLabel } from "./component-label.js";
 export { consentBannerHtml } from "./consent-banner.js";
@@ -108,7 +108,7 @@ export { frameClasses } from "./own-frame.js";
 export { classesIn, withoutClasses } from "./own-html.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";
-export { onlyPricesMarked } from "./price-marks.js";
+export { isPriceField, onlyPricesMarked } from "./price-marks.js";
 export { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 export type { RenderedPage } from "./render-static.js";
 export {
@@ -123,6 +123,7 @@ export {
   walkNodes,
   withoutAnimations,
 } from "./render-static.js";
+export { asParent, type SaidBy, saidFieldsOf } from "./said-by.js";
 export type {
   DarkGrounds,
   FieldDef,

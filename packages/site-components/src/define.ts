@@ -21,18 +21,14 @@ import { hasHoverColour, hasOwnBackground } from "./background-values.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { textValue } from "./bindings.js";
 import { ElementBoxText, textAround } from "./box-text.js";
-import type {
-  ComponentDef,
-  ComponentLibrary,
-  ComponentRenderProps,
-  SaidBy,
-} from "./component-def.js";
+import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
 import type { BusinessFact, When } from "./component-facts.js";
 import { TOKEN_KINDS } from "./field-values.js";
 import { iconNameOf, isIconName } from "./icons.js";
 import { throughWrappers } from "./on-root.js";
 import type { OwnSurface } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
+import type { SaidBy } from "./said-by.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
 import { slotComponent } from "./slots.js";
 import { followsGround, forOwnText } from "./text-around.js";
