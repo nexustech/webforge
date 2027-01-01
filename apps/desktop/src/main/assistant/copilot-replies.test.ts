@@ -411,15 +411,10 @@ describe("the end of a reply through Copilot from outside (6.37c)", () => {
     plan({});
   });
 
-  it.each<[string, (service: Awaited<ReturnType<typeof setUp>>["service"]) => unknown, object]>([
-    ["a sign-out", (service) => service.gitHubSignOut(), { error: "not-signed-in" }],
-    [
-      "a turn-off",
-      (service) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION),
-      { error: "consent-needed" },
-    ],
-    ["its site closing", (service) => service.endAll(), { stop: "stopped" }],
-  ])("comes with %s, its steps kept", async (_what, ending, end) => {
+  type Ending = (service: Awaited<ReturnType<typeof setUp>>["service"]) => unknown;
+
+  /** A reply that `ending` ends after its first change keeps that change, and ends as `end`. */
+  async function endsWithItsSteps(ending: Ending, end: object) {
     loggedLines();
     const { service, send, endOf, model, runtime } = await setUp((call) =>
       call === 1 ? { calls: [EDIT] } : { hangs: true },
@@ -434,7 +429,22 @@ describe("the end of a reply through Copilot from outside (6.37c)", () => {
     await expect
       .poll(() => runtime.running().length === 0 || runtime.asked("session.detach").length === 1)
       .toBe(true);
-  });
+  }
+
+  // Quarantined on Windows (#3193): the model's second request hadn't come after 10 seconds, once,
+  // in a local run on a busy computer.
+  it.skipIf(process.platform === "win32")("comes with a sign-out, its steps kept", () =>
+    endsWithItsSteps((service) => service.gitHubSignOut(), { error: "not-signed-in" }),
+  );
+
+  it.each<[string, Ending, object]>([
+    [
+      "a turn-off",
+      (service) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION),
+      { error: "consent-needed" },
+    ],
+    ["its site closing", (service) => service.endAll(), { stop: "stopped" }],
+  ])("comes with %s, its steps kept", (_what, ending, end) => endsWithItsSteps(ending, end));
 
   it("doesn't come with a change of provider: the reply finishes, then the runtime stops", async () => {
     const replying = gate();

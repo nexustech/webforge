@@ -27,6 +27,7 @@ const ON: McpStatus = {
   enabled: true,
   address: ADDRESS,
   moved: false,
+  lost: false,
   apps: [
     {
       id: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
@@ -48,7 +49,7 @@ const mcpWith = (status: McpStatus): McpApi => ({
   status: async () => status,
   setEnabled: async (enabled) => ({ ...status, enabled }),
   add: async () => ({ status: "name-taken" }),
-  seenMoved: async () => null,
+  seen: async () => null,
   setUnasked: async () => status,
   install: async () => ({ status: "opened" }),
   remove: async () => status,
@@ -114,7 +115,14 @@ export const AddressLineCopied: Story = {
 /** Off, as it is at first: nothing can connect, and nothing can be added. */
 export const Off: Story = {
   args: {
-    mcp: mcpWith({ enabled: false, address: null, moved: false, apps: [], unlisted: false }),
+    mcp: mcpWith({
+      enabled: false,
+      address: null,
+      moved: false,
+      lost: false,
+      apps: [],
+      unlisted: false,
+    }),
   },
 };
 
@@ -153,6 +161,18 @@ export const WorkingWithoutAsking: Story = {
  * be added again (#1624).
  */
 export const Moved: Story = { args: { mcp: mcpWith({ ...ON, moved: true }) } };
+
+/** The file of the apps added is damaged (#3165): said above the switch, not that there are none. */
+export const Lost: Story = {
+  args: {
+    mcp: mcpWith({ ...ON, enabled: false, address: null, lost: true, apps: [] }),
+  },
+};
+
+/** The same once it's turned on, before any is added again. */
+export const LostThenOn: Story = {
+  args: { mcp: mcpWith({ ...ON, lost: true, apps: [] }) },
+};
 
 /** On, but no port could be had: no address, and it says nothing can connect (#1624). */
 export const NotListening: Story = {

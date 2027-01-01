@@ -38,6 +38,7 @@ export const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
   enabled: true,
   address: ADDRESS,
   moved: false,
+  lost: false,
   apps: [CLAUDE],
   unlisted: false,
   ...change,
@@ -63,7 +64,7 @@ export function fakeMcp(start: Partial<McpStatus> = {}) {
       };
       return status;
     }),
-    seenMoved: vi.fn<McpApi["seenMoved"]>(async () => null),
+    seen: vi.fn<McpApi["seen"]>(async () => null),
     setUnasked: vi.fn<McpApi["setUnasked"]>(async (_sessionId, id, on) => {
       status = {
         ...status,

@@ -8,9 +8,9 @@ export const mcpRows: RowsOf<typeof ipcDomains.mcp> = {
   setEnabled: { covered: mcpEntries.setEnabled },
   setUnasked: { covered: mcpEntries.setUnasked },
   add: { covered: mcpEntries.add },
-  seenMoved: {
+  seen: {
     nobodyWaits: "kept for next time",
-    why: "The person has been told that AI Apps moved: if this fails, they're told once more",
+    why: "The person has been told that AI Apps moved, or its list was lost: if this fails, they're told once more",
   },
   install: { covered: mcpEntries.install },
   remove: { covered: mcpEntries.remove },

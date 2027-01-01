@@ -259,7 +259,7 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
     });
     // Nothing waits for the write a connection starts, and the apps list has it before the file
     // does: its folder isn't removed under it (#2767). Runs once the client and listener close.
-    cleanups.push(() => store.idle());
+    cleanups.push(() => apps.idle());
     cleanups.push(() => listener.close());
 
     // Installed 6 minutes after it was added: once past the time a key waited (#2651).

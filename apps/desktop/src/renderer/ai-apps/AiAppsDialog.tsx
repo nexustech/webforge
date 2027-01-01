@@ -391,6 +391,7 @@ export function AiAppsDialog({
   );
   const loaded = useStore(pairing.state, (state) => state.status);
   const moved = useStore(pairing.state, (state) => state.moved);
+  const lost = useStore(pairing.state, (state) => state.lost);
   const adding = useStore(pairing.state, (state) => state.adding);
   const addError = useStore(pairing.state, (state) => state.addError);
   const shown = useStore(pairing.state, (state) => state.shown);
@@ -438,6 +439,7 @@ export function AiAppsDialog({
         ) : null}
         {status === null ? null : (
           <div className="flex flex-col gap-4">
+            {lost ? <ErrorText role="alert" message={t("aiApps.lost")} /> : null}
             <Check
               label={t("aiApps.enabled")}
               hint={t("aiApps.enabledHint")}
@@ -529,7 +531,8 @@ export function AiAppsDialog({
               </form>
             ) : null}
             <section aria-label={t("aiApps.list")}>
-              {status.apps.length === 0 ? (
+              {/* Lost, not never added: said above, with what to do. */}
+              {status.apps.length === 0 && lost ? null : status.apps.length === 0 ? (
                 <EmptyState>{t(enabled ? "aiApps.none" : "aiApps.none.off")}</EmptyState>
               ) : (
                 <ul className="flex flex-col gap-1">

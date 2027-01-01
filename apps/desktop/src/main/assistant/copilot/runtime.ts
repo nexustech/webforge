@@ -2,6 +2,7 @@ import { CopilotClient, RuntimeConnection } from "@microsoft/copilot-sdk";
 import { createPerMinute } from "../../../shared/per-minute.js";
 import { inTime } from "../../in-time.js";
 import { log } from "../../log.js";
+import { createUnderWay } from "../../under-way.js";
 import {
   makeRunFolder,
   type RunFolder,
@@ -103,7 +104,7 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
   /** The run given out now. */
   let current: Run | undefined;
   /** The runs being ended, for a stop to wait for: one that hung is given up while it still runs. */
-  const endings = new Set<Promise<void>>();
+  const endings = createUnderWay();
 
   /** Starts `run`'s program: undefined if it couldn't, or was stopped first. */
   const start = async (run: Run): Promise<Program | undefined> => {
@@ -162,9 +163,7 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
     clearTimeout(run.idle);
     // With no program yet, it was stopped while its folder was made: it removes that itself.
     const ending = run.program === undefined ? run.started.then(() => undefined) : end(run.program);
-    endings.add(ending);
-    await ending;
-    endings.delete(ending);
+    await endings.track(ending);
   };
 
   /** Counts a holder of `run`, from before it has started: gives how it lets go. */
@@ -227,7 +226,7 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
     stop: async () => {
       stops += 1;
       if (current !== undefined) void letGo(current);
-      await Promise.all(endings);
+      await endings.idle();
     },
   };
 }

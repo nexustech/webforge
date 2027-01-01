@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { mcpChannels } from "../../shared/ipc/mcp.js";
+import { type AiAppsNotice, mcpChannels } from "../../shared/ipc/mcp.js";
 import { clientInstalls } from "../ai-clients/index.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
@@ -50,6 +50,7 @@ function fakeService(
     enabled: true,
     port: 51_234,
     moved: false,
+    lost: false,
     connected: [],
     unasked: new Set(),
     ...status,
@@ -60,7 +61,7 @@ function fakeService(
     setEnabled: vi.fn(async (enabled: boolean) => {
       current = { ...current, enabled, port: enabled ? 51_234 : null };
     }),
-    seenMoved: vi.fn(async () => undefined),
+    seen: vi.fn(async (_what: AiAppsNotice) => undefined),
     setUnasked: vi.fn(async (id: string, _projectId: string, on: boolean) => {
       const unasked = new Set(current.unasked);
       if (on) unasked.add(id);
@@ -140,6 +141,7 @@ describe("the mcp IPC calls (4.9)", () => {
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
+      lost: false,
       apps: [
         {
           id: CLAUDE.id,
@@ -153,6 +155,15 @@ describe("the mcp IPC calls (4.9)", () => {
       ],
       unlisted: false,
     });
+  });
+
+  it("says the list was lost, and takes only what was seen (#3165)", async () => {
+    const service = fakeService({ enabled: false, port: null, lost: true }, []);
+    const call = handlers(service);
+
+    expect(await call(mcpChannels.status)).toMatchObject({ lost: true, moved: false, apps: [] });
+    expect(await call(mcpChannels.seen, "lost")).toBeNull();
+    expect(service.seen).toHaveBeenCalledExactlyOnceWith("lost");
   });
 
   it("gives each app that connects directly its own address in its row, and Claude Desktop none (#2665)", async () => {
