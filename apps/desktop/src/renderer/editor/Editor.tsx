@@ -1,4 +1,4 @@
-import { onToasts, toast, useEditorLevel, watchMovingKeys } from "@webforge/editor-ui";
+import { toast, useEditorLevel, watchMovingKeys, whenOffToasts } from "@webforge/editor-ui";
 import {
   type CanvasEngine,
   createPuckEngine,
@@ -362,7 +362,7 @@ export function Editor({
         {
           show: (message, options) => toast(message, options),
           dismiss: (id) => toast.dismiss(id),
-          inUse: onToasts,
+          whenOff: whenOffToasts,
         },
         () => host.flush(),
       ),

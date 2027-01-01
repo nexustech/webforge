@@ -18,7 +18,7 @@ const ANNOUNCED: ReadonlySet<EditKind> = new Set(["remove"]);
 
 export type ToastId = string | number;
 
-/** Shows and hides toasts: `toast`, `toast.dismiss` and `onToasts` from `@webforge/editor-ui`, or test fakes. */
+/** Shows and hides toasts: `toast`, `toast.dismiss` and `whenOffToasts` from `@webforge/editor-ui`, or test fakes. */
 export type Toasts = {
   show(
     message: string,
@@ -46,8 +46,11 @@ export type Toasts = {
     },
   ): ToastId;
   dismiss(id: ToastId): void;
-  /** Whether the person is on the toasts, with the pointer or the focus: their time stops. */
-  readonly inUse: () => boolean;
+  /**
+   * Calls `listener` once the person isn't on the toasts, with the pointer or the focus: at once if
+   * they aren't. Returns what stops it waiting.
+   */
+  whenOff(listener: () => void): () => void;
 };
 
 /** What the toasts need of an editor session: its history and its new-entry notifications. */
@@ -81,9 +84,10 @@ export type LinksNotice = (
  * first, so Undo acts on what the person sees. A toast closes as soon as its step is undone some
  * other way (Ctrl/Cmd+Z, Undo History), so it never offers an Undo that would do nothing. The
  * notice of a change made without its question (#2543) stays longer, and closes as soon as another
- * step comes after its own, so its Undo never undoes that later change too; so does any other held
- * past its time behind a notice that stays. A step that leaves links
- * behind is `linksNotice`'s (#2873), whether it would have had a toast or not.
+ * step comes after its own, so its Undo never undoes that later change too. Any other whose time is
+ * over on the clock is the same (#2873), except that it isn't taken from under somebody on the
+ * notices: it closes as they leave, and its Undo, clicked before, says why it undid nothing. A step
+ * that leaves links behind is `linksNotice`'s (#2873), whether it would have had a toast or not.
  * Returns a function that stops the toasts.
  */
 export function installUndoToasts(
@@ -117,14 +121,17 @@ export function installUndoToasts(
     const showing = replaces === undefined ? undefined : named.get(replaces);
     showing?.forget();
     let stopWatching: () => void = () => undefined;
+    let stopWaiting: () => void = () => undefined;
     const forget = () => {
       clearTimeout(timer);
+      stopWaiting();
       stopWatching();
       watchers.delete(forget);
       if (replaces !== undefined && named.get(replaces)?.forget === forget) named.delete(replaces);
     };
     const duration = unasked ? UNASKED_TOAST_DURATION_MS : UNDO_TOAST_DURATION_MS;
-    let isOverdue = false;
+    /** Whether its Undo is offered only while its step is the newest. */
+    let newestOnly = unasked;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const reuse = replaces === undefined ? undefined : (showing?.id ?? `${replaces}:${++fresh}`);
     const id = toasts.show(message, {
@@ -135,8 +142,16 @@ export function installUndoToasts(
         onClick: () => {
           flush();
           // Text held on the canvas, ended by the click, is a step after the notice's own: its Undo
-          // would take that too, so it does nothing. The notice has closed by then.
-          if ((unasked || isOverdue) && !isCurrent(session.history, entry.id)) return;
+          // would take that too, so it only says so. The notice closes with the click.
+          if (newestOnly && !isCurrent(session.history, entry.id)) {
+            toasts.show(t("editor.undo.notNewest"), {
+              duration: UNDO_TOAST_DURATION_MS,
+              action: undefined,
+              onDismiss: () => undefined,
+              onAutoClose: () => undefined,
+            });
+            return;
+          }
           undoEntry(session.history, entry.id);
         },
       },
@@ -144,24 +159,30 @@ export function installUndoToasts(
       onAutoClose: forget,
     });
     const closeUnlessOffered = () => {
-      const offered =
-        unasked || isOverdue
-          ? isCurrent(session.history, entry.id)
-          : isApplied(session.history, entry.id);
+      const offered = newestOnly
+        ? isCurrent(session.history, entry.id)
+        : isApplied(session.history, entry.id);
       if (offered) return;
       forget();
       toasts.dismiss(id);
     };
-    stopWatching = session.history.state.subscribe(closeUnlessOffered);
-    // Its own time stops behind a notice that stays (#2873), for an hour if that one does, and its
-    // Undo would then take back the hour's work. So once its time is over on the clock, it stays only
-    // while its step is the newest; never closed while the person is on it, as its time stops then too.
-    const onTimeOver = () => {
-      isOverdue = !toasts.inUse();
-      if (isOverdue) closeUnlessOffered();
-      else timer = setTimeout(onTimeOver, duration);
+    const onStep = () => {
+      stopWaiting();
+      // One that has only run out of time isn't taken from under the person (#1807).
+      if (newestOnly && !unasked && isApplied(session.history, entry.id)) {
+        stopWaiting = toasts.whenOff(closeUnlessOffered);
+      } else closeUnlessOffered();
     };
-    timer = setTimeout(onTimeOver, duration);
+    stopWatching = session.history.state.subscribe(onStep);
+    // Sonner stops its time behind a notice that stays (#2873), and while the person is on any
+    // notice: an hour later, its Undo would take back the hour's work. So its time is over on the
+    // clock, wherever they are.
+    if (!unasked) {
+      timer = setTimeout(() => {
+        newestOnly = true;
+        onStep();
+      }, duration);
+    }
     watchers.add(forget);
     if (replaces !== undefined && reuse !== undefined) named.set(replaces, { id: reuse, forget });
   });

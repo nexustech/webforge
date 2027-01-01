@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { onToasts, Toaster, toast, UNTIL_CLOSED } from "@webforge/editor-ui";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Toaster, toast, UNTIL_CLOSED, whenOffToasts } from "@webforge/editor-ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { linkedSite } from "../testing/linked-site.js";
@@ -31,7 +31,7 @@ function deletedTeam() {
   stop = installStepNotices(session, ownDrawingsForTest(session), {
     show: (message, options) => toast(message, options),
     dismiss: (id) => toast.dismiss(id),
-    inUse: onToasts,
+    whenOff: whenOffToasts,
   });
   const remove = (id: string) => {
     act(() => {
@@ -82,19 +82,46 @@ describe("a delete's Undo behind a notice that stays", () => {
     expect(session.history.state.getState().cursor).toBe(2);
   });
 
-  it("isn't closed under the person's focus, and goes in its time after they leave it", () => {
+  it("stays while the pointer is on another notice, and closes as it leaves", async () => {
     const { rename } = deletedTeam();
+    act(() => void toast("It stays", UNTIL_CLOSED));
+    pass(50);
+    const notices = document.querySelector("[data-sonner-toaster]") as Element;
+    fireEvent.mouseEnter(notices);
     rename("Rise");
+    pass(60_000);
+    pass(250);
+    expect(titles()).toEqual(["It stays", "Deleted Section"]);
+
+    // What watches for it hears in a microtask.
+    await act(async () => void fireEvent.mouseLeave(notices));
+    pass(50);
+    pass(250);
+    expect(titles()).toEqual(["It stays"]);
+  });
+
+  it("undoes nothing once its time is over and steps follow, and says so, from under the focus", () => {
+    const { session, rename } = deletedTeam();
     const undo = screen.getByRole("button", { name: "Undo" });
     act(() => undo.focus());
-    pass(60_000);
-    pass(50);
+    for (const name of ["Rise", "Rise & Shine"]) rename(name);
+    pass(UNDO_TOAST_DURATION_MS);
     pass(250);
     expect(titles()).toEqual(["Deleted Section"]);
 
-    act(() => undo.blur());
-    pass(UNDO_TOAST_DURATION_MS + 1000);
+    act(() => undo.click());
+    pass(50);
     pass(250);
-    expect(titles()).toEqual([]);
+    expect(session.history.state.getState().cursor).toBe(3);
+    expect(titles()).toEqual([
+      "You've made other changes since, so this wasn't undone. To go back, click a step in Undo History.",
+    ]);
+  });
+
+  it("still takes back the steps since within its time", () => {
+    const { session, rename } = deletedTeam();
+    rename("Rise");
+    act(() => screen.getByRole("button", { name: "Undo" }).click());
+    expect(session.history.state.getState().cursor).toBe(0);
   });
 });

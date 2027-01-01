@@ -3,6 +3,9 @@ export const shell = {
   "editor.undo": "Undo",
   "editor.redo": "Redo",
   // Why a command is disabled (#1010): under it in menus and the command box, in its tooltip.
+  // A notice's Undo clicked late, once other changes have been made (#2873).
+  "editor.undo.notNewest":
+    "You've made other changes since, so this wasn't undone. To go back, click a step in Undo History.",
   "editor.undo.none": "Nothing to undo.",
   "editor.redo.none": "Nothing to redo.",
   // Their title-bar buttons' tooltips, naming the step (#1011): "Undo Edited Heading text".

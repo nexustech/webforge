@@ -14,10 +14,12 @@ import {
   republishTo,
 } from "./publish-flow.js";
 
+/** How many error notices there have been: each has an id of its own. */
+const errors = vi.hoisted(() => ({ count: 0 }));
 const toast = vi.hoisted(() => ({
   loading: vi.fn((..._args: unknown[]) => "progress"),
   success: vi.fn(),
-  error: vi.fn(),
+  error: vi.fn((..._args: unknown[]): string | number => `error-${++errors.count}`),
   dismiss: vi.fn(),
 }));
 vi.mock("@webforge/editor-ui", () => ({
@@ -46,9 +48,6 @@ const destination: PublishDestination = {
     signIn: "password",
   },
 };
-
-/** The one notice there's ever of a stopped publish there that may have changed the website. */
-const MAY_HAVE_CHANGED = `publish.run.mayHaveChanged.${destination.id}.sftp://rosa@sftp.example.com:22/`;
 
 /** A site Site Check lets publish: it has its web address (X3). */
 const publishable = (): SiteDoc => {
@@ -238,27 +237,46 @@ describe("publishTo (4.5, F-PB-2)", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "Webforge couldn't tell whether publishing to “Live” was cancelled in time. Open that website to see whether it has changed.",
       {
-        id: MAY_HAVE_CHANGED,
         description: null,
         // The only word they get of it: there until they close it.
         duration: Number.POSITIVE_INFINITY,
         closeButton: true,
       },
     );
-    expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showLive).not.toHaveBeenCalled();
   });
 
   it("takes that away only once a publish there is live (#3138)", async () => {
     const { flow } = flowOf({
-      results: [{ status: "cancelled" }, { status: "failed", reason: "unknown" }, LIVE, LIVE],
+      results: [
+        { status: "cancelled", unsure: true },
+        { status: "failed", reason: "unknown" },
+        LIVE,
+        LIVE,
+      ],
     });
     await publishTo(flow, destination);
+    const notice = toast.error.mock.results[0]?.value;
     await publishTo(flow, destination);
     await publishTo(flow, { ...destination, id: "another" });
-    expect(toast.dismiss).not.toHaveBeenCalledWith(MAY_HAVE_CHANGED);
+    expect(toast.dismiss).not.toHaveBeenCalledWith(notice);
     await publishTo(flow, destination);
-    expect(toast.dismiss).toHaveBeenCalledWith(MAY_HAVE_CHANGED);
+    expect(toast.dismiss).toHaveBeenCalledWith(notice);
+  });
+
+  it("says it again in a new notice, which opens in front, with the old one closed (#2873)", async () => {
+    const stopped: PublishResult = { status: "failed", reason: "network", partWay: true };
+    const { flow } = flowOf({ results: [stopped, stopped, LIVE] });
+    await publishTo(flow, destination);
+    await publishTo(flow, destination);
+
+    const [first, second] = toast.error.mock.results.map(({ value }) => value);
+    expect(toast.error.mock.lastCall?.[1]).not.toHaveProperty("id");
+    expect(toast.dismiss).toHaveBeenCalledWith(first);
+    expect(toast.dismiss).not.toHaveBeenCalledWith(second);
+    await publishTo(flow, destination);
+    expect(toast.dismiss).toHaveBeenCalledWith(second);
   });
 
   it("keeps it when the publish that went live was to another website by then (#3162)", async () => {
@@ -275,9 +293,9 @@ describe("publishTo (4.5, F-PB-2)", () => {
       vi.clearAllMocks();
       const { flow } = flowOf({ results: [{ status: "cancelled", unsure: true }, LIVE] });
       await publishTo(flow, unsure);
-      const [, notice] = toast.error.mock.calls[0] ?? [];
+      const notice = toast.error.mock.results[0]?.value;
       await publishTo(flow, live);
-      return toast.dismiss.mock.calls.some(([id]) => id === (notice as { id: string }).id);
+      return toast.dismiss.mock.calls.some(([id]) => id === notice);
     };
 
     expect(await goes(netlify(FIRST), netlify(FIRST))).toBe(true);
@@ -309,11 +327,10 @@ describe("publishTo (4.5, F-PB-2)", () => {
       await (how === "publish"
         ? publishTo(flow, destination)
         : republishTo(flow, destination, { id: "v1", name: "Before the menu" }));
-      expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
+      expect(toast.dismiss).toHaveBeenCalledWith("progress");
       return toast.error.mock.calls;
     };
     const stays = {
-      id: MAY_HAVE_CHANGED,
       description: null,
       duration: Number.POSITIVE_INFINITY,
       closeButton: true,
@@ -348,12 +365,11 @@ describe("publishTo (4.5, F-PB-2)", () => {
     const { flow } = flowOf({ results: [{ status: "failed", reason: "network", partWay: true }] });
     await publishTo(flow, destination);
 
-    expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(toast.error.mock.calls).toEqual([
       [
         "Your host couldn't be reached. Check your internet connection and publish again.",
         {
-          id: MAY_HAVE_CHANGED,
           description: "Your website may already have some of the changes.",
           duration: Number.POSITIVE_INFINITY,
           closeButton: true,

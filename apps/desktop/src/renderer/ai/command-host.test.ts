@@ -321,7 +321,10 @@ describe("commandHost (4.8)", () => {
     installStepNotices(session, drawings, {
       show,
       dismiss: () => undefined,
-      inUse: () => false,
+      whenOff: (listener) => {
+        listener();
+        return () => undefined;
+      },
     });
     const api = createCommandApi(
       commandHost(session, preferencesForTest(), siteWideForTest(), {

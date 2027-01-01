@@ -32,11 +32,27 @@ export function inToasts(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether the person is on the toasts: the pointer over them, or the focus in them (#1807). Sonner
- * spreads them out then, and stops their time.
+ * Calls `listener` once the person isn't on the toasts, with the pointer or the focus (#1807): at
+ * once if they aren't. Sonner spreads the toasts out while they are, and stops their time. Returns
+ * what stops it waiting.
  */
-export function onToasts(): boolean {
-  return document.querySelector("[data-sonner-toast][data-expanded=true]") !== null;
+export function whenOffToasts(listener: () => void): () => void {
+  const areOn = () => document.querySelector("[data-sonner-toast][data-expanded=true]") !== null;
+  if (!areOn()) {
+    listener();
+    return () => undefined;
+  }
+  const watch = new MutationObserver(() => {
+    if (areOn()) return;
+    watch.disconnect();
+    listener();
+  });
+  watch.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["data-expanded"],
+  });
+  return () => watch.disconnect();
 }
 
 /** Whether toasts that set no time of their own stay: in stories only ({@link ToastsStayInStories}). */

@@ -44,7 +44,10 @@ function notices(
         open.delete(id);
         shown?.onDismiss();
       },
-      inUse: () => false,
+      whenOff: (listener) => {
+        listener();
+        return () => undefined;
+      },
     },
     flush,
   );

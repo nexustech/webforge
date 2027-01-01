@@ -98,7 +98,18 @@ describe("installUndoToasts", () => {
     const show = vi.fn(() => "toast-1");
     const dismiss = vi.fn();
     const flush = vi.fn();
-    const remove = installUndoToasts(session, { show, dismiss, inUse: () => false }, flush);
+    const remove = installUndoToasts(
+      session,
+      {
+        show,
+        dismiss,
+        whenOff: (listener) => {
+          listener();
+          return () => undefined;
+        },
+      },
+      flush,
+    );
     const entry = history.state.getState().entries.find((e) => e.id === idOf("Deleted Heading"));
     return {
       entry: entry as HistoryEntry<null>,
@@ -170,6 +181,22 @@ describe("installUndoToasts", () => {
     history.undo();
     history.undo();
     expect(dismiss).toHaveBeenCalledOnce();
+  });
+
+  it("counts a toast's time from the change it says, not the one it replaced (#2873)", () => {
+    vi.useFakeTimers();
+    try {
+      const { entry, listener, dismiss, history } = setUp();
+      const said = { message: "Changed every Button on your site (12)", id: "theme-look:Button" };
+      const [first] = history.state.getState().entries;
+      listener()?.({ ...entry, id: first?.id ?? "", label: "Added Hero" }, "props", said);
+      vi.advanceTimersByTime(5_000);
+      listener()?.(entry, "props", said);
+      vi.advanceTimersByTime(5_000);
+      expect(dismiss).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("ends a text edit in progress, then undoes the delete from the toast", () => {
@@ -285,6 +312,10 @@ describe("installUndoToasts", () => {
       ];
       options.action.onClick();
       expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
+      expect(show).toHaveBeenLastCalledWith(
+        "You've made other changes since, so this wasn't undone. To go back, click a step in Undo History.",
+        expect.objectContaining({ duration: UNDO_TOAST_DURATION_MS, action: undefined }),
+      );
     } finally {
       vi.useRealTimers();
     }

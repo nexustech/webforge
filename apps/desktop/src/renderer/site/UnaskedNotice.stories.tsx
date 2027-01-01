@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { onToasts, Toaster, toast } from "@webforge/editor-ui";
+import { Toaster, toast, whenOffToasts } from "@webforge/editor-ui";
 import { StoryToaster } from "@webforge/editor-ui/stories";
+import { t } from "@webforge/i18n";
 import { useEffect } from "react";
 import { screen } from "storybook/test";
 import { announceSkipped } from "../editor/ask-first.js";
@@ -22,7 +23,7 @@ function DeletedUnasked() {
       show: (message, options) =>
         toast(message, { ...options, duration: Number.POSITIVE_INFINITY }),
       dismiss: (id) => toast.dismiss(id),
-      inUse: onToasts,
+      whenOff: whenOffToasts,
     });
     const actions = pagesPanelActions(session, pagesPanelDepsForTest({ siteWide }));
     actions.add("About");
@@ -32,6 +33,15 @@ function DeletedUnasked() {
       stopToasts();
       toast.dismiss();
     };
+  }, []);
+  return null;
+}
+
+/** What a notice's Undo says once its time is over and other changes have been made (#2873). */
+function UndidNothing() {
+  useEffect(() => {
+    toast(t("editor.undo.notNewest"), { duration: Number.POSITIVE_INFINITY });
+    return () => void toast.dismiss();
   }, []);
   return null;
 }
@@ -56,5 +66,18 @@ export const DeletedPage: Story = {
   ),
   play: async () => {
     await screen.findByText("Deleted page “About” · 3 pages of your site changed");
+  },
+};
+
+/** An Undo clicked too late to take back its step alone: why nothing was undone, and where to go. */
+export const TooLateToUndo: Story = {
+  render: (_args, { globals }) => (
+    <div className="h-40">
+      <StoryToaster globals={globals} />
+      <UndidNothing />
+    </div>
+  ),
+  play: async () => {
+    await screen.findByText(t("editor.undo.notNewest"));
   },
 };
