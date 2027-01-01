@@ -224,6 +224,18 @@ describe("Publish (4.5, ADR 0018)", () => {
     expect(store.readMeta("lastPublishedAt")).toBe("2026-11-01T14:02:00.000Z");
   });
 
+  it("tells the window what the open site's pages weigh, never a saved version's (#2286)", async () => {
+    const sizes = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+    const { publish, republish } = handlers({
+      saved: publishable(),
+      outcome: async () => ({ ...LIVE, sizes }),
+    });
+    expect(await publish()).toMatchObject({ status: "published", sizes });
+    const again = await republish();
+    expect(again).toMatchObject({ status: "published" });
+    expect(again).not.toHaveProperty("sizes");
+  });
+
   it("sends a publish to Netlify to the API main was given, and nothing else there (#70)", async () => {
     const mock = "http://127.0.0.1:51234/api/v1";
     const netlify: PublishDestination = {

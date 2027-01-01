@@ -181,8 +181,8 @@ function pageSizeDetail({
 }
 
 /**
- * What else the panel says of `finding`, in `site`, whose components are `library`: a ratio (in Advanced mode), a size; `undefined`
- * when nothing. Simple mode shows no ratio and no file name (UI rules §8.3, #1738).
+ * What else the panel says of `finding`, in `site`, whose components are `library`: a ratio (in
+ * Advanced mode), a size; `undefined` when nothing. Simple mode shows no ratio and no file name (UI rules §8.3, #1738).
  */
 export function describeDetail(
   finding: Finding,

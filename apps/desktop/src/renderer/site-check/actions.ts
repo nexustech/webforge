@@ -249,8 +249,8 @@ function giveTitle({ session }: SiteCheckActions, pageId: PageId, title: string)
  * (R16), a missing title taken from the page's first heading, the web address asked for in Site
  * Settings, a file from another website kept with the site, Page Settings opened on a page
  * without a description or on a draft page a link goes to, the section a link goes to that isn't
- * published selected, a large page's heaviest image selected, Site Settings opened where a search engine's setting or a business
- * detail goes. `undefined` when Site Check can only show where it is.
+ * published selected, a large page's heaviest image selected, Site Settings opened where a search
+ * engine's setting or a business detail goes. `undefined` when Site Check can only show where it is.
  */
 export function fixFor(
   rule: string,

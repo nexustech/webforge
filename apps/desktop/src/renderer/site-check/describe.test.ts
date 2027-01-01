@@ -462,4 +462,21 @@ describe("a finding in a list's item (#2942)", () => {
     );
     expect(detail([{ text: "£45" }], 3)).toBe("£45 and 3 more look like examples");
   });
+
+  it("says how large a page is on a phone, and what its largest part is (#2286)", () => {
+    const page: Finding["place"] = { kind: "page", pageId: doc.homePageId };
+    const largest = (part: string) =>
+      inSimple(at(page, { pageBytes: 2_000_000, largest: part, largestBytes: 1_900_000 }));
+    expect(largest("picture")).toBe("2 MB. The largest part is an image, 1.9 MB");
+    expect(largest("fonts")).toBe("2 MB. The largest part is fonts, 1.9 MB");
+    // A part this version has no words for: the size alone, never the part's own name.
+    expect(largest("video")).toBe("2 MB");
+  });
+
+  it("names the heaviest font of a page with a lot of them (#2286)", () => {
+    const fonts = { fontsBytes: 500_000, font: "Noto Serif", fontBytes: 300_000 };
+    expect(inSimple(at({ kind: "theme", setting: "fonts.body" }, fonts))).toBe(
+      "500 KB on one page. The largest is Noto Serif, 300 KB",
+    );
+  });
 });

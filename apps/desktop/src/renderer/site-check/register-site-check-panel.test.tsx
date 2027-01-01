@@ -19,6 +19,7 @@ import { componentsFor } from "../../shared/component-list.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
+import { themeFieldOf } from "../editor/theme-field-name.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
@@ -738,6 +739,16 @@ describe("Page size on a phone (#2286)", () => {
     expect(section().queryByRole("listitem")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /ignored/i }));
     expect(section().getAllByRole("listitem").length).toBeGreaterThan(0);
+  });
+
+  it("opens the Theme panel at the font to change for heavy fonts, with no Fix", async () => {
+    const { section, weigh, session, showPanel } = withSizes();
+    const { body } = session.history.document.getState().theme.fonts;
+    const fonts = [{ family: body.family, bytes: 500_000 }];
+    await weigh({ ...SIZES, pages: [{ ...weight("index", 600_000), fonts }] });
+    expect(section().queryByRole("button", { name: /^Fix/ })).toBeNull();
+    fireEvent.click(section().getByRole("button", { name: /^Show / }));
+    expect(showPanel).toHaveBeenCalledWith("theme", themeFieldOf("fonts.body"));
   });
 
   it("says what wasn't measured", async () => {
