@@ -33,7 +33,7 @@ export async function closeCanvas(): Promise<void> {
 }
 
 /** A page with a {@link TEXT} for each of `bodies`, by its id. */
-export const textsPage = (bodies: Readonly<Record<string, string>>): PageDoc => ({
+const textsPage = (bodies: Readonly<Record<string, string>>): PageDoc => ({
   root: { props: {} },
   content: Object.entries(bodies).map(
     ([id, body]): NodeDoc => ({ type: "Text", props: { id, body } }),
