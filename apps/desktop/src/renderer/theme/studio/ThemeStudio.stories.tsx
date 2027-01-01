@@ -146,6 +146,16 @@ export const Text: Story = openOn("text");
 /** The other styles by group, the corner and shadow scales as samples. */
 export const Styles: Story = openOn("styles");
 
+/** The shadow scale further down, its *Hard* solid in the editor's own text colour (#1570). */
+export const Shadows: Story = {
+  ...openOn("styles"),
+  play: async () => {
+    const page = within(document.body);
+    const hard = await page.findByRole("radio", { name: "Hard" });
+    await scrollToTop(hard.closest('[role="group"],[role="radiogroup"]') ?? hard);
+  },
+};
+
 /** One of the person's own themes, from `preset`, named `name`. */
 function mine(preset: string, id: string, name: string): OwnTheme {
   return {
