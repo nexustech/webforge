@@ -93,6 +93,8 @@ export type Before = {
   readonly step: NodeDoc["props"];
   /** Before the whole plan it's a step of: none outside a plan, or for an element the plan added. */
   readonly request: NodeDoc["props"] | undefined;
+  /** What held it then, which may have said its words are somebody's (#3142). */
+  readonly requestParent?: HidingParent | undefined;
 };
 
 /** What a command wrote to an element, as {@link markWritten} and {@link lateFlags} judge it. */
@@ -189,6 +191,14 @@ export function markWritten(node: NodeDoc, written: Written, given: Given): void
   const always = (name: string) =>
     component.ratings?.includes(name) === true ||
     (said.includes(name) && !isStarter(written, name));
+  /** The words somebody was said to have said before the whole plan. */
+  const saidThen =
+    before?.request === undefined
+      ? []
+      : saidFieldsOf(component, before.request, before.requestParent);
+  /** Whether the plan made `name`'s words somebody's: put back as they were, they're still that. */
+  const newlySaid = (name: string) =>
+    said.includes(name) && !saidThen.includes(name) && !isStarter(written, name);
 
   for (const [name, value] of Object.entries(values)) {
     const field = component.fields[name];
@@ -212,7 +222,11 @@ export function markWritten(node: NodeDoc, written: Written, given: Given): void
       continue;
     }
     if (unchanged(written, name, before?.step)) continue;
-    if (before?.request !== undefined && unchanged(written, name, before.request)) {
+    if (
+      before?.request !== undefined &&
+      unchanged(written, name, before.request) &&
+      !newlySaid(name)
+    ) {
       settle(name, isExample(before.request, name));
     } else if (always(name)) {
       settle(

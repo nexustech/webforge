@@ -428,15 +428,22 @@ describe("connectEngine", () => {
     });
     const marks = () =>
       findNode(doc().content, (node) => node.props.id === "heading-1")?.props.examples;
-    engine.edit({
-      kind: "text",
-      nodeId: "heading-1",
-      componentType: "Heading",
-      field: "text",
-      page: withHeadingText(doc(), "Loved by everyone"),
-      selection: "heading-1",
-      rewritten: true,
-    });
+    const rewrite = (text: string, more: object = {}) =>
+      engine.edit({
+        kind: "text",
+        nodeId: "heading-1",
+        componentType: "Heading",
+        field: "text",
+        page: withHeadingText(doc(), text),
+        selection: "heading-1",
+        rewritten: true,
+        ...more,
+      });
+    rewrite("Loved by all");
+    expect(marks()).toEqual({ text: true });
+    // As the canvas sends one field's edit, with its value alone.
+    const text = "Loved by everyone";
+    rewrite(text, { patch: { nodeId: "heading-1", field: "text", value: text } });
     expect(marks()).toEqual({ text: true });
     session.history.undo();
     session.history.redo();

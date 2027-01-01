@@ -40,6 +40,9 @@ function nodePath(page: PageDoc, id: string): Path | undefined {
  * the field's current value. The node is looked up in the plain `page`, so only the drafts along its
  * path are created: the Immer patches and the work stay as small as the edit, whatever the size of
  * the page (ADR 0007). Returns false if the node isn't in the page.
+ *
+ * Editing a text marked as an example clears its mark, in the same step (#1228, WN-3), unless
+ * `keepsMarks`: the assistant's rewrite of one isn't the person's own words (#3122).
  */
 export function updateField(
   draft: PageDoc,
@@ -47,6 +50,7 @@ export function updateField(
   nodeId: string,
   field: string,
   next: (current: unknown) => unknown,
+  { keepsMarks = false }: { readonly keepsMarks?: boolean } = {},
 ): boolean {
   const path = nodePath(page, nodeId);
   if (path === undefined) {
@@ -60,8 +64,7 @@ export function updateField(
   const before = props[field];
   const after = next(before);
   props[field] = after;
-  // Editing a text marked as an example clears its mark, in the same step (#1228, WN-3).
-  clearEditedExamples(props, field, before, after);
+  if (!keepsMarks) clearEditedExamples(props, field, before, after);
   return true;
 }
 
@@ -69,8 +72,13 @@ export function updateField(
  * Applies a single-field edit to `draft`, an Immer draft of `page` (see {@link updateField}).
  * Returns false if the node isn't in the page; the caller then records the edit some other way.
  */
-export function applyPatch(draft: PageDoc, page: PageDoc, patch: EnginePatch): boolean {
-  return updateField(draft, page, patch.nodeId, patch.field, () => patch.value);
+export function applyPatch(
+  draft: PageDoc,
+  page: PageDoc,
+  patch: EnginePatch,
+  options?: Parameters<typeof updateField>[5],
+): boolean {
+  return updateField(draft, page, patch.nodeId, patch.field, () => patch.value, options);
 }
 
 /** A node a canvas edit reaches that has a mark on the edited field: where, and its value before. */

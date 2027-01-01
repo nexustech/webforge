@@ -112,6 +112,29 @@ describe("a Carousel an AI gives its Testimonials layout (#3142)", () => {
 });
 
 describe("a slide an AI writes in a Carousel of testimonials (#3142)", () => {
+  it("is marked when a plan gives its Carousel that layout, changes it and puts it back", async () => {
+    const { api, marks, layout, location } = carousels();
+    const text = (nodeId: string, words: string) => ({
+      name: "editText",
+      input: { location, nodeId, field: "text", text: words },
+    });
+    const turn = { name: "updateFields", input: layout("pictures", "testimonials") };
+    const commands = [
+      turn,
+      text("one", "So kind"),
+      text("one", "Fresh every day"),
+      // A customer's already, and nobody's words until somebody writes them: as they were.
+      text("said", "Superb"),
+      text("said", "Lovely"),
+      text("new", "So good"),
+      text("new", String(STARTER)),
+    ];
+    expect(await api.run("plan", { title: "Words", commands }, app)).toMatchObject({
+      status: "done",
+    });
+    expect(marks()).toEqual({ one: ["text"], two: ["text", "name"] });
+  });
+
   it("is marked as it's added, by itself or with its Carousel, and as it's rewritten", async () => {
     const { api, marks, location } = carousels();
     const values = { text: "So kind", name: "Cat" };

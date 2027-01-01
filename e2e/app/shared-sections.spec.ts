@@ -334,9 +334,10 @@ test.describe("An example in a shared section", () => {
         site.sharedSections = { [HOURS]: { id: HOURS, name: "Hours", section } };
         const home = site.pages[site.homePageId];
         if (home === undefined) throw new Error("no home page");
-        home.doc.content = COPIES.map((id) => ({
+        // A suffix each, as two copies of one section may share none.
+        home.doc.content = COPIES.map((id, at) => ({
           type: SHARED_COPY_TYPE,
-          props: { id, sharedSectionId: HOURS },
+          props: { id, sharedSectionId: HOURS, anchorSuffix: String(at + 1) },
         }));
       },
     },

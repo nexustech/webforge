@@ -1,5 +1,6 @@
 import type { AppState, PuckAction } from "@puckeditor/core";
 import {
+  copiedNodeId,
   type LayoutDoc,
   type NodeDoc,
   type PageDoc,
@@ -18,6 +19,17 @@ import { usedRewrites } from "./used-rewrites.js";
 
 const heading = (id: string, text = id): NodeDoc => ({ type: "Heading", props: { id, text } });
 const pageOf = (...content: NodeDoc[]): PageDoc => ({ root: { props: {} }, content });
+/** A library with a Heading and its text alone. */
+const HEADINGS = {
+  components: {
+    Heading: {
+      label: "Heading",
+      fields: { text: { kind: "text", label: "Text" } },
+      defaults: {},
+      render: () => null,
+    },
+  },
+} as ComponentLibrary;
 const NO_LAYOUT: LayoutDoc = { header: [], footer: [] };
 
 /** A canvas page on a Puck that records what is dispatched to it, ready unless `ready` is false. */
@@ -138,17 +150,7 @@ describe("CanvasPage (R8)", () => {
   });
 
   it("reports a rewrite's edit as one, and not one typed in after it (#3122)", async () => {
-    const library = {
-      components: {
-        Heading: {
-          label: "Heading",
-          fields: { text: { kind: "text", label: "Text" } },
-          defaults: {},
-          render: () => null,
-        },
-      },
-    } as ComponentLibrary;
-    const { page, rewrites } = canvasPage(true, library);
+    const { page, rewrites } = canvasPage(true, HEADINGS);
     page.load({ page: pageOf(heading("a0")), layout: NO_LAYOUT, shared: {} });
     const edits: EngineEdit[] = [];
     page.onEdit((edit) => edits.push(edit));
@@ -170,8 +172,8 @@ describe("CanvasPage (R8)", () => {
     expect(edits.map(({ rewritten }) => rewritten)).toEqual([true, undefined]);
   });
 
-  it("takes over an edit in a linked copy that clears its shared section's mark (#3120)", () => {
-    const { page, sync } = canvasPage();
+  it("takes over an edit in a linked copy that clears its shared section's mark (#3120)", async () => {
+    const { page, sync } = canvasPage(true, HEADINGS);
     const id = "shared-hours" as SharedSectionId;
     const copy: NodeDoc = { type: SHARED_COPY_TYPE, props: { id: "c0", sharedSectionId: id } };
     const docs = (examples?: Record<string, true>) => {
@@ -183,6 +185,35 @@ describe("CanvasPage (R8)", () => {
     page.load(docs({ text: true }));
     // No edit of it is being reported: its mark gone is a change like any other.
     expect(() => sync.report(() => page.apply(docs()))).toThrow(/took it over \(shared\)/);
+
+    page.load(docs({ text: true }));
+    const inCopy = copiedNodeId("c0", "s");
+    const shown = (text: string) => {
+      const node = heading(inCopy, text);
+      node.props.examples = { text: true };
+      return node;
+    };
+    const state = (text: string) =>
+      ({
+        data: pageOf(shown(text)),
+        ui: { isDragging: false, itemSelector: null },
+      }) as unknown as AppState;
+    const edits: EngineEdit[] = [];
+    page.onEdit((edit) => {
+      edits.push(edit);
+      const cleared = docs();
+      cleared.shared[id].section.props.text = "Typed";
+      page.apply(cleared);
+    });
+    const place = { destinationIndex: 0, destinationZone: "root:default-zone" };
+    page.handleAction(
+      { type: "replace", ...place, data: shown("Typed") },
+      state("Typed"),
+      state("s"),
+    );
+    await Promise.resolve();
+    expect(edits.map(({ nodeId }) => nodeId)).toEqual([inCopy]);
+    expect(page.docs().shared[id]?.section.props).toEqual({ id: "s", text: "Typed" });
   });
 
   it("waits for Puck to be ready, then shows the latest page whole", () => {

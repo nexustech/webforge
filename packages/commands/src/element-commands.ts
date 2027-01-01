@@ -97,12 +97,14 @@ function clearedIn(
 }
 
 /** `placed`'s values before the command planned with `context` writes to it, and its plan (#3081). */
-function beforeOf(placed: Placed, location: Location, { before }: PlanContext): Before {
+function beforeOf(placed: Placed, location: Location, { before, catalogue }: PlanContext): Before {
   const nodes = before === undefined ? undefined : nodesAt(before, location);
   const { props } = placed.node;
+  const had = nodes === undefined ? undefined : locate(nodes, props.id);
   return {
     step: props,
-    request: nodes === undefined ? undefined : locate(nodes, props.id)?.node.props,
+    request: had?.node.props,
+    requestParent: holder(catalogue, had?.parent ?? null),
   };
 }
 

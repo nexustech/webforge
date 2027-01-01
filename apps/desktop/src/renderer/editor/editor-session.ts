@@ -561,7 +561,8 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
             // A one-field edit is written directly; anything else is compared with the whole page.
             if (
               target !== undefined &&
-              (patch === undefined || !applyPatch(target.doc, page, patch))
+              (patch === undefined ||
+                !applyPatch(target.doc, page, patch, { keepsMarks: edit.rewritten === true }))
             ) {
               syncDraft(target.doc, edit.page);
             }
