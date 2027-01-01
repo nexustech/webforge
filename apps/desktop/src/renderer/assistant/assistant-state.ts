@@ -53,8 +53,10 @@ type AssistantPanelState = {
   readonly site: { readonly asked: boolean; readonly allowed: boolean } | undefined;
   /**
    * Where requests went when the site's answer couldn't be kept (#2749): said where it was given
-   * until it's given again and kept, and only while the question is about the same place, as a
-   * change of where requests go asks it afresh ({@link reachOf}, which words the question).
+   * until it's given again or another press has its say ({@link NOTHING_FAILED}), and only while the
+   * question is about the same place, as a change of where requests go asks it afresh
+   * ({@link reachOf}, which words the question). A message that goes by itself leaves it said, and so
+   * do Apply Changes and Discard, which send one, unless they fail: main still has the old answer.
    */
   readonly siteFailed: ConsentReach | undefined;
   readonly turns: readonly PanelTurn[];
@@ -176,6 +178,18 @@ export type AssistantPanelModel = {
   /** Stops following main's events. */
   readonly dispose: () => void;
 };
+
+/**
+ * What the panel last said couldn't be done, no longer said: a short panel has room for one such
+ * line beside a waiting message (#3134), so a press that starts something clears them all, and so
+ * does one that fails, as another may have failed since it was pressed.
+ */
+const NOTHING_FAILED = {
+  refused: undefined,
+  newFailed: false,
+  siteFailed: undefined,
+  answerFailed: undefined,
+} satisfies Partial<AssistantPanelState>;
 
 /**
  * The assistant's panel's state for one site (6.9c, ADR 0026 §7): the app's status, this site's
@@ -409,27 +423,35 @@ export function createAssistantPanel(
   };
   /**
    * Sends a message with what's selected; nothing while a reply is under way or a message is on
-   * its way. Whether main took it: a refused message stays for the person to send again.
+   * its way. Whether main took it: a refused message stays for the person to send again. `pressed`
+   * when the person sends it, not when one held goes by itself: what Stop Using couldn't do stays
+   * said then.
    */
-  const send = async (text: string, context: Selected): Promise<boolean> => {
+  const send = async (text: string, context: Selected, pressed = false): Promise<boolean> => {
     if (state.getState().replying !== undefined || sending !== undefined || text.trim() === "") {
       return false;
     }
     sending = text;
-    state.setState({ refused: undefined, newFailed: false, answerFailed: undefined });
+    const only = (refused?: AssistantErrorCode) =>
+      state.setState(({ siteFailed }) => ({
+        ...NOTHING_FAILED,
+        refused,
+        ...(pressed ? {} : { siteFailed }),
+      }));
+    only();
     try {
       const result = await api.send(session, text, contextOf(context));
       if (result.status === "sending") {
         ensure(result.replyId, text);
         return true;
       }
-      state.setState({ refused: result.status });
+      only(result.status);
       return false;
     } catch (error) {
       // Main couldn't take it: said as any failure, logged without content.
       // said: assistant.error.failed
       reportFailure("assistant.send", error);
-      state.setState({ refused: "failed" });
+      only("failed");
       return false;
     } finally {
       sending = undefined;
@@ -493,7 +515,7 @@ export function createAssistantPanel(
   return {
     state,
     load,
-    send,
+    send: (text, context) => send(text, context, true),
     hold: (text, context) => {
       if (text.trim() === "") return;
       state.setState(({ waiting }) => ({
@@ -521,12 +543,12 @@ export function createAssistantPanel(
     },
     newConversation: async () => {
       const old = new Set(state.getState().turns.map((each) => each.replyId));
-      state.setState({ newFailed: false });
+      state.setState(NOTHING_FAILED);
       const { answered, latest } = await newConversations("assistant.new", () =>
         api.newConversation(session),
       );
       if (!answered) {
-        if (latest) state.setState({ newFailed: true });
+        if (latest) state.setState({ ...NOTHING_FAILED, newFailed: true });
         return;
       }
       // Only what was there when it was pressed: a message sent since is the new conversation's.
@@ -542,10 +564,10 @@ export function createAssistantPanel(
       if (state.getState().waiting?.afterChanges === true) releaseWaiting(false);
     },
     answerSite: async (allowed) => {
-      const { status, siteFailed } = state.getState();
+      const { status } = state.getState();
       // The question as it was answered, not as it is when main says no.
       const asked = status === undefined ? undefined : reachOf(status);
-      if (siteFailed !== undefined) state.setState({ siteFailed: undefined });
+      state.setState(NOTHING_FAILED);
       // Recorded only once main has it: a yes the panel shows is one main keeps.
       const { answered, latest } = await siteAnswers("assistant.site", () =>
         api.setSiteConsent(session, allowed),
@@ -553,7 +575,7 @@ export function createAssistantPanel(
       if (!answered) {
         // Said where the answer was given (#2749), not only logged: it can be given again. An
         // earlier answer's failure, coming after a later answer, is that one's to say.
-        if (latest) state.setState({ siteFailed: asked ?? undefined });
+        if (latest) state.setState({ ...NOTHING_FAILED, siteFailed: asked ?? undefined });
         return;
       }
       // An earlier answer kept after a later one failed: main has it, and the failure stays said.
@@ -574,7 +596,7 @@ export function createAssistantPanel(
     },
     applyHeld: async (replyId) => {
       if (state.getState().applying !== undefined) return;
-      state.setState({ applying: replyId });
+      state.setState(({ siteFailed }) => ({ ...NOTHING_FAILED, siteFailed, applying: replyId }));
       turn(replyId, (each) => ({ ...each, heldProblem: undefined }));
       const result = await settlings("assistant.apply", () => api.applyHeld(session, replyId));
       const outcome = result.answered ? result.value.status : "failed";
@@ -586,17 +608,24 @@ export function createAssistantPanel(
       if (outcome === "nothing-held") goneFromMain(replyId);
       // Main answers with an error only when it made none of them (`assistant-held.ts`), so they can
       // all be applied again.
-      else turn(replyId, (each) => ({ ...each, heldProblem: outcome }));
+      else {
+        state.setState(NOTHING_FAILED);
+        turn(replyId, (each) => ({ ...each, heldProblem: outcome }));
+      }
     },
     discardHeld: async (replyId) => {
       discarding.add(replyId);
+      state.setState(({ siteFailed }) => ({ ...NOTHING_FAILED, siteFailed }));
       turn(replyId, (each) => ({ ...each, heldProblem: undefined }));
       const { answered, latest } = await settlings("assistant.discard", () =>
         api.discardHeld(session, replyId),
       );
       if (!answered) {
         discarding.delete(replyId);
-        if (latest) turn(replyId, (each) => ({ ...each, heldProblem: "not-discarded" }));
+        if (latest) {
+          state.setState(NOTHING_FAILED);
+          turn(replyId, (each) => ({ ...each, heldProblem: "not-discarded" }));
+        }
         return;
       }
       // Main says nothing when it holds none any more: the `held` event comes before its answer,

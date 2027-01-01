@@ -72,12 +72,15 @@ export function BusinessDraftHost({
   }, [takeAbout, sessionId]);
 
   const site = () => session.history.document.getState();
-  /** Asks for the parts of `from` that aren't written, one after another. */
-  const write = (from: BusinessProgress) => {
+  /**
+   * Asks for the parts of `from` that aren't written, one after another; `pressed` when the person
+   * asked for them, which asks a site that said no again (#3212).
+   */
+  const write = (from: BusinessProgress, pressed: boolean) => {
     setProgress(from);
     setStopped(false);
     const rest = restOf(site, from, setProgress);
-    if (rest !== undefined) void draft.askFor(rest);
+    if (rest !== undefined) void draft.askFor(rest, pressed);
   };
   const start = useEffectEvent((read: NonNullable<typeof about>) => {
     setAbout(null);
@@ -89,7 +92,7 @@ export function BusinessDraftHost({
       return;
     }
     const texts = businessTexts(site(), session.library);
-    if (texts.length > 0) write(startProgress(texts, read.text));
+    if (texts.length > 0) write(startProgress(texts, read.text), false);
   });
   // Once main has said whether the assistant is on and how it's reached, which the site's question
   // depends on, or that couldn't be read.
@@ -133,13 +136,13 @@ export function BusinessDraftHost({
         draft.close();
         setStopped(true);
       }}
-      onRest={() => write(progress)}
+      onRest={() => write(progress, true)}
       onUse={() => {
         const words = progress.words.map((word) => word.trim());
         keepBusinessWords(session, progress.texts, words, progress.draft);
         close();
       }}
-      onAgain={() => write(startProgress(progress.texts, progress.draft.told))}
+      onAgain={() => write(startProgress(progress.texts, progress.draft.told), true)}
       onCancel={close}
     />
   );

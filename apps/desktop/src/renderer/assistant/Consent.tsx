@@ -13,6 +13,7 @@ import { t } from "@webforge/i18n";
 import { useId } from "react";
 import { covers } from "../../shared/assistant-reach.js";
 import { type AssistantStatus, serverHost } from "../../shared/ipc/assistant.js";
+import { ignoreSecondClick } from "../shell/double-click.js";
 
 /**
  * Where the assistant's requests go (ADR 0026 §2's `Reach`), and who receives them: OpenRouter and
@@ -148,7 +149,8 @@ export function SiteConsent({ site, reach, onAnswer, failed = false }: SiteConse
       <p className="m-0">{t("assistant.site.sent", { receivers: receiversOf(reach) })}</p>
       <p className="m-0 text-xs text-muted-foreground">{t("assistant.site.kept")}</p>
       {failed ? <ErrorText role="alert" message={t("assistant.site.failed")} /> : null}
-      <div className="flex flex-wrap justify-end gap-2">
+      {/* Try Again brings the question up under the pointer: its second click is no answer (#3212). */}
+      <div className="flex flex-wrap justify-end gap-2" onClickCapture={ignoreSecondClick}>
         <Button size="sm" variant="ghost" onClick={() => onAnswer(false)}>
           {t("assistant.site.deny")}
         </Button>

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { takingClicks } from "@webforge/editor-ui/stories";
+import { expectWithinHeight, takingClicks } from "@webforge/editor-ui/stories";
 import type { ComponentId, StoredComponent } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { configure, expect, getConfig, screen, waitFor, within } from "storybook/test";
@@ -80,6 +80,7 @@ const story = (
   height?: number,
   /** Changes the site as the reply's steps did, for its own components. */
   changed?: (session: EditorSession) => readonly StoredComponent[],
+  width?: number,
 ): Story =>
   panelStory(
     (panels, session) => {
@@ -128,7 +129,7 @@ const story = (
         openExamples: () => undefined,
       }).remove;
     },
-    height === undefined ? {} : { height },
+    { ...(height === undefined ? {} : { height }), ...(width === undefined ? {} : { width }) },
   );
 
 /** Not set up yet: Settings turns it on. */
@@ -524,6 +525,15 @@ export const MessageLongSent: Story = {
   },
 };
 
+/** Pastes `text` into `box` and holds it to send after the reply; returns the button that did. */
+async function holdOne({ canvas, userEvent }: PlayContext, box: HTMLTextAreaElement, text: string) {
+  pasteInto(box, text);
+  const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
+  await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
+  await userEvent.click(sendAfter);
+  return sendAfter;
+}
+
 /**
  * A brief waiting to send while the reply runs, and another pasted into the box, at 960 × 600: the
  * tightest the panel gets. The box keeps to its three lines, the waiting message gives way, both
@@ -532,12 +542,9 @@ export const MessageLongSent: Story = {
 export const MessageLongWhileOneWaits: Story = {
   ...story({ delayMs: 1_000_000 }, undefined, {}, SMALLEST + FRAME),
   play: async (context) => {
-    const { canvas, userEvent } = context;
+    const { canvas } = context;
     const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
-    pasteInto(box, BRIEF);
-    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
-    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
-    await userEvent.click(sendAfter);
+    const sendAfter = await holdOne(context, box, BRIEF);
     const waiting = await canvas.findByRole("region", { name: "Message waiting to send" });
     await waitFor(() => expect(box.value).toBe(""));
     pasteInto(box, BRIEF);
@@ -566,10 +573,7 @@ const stopFailedWhileOneWaits = (slot: number, lines: 1 | 3): Story => ({
   play: async (context) => {
     const { canvas, userEvent } = context;
     const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
-    pasteInto(box, BRIEF);
-    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
-    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
-    await userEvent.click(sendAfter);
+    await holdOne(context, box, BRIEF);
     const waiting = await canvas.findByRole("region", { name: "Message waiting to send" });
     const stop = canvas.getByRole("button", { name: "Stop" });
     await userEvent.click(stop);
@@ -591,6 +595,31 @@ export const StopFailedWhileOneWaits: Story = stopFailedWhileOneWaits(SMALLEST, 
 export const StopFailedWhileOneWaitsLargerWindow: Story = stopFailedWhileOneWaits(LARGER, 3);
 
 /**
+ * Sends a message, holds `text` to send after its reply, and ends the reply with changes waiting to
+ * be applied or discarded; returns the panel as {@link shownBox}.
+ */
+async function heldWhileOneWaits(context: PlayContext, text: string) {
+  const { canvas } = context;
+  const shown = await sentFromBox(context, "Say we open on Saturdays");
+  await holdOne(context, shown.box, text);
+  const [replying] = (await drawnWith?.conversation("story")) ?? [];
+  if (replying === undefined) throw new Error("no reply is under way");
+  drawnWith?.emit({
+    session: "story",
+    type: "reply-done",
+    replyId: replying.replyId,
+    stop: "end",
+    costUsd: 0.12,
+    month: { spentUsd: 1.2, limitUsd: 10 },
+    steps: [],
+    links: [],
+    held: [{ label: "AI (Assistant): Edited Hero text" }],
+  });
+  await canvas.findByText(/^Sends after you apply or discard/);
+  return shown;
+}
+
+/**
  * New Conversation fails while a brief waits for a reply's changes to be applied, in the panel
  * `slot` px tall (#3085): two lines come in under the controls, the box has one line, the panel
  * doesn't scroll, the waiting message keeps its buttons inside it, and Send stays in view.
@@ -599,26 +628,7 @@ const newConversationFailedWhileOneWaits = (slot: number): Story => ({
   ...story({ delayMs: 1_000_000, fails: ["newConversation"] }, undefined, {}, slot + FRAME),
   play: async (context) => {
     const { canvas, userEvent } = context;
-    const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
-    pasteInto(box, BRIEF);
-    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
-    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
-    await userEvent.click(sendAfter);
-    const [replying] = (await drawnWith?.conversation("story")) ?? [];
-    if (replying === undefined) throw new Error("no reply is under way");
-    // The reply ends, its changes held for the person.
-    drawnWith?.emit({
-      session: "story",
-      type: "reply-done",
-      replyId: replying.replyId,
-      stop: "end",
-      costUsd: 0.12,
-      month: { spentUsd: 1.2, limitUsd: 10 },
-      steps: [],
-      links: [],
-      held: [{ label: "AI (Assistant): Edited Hero text" }],
-    });
-    await canvas.findByText(/^Sends once you apply or discard/);
+    const { box, panel, usual, height } = await heldWhileOneWaits(context, BRIEF);
     await userEvent.click(canvas.getByRole("button", { name: "New Conversation" }));
     await canvas.findByRole("alert");
     const line = Number.parseFloat(getComputedStyle(box).lineHeight);
@@ -639,6 +649,139 @@ export const NewConversationFailedWhileOneWaits: Story =
 /** A little taller, as in a window 620 px high, there's still not room for three. */
 export const NewConversationFailedWhileOneWaitsTallerPanel: Story =
   newConversationFailedWhileOneWaits(325);
+
+// A reply's changes wait to be applied while a message waits for them (#3134), in the column at its
+// default width: 300 px, its edges included.
+const COLUMN = 300;
+/** A panel between the two sizes measured: just over the height where a waiting message is one row. */
+const BETWEEN = 355;
+
+/** What the person pressed that couldn't be done, its line over or under the conversation. */
+type Failure = "Stop Using on This Site" | "Send";
+
+/**
+ * `text` waits for a reply's changes, in the panel `slot` px tall, with `failure` said if given:
+ * Apply Changes and Discard are in view where the conversation is left, its list is there to scroll
+ * to, Remove, Edit and Send are in view too, and the panel doesn't scroll.
+ */
+const changesWait = (
+  slot: number,
+  text: string,
+  failure?: Failure,
+  column: number = COLUMN,
+): Story => ({
+  ...story(
+    {
+      delayMs: 1_000_000,
+      ...(failure === "Stop Using on This Site" ? { fails: ["setSiteConsent"] } : {}),
+    },
+    undefined,
+    {},
+    slot + FRAME,
+    undefined,
+    column,
+  ),
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { box, panel, conversation, usual, height } = await heldWhileOneWaits(context, text);
+    await expect(panel.clientHeight).toBe(slot);
+    await expect(panel.clientWidth).toBe(column - 2);
+    if (failure === "Send") {
+      if (drawnWith === undefined) throw new Error("the panel isn't drawn");
+      drawnWith.send = async () => ({ status: "limit-reached" });
+      pasteInto(box, "And on Sundays");
+      const send = canvas.getByRole("button", { name: "Send" });
+      await waitFor(() => expect(send).not.toHaveAttribute("aria-disabled", "true"));
+    }
+    if (failure !== undefined) {
+      await userEvent.click(canvas.getByRole("button", { name: failure }));
+      await canvas.findByRole("alert");
+    }
+    const inView = (name: string, around: HTMLElement) =>
+      expectWithinHeight(canvas.getByRole("button", { name }), around);
+    await waitFor(() => {
+      inView("Apply Changes", conversation);
+      inView("Discard", conversation);
+    });
+    const waiting = canvas.getByRole("region", { name: "Message waiting to send" });
+    inView("Send", panel);
+    // In a column dragged narrower there isn't room for it all: the waiting message scrolls.
+    if (column === COLUMN) {
+      inView("Remove", waiting);
+      inView("Edit", waiting);
+      await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
+    }
+    const words = waiting.querySelector<HTMLElement>("[tabindex='0']");
+    if (words === null) throw new Error("the waiting message's text isn't there");
+    if (slot === SMALLEST || (slot === BETWEEN && failure !== undefined)) {
+      await expect(words).not.toBeVisible();
+    } else {
+      // A line of its text at most: the room it gives up is the conversation's.
+      await expect(words).toBeVisible();
+      const line = Number.parseFloat(getComputedStyle(words).lineHeight);
+      await expect(words.clientHeight).toBeLessThanOrEqual(Math.ceil(line));
+    }
+    await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    // One line for the box in a short panel; the rest of the room is the conversation's.
+    const line = Number.parseFloat(getComputedStyle(box).lineHeight);
+    await expect(height()).toBeCloseTo(slot === SMALLEST ? usual - 2 * line : usual, 0);
+    // The card's list is above its buttons, and can be scrolled to.
+    conversation.scrollTop = 0;
+    await expect(conversation.scrollTop).toBe(0);
+    await expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight);
+    scrolledTo(conversation, conversation.scrollHeight);
+  },
+});
+
+/** At 960 × 600 the waiting message is one row: its heading, Remove and Edit. */
+export const ChangesWait: Story = changesWait(SMALLEST, "And on Sundays, from 9am");
+export const ChangesWaitLong: Story = changesWait(SMALLEST, BRIEF);
+export const ChangesWaitStopUsingFailed: Story = changesWait(
+  SMALLEST,
+  "And on Sundays, from 9am",
+  "Stop Using on This Site",
+);
+export const ChangesWaitLongStopUsingFailed: Story = changesWait(
+  SMALLEST,
+  BRIEF,
+  "Stop Using on This Site",
+);
+export const ChangesWaitLongRefused: Story = changesWait(SMALLEST, BRIEF, "Send");
+
+/** The column dragged to 250 px: Apply Changes and Send keep their place. */
+export const ChangesWaitNarrowColumn: Story = changesWait(
+  SMALLEST,
+  BRIEF,
+  "Stop Using on This Site",
+  252,
+);
+
+/**
+ * Between the two sizes, as in a maximised window at 1366 × 768, a line of it shows, and not beside
+ * something that couldn't be done, where it wouldn't fit.
+ */
+export const ChangesWaitLongBetween: Story = changesWait(BETWEEN, BRIEF);
+export const ChangesWaitLongStopUsingFailedBetween: Story = changesWait(
+  BETWEEN,
+  BRIEF,
+  "Stop Using on This Site",
+);
+export const ChangesWaitLongRefusedBetween: Story = changesWait(BETWEEN, BRIEF, "Send");
+
+/** At 1366 × 768 a line of it shows, which scrolls. */
+export const ChangesWaitLargerWindow: Story = changesWait(LARGER, "And on Sundays, from 9am");
+export const ChangesWaitLongLargerWindow: Story = changesWait(LARGER, BRIEF);
+export const ChangesWaitStopUsingFailedLargerWindow: Story = changesWait(
+  LARGER,
+  "And on Sundays, from 9am",
+  "Stop Using on This Site",
+);
+export const ChangesWaitLongStopUsingFailedLargerWindow: Story = changesWait(
+  LARGER,
+  BRIEF,
+  "Stop Using on This Site",
+);
+export const ChangesWaitLongRefusedLargerWindow: Story = changesWait(LARGER, BRIEF, "Send");
 
 // A reply followed while the person is at the conversation's end (#2663), and left alone once they
 // scroll up. The fake writes it a word every 20 ms, so it runs well past the conversation at
