@@ -68,6 +68,28 @@ What needs doing comes first, each check with an amber or red dot; every check t
 | **Not published**            | An item is set to **Don't publish**, so it isn't on your website. A section left out counts once, not once for each item in it. Listed only then                       | If it should be on your website, **Show** on its [Not published](editing-on-the-page.md#not-published) badge, or in [Layers](layers.md), puts it back. If not, leave it, or **Ignore** the tip |
 | **Stylesheet rules**         | A rule in your [stylesheet](stylesheet.md) is for a class or id nothing on your site has: often a typing slip, or a rule for something since deleted. Listed only then | Correct the class, or delete the rule                                                                                                                                                          |
 
+## Page size on a phone
+
+The last group in Site Check is about how much a phone downloads to show each page. It needs your finished pages, so it isn't checked as you work. Click **Check Page Sizes** to check it now; exporting your site, or publishing it, checks it too. Publishing an earlier version again doesn't.
+
+These are tips, and they aren't counted in the title bar. They're sizes, not times: how long a page takes depends on the phone and its connection.
+
+| Check               | What it means                                                                                                                                                            | What to do                                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Whole pages**     | A page is over about 1.5 MB. An image further down counts at a quarter of its size, as it's downloaded only if a visitor scrolls to it. The finding shows the whole size | Start with the largest part, which the finding names. If images are most of it, show fewer, or move some to a page of their own. **Fix** selects the largest image. If it's a file your Custom Code loads, ask whoever gave you the code for a lighter one |
+| **Top of the page** | A phone needs over about 350 KB before it can show the top of a page: its words, its fonts, its first image, and any script your site's head code makes it wait for      | Start with the largest part: a first image with less fine detail, or a lighter font. **Fix** selects the image, when that's the largest. For a script, ask whoever gave you the code for a lighter one                                                     |
+| **Fonts**           | One of your pages needs over about 410 KB of fonts                                                                                                                       | Click the finding to go to the font in your [theme](themes.md), and choose a lighter one                                                                                                                                                                   |
+
+{appName} makes every image in several sizes, and a phone picks the one it needs. So making an image smaller yourself before you add it changes little here.
+
+- **Last checked** tells you when the sizes were worked out. If your site has changed since, it says so: check again for the new sizes.
+- **Weren't measured** tells you that items are left out of the sizes: those whose code you haven't chosen to keep, or those that won't be on your website.
+- An image further down that's hidden on phones isn't counted, as a phone doesn't download it. An image near the top may be downloaded all the same, so it is.
+- The sizes don't count anything your code loads from another website.
+- They're forgotten when you close your site.
+
+The [export's report](export.md#what-happens) lists the size of every page, largest first.
+
 ## Being found
 
 This group is about helping people find your site through search engines. Each finding is marked Must fix, Should fix or Tip.

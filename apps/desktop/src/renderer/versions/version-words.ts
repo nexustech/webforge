@@ -2,6 +2,7 @@ import { type MessageKey, t } from "@webforge/i18n";
 import { SITE_NAME_MAX, type SiteDoc } from "@webforge/model";
 import type { VersionPreviewResult } from "../../shared/ipc/preview.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
+import { dateTime } from "../editor/date-time.js";
 import { namedInFailure } from "../editor/image-file-name.js";
 
 /** What a version {appName} saved is called, by why it saved it. */
@@ -53,10 +54,6 @@ export function newSiteName(site: string, version: string): string {
     ? t("versionHistory.newSiteName", { site, version: `${fit(version, room).trimEnd()}…` })
     : fit(site, SITE_NAME_MAX).trim();
 }
-
-/** `at` (ISO 8601) as the person's computer writes a date and time ("6 Nov 2026, 20:41"). */
-const dateTime = (at: string, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
 
 /** When a version was saved, as the person's computer writes a date and time ("6 Nov 2026, 20:41"). */
 export const versionDate = (version: Pick<VersionSummary, "createdAt">, locale?: string): string =>

@@ -12,6 +12,7 @@
   "siteCheck.must": { "page": "site-check", "anchor": "must-fix" },
   "siteCheck.should": { "page": "site-check", "anchor": "should-fix" },
   "siteCheck.tip": { "page": "site-check", "anchor": "tips" },
+  "siteCheck.pageSize": { "page": "site-check", "anchor": "page-size-on-a-phone" },
   "siteCheck.found": { "page": "site-check", "anchor": "being-found" },
   "settings.interface:": { "page": "settings", "anchor": "interface" },
   "settings.devices:": { "page": "settings", "anchor": "devices" },

@@ -13,6 +13,7 @@ function dispatchOf(handlers: Partial<JobHandlers>) {
   const dispatch = createJobDispatch(
     {
       export: unexpected,
+      "page-sizes": unexpected,
       preview: unexpected,
       publish: unexpected,
       "check-drawings": unexpected,

@@ -13,6 +13,7 @@ import { provide } from "../editor/services.js";
 import {
   OnNetlify,
   OwnDrawings,
+  PageSizes,
   PublishedYear,
   Publishing,
   SiteCheckIgnored,
@@ -51,7 +52,7 @@ export const publishArea: Area<WindowContext> = {
     ),
     provide(Publishing, () => createPublishRequests()),
   ],
-  uses: [TrustedCode, SiteCheckToFix, SiteCheckIgnored, OwnDrawings],
+  uses: [TrustedCode, SiteCheckToFix, PageSizes, SiteCheckIgnored, OwnDrawings],
   register: ({ api, commands, session, windowDialogs, panels, use }) => {
     const onNetlify = use(OnNetlify);
     const showSiteCheck = () => panels.show(SITE_CHECK_PANEL_ID);
@@ -67,6 +68,7 @@ export const publishArea: Area<WindowContext> = {
       publishedYear: use(PublishedYear),
       requests: use(Publishing),
       toFix: use(SiteCheckToFix),
+      pageSizes: use(PageSizes),
       showSiteCheck,
       sessionId: siteSession,
     });

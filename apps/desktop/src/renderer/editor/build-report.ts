@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
-import { type SiteDoc, siteToSnapshot } from "@webforge/model";
+import { pagePath, type SiteDoc } from "@webforge/model";
 import type { ReportedWarnings } from "../../shared/ipc/site.js";
+import { quotablePageName } from "./element-place.js";
 
 /** What the report says of each kind of warning, about its page. */
 const WARNING_TEXTS = {
@@ -63,13 +64,17 @@ export function reportLines(
   { warnings, warningCount }: ReportedWarnings,
   site: SiteDoc,
 ): ReportLines {
-  const titles = new Map(
-    siteToSnapshot(site, new Map()).pages.map((page) => [page.path, page.title]),
+  /** Each page as a line names it, by the path a build has it at. */
+  const names = new Map(
+    Object.values(site.pages).map((page) => [
+      pagePath(page, site.homePageId),
+      quotablePageName(site, page.id),
+    ]),
   );
   return {
     issues: warnings.map((warning) =>
       t(warning.place === undefined ? WARNING_TEXTS[warning.code] : regionText(warning.code), {
-        page: titles.get(warning.page) ?? warning.page,
+        page: names.get(warning.page) ?? warning.page,
         region: warning.place === undefined ? "" : t(`canvas.sharedRegion.${warning.place}`),
         // The line of custom.js's mistake, the name of a missing kept file, the name of a site's
         // own component left out; the other warnings' texts use none of them.

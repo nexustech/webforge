@@ -142,6 +142,7 @@ export {
   attributeNameSchema,
   bundledFileSchema,
   classNamesSchema,
+  EDITOR_ONLY_PROPS,
   isNodeDoc,
   isReservedAttributeName,
   LAYER_NAME_MAX,
@@ -360,6 +361,12 @@ export {
   toOwnColor,
 } from "./own-colors.js";
 export {
+  type PagePart,
+  type PageWeight,
+  type SiteWeights,
+  siteWeightsSchema,
+} from "./page-weights.js";
+export {
   canDeletePage,
   deletePageFrom,
   insertPage,
@@ -517,6 +524,7 @@ export {
 } from "./site-documents.js";
 export {
   designAt,
+  drawnSite,
   type ElementPlace,
   eachElement,
   elementAt,

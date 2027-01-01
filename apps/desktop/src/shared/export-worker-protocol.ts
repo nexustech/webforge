@@ -19,12 +19,13 @@ import {
   sha256HexSchema,
   siteDocSchema,
   siteSnapshotSchema,
+  siteWeightsSchema,
   themeSchema,
 } from "@webforge/model";
 import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "@webforge/publish/codes";
 import { catalogueFontSchema, fontFileNameSchema } from "@webforge/themes";
 import { z } from "zod";
-import { EXPORT_FAILURES, reportedWarningsSchema } from "./ipc/site.js";
+import { EXPORT_FAILURES, PAGE_SIZES_FAILURES, reportedWarningsSchema } from "./ipc/site.js";
 import { NAMED_BUILD_FAILURES, whatToFixSchema } from "./what-to-fix.js";
 
 /**
@@ -84,6 +85,17 @@ const previewJobSchema = exportJobSchema
 
 /** Builds the open site for the preview server. */
 export type PreviewJob = z.infer<typeof previewJobSchema>;
+
+/**
+ * Builds the open site to weigh its pages, for Site Check's *Check Page Sizes* (#2286): as an
+ * export's, and nothing written anywhere.
+ */
+const pageSizesJobSchema = exportJobSchema
+  .omit({ type: true, destination: true, format: true, output: true })
+  .extend({ type: z.literal("page-sizes") });
+
+/** Builds the open site to weigh its pages. */
+export type PageSizesJob = z.infer<typeof pageSizesJobSchema>;
 
 /** A SHA-256, as hex: of a piece of code, or of a stored file. */
 const sha256Schema = sha256HexSchema;
@@ -418,6 +430,8 @@ const exportOutcomeSchema = z.discriminatedUnion("type", [
     bytes: z.int().nonnegative(),
     /** For the export report: never logged, as they name the site's pages. */
     ...reportedWarningsSchema.shape,
+    /** What a phone downloads for each page (#2286), where it could be worked out; never logged. */
+    sizes: siteWeightsSchema.optional(),
     durationMs: z.number().nonnegative(),
   }),
   /** Cancelled: nothing was changed on disk (R15). */
@@ -433,6 +447,22 @@ const exportOutcomeSchema = z.discriminatedUnion("type", [
 
 /** What the export worker reports back. */
 export type ExportOutcome = z.infer<typeof exportOutcomeSchema>;
+
+/** What a {@link PageSizesJob} reports back: the sizes, cancelled, or why the build failed. */
+const pageSizesOutcomeSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("measured"), sizes: siteWeightsSchema }),
+  z.strictObject({ type: z.literal("cancelled") }),
+  z.strictObject({
+    type: z.literal("failed"),
+    code: z.enum(PAGE_SIZES_FAILURES),
+    /** As an export's. */
+    detail: z.string(),
+    ...whatToFixSchema.shape,
+  }),
+]);
+
+/** What a {@link PageSizesJob} reports back. */
+export type PageSizesOutcome = z.infer<typeof pageSizesOutcomeSchema>;
 
 /**
  * Why a publish failed (4.5): the publisher's codes (`PUBLISH_ERROR_CODES`) but `cancelled`, which
@@ -466,6 +496,8 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     restored: z.literal(true).optional(),
     /** The items the build left out, if any (#2937): never for a deploy made live again as it was. */
     leftOut: reportedWarningsSchema.optional(),
+    /** What a phone downloads for each page built (#2286): none for a deploy made live again. */
+    sizes: siteWeightsSchema.optional(),
     check: publishCheckSchema,
     durationMs: z.number().nonnegative(),
   }),
@@ -536,6 +568,7 @@ export const WORKER_JOBS = {
   export: { job: exportJobSchema, outcome: exportOutcomeSchema },
   preview: { job: previewJobSchema, outcome: previewOutcomeSchema },
   publish: { job: publishJobSchema, outcome: publishOutcomeSchema },
+  "page-sizes": { job: pageSizesJobSchema, outcome: pageSizesOutcomeSchema },
   "check-drawings": { job: checkDrawingsJobSchema, outcome: checkDrawingsOutcomeSchema },
   "check-tried": { job: checkTriedJobSchema, outcome: checkTriedOutcomeSchema },
   "compile-css": { job: compileCssJobSchema, outcome: compileCssOutcomeSchema },
@@ -568,6 +601,7 @@ export const workerJobSchema = z.discriminatedUnion("type", [
   WORKER_JOBS.export.job,
   WORKER_JOBS.preview.job,
   WORKER_JOBS.publish.job,
+  WORKER_JOBS["page-sizes"].job,
   WORKER_JOBS["check-drawings"].job,
   WORKER_JOBS["check-tried"].job,
   WORKER_JOBS["compile-css"].job,

@@ -3,9 +3,16 @@ import { t } from "@webforge/i18n";
 import type { SiteApi } from "../../shared/ipc/site.js";
 import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
+import { withProgressOf } from "../editor/build-flow.js";
 import { disposers } from "../editor/disposers.js";
 import { whenClosed } from "../editor/first-tips.js";
-import { OwnDrawings, SiteCheckToFix, TipPlaces, TrustedCode } from "../editor/window-services.js";
+import {
+  OwnDrawings,
+  PageSizes,
+  SiteCheckToFix,
+  TipPlaces,
+  TrustedCode,
+} from "../editor/window-services.js";
 import { SITE_CHECK_PANEL_ID } from "../site-check/index.js";
 import { siteSession } from "../storage/index.js";
 import { exportDialogsFor } from "./ExportDialogs.js";
@@ -20,16 +27,10 @@ import { createExportDialogs } from "./export-dialogs.js";
  */
 const exportThrough =
   (site: Pick<SiteApi, "export" | "onExportProgress">): ExportSite =>
-  async (request, operationId, onProgress) => {
-    const stop = site.onExportProgress((of, progress) => {
-      if (of === operationId) onProgress(progress);
-    });
-    try {
-      return await site.export(siteSession(), request, operationId);
-    } finally {
-      stop();
-    }
-  };
+  (request, operationId, onProgress) =>
+    withProgressOf(site.onExportProgress, operationId, onProgress, () =>
+      site.export(siteSession(), request, operationId),
+    );
 
 /** Main's Preview from disk or Show the Folder, for the site open in `sessionId`. */
 type OpenExported = (sessionId: string) => Promise<"opened" | "none" | "missing">;
@@ -54,12 +55,13 @@ export function openExported(open: OpenExported, sessionId: string): void {
  */
 export const exportCommandArea: Area<WindowContext> = {
   id: "exportCommand",
-  uses: [TrustedCode, TipPlaces, SiteCheckToFix, OwnDrawings],
+  uses: [TrustedCode, TipPlaces, SiteCheckToFix, PageSizes, OwnDrawings],
   register: (context) => {
     const { api, commands, session, settings, preferences, windowDialogs, panels, use } = context;
     const codeTrust = use(TrustedCode);
     const tips = use(TipPlaces);
     const toFix = use(SiteCheckToFix);
+    const pageSizes = use(PageSizes);
     const dialogs = createExportDialogs();
     // The first export's tip (OB-4), once its report has closed.
     const stopTip = whenClosed(
@@ -91,6 +93,7 @@ export const exportCommandArea: Area<WindowContext> = {
       showSettings: (part, group) => settings.show(part, group),
       showSiteCheck,
       toFix: () => toFix.getState(),
+      measured: (measured) => pageSizes.setState(measured, true),
       confirmCode: (site) => codeTrust.confirm(site),
     });
     return disposers(removeDialogs, removeCommand, stopTip).dispose;

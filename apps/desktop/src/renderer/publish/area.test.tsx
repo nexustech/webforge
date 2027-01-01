@@ -11,8 +11,10 @@ import type { PublishResult } from "../../shared/ipc/publish.js";
 import type { WindowContext } from "../editor/areas.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
 import {
+  type MeasuredSite,
   OnNetlify,
   OwnDrawings,
+  PageSizes,
   PublishedYear,
   Publishing,
   SiteCheckIgnored,
@@ -133,6 +135,7 @@ function setUp({
       [Publishing, publishing],
       [TrustedCode, codeTrust],
       [SiteCheckToFix, createStore<number>(() => 0)],
+      [PageSizes, createStore<MeasuredSite | undefined>(() => undefined)],
       [SiteCheckIgnored, { save: async () => true, putBack: () => {}, now: ignored }],
     ),
   } as unknown as WindowContext;

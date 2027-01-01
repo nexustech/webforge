@@ -1,12 +1,13 @@
-import type { SiteSnapshot } from "@webforge/model";
+import type { SiteSnapshot, SiteWeights } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../../shared/export-worker-protocol.js";
-import type { ExportChoices, ExportRequest } from "../../shared/ipc/site.js";
+import type { ExportChoices, ExportRequest, SiteContent } from "../../shared/ipc/site.js";
 import { siteChannels } from "../../shared/ipc/site.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
 import {
+  type CheckPageSizes,
   type ExportDeps,
   type ExportDialogs,
   type ExportSite,
@@ -48,6 +49,21 @@ const request: ExportRequest = {
   choices: folder,
   output: { minify: false, developerFiles: false },
 };
+/** What a phone downloads for its page. */
+const SIZES: SiteWeights = {
+  pages: [
+    {
+      path: "index",
+      title: "Home",
+      total: 900,
+      later: 0,
+      largest: { kind: "html", bytes: 900 },
+      firstView: { bytes: 900, largest: { kind: "html", bytes: 900 } },
+      fonts: [],
+    },
+  ],
+  leftOut: { untrusted: false, other: false },
+};
 const exported: ExportOutcome = {
   type: "exported",
   pages: 1,
@@ -78,6 +94,7 @@ function setUp(dialogs: ExportDialogs, run: RunExport | ExportOutcome = exported
   const deps = {
     dialogs,
     runExport: vi.fn<RunExport>(typeof run === "function" ? run : async () => run),
+    checkPageSizes: vi.fn<CheckPageSizes>(async () => ({ type: "measured", sizes: SIZES })),
     sendProgress: vi.fn(),
     site: (sessionId: string): ExportSite => {
       const staleReason = () =>
@@ -105,6 +122,9 @@ function setUp(dialogs: ExportDialogs, run: RunExport | ExportOutcome = exported
     choices,
     readMedia,
     opened,
+    /** *Check Page Sizes* of `content`, as operation `operationId` (#2286). */
+    sizes: (content: SiteContent, operationId = OPERATION) =>
+      fake.invoke(siteChannels.pageSizes, SITE_A, content, operationId),
     /** Exports `request` as operation `operationId` (A14). */
     invoke: (request: ExportRequest, operationId = OPERATION) =>
       fake.invoke(siteChannels.export, SITE_A, request, operationId),
@@ -457,6 +477,62 @@ describe("exportFeature", () => {
   });
 });
 
+describe("Check Page Sizes' call (#2286)", () => {
+  const content: SiteContent = { snapshot, media: request.media };
+
+  it("weighs the site with its Media by hash, asking for no folder and keeping no choices", async () => {
+    const dialogs = { chooseExportFolder: vi.fn(), chooseExportZip: vi.fn() };
+    const { sizes, checkPageSizes, runExport, choices, sendProgress } = setUp(dialogs);
+    checkPageSizes.mockImplementation(async (_snapshot, _sources, { onProgress }) => {
+      onProgress({ stage: "styles" });
+      return { type: "measured", sizes: SIZES };
+    });
+
+    await expect(sizes(content)).resolves.toEqual({ status: "measured", sizes: SIZES });
+
+    expect(checkPageSizes.mock.calls[0]?.[0].media?.[0]).toMatchObject({ id: "hero", hash: PHOTO });
+    expect(sendProgress).toHaveBeenCalledWith(OPERATION, { stage: "styles" });
+    expect(dialogs.chooseExportFolder).not.toHaveBeenCalled();
+    expect(runExport).not.toHaveBeenCalled();
+    expect(choices.write).not.toHaveBeenCalled();
+  });
+
+  it("stops on Cancel, and for an opening that has gone", async () => {
+    const { sizes, cancel, checkPageSizes, opened } = setUp(toFolder(undefined));
+    checkPageSizes.mockImplementation(
+      (_snapshot, _sources, { signal }) =>
+        new Promise((resolve) => {
+          signal.addEventListener("abort", () => resolve({ type: "cancelled" }));
+        }),
+    );
+    const asked = sizes(content);
+    await vi.waitFor(() => expect(checkPageSizes).toHaveBeenCalled());
+    await cancel();
+    await expect(asked).resolves.toEqual({ status: "canceled" });
+
+    opened.sessionId = SITE_B;
+    await expect(sizes(content)).resolves.toEqual({ status: "canceled" });
+    expect(checkPageSizes).toHaveBeenCalledOnce();
+  });
+
+  it("says why it failed, logging only the codes", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sizes, checkPageSizes } = setUp(toFolder(undefined));
+    checkPageSizes.mockResolvedValue({
+      type: "failed",
+      code: "reserved-name",
+      detail: "reserved",
+      page: "Contact",
+    });
+    await expect(sizes(content)).resolves.toEqual({
+      status: "failed",
+      reason: "reserved-name",
+      page: "Contact",
+    });
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("Contact");
+  });
+});
+
 describe("toExportResult", () => {
   const target = { destination: "/sites/my-site", format: "folder" } as const;
 
@@ -485,6 +561,17 @@ describe("toExportResult", () => {
     expect(result).toEqual({ status: "failed", reason: "unreadable-image", image: "huge-photo" });
     expect(error).toHaveBeenCalledWith(
       "Webforge could not export a site (code=unreadable-image, detail=unreadable-image)",
+    );
+  });
+
+  it("logs a code when an export's page sizes couldn't be worked out, and goes on (#2286)", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    if (exported.type !== "exported") throw new Error("not exported");
+    toExportResult({ ...exported, sizes: SIZES }, target);
+    expect(error).not.toHaveBeenCalled();
+    expect(toExportResult({ ...exported, sizes: undefined }, target).status).toBe("exported");
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      "Webforge could not work out the page sizes (code=sizes-missing)",
     );
   });
 

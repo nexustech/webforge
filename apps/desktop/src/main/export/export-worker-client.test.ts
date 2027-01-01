@@ -137,6 +137,39 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
     expect(workers).toHaveLength(1);
   });
 
+  it("weighs a site's pages in the same worker, one run at a time, and stops on Cancel (#2286)", async () => {
+    const { runner, workers, latest, sent } = runnerOf();
+    const { destination: _to, format: _format, output: _output, ...site } = job;
+    const sizes = { pages: [], leftOut: { untrusted: true, other: false } };
+    const weigh = (signal?: AbortSignal) =>
+      runner.pageSizes(
+        { ...site, type: "page-sizes" },
+        options(signal === undefined ? {} : { signal }),
+      );
+
+    const exporting = runner.run(job, options());
+    const weighing = weigh();
+    await sent();
+    latest().reply(exported);
+    await exporting;
+    await sent(2);
+    latest().reply({ type: "measured", sizes });
+    await expect(weighing).resolves.toEqual({ type: "measured", sizes });
+    expect(workers).toHaveLength(1);
+
+    const cancel = new AbortController();
+    const stopped = weigh(cancel.signal);
+    await sent(3);
+    cancel.abort();
+    latest().reply({ type: "cancelled" });
+    await expect(stopped).resolves.toEqual({ type: "cancelled" });
+
+    const broken = weigh();
+    await sent(5);
+    latest().reply(exported);
+    await expect(broken).resolves.toMatchObject({ type: "failed", code: "build-failed" });
+  });
+
   it("checks a site's drawings in the same worker, and says why it couldn't (C5, #2163)", async () => {
     const { runner, workers, latest, sent } = runnerOf();
     const drawings = { "a:1": { html: "<p>Cakes</p>" } };

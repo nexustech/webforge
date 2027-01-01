@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { teamComponent, testNode, testSite } from "@webforge/model/testing";
 import {
+  BUILT_PAGE_RULES,
   type CheckReport,
   checkSite,
   type Finding,
@@ -17,9 +18,10 @@ import {
 } from "@webforge/site-components";
 import { CATALOGUE, type Catalogue, catalogueWith } from "@webforge/site-components/catalogue-data";
 import type { ComponentProps } from "react";
+import { dateTime } from "../editor/date-time.js";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { describeDetail, describePlace } from "./describe.js";
-import { SiteCheckPanel } from "./SiteCheckPanel.js";
+import { type PageSizesShown, SiteCheckPanel } from "./SiteCheckPanel.js";
 
 const TEAM = teamComponent();
 
@@ -146,8 +148,16 @@ const meta = {
   args: {
     report: REPORT,
     ignored: 1,
+    pageSizes: {
+      results: undefined,
+      checked: undefined,
+      changed: false,
+      notMeasured: [],
+      off: undefined,
+      onCheck: noop,
+    },
     describe: (finding) => PLACES[finding.key] ?? { place: finding.key },
-    fixFor: (rule) => (FIXES.has(rule) ? noop : undefined),
+    fixFor: (rule, _finding) => (FIXES.has(rule) ? noop : undefined),
     onJump: noop,
     onIgnore: noop,
     onRestore: noop,
@@ -409,4 +419,127 @@ export const LinksToSectionsNotPublished: Story = {
     describe: describeLink,
     fixFor: () => noop,
   },
+};
+
+/** *Page size on a phone* (#2286), its rules with `findings` by rule. */
+const pageSizes = (
+  findings: Readonly<Record<string, readonly Finding[]>> | undefined,
+  rest: Partial<PageSizesShown> = {},
+): PageSizesShown => ({
+  results:
+    findings &&
+    BUILT_PAGE_RULES.map(({ id, level, group }) => ({
+      rule: id,
+      level,
+      ...(group === undefined ? {} : { group }),
+      findings: findings[id] ?? [],
+      ignored: 0,
+    })),
+  checked: findings && dateTime("2027-01-01T15:04:00", "en-GB"),
+  changed: false,
+  notMeasured: [],
+  off: undefined,
+  onCheck: noop,
+  ...rest,
+});
+
+/** The panel with nothing else to fix, so the section shows. */
+const withPageSizes = (sizes: PageSizesShown) => ({
+  ...AllClear.args,
+  pageSizes: sizes,
+  describe: (finding: Finding) => WEIGHTS[finding.key] ?? { place: finding.key },
+  // Only an image can be shown: not the fonts, nor a file Custom Code loads.
+  fixFor: (_rule: string, { key }: Finding) => (key === "home" ? noop : undefined),
+});
+
+/** Where each page-size finding is, as the panel words it. */
+const WEIGHTS: Readonly<Record<string, { place: string; detail: string }>> = {
+  home: {
+    place: "Home",
+    detail: t("siteCheck.detail.pageSize", {
+      size: "2.4 MB",
+      part: t("siteCheck.pageSize.part.picture"),
+      partSize: "380 KB",
+    }),
+  },
+  long: {
+    place: "Birthday, wedding and christening cakes made to order in Leeds and Bradford since 1998",
+    detail: t("siteCheck.detail.pageSize", {
+      size: "1.9 MB",
+      part: t("siteCheck.pageSize.part.other"),
+      partSize: "1.2 MB",
+    }),
+  },
+  fonts: {
+    place: t("siteCheck.place.fonts"),
+    detail: t("siteCheck.detail.fontsSize", {
+      size: "468 KB",
+      font: "Source Serif 4",
+      fontSize: "310 KB",
+    }),
+  },
+};
+const HEAVY = {
+  pageWeight: [at("home"), at("long")],
+  firstView: [at("home")],
+  fontsWeight: [at("fonts")],
+};
+
+/** *Page size on a phone* before a first check: what it's for, and its button. */
+export const PageSizesNotChecked: Story = { args: withPageSizes(pageSizes(undefined)) };
+
+/** With something to say of two pages, the longest title wrapped, and of the fonts. */
+export const PageSizesFound: Story = {
+  args: withPageSizes(pageSizes(HEAVY)),
+  render: (args) => (
+    <div className="h-[32rem] w-[48rem] border border-border-strong bg-panel">
+      <SiteCheckPanel {...args} />
+    </div>
+  ),
+};
+
+/** The same in a column at the side, as narrow as it goes. */
+export const PageSizesFoundNarrow: Story = {
+  args: withPageSizes(pageSizes(HEAVY)),
+  render: InSideColumn,
+};
+
+/** Nothing large, but the site has changed since and some items weren't measured. */
+export const PageSizesChangedSince: Story = {
+  args: withPageSizes(
+    pageSizes(
+      {},
+      {
+        changed: true,
+        notMeasured: [t("siteCheck.pageSize.untrusted"), t("siteCheck.pageSize.leftOut")],
+      },
+    ),
+  ),
+};
+
+/** Large, but the person ignored each tip: it doesn't say every page is fine. */
+const allIgnored = pageSizes({});
+export const PageSizesIgnored: Story = {
+  args: {
+    ...withPageSizes({
+      ...allIgnored,
+      results: allIgnored.results?.map((result) => ({ ...result, ignored: 1 })),
+    }),
+    ignored: 3,
+  },
+};
+
+/** While they're being checked: the last ones stay, and the button says why it's off. */
+export const PageSizesChecking: Story = {
+  args: withPageSizes(pageSizes(HEAVY, { off: reason("siteCheck.pageSize.checking") })),
+  render: (args) => (
+    <div className="h-[32rem] w-[48rem] border border-border-strong bg-panel">
+      <SiteCheckPanel {...args} />
+    </div>
+  ),
+};
+
+/** While an export runs: the button says why it's off. */
+export const PageSizesWhileExporting: Story = {
+  args: withPageSizes(pageSizes({}, { off: reason("siteCheck.pageSize.exporting") })),
 };

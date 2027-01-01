@@ -1,4 +1,9 @@
-import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
+import {
+  createSite,
+  type PublishDestination,
+  type SiteDoc,
+  type SiteWeights,
+} from "@webforge/model";
 import { testImage } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,6 +115,7 @@ function flowOf({
     site: () => site,
     catalogue: () => CATALOGUE,
     drawingsTold: vi.fn(),
+    measured: vi.fn(),
     flushCanvas: vi.fn(() => {
       order.push("flush");
     }),
@@ -128,7 +134,44 @@ function flowOf({
   return { flow, api, order, tell };
 }
 
+const SIZES: SiteWeights = { pages: [], leftOut: { untrusted: false, other: false } };
+
 describe("publishTo (4.5, F-PB-2)", () => {
+  it("gives Site Check the page sizes of the site as it was published (#2286)", async () => {
+    const before = publishable();
+    const { flow, api } = flowOf({ results: [{ ...LIVE, sizes: SIZES }] });
+    let open = before;
+    flow.site = () => open;
+    api.publish.mockImplementation(async () => {
+      // Edited while it went up: the sizes are of what was sent.
+      open = publishable();
+      return { ...LIVE, sizes: SIZES };
+    });
+    await publishTo(flow, destination);
+    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({
+      sizes: SIZES,
+      site: before,
+      codeLeftOut: [],
+      at: expect.stringMatching(/^\d{4}-.*Z$/),
+    });
+    // None of the dialog's business.
+    expect(JSON.stringify(flow.showLive.mock.calls)).not.toContain("leftOut");
+  });
+
+  it("gives it the code left out of what was published too (#2286)", async () => {
+    const { flow } = flowOf({
+      code: { go: true, keeps: () => false, allowListConfirmed: true },
+      results: [{ ...LIVE, sizes: SIZES }],
+    });
+    const site = publishable();
+    site.code.js = "skim()";
+    flow.site = () => site;
+    await publishTo(flow, destination);
+    expect(flow.measured.mock.calls[0]?.[0].codeLeftOut).toEqual([
+      { kind: "code", part: "js", text: "skim()" },
+    ]);
+  });
+
   it("ends the canvas's edit before it publishes, then shows the site live", async () => {
     const { flow, api, order } = flowOf();
     await publishTo(flow, destination);
@@ -609,6 +652,13 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     );
     expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showDestinations).toHaveBeenCalled();
+  });
+
+  it("leaves Site Check's page sizes as they are: a version isn't the open site (#2286)", async () => {
+    const { flow } = flowOf({ results: [{ ...LIVE, sizes: SIZES }] });
+    await republishTo(flow, destination, VERSION);
+    expect(flow.showLive).toHaveBeenCalled();
+    expect(flow.measured).not.toHaveBeenCalled();
   });
 
   it("keeps the version when it asks before replacing another site in the folder (A8)", async () => {

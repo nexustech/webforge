@@ -1,11 +1,19 @@
 import { useEditorLevel } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { t } from "@webforge/i18n";
-import type { CheckReport, SearchGuide } from "@webforge/site-check";
+import type { SiteDoc } from "@webforge/model";
+import {
+  type CheckReport,
+  checkBuiltPages,
+  type FindingPlace,
+  type SearchGuide,
+  withoutIgnored,
+} from "@webforge/site-check";
 import { ListChecksIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { dateTime } from "../editor/date-time.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnDrawings } from "../editor/own-drawings.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
@@ -18,7 +26,9 @@ import { type SiteCheckAssistant, useAssistantWrites } from "./assistant-writes.
 import type { BundleActions } from "./bundle.js";
 import { toFixCount } from "./counts.js";
 import { describeDetail, describePlace } from "./describe.js";
-import { SiteCheckPanel } from "./SiteCheckPanel.js";
+import { notMeasuredLines } from "./page-size-lines.js";
+import { createPageSizes, type PageSizesOptions } from "./page-sizes-store.js";
+import { type PageSizesShown, SiteCheckPanel } from "./SiteCheckPanel.js";
 import { registerSiteCheckCommand } from "./site-check-command.js";
 import { createSiteCheck } from "./site-check-store.js";
 
@@ -67,7 +77,13 @@ type SiteCheckPanelOptions = {
    * export's and Publish's reports (#1171). Left out, nothing is.
    */
   readonly toFix?: StoreApi<number>;
+  /** What *Page size on a phone* works with (#2286). */
+  readonly pageSizes: PageSizesOptions;
 };
+
+/** Whether `place`, a page-size finding's, is still in `site`. */
+const isThere = (place: FindingPlace, site: SiteDoc) =>
+  place.kind !== "page" || site.pages[place.pageId] !== undefined;
 
 /** Runs `seen` once `panel` is on screen, now or as its drawer opens; returns what stops waiting. */
 function onceShown(panel: HTMLElement, seen: () => void): (() => void) | undefined {
@@ -111,6 +127,7 @@ export function registerSiteCheckPanel(
     onMustFixSeen,
     assistant,
     toFix,
+    pageSizes: pageSizesOptions,
   }: SiteCheckPanelOptions,
 ): () => void {
   const siteCheck = createSiteCheck(session.history.document, {
@@ -129,6 +146,7 @@ export function registerSiteCheckPanel(
     if (latest !== before.ignored) ignored.setState(latest, true);
     if (report !== before.report) toFix?.setState(toFixCount(report), true);
   });
+  const pageSizes = createPageSizes(session.history.document, pageSizesOptions);
   // Here, not in the panel, whose drawer may be closed when a rule is asked for.
   const toShow = createStore<{ readonly wanted?: RuleToShow | undefined }>(() => ({}));
   const stopShow = panels.onShow((id, rule) => {
@@ -147,8 +165,45 @@ export function registerSiteCheckPanel(
     ...(bundle === undefined ? {} : { bundle }),
   };
 
+  /**
+   * What the panel shows of page sizes, and how many of their findings are ignored: nothing of a
+   * page that has gone since, which comes back with an Undo.
+   */
+  function usePageSizes(): { readonly shown: PageSizesShown; readonly ignored: number } {
+    const { measured, now, changed, off } = useStore(pageSizes.state);
+    const ignored = useStore(siteCheck.state, (each) => each.ignored);
+    const found = useMemo(
+      () =>
+        measured === undefined
+          ? undefined
+          : checkBuiltPages({
+              site: measured.site,
+              catalogue: drawings.catalogue(),
+              weights: measured.sizes,
+            }).results,
+      [measured],
+    );
+    const results = found?.map((result) => {
+      const there = result.findings.filter(({ place }) => isThere(place, now));
+      return withoutIgnored({ ...result, findings: there }, ignored);
+    });
+    return {
+      shown: {
+        results,
+        checked: measured && dateTime(measured.at),
+        changed,
+        notMeasured:
+          measured === undefined ? [] : notMeasuredLines(measured.sizes, measured.codeLeftOut),
+        off,
+        onCheck: pageSizes.check,
+      },
+      ignored: results?.reduce((count, result) => count + result.ignored, 0) ?? 0,
+    };
+  }
+
   function SiteCheck() {
     const report = useStore(siteCheck.state, (state) => state.report);
+    const sizes = usePageSizes();
     const writes = useAssistantWrites(session, assistant);
     // The site the report was found in, never the document read here: a read from `session`
     // would be the first render's site, which elements added since aren't in (#1170).
@@ -185,10 +240,11 @@ export function registerSiteCheckPanel(
       <div ref={shown} className="contents">
         <SiteCheckPanel
           report={report}
+          pageSizes={sizes.shown}
           // One-time tips marked *Done* aren't brought back, so they aren't counted.
           ignored={report.results.reduce(
             (count, result) => count + (result.oneTime === true ? 0 : result.ignored),
-            0,
+            sizes.ignored,
           )}
           describe={(finding) => ({
             place: describePlace(finding, site, session.library),
@@ -227,5 +283,6 @@ export function registerSiteCheckPanel(
     removeCommand?.();
     remove();
     siteCheck.dispose();
+    pageSizes.dispose();
   };
 }

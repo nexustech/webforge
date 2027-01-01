@@ -11,6 +11,7 @@ import { installWorkerCrashHandlers } from "./crash-handlers.js";
 import { itemHtmlFor } from "./item-html.js";
 import { createJobDispatch } from "./job-dispatch.js";
 import { thumbnailFor } from "./make-thumbnail.js";
+import { runPageSizes } from "./page-sizes.js";
 import { runExport } from "./run-export.js";
 import { createPreviewBuilds } from "./run-preview.js";
 import { runPublish } from "./run-publish.js";
@@ -67,6 +68,15 @@ const dispatch = createJobDispatch<ExportWorkerJobType>(
         library: await libraryFor(job.snapshot, job.snapshot.drawings),
         onProgress,
         movedOn,
+      }),
+    // Site Check's Check Page Sizes (#2286): built here, where an export keeps its pictures.
+    "page-sizes": async (job, { readMedia, signal, onProgress }) =>
+      runPageSizes(job, loadBundledResources, {
+        readMedia,
+        signal,
+        pipeline,
+        library: await libraryFor(job.snapshot, job.snapshot.drawings),
+        onProgress,
       }),
     preview: async (job, { readMedia, onProgress }) =>
       preview(job, {

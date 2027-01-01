@@ -2,7 +2,7 @@ import { type Collection, collectionOf, isCollectionIn } from "./collections.js"
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
 import { eachNode, findNode, isChildList, mapNodes } from "./node-tree.js";
-import { isDraftPage } from "./published-site.js";
+import { publishedSite } from "./published-site.js";
 import { isKeyOf } from "./records.js";
 import { expandSharedCopies, isSharedCopy, type SharedSection } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
@@ -272,32 +272,54 @@ export const leftOutRoots = (site: SiteDoc, leaves: (node: NodeDoc) => boolean):
 
 /** The outermost elements `sought` in the whole of `site` as it's published, each place once. */
 function publishedRoots(site: SiteDoc, sought: Sought): NotShownRoot[] {
-  const published = site.pageOrder.flatMap((id) => {
-    const entry = site.pages[id];
-    return entry === undefined || isDraftPage(site, entry) ? [] : [entry];
-  });
+  const drawn = drawnSite(site);
   const found: NotShownRoot[] = [];
-  if (published.some((entry) => entry.settings.hideHeader !== true)) {
-    rootsIn(site.layout.header, "header", found, sought);
+  rootsIn(drawn.layout.header, "header", found, sought);
+  rootsIn(drawn.layout.footer, "footer", found, sought);
+  for (const id of drawn.pageOrder) {
+    const page = drawn.pages[id];
+    if (page !== undefined) rootsIn(page.doc.content, id, found, sought);
   }
-  if (published.some((entry) => entry.settings.hideFooter !== true)) {
-    rootsIn(site.layout.footer, "footer", found, sought);
+  for (const { id, section } of Object.values(drawn.sharedSections)) {
+    rootsIn([section], id, found, sought);
   }
-  for (const entry of published) rootsIn(entry.doc.content, entry.id, found, sought);
-  const shown = new Set(published.flatMap((entry) => shownSharedSections(entry.doc.content)));
-  for (const entry of Object.values(site.sharedSections)) {
-    if (shown.has(entry.id)) rootsIn([entry.section], entry.id, found, sought);
-  }
-  const designs = new Set(
-    published.flatMap((entry) => (entry.collection === undefined ? [] : [entry.collection])),
-  );
-  for (const collection of Object.values(site.collections)) {
-    if (designs.has(collection.id)) {
-      const { before, after } = collection.design;
-      rootsIn([...before, ...after], collection.id, found, sought);
-    }
+  for (const { id, design } of Object.values(drawn.collections)) {
+    rootsIn([...design.before, ...design.after], id, found, sought);
   }
   return found;
+}
+
+/**
+ * `site` with only the elements its published pages draw: no draft pages ({@link publishedSite}),
+ * an empty Header or Footer when every page hides it, no shared section that no page shows, and an
+ * empty design for a collection with nothing published.
+ */
+export function drawnSite(site: SiteDoc): SiteDoc {
+  const published = publishedSite(site);
+  const pages = Object.values(published.pages);
+  const shown = new Set(pages.flatMap(({ doc }) => shownSharedSections(doc.content)));
+  const designs = new Set(pages.flatMap(({ collection }) => collection ?? []));
+  const isShownBy = (hide: "hideHeader" | "hideFooter") =>
+    pages.some(({ settings }) => settings[hide] !== true);
+  return {
+    ...published,
+    layout: {
+      ...published.layout,
+      header: isShownBy("hideHeader") ? published.layout.header : [],
+      footer: isShownBy("hideFooter") ? published.layout.footer : [],
+    },
+    sharedSections: Object.fromEntries(
+      Object.entries(published.sharedSections).filter(([, { id }]) => shown.has(id)),
+    ) as SiteDoc["sharedSections"],
+    collections: Object.fromEntries(
+      Object.entries(published.collections).map(([id, collection]) => [
+        id,
+        designs.has(collection.id)
+          ? collection
+          : { ...collection, design: { ...collection.design, before: [], after: [] } },
+      ]),
+    ) as SiteDoc["collections"],
+  };
 }
 
 /**

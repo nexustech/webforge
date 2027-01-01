@@ -186,6 +186,23 @@ export function buildProgressText(progress: BuildProgress): string {
   }
 }
 
+/** Runs `work`, telling `onProgress` what `listen` hears of operation `operationId` until it ends. */
+export async function withProgressOf<Progress, Result>(
+  listen: FollowedOperation<Progress, Result>["listen"],
+  operationId: string,
+  onProgress: (progress: Progress) => void,
+  work: () => Promise<Result>,
+): Promise<Result> {
+  const stop = listen((of, progress) => {
+    if (of === operationId) onProgress(progress);
+  });
+  try {
+    return await work();
+  } finally {
+    stop();
+  }
+}
+
 /** What {@link followOperation} runs, and how the caller shows its progress. */
 type FollowedOperation<Progress, Result> = {
   /** Listens to every operation's progress, by its id. Returns a stop function. */

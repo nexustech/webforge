@@ -8,10 +8,13 @@ import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import {
   ItemToShow,
+  type MeasuredSite,
   OnNetlify,
   OwnDrawings,
   PageSettings,
+  PageSizes,
   PublishedYear,
+  Publishing,
   SiteCheckIgnored,
   SiteCheckToFix,
   TipPlaces,
@@ -19,6 +22,7 @@ import {
 } from "../editor/window-services.js";
 import { siteSession } from "../storage/index.js";
 import { BundleDialog, createBundleConfirm } from "./bundle.js";
+import { checkPageSizes } from "./check-page-sizes.js";
 import { registerSiteCheckPanel } from "./register-site-check-panel.js";
 
 /**
@@ -66,8 +70,19 @@ export const siteCheckArea: Area<WindowContext> = {
     }),
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).
     provide(SiteCheckToFix, () => createStore<number>()(() => 0)),
+    // The latest build's page sizes (#2286), for its section: forgotten as the site closes.
+    provide(PageSizes, () => createStore<MeasuredSite | undefined>()(() => undefined)),
   ],
-  uses: [PublishedYear, OnNetlify, TrustedCode, TipPlaces, PageSettings, OwnDrawings, ItemToShow],
+  uses: [
+    PublishedYear,
+    Publishing,
+    OnNetlify,
+    TrustedCode,
+    TipPlaces,
+    PageSettings,
+    OwnDrawings,
+    ItemToShow,
+  ],
   register: ({ api, panels, session, settings, commands, windowDialogs, use }) => {
     const siteCheckIgnored = use(SiteCheckIgnored);
     const codeTrust = use(TrustedCode);
@@ -81,6 +96,7 @@ export const siteCheckArea: Area<WindowContext> = {
       component: () => createElement(BundleDialog, { state: question.state }),
       close: () => question.state.getState().question?.answer(false),
     });
+    const pageSizes = use(PageSizes);
     const removePanel = registerSiteCheckPanel(panels, {
       session,
       drawings: use(OwnDrawings),
@@ -108,6 +124,23 @@ export const siteCheckArea: Area<WindowContext> = {
       // Write One… for a missing description or alt text, while the assistant is on (#873).
       assistant: { api: api.assistant, sessionId: siteSession() },
       toFix: use(SiteCheckToFix),
+      pageSizes: {
+        measured: pageSizes,
+        commands,
+        publishing: use(Publishing).running,
+        untrustedPieces: codeTrust.untrustedPieces,
+        onTrusted: codeTrust.onTrusted,
+        run: () =>
+          checkPageSizes({
+            flushCanvas: () => session.flush(),
+            site: () => session.history.document.getState(),
+            library: () => session.library,
+            api: api.site,
+            sessionId: siteSession,
+            codeTrust,
+            measured: (measured) => pageSizes.setState(measured, true),
+          }),
+      },
       bundle: {
         confirm: question.confirm,
         download: (url) => api.site.bundleFile(siteSession(), url),
