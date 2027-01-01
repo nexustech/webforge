@@ -79,7 +79,7 @@ export const KIND_CONTEXT: RenderContext = {
     height: 600,
     alt: "Loaves",
   }),
-  navigation: [{ label: "About", href: "about.html" }],
+  navigation: [{ label: "About", href: "about.html", current: false }],
   socialProfiles: [{ network: "instagram", url: "https://instagram.com/rosasbakery" }],
   item: (field) =>
     field === "tags"
