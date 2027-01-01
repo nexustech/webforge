@@ -647,6 +647,21 @@ describe("sample contact details (#1254)", () => {
     ).toEqual(["both/text"]);
   });
 
+  it("names a price in words as the site's language reads it (#3117)", () => {
+    const site = testSite([
+      testNode("Text", "groom", {
+        text: "<p>A full groom is forty-five pounds</p>",
+        examples: { text: true },
+      }),
+    ]);
+    const example = () => findIn(sampleDetailsRule, site)[0]?.values?.example;
+    site.settings.general.language = "en-GB";
+    expect(example()).toBe("forty-five pounds");
+    // A weight, on an American site.
+    site.settings.general.language = "en-US";
+    expect(example()).toBeUndefined();
+  });
+
   it("finds each element with a text marked as an example once, naming its first detail (#1228)", () => {
     const site = testSite([
       testNode("Text", "hours", {

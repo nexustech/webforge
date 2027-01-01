@@ -46,12 +46,12 @@ function typesText(event: KeyboardEvent): boolean {
 
 /**
  * Times every key typed in `target` (the canvas iframe's window, see {@link typesText}) into
- * `pauses`, by the time the key was pressed, not when the busy page got round to it. Returns the
+ * `keystroke`, by the time the key was pressed, not when the busy page got round to it. Returns the
  * function that stops it.
  */
-export function timeKeystrokes(target: Window, pauses: TypingPauses): () => void {
+export function timeKeystrokes(target: Window, keystroke: TypingPauses["keystroke"]): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
-    if (typesText(event)) pauses.keystroke(target.performance.timeOrigin + event.timeStamp);
+    if (typesText(event)) keystroke(target.performance.timeOrigin + event.timeStamp);
   };
   target.addEventListener("keydown", onKeyDown, { capture: true });
   return () => target.removeEventListener("keydown", onKeyDown, { capture: true });

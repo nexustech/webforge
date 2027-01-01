@@ -168,10 +168,12 @@ export { DEFAULT_EXPORT_CHOICES, exportChoicesSchema } from "./export-choices.js
 export { exportedAddress, exportedSiteAddress, exportedTitle } from "./exported-page.js";
 export { isExternalUrl } from "./external-url.js";
 export {
-  detailKeysOf,
   factDetailsIn,
   factKeysIn,
+  type GivenFacts,
   givenKeysIn,
+  holdsMadeUp,
+  isGivenDetail,
   settingsFactKeys,
   siteFactKeys,
 } from "./facts.js";

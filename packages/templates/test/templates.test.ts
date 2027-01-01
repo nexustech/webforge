@@ -4,11 +4,11 @@ import { join } from "node:path";
 import {
   addedImage,
   DEFAULT_THEME,
-  detailKeysOf,
   eachElement,
   escapeHtmlText,
   exampleFields,
   factDetailsIn,
+  holdsMadeUp,
   isExample,
   type NodeDoc,
   OLDEST_SITE_FORMAT,
@@ -550,7 +550,8 @@ const MADE_UP: Readonly<Record<string, readonly string[]>> = {
   // What somebody is said to have said, and who: a testimonial's, and a Quote's (#1533).
   ...Object.fromEntries(
     Object.entries(CATALOGUE).flatMap(([type, { saidBy }]) =>
-      saidBy === undefined ? [] : [[type, saidBy.fields]],
+      // Not those that are in one layout only, a Carousel's slides: no template has one.
+      saidBy === undefined || saidBy.when !== undefined ? [] : [[type, saidBy.fields]],
     ),
   ),
   TeamMember: ["name", "role", "text"],
@@ -649,6 +650,7 @@ describe("what every template and suggested page makes up (#3062, #3068)", () =>
           CATALOGUE[node.type],
           node.props.examples,
           (field) => node.props[field],
+          site.settings.general.language,
         );
         if (isPriced) priced.add(`${on}/${(ancestors[0] ?? node).props.id}`);
       });
@@ -668,8 +670,8 @@ describe("what a new site gives before anyone has written on it (#3069)", () => 
   const vouchedBy = (site: SiteDoc) => {
     const keys = siteFactKeys(site, CATALOGUE);
     // Asked as an app writes one: in a price field and in a sentence.
-    const made = (text: string, price: boolean) =>
-      detailKeysOf(text, price).some((key) => !keys.has(key));
+    const given = { has: (key: string) => keys.has(key), language: "en-GB" };
+    const made = (text: string, price: boolean) => holdsMadeUp(text, price, given);
     return Array.from({ length: 200 }, (_, index) => index + 1).filter((amount) =>
       [
         made(`${amount}`, true),
@@ -684,6 +686,26 @@ describe("what a new site gives before anyone has written on it (#3069)", () => 
   it("is no price: a template's counts and marked prices don't make one up for it", () => {
     for (const { id, site } of everySite) expect(vouchedBy(site), id).toEqual([]);
   });
+
+  // American and British English read "pounds" differently (#3117).
+  it.each(["en", "en-GB"])(
+    "reads no price in ordinary words of a template's, in %s",
+    (language) => {
+      const SIGN = /[£$€¥]|\b(?:GBP|USD|EUR)\b/;
+      const read = new Set<string>();
+      for (const { site } of everySite) {
+        eachElement(site, ({ props }) => {
+          for (const value of Object.values(props)) {
+            if (typeof value !== "string") continue;
+            for (const { kind, text } of factDetailsIn(plainText(value), language)) {
+              if (kind === "price" && !SIGN.test(text)) read.add(text);
+            }
+          }
+        });
+      }
+      expect([...read]).toEqual([]);
+    },
+  );
 
   it("is a price once a text on it says so", () => {
     for (const { template, images } of templates) {

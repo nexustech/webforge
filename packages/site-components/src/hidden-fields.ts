@@ -45,6 +45,31 @@ export type HidesWhen = (
 ) & { readonly of?: "parent" | undefined };
 
 /**
+ * Whether a declaration's `when` or `unless` holds for an element with `values`, or for what holds it
+ * with `of: "parent"`: its own `defaults` count for a value not set. Undefined without the parent it
+ * asks about, as nobody can tell. The one reader of {@link HidesWhen} and `SaidBy`.
+ */
+export function holdsWhen(
+  {
+    when,
+    unless,
+    of,
+  }: Omit<HidesWhen, "when" | "unless"> & {
+    readonly when?: When | undefined;
+    readonly unless?: When | undefined;
+  },
+  values: Readonly<Record<string, unknown>>,
+  defaults: Readonly<Record<string, unknown>> | undefined,
+  parent: HidingParent | undefined,
+): boolean | undefined {
+  const from = of === "parent" ? parent?.values : values;
+  if (from === undefined) return undefined;
+  // A parent's values come with its defaults; an element's own may not (`HidingParent`).
+  const matches = matchesWhen(when ?? unless, from, of === "parent" ? {} : defaults);
+  return matches === (unless === undefined);
+}
+
+/**
  * The type of a column of the Footer (HF-4, 5.39), where a section draws its column form: see
  * `columnHides`.
  */
@@ -162,13 +187,8 @@ export function hiddenFieldsOf(
     if (!(number >= atLeast)) hidden.add(name);
   }
   // A field shown only with some values of others (#1635), or hidden with them.
-  for (const [name, { when, unless, of }] of Object.entries(component.hidesWhen ?? {})) {
-    const from = of === "parent" ? parent?.values : values;
-    if (from === undefined) continue;
-    // A parent's values come with its defaults; an element's own may not (`HidingParent`).
-    const defaults = of === "parent" ? {} : component.defaults;
-    const matches = matchesWhen(when ?? unless, from, defaults);
-    if (matches === (unless === undefined)) hidden.add(name);
+  for (const [name, hides] of Object.entries(component.hidesWhen ?? {})) {
+    if (holdsWhen(hides, values, component.defaults, parent) === true) hidden.add(name);
   }
   const fields = component.fields ?? {};
   // A section's text under its title, only while its switch is on (#2966, `OPTIONAL_TEXT_FIELDS`).

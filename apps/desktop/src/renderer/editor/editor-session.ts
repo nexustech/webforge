@@ -517,9 +517,10 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
       if (pause !== undefined && pause > TYPING_PAUSE_MS) history.breakCoalescing();
       const { patch, sharedSection, copyOf } = edit;
       // A text marked as an example, edited, is the person's own: its mark goes in the same step
-      // (#1228, WN-3), wherever the edit is written from, a list item's as its list is edited.
+      // (#1228, WN-3), wherever the edit is written from, a list item's as its list is edited. One
+      // the assistant rewrote isn't the person's own, so it keeps its mark (#3122).
       const marked =
-        edit.nodeId === null || edit.field === null
+        edit.nodeId === null || edit.field === null || edit.rewritten === true
           ? undefined
           : markedPlaceOf(history.document.getState(), pageId, edit.nodeId, edit.field);
       // An edit inside a copy, or another copy placed (F-ED-23): named by its shared section.
@@ -560,15 +561,16 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
             // A one-field edit is written directly; anything else is compared with the whole page.
             if (
               target !== undefined &&
-              (patch === undefined || !applyPatch(target.doc, page, patch))
+              (patch === undefined ||
+                !applyPatch(target.doc, page, patch, { keepsMarks: edit.rewritten === true }))
             ) {
               syncDraft(target.doc, edit.page);
             }
           };
           write();
           // After it's written: a whole tree copied from the canvas brings the mark back with it.
-          if (marked !== undefined && edit.nodeId !== null && edit.field !== null) {
-            clearEditedIn(draft, marked, edit.nodeId, edit.field);
+          if (marked !== undefined && edit.field !== null) {
+            clearEditedIn(draft, marked, edit.field);
           }
           // One dropped from the Add panel shows its starting words, as a click there does (#2169).
           if (edit.kind === "insert" && edit.nodeId !== null) {

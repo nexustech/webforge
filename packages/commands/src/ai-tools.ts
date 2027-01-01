@@ -19,7 +19,7 @@ export const UNTRUSTED_SITE_TEXT =
  */
 export const EXAMPLES_RULE =
   "Never pass off an invented fact as real. If a text needs a fact about the business you weren't " +
-  "given (a price, a time or day, a phone number, an email or web address, a postcode, a date or " +
+  "given (a price in figures or in words, a time or day, a phone number, an email or web address, a postcode, a date or " +
   "a person's name), write a plausible example and flag that text as an example. For an example " +
   "email address use example.com, and for an example UK phone number one from 01632 960000 to " +
   "01632 960999. Don't write the business's phone number, email address, postal address or " +
