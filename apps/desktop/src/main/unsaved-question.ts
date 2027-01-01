@@ -10,11 +10,8 @@ export type UnsavedChoice = "stay" | "leave";
 export type UnsavedQuestionDeps = {
   readonly lifecycle: Pick<AppLifecycle<BrowserWindow>, "focusMainWindow">;
   readonly dialog: Pick<Dialog, "showMessageBox">;
-  /**
-   * The open site's file name, which the question says is about to close. Not the site's name: main
-   * has only the one it was made with, from before it was renamed.
-   */
-  readonly siteFile: () => string | undefined;
+  /** The open site's name as last saved, which the question says is about to close (#3147). */
+  readonly siteName: () => string | undefined;
 };
 
 /**
@@ -31,7 +28,7 @@ export function createUnsavedQuestion(deps: UnsavedQuestionDeps): () => Promise<
     const options = {
       type: "warning" as const,
       message: t("site.unsaved.question"),
-      detail: t("site.unsaved.detail", { site: deps.siteFile() ?? t("site.untitledName") }),
+      detail: t("site.unsaved.detail", { site: deps.siteName() ?? t("site.untitledName") }),
       buttons: [t("site.unsaved.keep"), t("site.unsaved.close")],
       // Esc and the box's X keep the changes too.
       defaultId: 0,

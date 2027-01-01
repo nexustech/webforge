@@ -125,7 +125,13 @@ export type AssetInfo = {
 };
 
 /** Facts about an open project. */
-export type ProjectInfo = ValidatedProject & {
+export type ProjectInfo = Omit<ValidatedProject, "name"> & {
+  /**
+   * The site's name as its settings have it, read as the file opens and after each commit of them
+   * (#3147). The one it was created with while the file has no site yet, or none whose name can be
+   * read, and for a newer format, whose documents aren't read.
+   */
+  readonly name: string;
   /** Opened without write access: on request, or because a newer Webforge saved it. */
   readonly readOnly: boolean;
   /**

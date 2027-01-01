@@ -91,7 +91,7 @@ test("closing the window asks: Keep Working keeps it, and the next close saves a
   await expect.poll(async () => (await asked()).length).toBe(1);
   expect((await asked())[0]).toEqual({
     detail:
-      "“Bakery.wforge” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
+      "“Bakery” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
     buttons: ["Keep Working", "Close Without Saving"],
   });
   await expectKept(page);

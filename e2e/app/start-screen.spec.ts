@@ -2,18 +2,19 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { coloursOf, type Point } from "../screen-colour.js";
-import { expectWorkWithin, measureWork, OPEN_WAIT, openBudget } from "./budget.js";
+import { expectWorkWithin, measureWork, OPEN_WAIT, openBudget, UNTIL_SAVED } from "./budget.js";
 import { canvasAxe } from "./canvas-axe.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
+import { expectGone } from "./gone.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
 import { closeSite, closeWindow, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
-import { expect, test } from "./test.js";
+import { expect, test, writeSite } from "./test.js";
 
 // The start screen (F-SITE-1, F-SITE-2): new → edit → quit → reopen from the Recent list.
 
@@ -508,6 +509,50 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
   page = await startScreen((await relaunch()).page);
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("listitem")).toContainText("Newer");
+});
+
+test("calls a renamed site by its new name in Open Recent, its ZIP and the start screen (#3147)", async ({
+  app,
+  page: start,
+  folder,
+}) => {
+  const page = await startScreen(start);
+  const site = join(folder, "bakery.wforge");
+  writeSite(site, { name: "Rosa's Bakery", build: () => undefined });
+  await stubFileDialogs(app, site);
+  await page.getByRole("button", { name: "Open a Site…" }).click();
+  await waitForCanvas(page);
+  const openRecent = async () =>
+    (await submenuItems(app, page, "File", "Open Recent")).map(({ label }) => label);
+  await expect.poll(openRecent).toEqual(["Rosa's Bakery", "Clear Recent…"]);
+
+  await chooseFromMenu(app, page, "Site", "Site Settings…");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await settings.getByLabel("Site name").fill("Rosa's Café");
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expectGone(settings, "The Settings dialog");
+
+  await expect.poll(openRecent).toEqual(["Rosa's Café", "Clear Recent…"]);
+  await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
+  // The name the save dialog offers, then cancelled.
+  await app.evaluate(({ dialog }) => {
+    const offered: unknown[] = [];
+    Object.assign(globalThis, { offered });
+    Object.assign(dialog, {
+      showSaveDialog: async (...asked: { defaultPath?: string }[]) => {
+        offered.push(asked.at(-1)?.defaultPath);
+        return { canceled: true, filePath: "" };
+      },
+    });
+  });
+  await chooseFromMenu(app, page, "File", "Save a Copy as ZIP");
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { offered: unknown[] }).offered))
+    .toEqual(["Rosa's Café.zip"]);
+
+  await closeSite(app, page);
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("listitem")).toContainText("Rosa's Café");
 });
 
 test.describe(() => {

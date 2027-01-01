@@ -142,6 +142,19 @@ export function createRecentSites(options: {
       });
     },
 
+    /**
+     * Gives a listed site its new name (#3147), leaving its place, times and pin as they are. One
+     * taken off the list while it's open isn't put back. Not held to {@link edited}'s once a minute.
+     */
+    renamed(path: string, name: string): Promise<void> {
+      const id = recentSiteId(path);
+      return change((sites) =>
+        sites.some((site) => site.id === id && site.name !== name)
+          ? sites.map((site) => (site.id === id ? { ...site, name } : site))
+          : undefined,
+      );
+    },
+
     /** Stores the canvas thumbnail of a listed site. */
     async saveThumbnail(path: string, jpeg: Uint8Array): Promise<void> {
       const id = recentSiteId(path);
@@ -222,25 +235,33 @@ const recentFailed = (error: unknown) =>
 
 /**
  * The Recent list as a feature (A12): a site goes to its top as it opens, is marked edited as it is
- * saved, and its last write finishes before Webforge exits.
+ * saved, under its new name when that save renamed it, and its last write finishes before Webforge
+ * exits.
  */
 export function recentSitesFeature(
-  recent: Pick<RecentSites, "opened" | "edited" | "idle">,
+  recent: Pick<RecentSites, "opened" | "edited" | "renamed" | "idle">,
   /** The open site, as the project session has it. */
   session: {
     current(): { readonly name: string } | null;
     currentPath(): string | undefined;
   },
 ): AppFeature {
+  /** The open site's name as the list was last given it, so most saves write no name. */
+  let given: string | undefined;
   return {
     site: {
       opened: (_access, path) => {
-        const name = session.current()?.name;
-        if (name !== undefined) void recent.opened(path, name).catch(recentFailed);
+        given = session.current()?.name;
+        if (given !== undefined) void recent.opened(path, given).catch(recentFailed);
       },
       committed: () => {
         const path = session.currentPath();
-        if (path !== undefined) void recent.edited(path).catch(recentFailed);
+        if (path === undefined) return;
+        void recent.edited(path).catch(recentFailed);
+        const name = session.current()?.name;
+        if (name === undefined || name === given) return;
+        given = name;
+        void recent.renamed(path, name).catch(recentFailed);
       },
     },
     quit: () => recent.idle(),

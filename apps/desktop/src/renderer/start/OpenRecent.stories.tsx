@@ -1,15 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import { useState } from "react";
-import { screen, waitFor } from "storybook/test";
+import { screen, userEvent, waitFor, within } from "storybook/test";
 import type { RecentSite } from "../../shared/ipc-contract.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
+import { TitleBar } from "../shell/TitleBar.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { createRecentList } from "./recent-list.js";
 import { registerOpenRecent } from "./register-open-recent.js";
 
-// File › Open Recent › Clear Recent…'s question (3.18): what it clears, and what stays.
+// File › Open Recent › Clear Recent…'s question (3.18): what it clears, and what stays; and the menu
+// itself with sites of one name (#3147).
 
 /** A recent site named `name`, opened on 27 Nov 2026 at `hour` o'clock. */
 const recent = (id: string, name: string, hour: number, pinned: boolean): RecentSite => ({
@@ -30,12 +33,41 @@ const SITES: RecentSite[] = [
   recent("b", "Rosa's Florist", 8, false),
 ];
 
-/** File › Open Recent, its sites listed from `SITES`, nothing opened or cleared. */
-function Recent() {
+/** A site, the same site's version opened as a new one beside it, and a copy kept elsewhere. */
+const NAMESAKES: RecentSite[] = [
+  { ...recent("a", "Bloom Bakery", 9, false), folder: "Websites", open: true },
+  {
+    ...recent("b", "Bloom Bakery", 8, false),
+    folder: "Websites",
+    fileName: "Bloom Bakery (Before Easter).wforge",
+  },
+  { ...recent("c", "Bloom Bakery", 7, false), folder: "Old websites" },
+  recent("d", "Rosa's Florist", 6, false),
+];
+
+/**
+ * File › Open Recent, listing `sites`, nothing opened or cleared; with `menus`, in the title bar its
+ * menu opens from.
+ */
+function Recent({
+  sites = SITES,
+  menus = false,
+}: {
+  readonly sites?: readonly RecentSite[];
+  readonly menus?: boolean;
+}) {
   const [registry] = useState(createCommandRegistry);
   // As the window registers it (#2008), its Clear Recent question one of the window's dialogs.
   const [windowDialogs] = useState(() => {
     const made = createWindowDialogs();
+    if (menus) {
+      registry.register({
+        id: COMMAND_IDS.openRecent,
+        label: t("command.openRecent"),
+        menu: "file",
+        run: () => undefined,
+      });
+    }
     registerOpenRecent({
       commands: registry,
       windowDialogs: made,
@@ -44,15 +76,17 @@ function Recent() {
         clearRecent: async () => null,
       },
       recentSites: createRecentList(
-        { listRecent: async () => [...SITES] },
+        { listRecent: async () => [...sites] },
         "The list couldn't be read.",
       ),
+      openSite: undefined,
       startOver: () => undefined,
     });
     return made;
   });
   return (
     <CommandRegistryProvider registry={registry}>
+      {menus ? <TitleBar siteName="Bloom Bakery" /> : null}
       <WindowDialogs registry={windowDialogs} />
       <button
         type="button"
@@ -85,5 +119,21 @@ export const Asking: Story = {
       run.click();
       await screen.findByRole("alertdialog", undefined, { timeout: 200 });
     });
+  },
+};
+
+/**
+ * Sites of one name: each has its folder, or its file's name where another is in the same folder,
+ * as a version opened as a new site often is.
+ */
+export const SameNames: Story = {
+  args: { sites: NAMESAKES, menus: true },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("menuitem", { name: "File" }));
+    const item = await screen.findByRole("menuitem", { name: "Open Recent" });
+    item.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const menu = await screen.findByRole("menu", { name: "Open Recent" });
+    await within(menu).findByRole("menuitem", { name: /Old websites/ });
   },
 };

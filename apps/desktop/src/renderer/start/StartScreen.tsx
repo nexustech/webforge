@@ -117,6 +117,7 @@ export function StartScreen({ info, preferences, api, failed, restart, locale }:
         preferences: preferenceStore,
         settings,
         recentSites: recentList,
+        openSite: undefined,
         startOver: restart ?? (() => window.location.reload()),
       }),
     [api, registry, windowDialogs, info, preferenceStore, settings, recentList, restart],

@@ -88,6 +88,13 @@ export function recordedSiteFormat(
   return undefined;
 }
 
+/** The site's name in `content`, its `settings` document's; `undefined` when none there is valid. */
+export function recordedSiteName(content: unknown): string | undefined {
+  const named = z.object({ general: z.object({ name: z.string().min(1) }) });
+  const settings = named.safeParse(content);
+  return settings.success ? settings.data.general.name : undefined;
+}
+
 /**
  * The site format `documents`' `site` document records, or 1 when it records none: `V1_SITE_FORMAT`'s
  * rule in SQL. Model's `migrateSite` reads it more strictly, refusing a site without one, as it

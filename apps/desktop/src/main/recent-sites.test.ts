@@ -100,6 +100,44 @@ describe("createRecentSites", () => {
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:02:30.000Z");
   });
 
+  it("gives a listed site its new name, and nothing else, twice within a minute (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    const florist = site("Florist");
+    await list.opened(bakery, "Bakery");
+    await list.setPinned(recentSiteId(bakery), true);
+    await list.edited(bakery);
+    clock = new Date("2026-10-21T09:00:10.000Z");
+    await list.opened(florist, "Florist");
+    const before = await list.list();
+
+    await list.renamed(florist, "Rosa's Flowers");
+    await list.renamed(bakery, "Rosa's Café");
+    await list.renamed(bakery, "Rosa's Bar");
+
+    // Its place in the file too, which `list` hides by putting pinned sites first.
+    const stored = JSON.parse(readFileSync(join(dir, "user-data", "recent.json"), "utf8"));
+    expect(stored.sites.map(({ name }: { name: string }) => name)).toEqual([
+      "Rosa's Flowers",
+      "Rosa's Bar",
+    ]);
+    expect(await list.list()).toEqual([
+      { ...before[0], name: "Rosa's Bar" },
+      { ...before[1], name: "Rosa's Flowers" },
+    ]);
+  });
+
+  it("doesn't put back a site taken off the list when it's renamed (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    await list.opened(bakery, "Bakery");
+    await list.remove(recentSiteId(bakery));
+
+    await list.renamed(bakery, "Rosa's Café");
+
+    expect(await list.list()).toEqual([]);
+  });
+
   it("counts an edit's minute from the time it writes, however long the file takes to read (#2314)", async () => {
     // The clock as a slow read of the file would leave it: later by the time the write is done.
     const late: Date[] = [];
@@ -280,6 +318,7 @@ describe("recentSitesFeature (A12)", () => {
   const recent = () => ({
     opened: vi.fn(async (_path: string, _name: string) => undefined),
     edited: vi.fn(async (_path: string) => undefined),
+    renamed: vi.fn(async (_path: string, _name: string) => undefined),
     idle: vi.fn(async () => undefined),
   });
   const path = join("C:", "Sites", "Bakery.wforge");
@@ -295,6 +334,52 @@ describe("recentSitesFeature (A12)", () => {
 
     expect(list.opened).toHaveBeenCalledWith(path, "Bakery");
     expect(list.edited).toHaveBeenCalledWith(path);
+  });
+
+  it("gives the list the site's name when a save changes it, and only then (#3147)", () => {
+    const list = recent();
+    let name = "Bakery";
+    const feature = recentSitesFeature(list, { ...open, current: () => ({ name }) });
+    feature.site?.opened?.(access, path);
+
+    feature.site?.committed?.();
+    expect(list.renamed).not.toHaveBeenCalled();
+
+    name = "Rosa's Café";
+    feature.site?.committed?.();
+    feature.site?.committed?.();
+    expect(list.renamed).toHaveBeenCalledExactlyOnceWith(path, "Rosa's Café");
+
+    // Undone: the first name again.
+    name = "Bakery";
+    feature.site?.committed?.();
+    expect(list.renamed).toHaveBeenLastCalledWith(path, "Bakery");
+
+    // The next site's name is its own, whatever the last one's was.
+    feature.site?.opened?.(access, join("C:", "Sites", "Florist.wforge"));
+    feature.site?.committed?.();
+    expect(list.renamed).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs a rename that can't be written without the site's name or path (#3147)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const list = recent();
+    let name = "Bakery";
+    list.renamed.mockRejectedValueOnce(
+      Object.assign(new Error(`EPERM: ${path} Rosa's Café`), { code: "EPERM" }),
+    );
+    const feature = recentSitesFeature(list, { ...open, current: () => ({ name }) });
+    feature.site?.opened?.(access, path);
+    name = "Rosa's Café";
+
+    feature.site?.committed?.();
+
+    await vi.waitFor(() =>
+      expect(error.mock.calls).toEqual([
+        ["Webforge could not update the Recent list (code=Error EPERM)"],
+      ]),
+    );
+    error.mockRestore();
   });
 
   it("does nothing while no site is open", () => {

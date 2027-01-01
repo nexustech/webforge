@@ -4,6 +4,7 @@ import { safeFileName } from "@webforge/model";
 import { writeInPlace } from "@webforge/storage";
 import type { NewSiteRequest, ProjectResult, ReadSiteResult } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
+import { shownSiteName } from "../shared/site-name.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { Backups } from "./backups.js";
 import { copyContents } from "./copy-contents.js";
@@ -346,7 +347,9 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             return readers.withReader(async (reader) => {
               const site = await reader.readZip(zipPath);
               if (site.status !== "read") return site;
-              return openReadSite(deps, site, () => {
+              // The name offered for its file, which somebody else may have written (#3147).
+              const name = shownSiteName(site.name, t("site.untitledName"));
+              return openReadSite(deps, { name, build: site.build }, () => {
                 about = undefined;
               });
             });

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportOutcome } from "../../shared/export-worker-protocol.js";
@@ -121,7 +122,16 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     // Edited: its first change, and one that couldn't be saved.
     feature.site?.opened?.({} as never, `/sites/${MARKER}.wforge`);
     feature.site?.committed?.();
-    await invoke(projectChannels.commit, SESSION, []);
+    // Renamed (#3147): what the save holds is never counted.
+    const { settings } = testSite();
+    await invoke(projectChannels.commit, SESSION, [
+      {
+        type: "put",
+        id: "settings",
+        kind: "settings",
+        content: { ...settings, general: { ...settings.general, name: `${MARKER} Café` } },
+      },
+    ]);
 
     // Exported: once refused for a page named with the marker, once done.
     const outcomes: ExportOutcome[] = [

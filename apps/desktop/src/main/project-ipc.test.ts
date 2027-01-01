@@ -437,6 +437,27 @@ describe("projectFeature", () => {
     },
   );
 
+  it("offers a ZIP's site under its own name, made safe to show (#3147)", async () => {
+    const offered: string[] = [];
+    const openZipOf = async (name: string) => {
+      const zip = await siteZip(name);
+      const { invoke } = setUp({
+        chooseSiteZipToOpen: async () => zip,
+        chooseNewProjectPath: async (siteName) => {
+          offered.push(siteName);
+          return undefined;
+        },
+      });
+      expect(await invoke(projectChannels.openZip)).toEqual({ status: "canceled" });
+    };
+
+    await openZipOf("Rosa's Bakery");
+    await openZipOf("Rosa's\n\u202EBakery");
+    await openZipOf("\u200B ");
+
+    expect(offered).toEqual(["Rosa's Bakery", "Rosa's Bakery", "My site"]);
+  });
+
   it("closes the open site once it's saved, and never for an opening that's been replaced (#1016)", async () => {
     const order: string[] = [];
     const beforeSwitch = vi.fn(async () => {
