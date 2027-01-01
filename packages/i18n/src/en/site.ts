@@ -663,6 +663,13 @@ export const site = {
     "“{site}” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
   "site.unsaved.keep": "Keep Working",
   "site.unsaved.close": "Close Without Saving",
+  // Asked by the system's own box, for any file saved under a name typed without its ending: the
+  // system's save dialog didn't ask, as it knew nothing of the file with the ending (#3208).
+  "site.replaceFile.question": "There's already a file called “{file}” in this folder",
+  "site.replaceFile.detail":
+    "{appName} adds “{ending}” to the name you typed. If you replace the file, you can't get it back.",
+  "site.replaceFile.another": "Choose Another Name…",
+  "site.replaceFile.replace": "Replace",
   // Why these commands are off while they run (#2187).
   // Said while each takes more than a second (#3162).
   "site.close.working": "Closing your site…",

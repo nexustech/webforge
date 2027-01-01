@@ -93,10 +93,14 @@ describe("ProjectSession", () => {
     expect(session.current()).toEqual(project);
   });
 
-  it("adds the .wforge extension when the save dialog returns a path without it", async () => {
-    const result = await session.create(join(dir, "Bakery"));
+  it("refuses a path without its .wforge, as nobody was asked about the file it would name (#3208)", async () => {
+    await session.create(join(dir, "open.wforge"));
+    writeFileSync(join(dir, "bakery.com.wforge"), "theirs");
 
-    expect(result).toMatchObject({ status: "opened", project: { fileName: "Bakery.wforge" } });
+    await expect(session.create(join(dir, "bakery.com"))).rejects.toThrow("extension");
+
+    expect(readFileSync(join(dir, "bakery.com.wforge"), "utf8")).toBe("theirs");
+    expect(session.current()?.fileName).toBe("open.wforge");
   });
 
   it("falls back to a default name when the file name is blank", async () => {

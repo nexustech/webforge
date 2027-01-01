@@ -90,6 +90,7 @@ test("closing the window asks: Keep Working keeps it, and the next close saves a
   await closeWindow(app);
   await expect.poll(async () => (await asked()).length).toBe(1);
   expect((await asked())[0]).toEqual({
+    message: "Your latest changes aren't saved. Close anyway?",
     detail:
       "“Bakery.wforge” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
     buttons: ["Keep Working", "Close Without Saving"],

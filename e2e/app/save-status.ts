@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { WebforgeApp } from "./launch.js";
 import { answerInMain } from "./main-answers.js";
+import { answerSystemBox, type SystemBoxAsked } from "./system-box.js";
 
 /**
  * How long autosave waits after the last change before it saves: `IDLE_MS` in
@@ -80,9 +81,6 @@ export async function holdSaves(
   return answerInMain(app, COMMIT, { held: true, ...(thenRefused ? refused("no-copy") : {}) });
 }
 
-/** The system box's question before unsaved changes are lost (#3018), as main asked for it. */
-export type UnsavedAsked = { readonly detail: string; readonly buttons: readonly string[] };
-
 /**
  * Answers main's question about unsaved changes (`unsaved-question.ts`) with `button` from now on,
  * in place of the system's own box, which a test can't press: `asked` gives each one asked since.
@@ -90,24 +88,6 @@ export type UnsavedAsked = { readonly detail: string; readonly buttons: readonly
 export async function answerUnsaved(
   app: WebforgeApp,
   button: "Keep Working" | "Close Without Saving",
-): Promise<{ asked(): Promise<UnsavedAsked[]> }> {
-  await app.evaluate(({ dialog }, button) => {
-    const asked: UnsavedAsked[] = [];
-    Object.assign(globalThis, { e2eUnsavedAsked: asked });
-    Object.assign(dialog, {
-      showMessageBox: async (...args: unknown[]) => {
-        const options = args.at(-1) as UnsavedAsked;
-        asked.push({ detail: options.detail, buttons: options.buttons });
-        const response = options.buttons.indexOf(button);
-        if (response === -1) throw new Error(`No "${button}" in ${options.buttons.join(", ")}`);
-        return { response, checkboxChecked: false };
-      },
-    });
-  }, button);
-  return {
-    asked: () =>
-      app.evaluate(
-        () => (globalThis as unknown as { e2eUnsavedAsked: UnsavedAsked[] }).e2eUnsavedAsked,
-      ),
-  };
+): Promise<{ asked(): Promise<SystemBoxAsked[]> }> {
+  return answerSystemBox(app, button);
 }
