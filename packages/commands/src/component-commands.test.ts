@@ -819,7 +819,7 @@ describe("a change made only to the code the AI read (#3203)", () => {
     const sources = [PRICE.source, NEW_SOURCE, OTHER_SOURCE] as const;
     const first = writing(passing);
     const made = await first.api.run("createComponent", { source: sources[0] }, app);
-    const inputs: { type?: string; codeVersion: unknown; source: string }[] = [];
+    const inputs: { type: string | undefined; codeVersion: unknown; source: string }[] = [];
     let version = versionIn(made);
     for (const source of sources.slice(1)) {
       const input = { type: first.own()[0]?.type, codeVersion: version, source };
