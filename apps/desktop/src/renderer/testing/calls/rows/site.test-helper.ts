@@ -5,6 +5,7 @@ import { siteEntries } from "../site-entries.test-helper.js";
 /** The rows of `site`'s calls (#3100): see `call-row.test-helper.ts`. */
 export const siteRows: RowsOf<typeof ipcDomains.site> = {
   export: { covered: siteEntries.export },
+  pageSizes: { covered: siteEntries.pageSizes },
   exportChoices: { covered: siteEntries.exportChoices },
   setExportChoices: {
     nobodyWaits: "kept for next time",

@@ -18,7 +18,7 @@ import { localDay } from "../../shared/local-day.js";
 import { createGenerations } from "../editor/generations.js";
 
 /** How long the site has to stay unchanged before it's checked again: typing doesn't recheck it. */
-const RECHECK_DELAY_MS = 400;
+export const RECHECK_DELAY_MS = 400;
 
 /**
  * Time left in an idle period below which a recheck yields until the next one rather than start
@@ -34,7 +34,7 @@ const IDLE_MARGIN_MS = 4;
 const IDLE_TIMEOUT_MS = 1000;
 
 /** Calls `work` once the renderer is idle; on the next turn where it has no idle callbacks. */
-function whenIdle(work: (deadline?: IdleDeadline) => void): void {
+export function whenIdle(work: (deadline?: IdleDeadline) => void): void {
   if (typeof requestIdleCallback === "function") {
     requestIdleCallback(work, { timeout: IDLE_TIMEOUT_MS });
   } else {

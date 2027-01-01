@@ -25,6 +25,8 @@ const SITE_CHANNELS = [
   "clipboard:write",
   "clipboard:read",
   "site:export",
+  // Check Page Sizes (#2286): builds this opening's site, with its Media.
+  "site:page-sizes",
   "site:export-choices",
   "site:set-export-choices",
   "site:open-export",

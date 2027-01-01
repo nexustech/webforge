@@ -11,6 +11,7 @@ import { t } from "@webforge/i18n";
 import { PinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
 import type { RecentSite } from "../../shared/ipc-contract.js";
+import { dateTime } from "../editor/date-time.js";
 
 /** Props of {@link RecentSites}. */
 export type RecentSitesProps = {
@@ -79,7 +80,6 @@ export function RecentSites({
 }: RecentSitesProps) {
   const [query, setQuery] = useState("");
   const searchId = useId();
-  const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const shown = sites.filter((site) => matchesSearch(site, query));
   return (
     <div className="flex flex-col gap-4">
@@ -145,9 +145,9 @@ ${placeOf(site)}`}
                       {site.missing
                         ? t("site.start.missing")
                         : site.lastEdited === null
-                          ? t("site.start.opened", { when: when.format(new Date(site.lastOpened)) })
+                          ? t("site.start.opened", { when: dateTime(site.lastOpened, locale) })
                           : t("site.start.edited", {
-                              when: when.format(new Date(site.lastEdited)),
+                              when: dateTime(site.lastEdited, locale),
                             })}
                     </span>
                   </span>

@@ -159,6 +159,42 @@ describe("createExportFeature (A12)", () => {
     });
   });
 
+  it("weighs the pages with only the code its owner trusts, its own components drawn (#2286)", async () => {
+    const posted: unknown[] = [];
+    const worker = {
+      postMessage: (message: unknown) => posted.push(message),
+      on: () => worker,
+      kill: () => true,
+    } as unknown as WorkerProcess;
+    const { snapshot } = siteContent("Bakery");
+    const trusted = { ...snapshot, name: "Only trusted code" };
+    const drawings = { "a:1": { html: "<p>Cakes</p>" } };
+    const ask = (drawn: Awaited<ReturnType<ExportFeatureDeps["drawOwn"]>>) => {
+      const fake = fakeIpc();
+      feature(
+        vi.fn(() => worker),
+        vi.fn(async () => trusted),
+        async () => drawn,
+      ).register?.(fake.ipc, trustedSender);
+      return fake.invoke(
+        siteChannels.pageSizes,
+        "11111111-1111-4111-8111-111111111111",
+        { snapshot, media: [] },
+        "44444444-4444-4444-8444-444444444444",
+      );
+    };
+
+    void ask({ status: "drawn", drawings });
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({
+      message: "job",
+      job: { type: "page-sizes", snapshot: { name: "Only trusted code", drawings } },
+    });
+
+    await expect(ask({ status: "cancelled" })).resolves.toEqual({ status: "canceled" });
+    expect(posted).toHaveLength(1);
+  });
+
   it("writes nothing when one of the site's own components can't be drawn, or it's cancelled (C5)", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const card = { item: "Price card", page: "Home" };

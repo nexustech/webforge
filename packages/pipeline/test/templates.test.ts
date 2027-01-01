@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BUSINESS_KINDS, pageId, type SiteDoc, siteToSnapshot } from "@webforge/model";
+import { checkBuiltPages } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { insertRecipePage, recipesFor, siteFromTemplate } from "@webforge/templates";
 import { readTemplate, readTemplates, type TemplateFolder } from "@webforge/templates/node";
 import { headingSkips, imagesWithoutSrc } from "@webforge/test-utils";
@@ -12,6 +14,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildSiteCss, classCandidates } from "../src/css.js";
 import { minifiedCss, minifiedHtml } from "../src/minify.js";
 import { loadNodeResources } from "../src/node-resources.js";
+import { siteWeights } from "../src/page-weight.js";
 import { postalAddressOf } from "../src/postal-address.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
 import { buildSite } from "../src/site-build/run.js";
@@ -164,6 +167,38 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
           for (const name of classCandidates(text)) everyClass.add(name);
           await expect(text).toMatchFileSnapshot(`golden/templates/${id}/${path}`);
         }
+      },
+      scaledTestTimeout(60_000),
+    );
+
+    it(
+      "has no page that's large on a phone, in fonts or before its first view, for Site Check (#2286)",
+      async () => {
+        const built = await build();
+        // The encodings are stand-ins here: each picture counts as its whole original, more than any
+        // file a phone picks.
+        const originals = new Map(
+          images.map((image) => [
+            image.name,
+            new Uint8Array(readFileSync(join(folder.imagesDir, image.file)).byteLength),
+          ]),
+        );
+        const files = new Map(
+          [...built.files].map(([path, data]) => {
+            const name = /^assets\/img\/(.+)-\d+\.\w+$/.exec(path)?.[1] ?? "";
+            return [path, originals.get(name) ?? data] as const;
+          }),
+        );
+        const snapshot = siteToSnapshot(site, new Map());
+        const weights = siteWeights(
+          { ...built, files },
+          { ...snapshot, media: Object.values(site.media) },
+        );
+        expect(weights.pages.length, id).toBeGreaterThan(0);
+        const found = checkBuiltPages({ site, catalogue: CATALOGUE, weights }).results;
+        expect(
+          found.flatMap(({ rule, findings }) => findings.map(({ key }) => `${rule} ${key}`)),
+        ).toEqual([]);
       },
       scaledTestTimeout(60_000),
     );

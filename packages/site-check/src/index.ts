@@ -1,3 +1,4 @@
+export { checkBuiltPages } from "./built-pages.js";
 export {
   blockingCount,
   checkSite,
@@ -6,6 +7,7 @@ export {
   reportOf,
   runRule,
   SITE_CHECK_RULES,
+  withoutIgnored,
 } from "./check.js";
 export {
   type UsedSelectors,
@@ -16,6 +18,7 @@ export { type HardToRead, hardToRead, worstOf } from "./hard-to-read.js";
 export { publishGate } from "./publish-gate.js";
 export { withCodeWords } from "./rules/css.js";
 export { leftOutRule } from "./rules/left-out.js";
+export { BUILT_PAGE_RULES } from "./rules/page-size.js";
 export { siteCollects, siteEmbeds } from "./rules/privacy.js";
 export { evenPlaces } from "./text-there.js";
 export type {
