@@ -1,7 +1,6 @@
 export type { ImageConversion } from "./added-image.js";
 export { addedImage, lighterSize, looksLikeWebp } from "./added-image.js";
 export {
-  type AnchorClash,
   anchorClashes,
   anchorTaken,
   changeAnchor,
