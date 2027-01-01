@@ -43,6 +43,7 @@ function flowOf(answer: () => Promise<PageSizesResult>) {
         tell?.(operationId, { stage: "pages", done: 0, total: 2 });
         // An export's progress isn't this one's.
         tell?.("1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f", { stage: "styles" });
+        tell?.(operationId, { stage: "writing" });
         return answer();
       }),
       cancelExport: vi.fn<SiteApi["cancelExport"]>(async () => null),
@@ -69,6 +70,8 @@ describe("Check Page Sizes (#2286)", () => {
     expect(toast.loading.mock.calls[0]?.[0]).toBe("Checking page sizes…");
     expect(JSON.stringify(toast.loading.mock.calls)).toContain("page 1 of 2");
     expect(JSON.stringify(toast.loading.mock.calls)).not.toContain("styles");
+    // Nothing is written.
+    expect(toast.loading.mock.calls.at(-1)).toEqual(toast.loading.mock.calls[1]);
     expect(flow.measured).toHaveBeenCalledExactlyOnceWith({ sizes: SIZES, site });
     expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(toast.error).not.toHaveBeenCalled();

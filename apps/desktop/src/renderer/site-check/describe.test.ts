@@ -48,6 +48,13 @@ const at = (place: Finding["place"], values?: Finding["values"]): Finding => ({
 });
 
 describe("describePlace", () => {
+  it("names the theme's fonts, whichever is heaviest (#2286)", () => {
+    const place = { kind: "theme", setting: "fonts.body" } as const;
+    expect(describePlace({ key: "fonts", place }, starterSite(), siteLibrary)).toBe(
+      "Theme › Fonts",
+    );
+  });
+
   const doc = site();
   const name = (finding: Finding) => describePlace(finding, doc, siteLibrary);
 

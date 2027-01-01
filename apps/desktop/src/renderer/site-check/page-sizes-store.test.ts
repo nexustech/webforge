@@ -141,6 +141,20 @@ describe("whether the page sizes are still the site's (#2286)", () => {
     expect(now().changed).toBe(false);
   });
 
+  it("compares with the latest sizes' site, not the one before's", async () => {
+    const { edit, settled, now, weigh, session } = setUp();
+    edit("Edited Text", writeText("Cakes"));
+    await settled();
+    expect(now().changed).toBe(true);
+
+    weigh();
+    await settled();
+    expect(now().changed).toBe(false);
+    session.history.undo();
+    await settled();
+    expect(now().changed).toBe(true);
+  });
+
   it("says so of an edit made while the site was built", async () => {
     const { edit, settled, now, measured, open } = setUp({ weighed: false });
     const built = open();
@@ -152,13 +166,18 @@ describe("whether the page sizes are still the site's (#2286)", () => {
 
   it("is so once code it left out is kept, and counts the code left out", async () => {
     const pieces: SiteCodePiece[] = [{ kind: "code", part: "js", text: "skim()" }];
-    const { untrustedIs, weigh, settled, now, trustAll } = setUp({ weighed: false });
+    const { untrustedIs, weigh, settled, now, trustAll, edit, session } = setUp({ weighed: false });
     untrustedIs(pieces);
     weigh();
     await settled();
     expect(now()).toMatchObject({ code: 1, changed: false });
 
     await trustAll();
+    expect(now().changed).toBe(true);
+    // Still so once the site is compared again, and is as it was.
+    edit("Edited Text", writeText("Cakes"));
+    session.history.undo();
+    await settled();
     expect(now().changed).toBe(true);
 
     weigh();

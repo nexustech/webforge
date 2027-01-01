@@ -52,6 +52,13 @@ describe("the rules of a finished build (SEO-13, #2286)", () => {
       ["firstView", "tip"],
       ["fontsWeight", "tip"],
     ]);
+    // The group is what its help is found by.
+    const { results } = checkBuiltPages({
+      site,
+      catalogue: CATALOGUE,
+      weights: { pages: [], leftOut: { untrusted: 0, other: 0 } },
+    });
+    expect(results.map(({ group }) => group)).toEqual(["pageSize", "pageSize", "pageSize"]);
     const live = new Set(SITE_CHECK_RULES.map(({ id }) => id));
     expect(BUILT_PAGE_RULES.filter(({ id }) => live.has(id))).toEqual([]);
   });

@@ -29,7 +29,7 @@ export const PAGE_WEIGHT_LIMIT = 1_500_000;
  * choice, not a published figure. Such a picture loads only if a visitor scrolls to it, so counted
  * whole an ordinary gallery would be a tip that nobody should follow. Tried on 30 photos worked out
  * from the Trades and Café templates' (up to 1,200 px wide): in two columns they count as 0.3 MB and in
- * one as 0.6 MB, no tip; only 30 as detailed as the heaviest of those, 5.9 MB in all, reach the limit.
+ * one as 0.6 MB, no tip; only 30 as detailed as the heaviest of those, 6.2 MB in all, reach the limit.
  */
 export const LATER_SHARE = 0.25;
 
