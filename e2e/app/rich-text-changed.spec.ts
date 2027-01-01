@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { ACTION_BAR, RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
+import { ACTION_BAR, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { testNode } from "@webforge/model/testing";
 import { changeHomePage } from "./ai-bridge.js";
 import { clickOnCanvas, editRichText } from "./canvas-click.js";
@@ -63,8 +63,7 @@ test.beforeEach(async ({ app, page: window }) => {
 const canvas = () => editor(page).canvas;
 const steps = () => editor(page).undoSteps;
 const banner = () => page.getByRole("banner");
-/** The rich text of element `id` on the canvas. */
-const textOf = (id: string) => canvas().locator(`[data-puck-component="${id}"] ${RICH_TEXT}`);
+const textOf = (id: string) => editor(page).richText(id);
 /** The text buttons on the selected element's bar. */
 const buttons = () => canvas().locator(RICH_TEXT_MENU);
 
@@ -190,9 +189,15 @@ test("keeps the text buttons working as the Edit panel changes the text (#3183)"
   const field = editor(page).right.getByRole("textbox", { name: "Answer" });
   await field.click();
   await placeCaret(field, "end");
+  const before = await text.elementHandle();
   await page.keyboard.type(" too");
   await expect(text).toHaveText("Yes, behind us too");
+  // The letters went in the editor that was there, and are one step.
+  expect(await text.evaluate((now, was) => now === was, before)).toBe(true);
   await expect(field).toBeFocused();
+  await banner().getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(text).toHaveText("Yes, behind us");
+  await expect(field).toHaveText("Yes, behind us");
   await expect(buttons()).toBeVisible();
   await listWorks(text);
 });
@@ -202,6 +207,12 @@ test("keeps the text buttons working after Ctrl/Cmd+Z in the text (#3077)", asyn
   await editRichText(text);
   await placeCaret(text, "end");
   await page.keyboard.type(" today");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text).toHaveText("Tell visitors what you do");
+  await expect(text).toBeFocused();
+  // The person types on in the new editor, and Undo takes that away too.
+  await page.keyboard.type(" now");
+  await expect(text).toHaveText("Tell visitors what you do now");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(text).toHaveText("Tell visitors what you do");
   await expect(text).toBeFocused();

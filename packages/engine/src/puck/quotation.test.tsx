@@ -1,14 +1,12 @@
 // @vitest-environment happy-dom
 import type { Editor } from "@tiptap/core";
-import { DEFAULT_THEME, markdownToRichText, type PageDoc } from "@webforge/model";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { markdownToRichText } from "@webforge/model";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CanvasEngine, EngineEdit } from "../canvas-engine.js";
-import { createPuckEngine } from "./puck-engine.js";
+import { closeCanvas, textsCanvas } from "./rich-text-canvas.test-helper.js";
 import { settle } from "./settle.test-helper.js";
 import type { TextEditor } from "./text-editor.js";
-import { panelEditor, paste, placeIn, tiptapIn } from "./text-editor.test-helper.js";
+import { panelEditor, paste, placeIn } from "./text-editor.test-helper.js";
 import { splitAtSelection } from "./text-keys.js";
 
 // Quotations in a text (#3143): an imported post's stay quotations when the text is edited, on the
@@ -27,15 +25,10 @@ const POSTS = {
 const quotationsIn = (html: string) => html.split("<blockquote>").length - 1;
 
 let panel: TextEditor | undefined;
-let engine: CanvasEngine | undefined;
 afterEach(async () => {
   panel?.destroy();
   panel = undefined;
-  if (engine !== undefined) {
-    engine.destroy();
-    engine = undefined;
-    await settle(60);
-  }
+  await closeCanvas();
   document.body.replaceChildren();
 });
 
@@ -47,45 +40,15 @@ function inPanel(text: string) {
   return { field, editor, sent };
 }
 
-const library: ComponentLibrary = {
-  components: {
-    Text: {
-      label: "Text",
-      fields: { body: { kind: "richtext", label: "Text", inline: true } },
-      defaults: { body: "" },
-      render: ({ values }) => <div>{values.body as never}</div>,
-    },
-  },
-};
-const pageOf = (body: string): PageDoc => ({
-  root: { props: {} },
-  content: [{ type: "Text", props: { id: "text", body } }],
-});
-
-/** The canvas's editor of `text`, its element selected, and what it sends. */
+/** The canvas's editor of `text`, the focus in it, and what it sends. */
 async function onCanvas(text: string) {
-  const host = document.body.appendChild(document.createElement("div"));
-  const made = createPuckEngine({ iframe: false });
-  engine = made;
-  const edits: EngineEdit[] = [];
-  made.onUserEdit((edit) => edits.push(edit));
-  await act(async () => {
-    made.mount(host, { library, theme: { ...DEFAULT_THEME, preset: "test" } });
-    made.loadPage(pageOf(text), { header: [], footer: [] });
-  });
-  await settle(60);
-  await act(async () => made.select("text"));
-  await settle(60);
-  await act(async () => void tiptapIn(host).tiptap.commands.focus());
-  await settle(60);
+  const { box, edit, edits, change } = await textsCanvas({ text });
+  await edit("text");
   return {
-    editor: () => tiptapIn(host).tiptap,
-    sent: () => edits.map((edit) => edit.page?.content[0]?.props.body),
+    editor: () => box("text").editor,
+    sent: () => edits.map((each) => each.page?.content[0]?.props.body),
     /** The text from outside, as an Undo gives it. */
-    give: async (body: string) => {
-      await act(async () => made.applyChange({ page: pageOf(body) }));
-      await settle(60);
-    },
+    give: (body: string) => change({ text: body }),
   };
 }
 

@@ -5,9 +5,7 @@ import { allNodes } from "./tree.js";
 
 /**
  * Ids of nodes whose rich-text values differ between `before` and `after`. Which of them get a new
- * editor to show it is `remountStale`'s to say. The editor being typed in does: a change from
- * outside it (Undo or Redo pressed while typing) must show, and Puck itself doesn't sync an editor
- * that changed in the last moments (#146).
+ * editor to show it is `remountStale`'s to say.
  */
 export function staleRichText(
   library: ComponentLibrary,

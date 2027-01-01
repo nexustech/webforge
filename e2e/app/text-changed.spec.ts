@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
+import { RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { testNode } from "@webforge/model/testing";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import {
@@ -63,9 +63,7 @@ test.beforeEach(async ({ app: launched, page: window }) => {
 });
 
 const steps = () => editor(page).undoSteps;
-/** The rich text of element `id` on the canvas. */
-const textOf = (id: string) =>
-  editor(page).canvas.locator(`[data-puck-component="${id}"] ${RICH_TEXT}`);
+const textOf = (id: string) => editor(page).richText(id);
 const linkDialog = () => page.getByRole("dialog", { name: "Link", exact: true });
 
 /** Element `id`'s props in the site as saved. */

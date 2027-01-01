@@ -92,16 +92,6 @@ describe("a text changed from outside the canvas (#3183)", () => {
     expect(box("b").editor.getHTML()).toBe("<p>Barley</p>");
   });
 
-  it("shows the last of two changes that follow typing at once", async () => {
-    const { box, edit, type, change } = await textsCanvas({ a: "<p>Rye</p>" });
-    await edit("a");
-    await type("a", "!");
-    await act(async () => box("a").element.blur());
-    await change({ a: "<p>Rye</p>" }, 0);
-    await change({ a: "<p>Spelt</p>" });
-    expect(box("a").editor.getHTML()).toBe("<p>Spelt</p>");
-  });
-
   it("doesn't count a format chosen with nothing selected, or a text put in, as typing", async () => {
     const { box, edit, change, press } = await textsCanvas({ a: "<p>Rye</p>" });
     await change({ a: "<p>Oat</p>" });

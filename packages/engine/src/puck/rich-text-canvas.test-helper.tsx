@@ -33,7 +33,7 @@ export async function closeCanvas(): Promise<void> {
 }
 
 /** A page with a {@link TEXT} for each of `bodies`, by its id. */
-const textsPage = (bodies: Readonly<Record<string, string>>): PageDoc => ({
+export const textsPage = (bodies: Readonly<Record<string, string>>): PageDoc => ({
   root: { props: {} },
   content: Object.entries(bodies).map(
     ([id, body]): NodeDoc => ({ type: "Text", props: { id, body } }),
@@ -95,7 +95,7 @@ export async function richTextCanvas(
       if (button == null) throw new Error(`no ${name}`);
       button.click();
     });
-  return { made, box, edit, type, apply, edits, toolbar, press };
+  return { made, host: at, box, edit, type, apply, edits, toolbar, press };
 }
 
 /** {@link richTextCanvas} on a page of {@link TEXT}s, its texts given and changed by id. */

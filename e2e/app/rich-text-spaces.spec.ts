@@ -1,16 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
-import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas, editRichText } from "./canvas-click.js";
-import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { savedProps } from "./sites.js";
 import { expect, test } from "./test.js";
 
-// A rich text on the canvas as something else changes it: the Edit panel, or Undo. It keeps
-// its editor while the panel's letters go in (#3183), always shows the site's text, one typed in a
-// moment before too (ADR 0004, point 6), and keeps the space the panel left at its end (#3204).
+// A rich text on the canvas keeps the space the Edit panel left at its end (#3204), with its words
+// where they were as it's clicked. What changes one from outside is in `rich-text-changed.spec.ts`.
 
 const CENTRED = '<p style="text-align: center">Fresh bread every morning, and cakes to order</p>';
 const LONG = "<p>We bake before dawn and sell until the last loaf has gone, every day.</p>";
@@ -56,65 +53,10 @@ test.beforeEach(async ({ app, page: window }) => {
   await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-const onCanvas = (id: string) =>
-  editor(page).canvas.locator(`[data-puck-component="${id}"] ${RICH_TEXT}`);
+const onCanvas = (id: string) => editor(page).richText(id);
 const answer = () => onCanvas("q1");
 /** The same text in the Edit panel: a click in its middle is past its words, so at their end. */
 const inPanel = () => editor(page).right.getByRole("textbox", { name: "Answer", exact: true });
-const undoButton = () =>
-  page.getByRole("banner").getByRole("button", { name: "Undo", exact: true });
-
-/** Marks `text`'s editor, and says whether the one there later is still that one. */
-async function sameEditor(text: Locator): Promise<() => Promise<boolean>> {
-  await text.evaluate((element) => {
-    (element as unknown as { wasHere?: boolean }).wasHere = true;
-  });
-  return () =>
-    text.evaluate((element) => (element as unknown as { wasHere?: boolean }).wasHere === true);
-}
-
-test("letters typed in the Edit panel go in the canvas's own editor, one step for the run", async () => {
-  const steps = editor(page).undoSteps;
-  await editRichText(answer());
-  await inPanel().click();
-  const before = await steps.count();
-  const same = await sameEditor(answer());
-  await page.keyboard.type(" bake daily");
-  await expect(answer()).toHaveText("We bake daily");
-  expect(await same()).toBe(true);
-  await expect(inPanel()).toBeFocused();
-  await undoButton().click();
-  await expect(answer()).toHaveText("We");
-  await expect(inPanel()).toHaveText("We");
-  await expect(steps).toHaveCount(before + 1);
-});
-
-test("what was just typed on the canvas is undone there at once, from the keys and the title bar", async () => {
-  await editRichText(answer());
-  await placeCaret(answer(), "end");
-  await page.keyboard.type(" do");
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(answer()).toHaveText("We");
-  // The person goes on typing where they were.
-  await expect(answer()).toBeFocused();
-  await page.keyboard.type(" bake");
-  await undoButton().click();
-  await expect(answer()).toHaveText("We");
-  await expect.poll(async () => (await savedProps(page, "q1"))?.answer).toBe("<p>We</p>");
-});
-
-test("letters typed in the Edit panel show in a text where one was just typed and deleted", async () => {
-  await editRichText(answer());
-  await placeCaret(answer(), "end");
-  await page.keyboard.type("x");
-  await page.keyboard.press("Backspace");
-  await inPanel().click();
-  await page.keyboard.type(" bake");
-  await expect(answer()).toHaveText("We bake");
-  await expect(inPanel()).toHaveText("We bake");
-  await expect(inPanel()).toBeFocused();
-});
-
 test("a space typed at the end in the Edit panel stays as the canvas types on (#3204)", async () => {
   await editRichText(answer());
   await inPanel().click();
@@ -151,20 +93,24 @@ test("a space typed at the end in the Edit panel stays as the canvas types on (#
     .toBe("<p>We bake we <strong>daily</strong></p>");
 });
 
-/** Where each word of `text` is drawn, in its page. */
+/** Where each word of `text` is drawn in it. */
 const wordsAt = (text: Locator) =>
   text.evaluate((element) => {
     const { ownerDocument } = element;
+    const own = element.getBoundingClientRect();
     const walker = ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const places: string[] = [];
+    const places: { word: string; left: number; top: number }[] = [];
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       for (const { 0: word, index } of (node.textContent ?? "").matchAll(/\S+/g)) {
         const range = ownerDocument.createRange();
         range.setStart(node, index);
         range.setEnd(node, index + word.length);
         const { left, top } = range.getBoundingClientRect();
-        const own = element.getBoundingClientRect();
-        places.push(`${word} ${Math.round(left - own.left)},${Math.round(top - own.top)}`);
+        places.push({
+          word,
+          left: Math.round(left - own.left),
+          top: Math.round(top - own.top),
+        });
       }
     }
     return places;
@@ -183,7 +129,8 @@ test("a click into a text moves none of its words, and isn't an edit", async () 
   // Two spaces show as two only while the text is edited; its words stay on their lines.
   const text = onCanvas("spaces");
   const rest = await wordsAt(text);
-  const lines = (words: string[]) => words.map((word) => word.replace(/\d+,/, ""));
+  const lines = (words: Awaited<ReturnType<typeof wordsAt>>) =>
+    words.map(({ word, top }) => ({ word, top }));
   await editRichText(text);
   expect(lines(await wordsAt(text))).toEqual(lines(rest));
   await editor(page).selectSection();

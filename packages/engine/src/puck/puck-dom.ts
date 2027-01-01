@@ -98,9 +98,12 @@ export function componentSelector(id: string): string {
   return `[${COMPONENT_ATTRIBUTE}="${id.replace(/["\\]/g, "\\$&")}"]`;
 }
 
-/** The id of the element `at` is in on the canvas, the innermost one, if it's in any. */
-export function componentIdAt(at: Element): string | null {
-  return at.closest(COMPONENT)?.getAttribute(COMPONENT_ATTRIBUTE) ?? null;
+/**
+ * The id of the element `at` is in on the canvas, the innermost one, if it's in any. An event's
+ * target may be no `Element` (the document), and the frame's aren't this window's: duck-typed.
+ */
+export function componentIdAt(at: Partial<Pick<Element, "closest">> | null): string | null {
+  return at?.closest?.(COMPONENT)?.getAttribute(COMPONENT_ATTRIBUTE) ?? null;
 }
 
 /**
