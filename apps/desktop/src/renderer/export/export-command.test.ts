@@ -1,4 +1,4 @@
-import { createSite, type MediaId, type SiteDoc } from "@webforge/model";
+import { createSite, type MediaId, type SiteDoc, type SiteWeights } from "@webforge/model";
 import { OWN_CLASSES_MAX, siteLibrary } from "@webforge/site-components";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -152,6 +152,16 @@ describe("exportReport", () => {
       more: 3,
       noWebAddress: false,
     });
+  });
+
+  it("names a page with no title by its file, never as “” (#2286)", () => {
+    const untitled = bakery();
+    const home = untitled.pages[untitled.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.title = "";
+    expect(exportReport(exported, untitled).issues[0]).toBe(
+      "On “index.html”, a link goes to a page or file that isn't there.",
+    );
   });
 
   it("says why the site has no favicon, of the site as a whole (3.4)", () => {
@@ -317,6 +327,33 @@ describe("exportReport", () => {
   });
 });
 
+describe("page sizes in the export's report (#2286)", () => {
+  const page = { kind: "html", bytes: 90_000 } as const;
+  const sizes: SiteWeights = {
+    pages: [
+      {
+        path: "index",
+        title: "Home",
+        total: 90_000,
+        later: 0,
+        largest: page,
+        firstView: { bytes: 90_000, largest: page },
+        fonts: [],
+      },
+    ],
+    leftOut: { untrusted: false, other: false },
+  };
+  it("lists them, with the code it left out", () => {
+    const site = bakery();
+    site.code.js = "skim()";
+    expect(exportReport({ ...exported, sizes }, site, 0, () => false).pageSizes).toEqual({
+      pages: ["“Home”: 90 KB"],
+      notMeasured: ["Some items weren't measured, as you haven't chosen to keep their code."],
+    });
+    expect(exportReport(exported, site).pageSizes).toBeUndefined();
+  });
+});
+
 describe("registerExportCommand", () => {
   /** A flow over `site`, with the real dialogs; the test answers them as the person would. */
   function setUp(overrides: Partial<ExportFlow> = {}, site = bakery()) {
@@ -335,6 +372,7 @@ describe("registerExportCommand", () => {
       saveChoices: vi.fn(async () => null),
       showSiteCheck: vi.fn(),
       toFix: () => 0,
+      measured: vi.fn(),
       confirmCode: vi.fn(async (): Promise<CodeDecision> => GO),
       ...overrides,
     } satisfies ExportFlow;
@@ -459,7 +497,10 @@ describe("registerExportCommand", () => {
   });
 
   it("asks for the web address, exports with the chosen options, and shows the report", async () => {
-    const { registry, flow, shown, finished, dialogs } = setUp();
+    const sizes = { pages: [], leftOut: { untrusted: false, other: false } };
+    const { registry, flow, shown, finished, dialogs } = setUp({
+      exportSite: vi.fn(async () => ({ ...exported, sizes })),
+    });
     expect(registry.get(EXPORT_COMMAND_ID)).toMatchObject({ menu: "file", shortcut: "Mod+E" });
 
     registry.run(EXPORT_COMMAND_ID);
@@ -488,6 +529,13 @@ describe("registerExportCommand", () => {
     });
     expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(dialogs.shown()).toMatchObject({ kind: "report", report: { name: "my-site" } });
+    // And Site Check has what a phone downloads for each page (#2286).
+    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({
+      sizes,
+      site: flow.site(),
+      codeLeftOut: [],
+      at: expect.stringMatching(/^\d{4}-.*Z$/),
+    });
   });
 
   it("remembers at once not to ask for the web address, even if the export is cancelled", async () => {
@@ -697,8 +745,8 @@ describe("registerExportCommand", () => {
 
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining("That folder already contains other files."),
-      { id: "progress", description: null, action: null },
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("treats a rejected export as a failed build, and logs it by its code (R12)", async () => {
@@ -716,7 +764,7 @@ describe("registerExportCommand", () => {
     expect(failures).toHaveBeenCalledExactlyOnceWith("export", "Error");
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining("Something went wrong preparing your site"),
-      { id: "progress", description: null, action: null },
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 });

@@ -46,9 +46,6 @@ afterEach(() => {
 
 type SaveListener = Parameters<PreviewApi["onSavePageProgress"]>[0];
 
-/** A message of its own: no notice was up for it to take the place of. */
-const NOT_A_NOTICE = { description: null };
-
 /** The starter site with an About page in a Services folder. */
 function siteWithAbout() {
   const site = starterSite();
@@ -392,9 +389,7 @@ describe("registerPreviewCommands (3.2)", () => {
       toast.error.mockClear();
       api.savePage.mockResolvedValueOnce({ status: "failed", ...result });
       await runSettled(registry, COMMAND_IDS.savePagePdf);
-      await vi.waitFor(() =>
-        expect(toast.error).toHaveBeenCalledExactlyOnceWith(words, NOT_A_NOTICE),
-      );
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith(words));
     }
   });
 
@@ -413,10 +408,7 @@ describe("registerPreviewCommands (3.2)", () => {
     await runSettled(registry, COMMAND_IDS.savePageImage);
 
     await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        expect.stringContaining("“Full menu.png”"),
-        NOT_A_NOTICE,
-      ),
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("“Full menu.png”")),
     );
   });
 
@@ -473,9 +465,7 @@ describe("registerPreviewCommands (3.2)", () => {
       api.savePage.mockResolvedValueOnce({ status: "failed", reason });
       await runSettled(registry, COMMAND_IDS.savePagePdf);
       // Said once (#2596).
-      await vi.waitFor(() =>
-        expect(toast.error).toHaveBeenCalledExactlyOnceWith(words, NOT_A_NOTICE),
-      );
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith(words));
     }
 
     // A picture that couldn't be drawn says so.
@@ -485,7 +475,6 @@ describe("registerPreviewCommands (3.2)", () => {
     await vi.waitFor(() =>
       expect(toast.error).toHaveBeenCalledExactlyOnceWith(
         "Webforge couldn't draw the page. Try again in a moment.",
-        NOT_A_NOTICE,
       ),
     );
 
@@ -506,7 +495,6 @@ describe("registerPreviewCommands (3.2)", () => {
     await vi.waitFor(() => expect(logged).toEqual(["preview.savePage"]));
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       "Webforge couldn't draw the page. Try again in a moment.",
-      NOT_A_NOTICE,
     );
     expect(toast.success).not.toHaveBeenCalled();
     // Both saves are on again.
@@ -906,7 +894,7 @@ describe("saving a page, followed and cancelled (#2909)", () => {
     expect(notice().description).toBe("Drawing the page");
   });
 
-  it("puts the outcome in the notice's place, with no Cancel left on it", async () => {
+  it("closes the notice, then says the outcome in one of its own, in front (#2873)", async () => {
     const saved = await saving();
     await saved.reached({ stage: "starting" });
     await saved.wait(LOADING_DELAY_MS);
@@ -914,10 +902,9 @@ describe("saving a page, followed and cancelled (#2909)", () => {
     expect(id).toBeDefined();
     await saved.answer({ status: "saved", fileName: "About.pdf", cut: false });
     expect(toast.success).toHaveBeenCalledExactlyOnceWith("Saved “About.pdf”", {
-      id,
-      action: null,
       description: "The page as Preview shows it, 375 pixels wide.",
     });
+    expect(toast.dismiss).toHaveBeenCalledExactlyOnceWith(id);
     expect(saved.saveListeners.size).toBe(0);
 
     const failed = await saving();
@@ -926,8 +913,8 @@ describe("saving a page, followed and cancelled (#2909)", () => {
     await failed.answer({ status: "failed", reason: "not-allowed" });
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       "Webforge isn't allowed to save there. Choose another folder.",
-      { id: failed.notice().id, action: null, description: null },
     );
+    expect(toast.dismiss).toHaveBeenLastCalledWith(failed.notice().id);
   });
 
   it("cancels its own save, says it's stopping, then goes, with nothing else said", async () => {

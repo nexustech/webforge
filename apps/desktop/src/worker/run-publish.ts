@@ -12,6 +12,7 @@ import type { PublishJob, PublishOutcome } from "../shared/export-worker-protoco
 import type { PublishProgress } from "../shared/ipc/publish.js";
 import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
+import { measured } from "./measured.js";
 import { reportedWarnings } from "./reported-warnings.js";
 
 /** What a publish reaches outside the worker: the site's stored bytes, a cancel, its pipeline. */
@@ -69,24 +70,22 @@ export async function runPublish(
     const resources = await resourcesFor(job, loadResources, channel.readMedia);
     let built: BuildOutput | undefined;
     let leftOut: readonly BuildWarning[] = [];
-    const build = channel.pipeline.build(
-      siteSnapshotFor(job.site, channel.library),
-      channel.library,
-      resources,
-      {
-        mode: "publish",
-        signal: channel.signal,
-        runsCode: runsTrustedCode(job.trustedCode),
-        // Netlify Forms send only from a site Netlify serves (4.2).
-        host: job.destination.kind === "netlify" ? "netlify" : undefined,
-      },
-    );
+    let sizes: ReturnType<typeof measured> = {};
+    const snapshot = siteSnapshotFor(job.site, channel.library);
+    const build = channel.pipeline.build(snapshot, channel.library, resources, {
+      mode: "publish",
+      signal: channel.signal,
+      runsCode: runsTrustedCode(job.trustedCode),
+      // Netlify Forms send only from a site Netlify serves (4.2).
+      host: job.destination.kind === "netlify" ? "netlify" : undefined,
+    });
     for await (const event of build) {
       // The files, and the rules for old addresses an Apache host may take (5.15).
       if (event.stage === "done") {
         const { files, htaccess, report } = event.site;
         // Of all it warns of, what isn't on the website: Site Check has listed the rest (#2937).
         leftOut = report.warnings.filter(isLeftOutWarning);
+        sizes = measured(event.site, snapshot);
         built = { files, ...(htaccess === undefined ? {} : { htaccess }) };
       } else progress(event);
     }
@@ -100,8 +99,12 @@ export async function runPublish(
       movedOn: channel.movedOn,
     });
     const outcome = await outcomeOf(run, progress, started);
-    return outcome.type === "published" && leftOut.length > 0
-      ? { ...outcome, leftOut: reportedWarnings(leftOut) }
+    return outcome.type === "published"
+      ? {
+          ...outcome,
+          ...(leftOut.length === 0 ? {} : { leftOut: reportedWarnings(leftOut) }),
+          ...sizes,
+        }
       : outcome;
   } catch (error) {
     return failureOf(error);

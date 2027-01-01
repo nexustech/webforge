@@ -4,7 +4,7 @@ id: links
 title: Links
 summary: Link to a page, a section, an email address, a phone number, a website or a file.
 related: [editing-on-the-page, elements, media, pages]
-updated: 2026-12-30
+updated: 2027-01-01
 ---
 
 # Links
@@ -39,3 +39,9 @@ Your [menu](pages.md#the-menu) can link to sections of a page, as a [one-page si
 To turn this off, select the Header and turn off **Highlight the section in view** in its **Style** tab. It's there once your menu links to a section. You may want it off when your site has several pages and the menu links to a section of the home page too: there the section's item lights up beside _Home_.
 
 When you rename a page or change its file name, {appName} updates the links to it. If a page or file a link points to is deleted, [Site Check](site-check.md) lists the broken link.
+
+## Links left behind
+
+When you delete a section or page that links go to, choose **Don't publish** for it, or make the page a draft, a notice says how many links no longer go to the right place and where they are, such as the menu or “About”. It names the part of [Site Check](site-check.md) that lists them.
+
+The notice stays until you close it. While you work, it counts down as you change or remove the links, and goes once none is left. **Undo** on it puts back what you took away. After another change that button goes, so it never takes back later work: use [Undo History](undo-and-history.md) instead.

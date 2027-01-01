@@ -11,6 +11,7 @@ import type { Loaded } from "../editor/loaded.js";
 import type { OwnDrawings } from "../editor/own-drawings.js";
 import type { PublishRequests, VersionToRepublish } from "../editor/publish-requests.js";
 import { showElement } from "../editor/show-element.js";
+import type { MeasuredSite } from "../editor/window-services.js";
 import { reportFailure } from "../log.js";
 import { netlifyThrough } from "./netlify-api.js";
 import { createPublishOutcomes, type PublishOutcomes } from "./PublishOutcomeDialogs.js";
@@ -48,6 +49,8 @@ export type PublishControllerDeps = {
   readonly requests: PublishRequests;
   /** How many of Site Check's issues there are to fix, which *Your site is live* says. */
   readonly toFix: Pick<StoreApi<number>, "getState">;
+  /** What a phone downloads for each page, as the latest build of the open site has it (#2286). */
+  readonly pageSizes: Pick<StoreApi<MeasuredSite | undefined>, "setState">;
   readonly showSiteCheck: () => void;
   readonly sessionId: () => string;
 };
@@ -173,8 +176,6 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   };
 
   const outcomes = createPublishOutcomes();
-  // One publish at a time: another isn't started, and its notice says to wait.
-  let publishing = false;
   // The version the publish under way republishes, if it does.
   let running: VersionToRepublish | undefined;
   const flow: PublishFlow = {
@@ -188,6 +189,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     versions: api.versions,
     sessionId,
     askReplace: outcomes.askReplace,
+    measured: (measured) => deps.pageSizes.setState(measured, true),
     // Live now: the site shows this year where its text has `{year}` (F-CM-8), and Version
     // History lists where its versions went.
     showLive: (live, destination) => {
@@ -231,12 +233,13 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     open: () => show(undefined),
     close,
     publish(destination) {
-      if (publishing) {
+      // One publish at a time: another isn't started, and its notice says to wait.
+      if (requests.running.getState()) {
         // Such as one just cancelled, which can take 10 seconds to say whether it was in time.
         toast(t("publish.run.busy"));
         return;
       }
-      publishing = true;
+      requests.running.setState(true, true);
       const { version } = state.getState();
       running = version;
       close();
@@ -245,7 +248,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
           ? publishTo(flow, destination)
           : republishTo(flow, destination, version);
       void run.finally(() => {
-        publishing = false;
+        requests.running.setState(false, true);
         running = undefined;
       });
     },

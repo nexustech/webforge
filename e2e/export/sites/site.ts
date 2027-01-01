@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import type { NodeDoc, SiteSnapshot } from "@webforge/model";
+import type { NodeDoc, SiteSnapshot, SiteWeights } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import type { TemplateFolder } from "@webforge/templates/node";
 import { sampleSite } from "@webforge/test-utils";
@@ -69,6 +69,11 @@ export async function exportThroughPipeline(
   dir: string,
 ): Promise<string[]> {
   return (await pipeline()).exportSnapshot(snapshot, dir);
+}
+
+/** Exports `snapshot` into `dir` too, and gives what a phone downloads for each page (#2286). */
+export async function exportWeighed(snapshot: SiteSnapshot, dir: string): Promise<SiteWeights> {
+  return (await pipeline()).exportWeighed(snapshot, dir);
 }
 
 /**

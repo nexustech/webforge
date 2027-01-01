@@ -29,11 +29,17 @@ export {
   sidesFor,
 } from "./box.js";
 export {
+  type AnchorFinder,
   anchorFinder,
+  type BrokenLink,
   eachLink,
   findBrokenLinks,
   findUnpublishedLinks,
   type LinkItem,
+  linkEnd,
+  linksOf,
+  menuLinks,
+  type SiteTarget,
 } from "./broken-links.js";
 export type { CopiedElements } from "./clipboard.js";
 export {
@@ -67,6 +73,7 @@ export {
   PICTURE_LINK_TYPES,
   tagNames,
   tagPath,
+  unusedInDesign,
 } from "./collections.js";
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
@@ -135,6 +142,7 @@ export {
   attributeNameSchema,
   bundledFileSchema,
   classNamesSchema,
+  EDITOR_ONLY_PROPS,
   isNodeDoc,
   isReservedAttributeName,
   LAYER_NAME_MAX,
@@ -233,6 +241,7 @@ export {
   newId,
   pageId,
   pageIdSchema,
+  sharedSectionIdSchema,
   themeIdSchema,
 } from "./ids.js";
 export {
@@ -351,6 +360,12 @@ export {
   rewriteOwnColorUses,
   toOwnColor,
 } from "./own-colors.js";
+export {
+  type PagePart,
+  type PageWeight,
+  type SiteWeights,
+  siteWeightsSchema,
+} from "./page-weights.js";
 export {
   canDeletePage,
   deletePageFrom,
@@ -509,6 +524,7 @@ export {
 } from "./site-documents.js";
 export {
   designAt,
+  drawnSite,
   type ElementPlace,
   eachElement,
   elementAt,

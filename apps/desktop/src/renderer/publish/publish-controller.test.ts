@@ -8,6 +8,7 @@ import { createStore } from "zustand/vanilla";
 import type { PublishDrawings, PublishResult } from "../../shared/ipc/publish.js";
 import type { ReadVersionSiteResult } from "../../shared/ipc/versions.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
+import type { MeasuredSite } from "../editor/window-services.js";
 import { setFailureLog } from "../log.js";
 import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
@@ -70,6 +71,7 @@ function setUp({
   const session = sessionWith(site);
   const drawings = ownDrawingsForTest(session);
   const told = vi.spyOn(drawings, "told");
+  const pageSizes = createStore<MeasuredSite | undefined>()(() => undefined);
   const controller = createPublishController({
     api,
     session,
@@ -80,13 +82,24 @@ function setUp({
     publishedYear: createStore<number | undefined>(() => undefined),
     requests,
     toFix: createStore<number>(() => 0),
+    pageSizes,
     showSiteCheck: vi.fn(),
     sessionId: () => "session",
   });
-  return { api, requests, controller, told };
+  return { api, requests, controller, told, site, pageSizes };
 }
 
 describe("Publish's controller (#2007)", () => {
+  it("gives Site Check the page sizes of the open site it published (#2286)", async () => {
+    const { api, controller, site, pageSizes } = setUp();
+    const sizes = { pages: [], leftOut: { untrusted: false, other: false } };
+    vi.mocked(api.publish.publish).mockResolvedValue({ ...LIVE, sizes });
+    expect(pageSizes.getState()).toBeUndefined();
+    controller.publish(ROSAS);
+    await vi.waitFor(() => expect(pageSizes.getState()).toBeDefined());
+    expect(pageSizes.getState()).toMatchObject({ sizes, site, codeLeftOut: [] });
+  });
+
   it("reads whether Netlify's sign-in is offered: loading, then ready", async () => {
     const { controller } = setUp();
     expect(controller.state.getState().canSignIn).toEqual({ status: "loading" });
@@ -108,7 +121,7 @@ describe("Publish's controller (#2007)", () => {
   });
 
   it("starts one publish at a time: a second, while the first runs, isn't started, and says why", async () => {
-    const { api, controller } = setUp();
+    const { api, controller, requests } = setUp();
     let finish: (result: PublishResult) => void = () => undefined;
     vi.mocked(api.publish.publish).mockImplementation(
       () =>
@@ -119,6 +132,8 @@ describe("Publish's controller (#2007)", () => {
     controller.open();
     controller.publish(ROSAS);
     expect(controller.state.getState().open).toBe(false);
+    // Site Check's page sizes wait for it (#2286).
+    expect(requests.running.getState()).toBe(true);
     controller.publish(ROSAS);
     await vi.waitFor(() => expect(api.publish.publish).toHaveBeenCalledOnce());
     // Said in a notice (#3138).
@@ -127,6 +142,7 @@ describe("Publish's controller (#2007)", () => {
 
     // Once it's finished, another starts.
     finish(LIVE);
+    await vi.waitFor(() => expect(requests.running.getState()).toBe(false));
     await vi.waitFor(() => {
       controller.publish(ROSAS);
       expect(api.publish.publish).toHaveBeenCalledTimes(2);
@@ -165,10 +181,7 @@ describe("Publish's controller (#2007)", () => {
       finish({ status: "sign-in-needed" });
       // Once the flow has said it needs the password: what would open it for the version.
       await vi.waitFor(() =>
-        expect(failed).toHaveBeenCalledWith(
-          t("publish.failed.republishSignInNeeded"),
-          expect.anything(),
-        ),
+        expect(failed).toHaveBeenCalledWith(t("publish.failed.republishSignInNeeded")),
       );
       expect(controller.state.getState()).toMatchObject({ open: true, version: undefined });
     });

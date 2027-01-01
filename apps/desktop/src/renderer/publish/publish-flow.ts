@@ -2,6 +2,7 @@ import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
   DEFAULT_PORTS,
+  type KeepsCode,
   type OwnDrawingsByKey,
   type PublishDestination,
   type SiteDoc,
@@ -18,9 +19,11 @@ import {
   runWithProgress,
 } from "../editor/build-flow.js";
 import { type ReportLines, reportLines } from "../editor/build-report.js";
+import { codeLeftOut } from "../editor/code-left-out.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
+import type { MeasuredSite } from "../editor/window-services.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
 export function publishProgressText(progress: PublishProgress): string {
@@ -39,7 +42,7 @@ export function publishProgressText(progress: PublishProgress): string {
 /** A publish that went live, for *Your site is live*. */
 export type LivePublish = Omit<
   Extract<PublishResult, { status: "published" }>,
-  "status" | "leftOut"
+  "status" | "leftOut" | "sizes"
 > & {
   /** The publish's own name, which Open goes by: main opens only where it published. */
   readonly operationId: string;
@@ -127,12 +130,19 @@ export type PublishFlow = {
   readonly askReplace: (destination: string) => Promise<boolean>;
   /** *Your site is live*, at `destination`. */
   readonly showLive: (live: LivePublish, destination: PublishDestination) => void;
+  /** Gives Site Check what a phone downloads for each page of the open site published (#2286). */
+  readonly measured: (measured: MeasuredSite) => void;
   /** The site's destinations again, for one whose password must be typed again. */
   readonly showDestinations: () => void;
 };
 
 /** What is published: the open site, or saved version `versionId` of it, whose site is `site`. */
-type Publishing = { readonly site: SiteDoc; readonly versionId?: string };
+type Publishing = {
+  readonly site: SiteDoc;
+  readonly versionId?: string;
+  /** Which of the open site's code goes up with it. */
+  readonly keeps?: KeepsCode;
+};
 
 /** Publishes as operation `operationId`, telling `onProgress` each stage of it alone (A14). */
 async function publishThrough(
@@ -162,25 +172,33 @@ function websiteOf(destination: PublishDestination): string {
   return `${protocol}://${user}@${host.toLowerCase()}:${port ?? DEFAULT_PORTS[protocol]}${folder}`;
 }
 
-/** The one notice that a publish to `destination`'s `website` that stopped may have changed it. */
-const mayHaveChangedId = (destination: PublishDestination) =>
-  `publish.run.mayHaveChanged.${destination.id}.${websiteOf(destination)}`;
+/** The notice up for each website that a publish which stopped may have changed it. */
+const mayHaveChanged = new Map<string, string | number>();
+
+/** What {@link mayHaveChanged} knows `destination`'s website by. */
+const placeOf = (destination: PublishDestination) => `${destination.id}.${websiteOf(destination)}`;
+
+/** Closes the notice that a publish to `destination`'s website may have changed it, if it's up. */
+function closeMayHaveChanged(destination: PublishDestination): void {
+  const notice = mayHaveChanged.get(placeOf(destination));
+  if (notice === undefined) return;
+  mayHaveChanged.delete(placeOf(destination));
+  toast.dismiss(notice);
+}
 
 /**
  * Says that a publish to `destination` that stopped may have changed the website (#3144, #3177).
  * It's all the person hears of it, so it stays until they close it or a publish there is live.
+ * Said again, it's a new notice, which opens in front of any that came since and stays (#2873).
  */
 function sayMayHaveChanged(
   destination: PublishDestination,
   message: string,
   description?: string,
 ): void {
-  toast.error(message, {
-    id: mayHaveChangedId(destination),
-    // One already there keeps what it isn't given.
-    description: description ?? null,
-    ...UNTIL_CLOSED,
-  });
+  closeMayHaveChanged(destination);
+  const notice = toast.error(message, { description: description ?? null, ...UNTIL_CLOSED });
+  mayHaveChanged.set(placeOf(destination), notice);
 }
 
 /**
@@ -220,12 +238,14 @@ export function sayFailedPartWay(destination: PublishDestination, why: string): 
 async function publishChecked(
   flow: PublishFlow,
   destination: PublishDestination,
-  { site, versionId }: Publishing,
+  { site, versionId, keeps = () => true }: Publishing,
 ): Promise<void> {
   let replaceOtherSite = false;
   for (;;) {
     // The open site as the person sees it; a saved version is in the file already.
     if (versionId === undefined) flow.flushCanvas();
+    // What main reads once it's saved: an edit made since is one made after the sizes.
+    const published = flow.site();
     // This publish's own name, which its progress, its Cancel and its Open go by (A14).
     const operationId = crypto.randomUUID();
     const options = { replaceOtherSite, ...(versionId === undefined ? {} : { versionId }) };
@@ -247,16 +267,23 @@ async function publishChecked(
       failed: { status: "failed", reason: "unknown" },
       failureKey: "publish",
     });
-    // A toast updated in place keeps what it isn't given: the outcome drops the progress line
-    // and the Cancel button.
-    const fail = (message: string) =>
-      toast.error(message, { id: progress, description: null, action: null });
+    // A notice of its own, not the progress's changed in place: it opens in front of any that came
+    // since and stays, such as the links a delete left behind (#2873).
+    const fail = (message: string) => {
+      toast.dismiss(progress);
+      toast.error(message);
+    };
     switch (result.status) {
       case "published": {
         toast.dismiss(progress);
         // What's live there is known now, whatever a stopped publish before it did.
-        toast.dismiss(mayHaveChangedId(destination));
-        const { status: _published, leftOut, ...live } = result;
+        closeMayHaveChanged(destination);
+        const { status: _published, leftOut, sizes, ...live } = result;
+        // The open site's only: a saved version isn't what Site Check is about.
+        if (sizes !== undefined && versionId === undefined) {
+          const at = new Date().toISOString();
+          flow.measured({ sizes, site: published, codeLeftOut: codeLeftOut(published, keeps), at });
+        }
         const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
         flow.showLive({ ...live, ...lines, operationId }, destination);
         return;
@@ -331,7 +358,7 @@ export async function publishTo(flow: PublishFlow, destination: PublishDestinati
       };
       if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "publish", gate)) return;
       started = true;
-      await publishChecked(flow, destination, { site });
+      await publishChecked(flow, destination, { site, keeps: code.keeps });
     },
     { context: "publish", failed: () => failedAt(started) },
   );

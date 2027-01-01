@@ -7,11 +7,41 @@ against the new version, and keeps it while the fault remains.
   from. So a keyboard user's Undo went from under their focus. The list's focus now expands it,
   and the focus leaving collapses it again, unless a pointer is down, as the pointer leaving does.
   Upstream: not fixed in 2.0.8, the latest release on 3 Dec 2026; not sent upstream.
+- #2873: a notice's timer also stops while a notice that stays, or a progress notice, is in front of
+  it. Sonner hides the words of every notice behind the front one but let their time run, so a failed
+  publish's reason went unread behind a notice that waits to be closed. Behind one that goes by
+  itself, time runs as before. Ours alone, not sent upstream.
 diff --git a/dist/index.js b/dist/index.js
-index 394dbc2272f43b84642b0f9d5cc7eb1eacb0ffb3..efc4da1c25c471243174e435927c16c32a2ba8ad 100644
+index 394dbc2272f43b84642b0f9d5cc7eb1eacb0ffb3..0133f120d6b814ea9c530319c05db3060e3a7a62 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -1178,6 +1178,8 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+@@ -514,6 +514,8 @@ const Toast = (props)=>{
+     const toastRef = React__default.default.useRef(null);
+     const isFront = index === 0;
+     const isVisible = index + 1 <= visibleToasts;
++    // Webforge (#2873): behind a notice that stays, its words can't be read, so its time waits.
++    const isHeldBehind = toasts.slice(0, index).some((t)=>t.duration === Infinity || t.type === 'loading');
+     const toastType = toast.type;
+     // Toasts created with `toast()` have no type, `classNames.default` is the key for those.
+     const toastTypeKey = toastType != null ? toastType : 'default';
+@@ -671,7 +673,7 @@ const Toast = (props)=>{
+                 deleteToast();
+             }, remainingTime.current);
+         };
+-        if (expanded || interacting || isDocumentHidden) {
++        if (expanded || interacting || isDocumentHidden || isHeldBehind) {
+             pauseTimer();
+         } else {
+             startTimer();
+@@ -683,6 +685,7 @@ const Toast = (props)=>{
+         toast,
+         toastType,
+         isDocumentHidden,
++        isHeldBehind,
+         deleteToast
+     ]);
+     React__default.default.useEffect(()=>{
+@@ -1178,6 +1181,8 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
              onBlur: (event)=>{
                  if (isFocusWithinRef.current && !event.currentTarget.contains(event.relatedTarget)) {
                      isFocusWithinRef.current = false;
@@ -20,7 +50,7 @@ index 394dbc2272f43b84642b0f9d5cc7eb1eacb0ffb3..efc4da1c25c471243174e435927c16c3
                      if (lastFocusedElementRef.current) {
                          lastFocusedElementRef.current.focus({
                              preventScroll: true
-@@ -1192,6 +1194,8 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
+@@ -1192,6 +1197,8 @@ const Toaster = /*#__PURE__*/ React__default.default.forwardRef(function Toaster
                  if (!isFocusWithinRef.current) {
                      isFocusWithinRef.current = true;
                      lastFocusedElementRef.current = event.relatedTarget;
@@ -30,10 +60,36 @@ index 394dbc2272f43b84642b0f9d5cc7eb1eacb0ffb3..efc4da1c25c471243174e435927c16c3
              },
              onMouseEnter: ()=>setExpanded(true),
 diff --git a/dist/index.mjs b/dist/index.mjs
-index c124f821a68f7070647a5a04441d0caa53689662..a7fb0e63c740550e57db087af41a29f2b8ff4a0d 100644
+index c124f821a68f7070647a5a04441d0caa53689662..f8875c19a25bc58108ce37887b6c3e8c7959f1d0 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -1171,6 +1171,8 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+@@ -507,6 +507,8 @@ const Toast = (props)=>{
+     const toastRef = React.useRef(null);
+     const isFront = index === 0;
+     const isVisible = index + 1 <= visibleToasts;
++    // Webforge (#2873): behind a notice that stays, its words can't be read, so its time waits.
++    const isHeldBehind = toasts.slice(0, index).some((t)=>t.duration === Infinity || t.type === 'loading');
+     const toastType = toast.type;
+     // Toasts created with `toast()` have no type, `classNames.default` is the key for those.
+     const toastTypeKey = toastType != null ? toastType : 'default';
+@@ -664,7 +666,7 @@ const Toast = (props)=>{
+                 deleteToast();
+             }, remainingTime.current);
+         };
+-        if (expanded || interacting || isDocumentHidden) {
++        if (expanded || interacting || isDocumentHidden || isHeldBehind) {
+             pauseTimer();
+         } else {
+             startTimer();
+@@ -676,6 +678,7 @@ const Toast = (props)=>{
+         toast,
+         toastType,
+         isDocumentHidden,
++        isHeldBehind,
+         deleteToast
+     ]);
+     React.useEffect(()=>{
+@@ -1171,6 +1174,8 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
              onBlur: (event)=>{
                  if (isFocusWithinRef.current && !event.currentTarget.contains(event.relatedTarget)) {
                      isFocusWithinRef.current = false;
@@ -42,7 +98,7 @@ index c124f821a68f7070647a5a04441d0caa53689662..a7fb0e63c740550e57db087af41a29f2
                      if (lastFocusedElementRef.current) {
                          lastFocusedElementRef.current.focus({
                              preventScroll: true
-@@ -1185,6 +1187,8 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
+@@ -1185,6 +1190,8 @@ const Toaster = /*#__PURE__*/ React.forwardRef(function Toaster(props, ref) {
                  if (!isFocusWithinRef.current) {
                      isFocusWithinRef.current = true;
                      lastFocusedElementRef.current = event.relatedTarget;

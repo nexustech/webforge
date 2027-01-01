@@ -144,6 +144,13 @@ export function checkSite(
   return reportOf((rule) => runRule(rule, input), mode, ignored, rules);
 }
 
+/** `result`, with all its rule found in it, less what of that the person ignored. */
+export function withoutIgnored(result: RuleResult, ignored: ReadonlySet<string>): RuleResult {
+  if (result.level === "must") return result;
+  const findings = result.findings.filter(({ key }) => !ignored.has(ignoreKey(result.rule, key)));
+  return { ...result, findings, ignored: result.findings.length - findings.length };
+}
+
 /**
  * The report for `mode` of what each of `rules` found (`found`), leaving out what the person
  * ignored, as {@link checkSite} does. For a caller that runs the rules one by one (the panel, in
@@ -157,20 +164,18 @@ export function reportOf(
 ): CheckReport {
   const results = rules.map((rule): RuleResult => {
     const level = levelIn(rule, mode);
-    const all = found(rule);
-    const findings =
-      level === "must"
-        ? all
-        : all.filter((finding) => !ignored.has(ignoreKey(rule.id, finding.key)));
-    return {
-      rule: rule.id,
-      level,
-      ...(rule.group === undefined ? {} : { group: rule.group }),
-      ...(rule.oneTime === undefined ? {} : { oneTime: rule.oneTime }),
-      ...(rule.onlyWhenFound === undefined ? {} : { onlyWhenFound: rule.onlyWhenFound }),
-      findings,
-      ignored: all.length - findings.length,
-    };
+    return withoutIgnored(
+      {
+        rule: rule.id,
+        level,
+        ...(rule.group === undefined ? {} : { group: rule.group }),
+        ...(rule.oneTime === undefined ? {} : { oneTime: rule.oneTime }),
+        ...(rule.onlyWhenFound === undefined ? {} : { onlyWhenFound: rule.onlyWhenFound }),
+        findings: found(rule),
+        ignored: 0,
+      },
+      ignored,
+    );
   });
   return { mode, results };
 }

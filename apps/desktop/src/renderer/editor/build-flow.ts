@@ -85,14 +85,15 @@ type ProgressOptions<Progress, Result> = {
   readonly after?: number;
 };
 
-/** The ids of toasts that show after a while, which the caller can replace before they do. */
+/** The ids of toasts that show after a while, which the caller can dismiss before they do. */
 let delayedToasts = 0;
 
 /**
  * Runs a build with its progress as a loading toast whose Cancel button stops it (3.1): pressed,
  * the toast says it's stopping until the work answers, and later progress leaves it be. A cancel
  * that fails is said, and the toast goes back to how far the work has come, with its Cancel
- * (#3138). The outcome comes back with the toast's id, for the caller to replace or dismiss.
+ * (#3138). The outcome comes back with the toast's id, for the caller to dismiss before it says the outcome
+ * in a notice of its own, which opens in front of any that came since and stays (#2873).
  */
 export async function runWithProgress<Progress, Result>(
   options: ProgressOptions<Progress, Result>,
@@ -182,6 +183,23 @@ export function buildProgressText(progress: BuildProgress): string {
       return t(`build.progress.${progress.stage}`, countedFromOne(progress));
     default:
       return t(`build.progress.${progress.stage}`);
+  }
+}
+
+/** Runs `work`, telling `onProgress` what `listen` hears of operation `operationId` until it ends. */
+export async function withProgressOf<Progress, Result>(
+  listen: FollowedOperation<Progress, Result>["listen"],
+  operationId: string,
+  onProgress: (progress: Progress) => void,
+  work: () => Promise<Result>,
+): Promise<Result> {
+  const stop = listen((of, progress) => {
+    if (of === operationId) onProgress(progress);
+  });
+  try {
+    return await work();
+  } finally {
+    stop();
   }
 }
 

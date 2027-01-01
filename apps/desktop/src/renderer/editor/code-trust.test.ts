@@ -404,6 +404,34 @@ describe("what trusts no code (#649)", () => {
   });
 });
 
+describe("the code a build leaves out, for Site Check's page sizes (#2286)", () => {
+  it("gives the pieces that aren't trusted, asking the person nothing", async () => {
+    const { codeTrust, session } = setUp(siteWithCode(), ["go()"]);
+    const pieces = await codeTrust.untrustedPieces(session.history.document.getState());
+    expect(pieces?.map((piece) => piece.text)).toContain("<script>skim()</script>");
+    expect(pieces?.map((piece) => piece.text)).not.toContain("go()");
+    expect(codeTrust.question.getState().question).toBeNull();
+  });
+
+  it("waits for what the owner wrote just now to be trusted, asking them nothing", async () => {
+    const { codeTrust, session } = setUp(starterSite());
+    write(session, "js", "mine()");
+    await codeTrust.writtenTrusted();
+    await expect(codeTrust.untrustedPieces(session.history.document.getState())).resolves.toEqual(
+      [],
+    );
+    expect(codeTrust.question.getState().question).toBeNull();
+  });
+
+  it("gives nothing when main can't say", async () => {
+    const { codeTrust, session, api } = setUp();
+    api.untrusted.mockRejectedValue(new Error("IPC failed"));
+    await expect(
+      codeTrust.untrustedPieces(session.history.document.getState()),
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe("the code trust step and the site's CSS (#975)", () => {
   const TRACKER = 'body { background: image-set("https://tracker.example/p.png" 1x); }';
   /** The starter site with `css` as its stylesheet, as a file from elsewhere has it. */

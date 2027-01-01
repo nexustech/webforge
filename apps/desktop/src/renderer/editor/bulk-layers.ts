@@ -203,7 +203,7 @@ export function toggleSelectedHidden(session: LayersSession): BulkResult {
         delete node.props.editorHidden;
       }
     },
-    { selectionAfter: current },
+    { selectionAfter: current, ...(hide ? { takesAway: true } : {}) },
   );
   return {};
 }

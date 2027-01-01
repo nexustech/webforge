@@ -7,6 +7,7 @@ import {
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
+import { createStore } from "zustand/vanilla";
 import { componentsFor } from "../../shared/component-list.js";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
@@ -16,6 +17,7 @@ import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { type CodeTrust, createCodeTrust } from "../editor/code-trust.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
 import { createOwnDrawings, type OwnDrawings } from "../editor/own-drawings.js";
+import type { MeasuredSite } from "../editor/window-services.js";
 import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import {
@@ -34,6 +36,7 @@ import {
   type PreferencesStore,
 } from "../shell/preferences-store.js";
 import type { SavingFirst } from "../shell/SavingFirstNote.js";
+import type { PageSizesOptions } from "../site-check/page-sizes-store.js";
 
 /**
  * The renderer's own fixtures (2.20, B6), for tests and stories in every area: an editor session
@@ -323,3 +326,14 @@ export function codeTrustForTest(session: EditorSession): CodeTrust {
     notify: () => undefined,
   });
 }
+
+/** What Site Check's *Page size on a phone* works with (#2286): never checked, unless `given`. */
+export const pageSizesForTest = (given: Partial<PageSizesOptions> = {}): PageSizesOptions => ({
+  measured: createStore<MeasuredSite | undefined>()(() => undefined),
+  run: async () => undefined,
+  commands: createCommandRegistry(),
+  publishing: createStore<boolean>()(() => false),
+  untrustedPieces: async () => [],
+  onTrusted: () => () => undefined,
+  ...given,
+});

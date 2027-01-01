@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type SiteSnapshot, siteToSnapshot } from "@webforge/model";
-import { buildSite, createDrawingsCheck } from "@webforge/pipeline";
+import { type SiteSnapshot, type SiteWeights, siteToSnapshot } from "@webforge/model";
+import { type BuiltSite, buildSite, createDrawingsCheck, siteWeights } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import {
   drawnForBuild,
@@ -45,6 +45,20 @@ export { isEvenSection, textDownTo };
  * components drew checked as the app's worker does. Returns the pages' paths in the export.
  */
 export async function exportSnapshot(snapshot: SiteSnapshot, dir: string): Promise<string[]> {
+  return pagesOf(await buildInto(snapshot, dir));
+}
+
+/** {@link exportSnapshot}, and what Site Check would say a phone downloads for each page (#2286). */
+export async function exportWeighed(snapshot: SiteSnapshot, dir: string): Promise<SiteWeights> {
+  return siteWeights(await buildInto(snapshot, dir), snapshot);
+}
+
+/** The paths of `built`'s pages. */
+const pagesOf = (built: BuiltSite) =>
+  [...built.files.keys()].filter((path) => path.endsWith(".html"));
+
+/** Builds `snapshot` and writes it into `dir`. */
+async function buildInto(snapshot: SiteSnapshot, dir: string): Promise<BuiltSite> {
   const resources = await loadNodeResources();
   const own = Object.values(snapshot.components ?? {});
   const drawings = await createDrawingsCheck()(snapshot.drawings ?? {}, snapshot.theme, resources);
@@ -57,5 +71,5 @@ export async function exportSnapshot(snapshot: SiteSnapshot, dir: string): Promi
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), bytes);
   }
-  return [...built.files.keys()].filter((path) => path.endsWith(".html"));
+  return built;
 }

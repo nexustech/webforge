@@ -4,6 +4,9 @@ import { createSite, type SiteDoc } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
+import { linksLeftBy } from "../editor/lost-links-notice.js";
+import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
+import { linkedSite } from "../testing/linked-site.js";
 import { createStages } from "./stages.js";
 
 const STAGE = "5d1c2b3a-4f5e-4d6c-8b7a-9e8f7d6c5b4a";
@@ -34,6 +37,28 @@ const done = (response: AiResponse) => {
 };
 
 describe("the assistant's held changes in the window (6.9e)", () => {
+  it("tells the assistant of the links a held removal would leave behind (#2873)", async () => {
+    const history = createHistoryManager<SiteDoc>({ initial: linkedSite() });
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
+      linksLeft: linksLeftBy(ownDrawingsForTest(sessionWith(linkedSite()))),
+    });
+    const location = { kind: "page", pageId: history.document.getState().homePageId };
+    expect(
+      await stages.answer({
+        kind: "command",
+        name: "removeNode",
+        input: { location, nodeId: "prices" },
+        app: "Assistant",
+        stage: STAGE,
+      }),
+    ).toMatchObject({ status: "done", note: expect.stringContaining("This left 6 links") });
+  });
+
   it("runs a reply's commands on a draft that its later steps read, leaving the site alone", async () => {
     const { history, home } = site();
     const before = history.document.getState();
@@ -43,6 +68,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
 
     // A step builds on an earlier one: a Heading in the Hero the reply added.
@@ -119,6 +145,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     await stages.answer({
       kind: "command",
@@ -146,6 +173,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     expect(stages.site(STAGE)).toBeUndefined();
     await stages.answer({
@@ -169,6 +197,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     const added = await stages.answer({
       kind: "command",
@@ -201,6 +230,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
         return new Promise(() => undefined);
       },
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     const stop = new AbortController();
     const asked = stages.answer(
@@ -238,6 +268,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
         warnings: [],
       }),
       madeUp,
+      linksLeft: () => undefined,
     });
     const ask = async (name: string, input: object) =>
       done(await stages.answer({ kind: "command", name, input, app: "Assistant", stage: STAGE }));
@@ -284,6 +315,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
         warnings: [],
       }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     const { type } = card;
     const read = async () => {
@@ -316,6 +348,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       published: () => false,
       checkComponent: async () => ({ status: "failed" }),
       madeUp: madeUpRecord(),
+      linksLeft: () => undefined,
     });
     const marks = async (told?: string[]) => {
       const { id } = done(

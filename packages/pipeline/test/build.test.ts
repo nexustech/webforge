@@ -2647,6 +2647,8 @@ describe("buildSite: site files (3.5)", () => {
       expect(text(result, "_redirects")).toContain("/about-us.html /about.html 301!");
       expect(text(result, "sitemap.xml")).not.toContain("about-us");
       expect(text(result, "thank-you.html")).toContain("Thank you");
+      // Named by its title wherever its path would do (#2286).
+      expect(result.titles.get("thank-you")).toBe("Thank you");
       expect(text(result, "thank-you.html")).not.toContain("http-equiv");
       // No rule for it either: Netlify would send every form's visitors away from it.
       expect(text(result, "_redirects")).not.toContain("thank-you");
@@ -3025,6 +3027,10 @@ describe("buildSite: a Blog's own pages and feed (6.10b)", () => {
       );
       expect(exported.files.has("blog/page/4.html")).toBe(false);
       expect(index).toContain("<title>Blog | Rosa's Bakery</title>");
+      // Its pages' own titles, for what names them by path (#2286).
+      expect(exported.titles.get("blog/page/2")).toBe("Blog, page 2");
+      expect(exported.titles.get("blog/tag/news-views")).toBe("Posts tagged 'News & views'");
+      expect(exported.titles.get("index")).toBe("Home");
       expect(index).toContain('href="../blog/post-1.html"');
       expect(index).toContain("Post 1 &lt;news&gt;");
       expect(index).not.toContain("Post 11 ");

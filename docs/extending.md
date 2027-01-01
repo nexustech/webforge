@@ -274,6 +274,8 @@ A rule (`packages/site-check`, [ADR 0016](adr/0016-site-check-in-the-renderer.md
 - **worded** in `packages/i18n/src/en/siteCheck.ts`: `siteCheck.rule.<id>` for its name, `.pass` for its verdict when nothing is found, and `.fail.one` and `.fail.other` for its verdicts that count;
 - **tested** with a site built for it by `testSite` from `@webforge/model/testing` (see _Tests and stories_), and run with `findIn` from `src/test-site.test-helper.ts`.
 
+A rule about what the finished pages weigh on a phone (#2286) is a `BuiltPageRule`, which also reads the build's `SiteWeights`. It's listed in `BUILT_PAGE_RULES` (`src/rules/page-size.ts`) instead, so it never runs as the person edits, and has no `.pass` text: the section has one for them all.
+
 `eachFieldValue` walks the values of fields of given kinds, as the catalogue describes them. It leaves out hidden elements and shared sections no page holds, as the export does. A one-click fix, if the rule has one, is the app's: `fixFor` in `renderer/site-check/actions.ts`, as one undo step.
 
 ## Collections

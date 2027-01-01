@@ -226,6 +226,7 @@ export async function* buildEvents(
   for (const data of sorted.values()) bytes += data.length;
   return {
     files: sorted,
+    titles: new Map(site.pages.map(({ path, title }) => [path, title])),
     shareImages,
     icons,
     ...(htaccess === undefined ? {} : { htaccess }),

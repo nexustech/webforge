@@ -1,4 +1,9 @@
-import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
+import {
+  createSite,
+  type PublishDestination,
+  type SiteDoc,
+  type SiteWeights,
+} from "@webforge/model";
 import { testImage } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,10 +19,12 @@ import {
   republishTo,
 } from "./publish-flow.js";
 
+/** How many error notices there have been: each has an id of its own. */
+const errors = vi.hoisted(() => ({ count: 0 }));
 const toast = vi.hoisted(() => ({
   loading: vi.fn((..._args: unknown[]) => "progress"),
   success: vi.fn(),
-  error: vi.fn(),
+  error: vi.fn((..._args: unknown[]): string | number => `error-${++errors.count}`),
   dismiss: vi.fn(),
 }));
 vi.mock("@webforge/editor-ui", () => ({
@@ -46,9 +53,6 @@ const destination: PublishDestination = {
     signIn: "password",
   },
 };
-
-/** The one notice there's ever of a stopped publish there that may have changed the website. */
-const MAY_HAVE_CHANGED = `publish.run.mayHaveChanged.${destination.id}.sftp://rosa@sftp.example.com:22/`;
 
 /** A site Site Check lets publish: it has its web address (X3). */
 const publishable = (): SiteDoc => {
@@ -111,6 +115,7 @@ function flowOf({
     site: () => site,
     catalogue: () => CATALOGUE,
     drawingsTold: vi.fn(),
+    measured: vi.fn(),
     flushCanvas: vi.fn(() => {
       order.push("flush");
     }),
@@ -129,7 +134,44 @@ function flowOf({
   return { flow, api, order, tell };
 }
 
+const SIZES: SiteWeights = { pages: [], leftOut: { untrusted: false, other: false } };
+
 describe("publishTo (4.5, F-PB-2)", () => {
+  it("gives Site Check the page sizes of the site as it was published (#2286)", async () => {
+    const before = publishable();
+    const { flow, api } = flowOf({ results: [{ ...LIVE, sizes: SIZES }] });
+    let open = before;
+    flow.site = () => open;
+    api.publish.mockImplementation(async () => {
+      // Edited while it went up: the sizes are of what was sent.
+      open = publishable();
+      return { ...LIVE, sizes: SIZES };
+    });
+    await publishTo(flow, destination);
+    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({
+      sizes: SIZES,
+      site: before,
+      codeLeftOut: [],
+      at: expect.stringMatching(/^\d{4}-.*Z$/),
+    });
+    // None of the dialog's business.
+    expect(JSON.stringify(flow.showLive.mock.calls)).not.toContain("leftOut");
+  });
+
+  it("gives it the code left out of what was published too (#2286)", async () => {
+    const { flow } = flowOf({
+      code: { go: true, keeps: () => false, allowListConfirmed: true },
+      results: [{ ...LIVE, sizes: SIZES }],
+    });
+    const site = publishable();
+    site.code.js = "skim()";
+    flow.site = () => site;
+    await publishTo(flow, destination);
+    expect(flow.measured.mock.calls[0]?.[0].codeLeftOut).toEqual([
+      { kind: "code", part: "js", text: "skim()" },
+    ]);
+  });
+
   it("ends the canvas's edit before it publishes, then shows the site live", async () => {
     const { flow, api, order } = flowOf();
     await publishTo(flow, destination);
@@ -207,8 +249,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
       "2 things must be fixed before publishing: fix them in Site Check, then publish.",
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     // Site Check has what main found it with before it shows (#2163).
     expect(flow.drawingsTold).toHaveBeenCalledWith(drawings);
     expect(flow.showSiteCheck).toHaveBeenCalled();
@@ -219,8 +261,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
       "The site wasn't published, as this computer doesn't have the destination's password. Edit the destination to type it again, then publish.",
-      expect.objectContaining({ id: "progress", action: null }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showDestinations).toHaveBeenCalled();
   });
 
@@ -238,27 +280,46 @@ describe("publishTo (4.5, F-PB-2)", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "Webforge couldn't tell whether publishing to “Live” was cancelled in time. Open that website to see whether it has changed.",
       {
-        id: MAY_HAVE_CHANGED,
         description: null,
         // The only word they get of it: there until they close it.
         duration: Number.POSITIVE_INFINITY,
         closeButton: true,
       },
     );
-    expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showLive).not.toHaveBeenCalled();
   });
 
   it("takes that away only once a publish there is live (#3138)", async () => {
     const { flow } = flowOf({
-      results: [{ status: "cancelled" }, { status: "failed", reason: "unknown" }, LIVE, LIVE],
+      results: [
+        { status: "cancelled", unsure: true },
+        { status: "failed", reason: "unknown" },
+        LIVE,
+        LIVE,
+      ],
     });
     await publishTo(flow, destination);
+    const notice = toast.error.mock.results[0]?.value;
     await publishTo(flow, destination);
     await publishTo(flow, { ...destination, id: "another" });
-    expect(toast.dismiss).not.toHaveBeenCalledWith(MAY_HAVE_CHANGED);
+    expect(toast.dismiss).not.toHaveBeenCalledWith(notice);
     await publishTo(flow, destination);
-    expect(toast.dismiss).toHaveBeenCalledWith(MAY_HAVE_CHANGED);
+    expect(toast.dismiss).toHaveBeenCalledWith(notice);
+  });
+
+  it("says it again in a new notice, which opens in front, with the old one closed (#2873)", async () => {
+    const stopped: PublishResult = { status: "failed", reason: "network", partWay: true };
+    const { flow } = flowOf({ results: [stopped, stopped, LIVE] });
+    await publishTo(flow, destination);
+    await publishTo(flow, destination);
+
+    const [first, second] = toast.error.mock.results.map(({ value }) => value);
+    expect(toast.error.mock.lastCall?.[1]).not.toHaveProperty("id");
+    expect(toast.dismiss).toHaveBeenCalledWith(first);
+    expect(toast.dismiss).not.toHaveBeenCalledWith(second);
+    await publishTo(flow, destination);
+    expect(toast.dismiss).toHaveBeenCalledWith(second);
   });
 
   it("keeps it when the publish that went live was to another website by then (#3162)", async () => {
@@ -275,9 +336,9 @@ describe("publishTo (4.5, F-PB-2)", () => {
       vi.clearAllMocks();
       const { flow } = flowOf({ results: [{ status: "cancelled", unsure: true }, LIVE] });
       await publishTo(flow, unsure);
-      const [, notice] = toast.error.mock.calls[0] ?? [];
+      const notice = toast.error.mock.results[0]?.value;
       await publishTo(flow, live);
-      return toast.dismiss.mock.calls.some(([id]) => id === (notice as { id: string }).id);
+      return toast.dismiss.mock.calls.some(([id]) => id === notice);
     };
 
     expect(await goes(netlify(FIRST), netlify(FIRST))).toBe(true);
@@ -309,11 +370,10 @@ describe("publishTo (4.5, F-PB-2)", () => {
       await (how === "publish"
         ? publishTo(flow, destination)
         : republishTo(flow, destination, { id: "v1", name: "Before the menu" }));
-      expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
+      expect(toast.dismiss).toHaveBeenCalledWith("progress");
       return toast.error.mock.calls;
     };
     const stays = {
-      id: MAY_HAVE_CHANGED,
       description: null,
       duration: Number.POSITIVE_INFINITY,
       closeButton: true,
@@ -348,12 +408,11 @@ describe("publishTo (4.5, F-PB-2)", () => {
     const { flow } = flowOf({ results: [{ status: "failed", reason: "network", partWay: true }] });
     await publishTo(flow, destination);
 
-    expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(toast.error.mock.calls).toEqual([
       [
         "Your host couldn't be reached. Check your internet connection and publish again.",
         {
-          id: MAY_HAVE_CHANGED,
           description: "Your website may already have some of the changes.",
           duration: Number.POSITIVE_INFINITY,
           closeButton: true,
@@ -442,8 +501,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
       "Your host refused the user name or password. Edit the destination to check them.",
-      expect.objectContaining({ id: "progress", description: null }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("says how far a failure with no reason of its own came: here, sending (#1014)", async () => {
@@ -452,8 +511,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     // Its own last stage, not the other publish's "verifying".
     expect(toast.error).toHaveBeenCalledWith(
       "Publishing stopped while sending your files. Publish again to send the rest.",
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("says nothing was sent when it fails before publishing starts (#1014)", async () => {
@@ -502,7 +561,6 @@ describe("publishTo (4.5, F-PB-2)", () => {
       expect.stringMatching(
         /stopped while getting your site ready, so nothing was sent\. Publish again\.$/,
       ),
-      expect.anything(),
     );
     setFailureLog(undefined);
   });
@@ -553,8 +611,8 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     await republishTo(flow, destination, VERSION);
     expect(toast.error).toHaveBeenCalledWith(
       "This version has 2 things to fix before it's published: restore it, fix them in Site Check, then publish.",
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showSiteCheck).not.toHaveBeenCalled();
   });
 
@@ -582,7 +640,8 @@ describe("republishTo (4.6b, F-PB-3)", () => {
       results: [{ status: "failed", ...failure }],
     });
     await republishTo(flow, destination, VERSION);
-    expect(toast.error).toHaveBeenCalledWith(words, expect.objectContaining({ id: "progress" }));
+    expect(toast.error).toHaveBeenCalledWith(words);
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("says the version wasn't republished when the password isn't saved, and to republish it (#2581)", async () => {
@@ -590,9 +649,16 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     await republishTo(flow, destination, VERSION);
     expect(toast.error).toHaveBeenCalledWith(
       "The version wasn't republished, as this computer doesn't have the destination's password. Edit the destination to type it again, then republish the version.",
-      expect.objectContaining({ id: "progress", action: null }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showDestinations).toHaveBeenCalled();
+  });
+
+  it("leaves Site Check's page sizes as they are: a version isn't the open site (#2286)", async () => {
+    const { flow } = flowOf({ results: [{ ...LIVE, sizes: SIZES }] });
+    await republishTo(flow, destination, VERSION);
+    expect(flow.showLive).toHaveBeenCalled();
+    expect(flow.measured).not.toHaveBeenCalled();
   });
 
   it("keeps the version when it asks before replacing another site in the folder (A8)", async () => {
@@ -633,8 +699,8 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     await republishTo(flow, destination, VERSION);
     expect(toast.error).toHaveBeenCalledWith(
       "That version is no longer in this site, so it can't be republished. Choose another version.",
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 });
 

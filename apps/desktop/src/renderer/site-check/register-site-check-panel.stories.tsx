@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createStore } from "zustand/vanilla";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { ownDrawingsForTest } from "../testing/fixtures.js";
+import { ownDrawingsForTest, pageSizesForTest } from "../testing/fixtures.js";
 import { panelStory } from "../testing/stories.js";
 import { registerSiteCheckPanel } from "./register-site-check-panel.js";
 
@@ -22,5 +22,6 @@ export const SiteCheck: Story = panelStory((panels, session) =>
     openGuide: () => undefined,
     ignored: createStore<ReadonlySet<string>>(() => new Set()),
     saveIgnored: async () => true,
+    pageSizes: pageSizesForTest(),
   }),
 );

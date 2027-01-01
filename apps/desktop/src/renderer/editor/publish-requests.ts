@@ -1,4 +1,5 @@
 import { emitter } from "@webforge/model/emitter";
+import { createStore, type StoreApi } from "zustand/vanilla";
 
 /** A saved version to republish (4.6b): its id, and its name as Version History shows it. */
 export type VersionToRepublish = { readonly id: string; readonly name: string };
@@ -17,6 +18,8 @@ export type PublishRequests = {
   published(): void;
   /** Calls `listener` each time a publish has gone live; returns a function that stops. */
   onPublished(listener: () => void): () => void;
+  /** Whether a publish or a republish is under way, which Publish says. */
+  readonly running: StoreApi<boolean>;
 };
 
 /** A {@link PublishRequests}, one per window. */
@@ -24,6 +27,7 @@ export function createPublishRequests(): PublishRequests {
   let handler: ((version: VersionToRepublish) => void) | undefined;
   const listeners = emitter();
   return {
+    running: createStore<boolean>()(() => false),
     republish(version) {
       handler?.(version);
     },

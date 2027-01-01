@@ -128,7 +128,10 @@ describe("runExport", () => {
         // The sample's second Newsletter has no form address, on purpose (3.7).
         warnings: [{ code: "form-unset", page: "about", detail: "noAddress" }],
         warningCount: 1,
+        // What a phone downloads for each page (#2286), for its report and Site Check.
+        sizes: { leftOut: { untrusted: false, other: false } },
       });
+      expect(outcome.type === "exported" && outcome.sizes?.pages).toHaveLength(3);
       expect(readFileSync(join(destination, "about.html"), "utf8")).toContain(
         "A family bakery since 1998.",
       );

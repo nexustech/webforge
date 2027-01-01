@@ -26,6 +26,7 @@ import { MOVING_STRIP_ARABIC_SITE, MOVING_STRIP_SITE } from "./moving-strip.js";
 import { NO_BANNER_SITE } from "./no-banner.js";
 import { OWN_COMPONENT_SITE } from "./own-component.js";
 import { PAGE_FOOT_SITE } from "./page-foot.js";
+import { PAGE_WEIGHT_SITE } from "./page-weight.js";
 import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
 import { PRICING_SITE } from "./pricing.js";
 import { QUOTE_SITE } from "./quote.js";
@@ -62,6 +63,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   MOVING_STRIP_SITE,
   MOVING_STRIP_ARABIC_SITE,
   PICTURE_WIDTHS_SITE,
+  PAGE_WEIGHT_SITE,
   QUOTE_SITE,
   PRICING_SITE,
   FAQ_SITE,

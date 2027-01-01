@@ -1,3 +1,4 @@
+import type { SiteCodePiece, SiteDoc, SiteWeights } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
@@ -101,6 +102,24 @@ export const TourShowing = defineService<StoreApi<boolean>>("tourShowing");
  */
 export const SiteCheckToFix = defineService<StoreApi<number>>("siteCheckToFix");
 
+/** The sizes of a build's pages on a phone (#2286). */
+export type MeasuredSite = {
+  readonly sizes: SiteWeights;
+  /** The open site as it was built. */
+  readonly site: SiteDoc;
+  /** The code on its pages that the build left out, as it wasn't trusted here then. */
+  readonly codeLeftOut: readonly SiteCodePiece[];
+  /** When they came, as ISO 8601. */
+  readonly at: string;
+};
+
+/**
+ * The latest sizes of the open site's pages (#2286), `undefined` until a build gives them: an
+ * export's, its own publish's or *Check Page Sizes*'. Kept while the site is open only. Never a
+ * saved version's, which isn't what Site Check is about. Site Check provides it, and shows them.
+ */
+export const PageSizes = defineService<StoreApi<MeasuredSite | undefined>>("pageSizes");
+
 /**
  * What the person ignored in Site Check for the open site (3.6), and how to remember a change. Site
  * Check provides it.
@@ -179,11 +198,12 @@ export const NewAddItem = defineService<StoreApi<NewItem | null>>("newAddItem");
  * The services the editor reads itself (#2006), listed as an area lists its own: the question
  * before what changes more than the page shown (D7), which deleting or cutting an element of the
  * shared Header or Footer asks and Undo and Redo wait for, and the canvas toolbar's readout, whose
- * edges it draws. The composition root's test checks a provider gives each.
+ * edges it draws, and what the site's own components drew, which says what's left out of the website
+ * as the links a step leaves behind are counted (#2873). The composition root's test checks a provider gives each.
  */
 export const EDITOR_SERVICES: ServiceNeeds<WindowContext> = {
   id: "editor",
-  uses: [SiteWide, CanvasView, CanvasStylesStatus],
+  uses: [SiteWide, CanvasView, CanvasStylesStatus, OwnDrawings],
 };
 
 /**
