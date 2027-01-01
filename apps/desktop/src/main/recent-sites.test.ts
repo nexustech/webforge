@@ -64,7 +64,7 @@ describe("createRecentSites", () => {
     const list = recent();
     const bakery = site("Bakery");
     await list.opened(bakery, "Bakery");
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     await list.opened(site("Other"), "Other");
 
     clock = new Date("2026-10-22T09:00:00.000Z");
@@ -79,25 +79,104 @@ describe("createRecentSites", () => {
   it("records edits at most once a minute, and only for listed sites", async () => {
     const list = recent();
     const bakery = site("Bakery");
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     expect(await list.list()).toEqual([]);
 
     await list.opened(bakery, "Bakery");
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     clock = new Date(clock.getTime() + 30_000);
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:00:00.000Z");
     clock = new Date(clock.getTime() + 60_000);
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:01:30.000Z");
 
     // A sliding minute from each write (#2314): not at 59.999 s, but at 60 s.
     clock = new Date(clock.getTime() + 59_999);
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:01:30.000Z");
     clock = new Date(clock.getTime() + 1);
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:02:30.000Z");
+  });
+
+  it("gives a listed site its new name at once, its time still once a minute (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    await list.opened(site("Florist"), "Florist");
+    await list.opened(bakery, "Bakery");
+    await list.setPinned(recentSiteId(bakery), true);
+    await list.edited(bakery, "Bakery");
+    const [before, florist] = await list.list();
+
+    for (const name of ["Rosa's Café", "Rosa's Bar", "Bakery", "Rosa's Café"]) {
+      clock = new Date(clock.getTime() + 10_000);
+      await list.edited(bakery, name);
+      expect(await list.list()).toEqual([{ ...before, name }, florist]);
+    }
+
+    // Opened again under another name, then given back the one it had.
+    await list.opened(bakery, "Bakery");
+    await list.edited(bakery, "Rosa's Café");
+    expect((await list.list())[0]?.name).toBe("Rosa's Café");
+  });
+
+  it("gives the name a later save has when one couldn't be written (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    await list.opened(bakery, "Bakery");
+    await list.edited(bakery, "Bakery");
+    // A folder where the new list is written first: no file can be.
+    const inTheWay = join(dir, "user-data", "recent.json.tmp");
+    mkdirSync(inTheWay);
+    await expect(list.edited(bakery, "Rosa's Café")).rejects.toThrow();
+    rmSync(inTheWay, { recursive: true });
+
+    await list.edited(bakery, "Rosa's Café");
+
+    expect((await list.list())[0]?.name).toBe("Rosa's Café");
+  });
+
+  it("has the name last asked for when one is asked for while another is written (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    await list.opened(bakery, "Bakery");
+    await list.edited(bakery, "Bakery");
+
+    // Renamed, and undone before the first write ends.
+    await Promise.all([list.edited(bakery, "Rosa's Café"), list.edited(bakery, "Bakery")]);
+
+    expect((await list.list())[0]?.name).toBe("Bakery");
+  });
+
+  it("remembers a later name when an earlier one couldn't be written (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    await list.opened(bakery, "Bakery");
+    await list.edited(bakery, "Bakery");
+    const file = join(dir, "user-data", "recent.json");
+    mkdirSync(`${file}.tmp`);
+    const failed = list
+      .edited(bakery, "Rosa's Café")
+      .catch(() => rmSync(`${file}.tmp`, { recursive: true }));
+    await Promise.all([failed, list.edited(bakery, "Rosa's Bar")]);
+    expect((await list.list())[0]?.name).toBe("Rosa's Bar");
+
+    // The same name again isn't written: what's put in the file by hand stays.
+    writeFileSync(file, readFileSync(file, "utf8").replace("Rosa's Bar", "By hand"));
+    await list.edited(bakery, "Rosa's Bar");
+    expect((await list.list())[0]?.name).toBe("By hand");
+  });
+
+  it("doesn't put back a site taken off the list when it's renamed (#3147)", async () => {
+    const list = recent();
+    const bakery = site("Bakery");
+    await list.opened(bakery, "Bakery");
+    await list.remove(recentSiteId(bakery));
+
+    await list.edited(bakery, "Rosa's Café");
+
+    expect(await list.list()).toEqual([]);
   });
 
   it("counts an edit's minute from the time it writes, however long the file takes to read (#2314)", async () => {
@@ -111,13 +190,13 @@ describe("createRecentSites", () => {
     await list.opened(bakery, "Bakery");
 
     late.push(clock, clock, new Date(clock.getTime() + 59_000));
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     late.length = 0;
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:00:00.000Z");
 
     // A minute after the time written: written again.
     clock = new Date(clock.getTime() + 60_000);
-    await list.edited(bakery);
+    await list.edited(bakery, "Bakery");
     expect((await list.list())[0]?.lastEdited).toBe("2026-10-21T09:01:00.000Z");
   });
 
@@ -279,7 +358,7 @@ describe("recentSiteId", () => {
 describe("recentSitesFeature (A12)", () => {
   const recent = () => ({
     opened: vi.fn(async (_path: string, _name: string) => undefined),
-    edited: vi.fn(async (_path: string) => undefined),
+    edited: vi.fn(async (_path: string, _name: string) => undefined),
     idle: vi.fn(async () => undefined),
   });
   const path = join("C:", "Sites", "Bakery.wforge");
@@ -294,7 +373,24 @@ describe("recentSitesFeature (A12)", () => {
     feature.site?.committed?.();
 
     expect(list.opened).toHaveBeenCalledWith(path, "Bakery");
-    expect(list.edited).toHaveBeenCalledWith(path);
+    expect(list.edited).toHaveBeenCalledWith(path, "Bakery");
+  });
+
+  it("logs a save it can't record without the site's name or path (#3147)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const list = recent();
+    list.edited.mockRejectedValueOnce(
+      Object.assign(new Error(`EPERM: ${path} Bakery`), { code: "EPERM" }),
+    );
+
+    recentSitesFeature(list, open).site?.committed?.();
+
+    await vi.waitFor(() =>
+      expect(error.mock.calls).toEqual([
+        ["Webforge could not update the Recent list (code=Error EPERM)"],
+      ]),
+    );
+    error.mockRestore();
   });
 
   it("does nothing while no site is open", () => {

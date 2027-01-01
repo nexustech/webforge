@@ -10,6 +10,7 @@ import type { AutosaveState } from "../storage/autosave.js";
 import { SaveStatus } from "../storage/SaveStatus.js";
 import { CANVAS_TOOLBAR } from "../testing/canvas-toolbar-props.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
+import { openRecent } from "../testing/open-recent.js";
 import { AdvancedModeMark } from "./AdvancedModeMark.js";
 import { CanvasToolbar } from "./CanvasToolbar.js";
 import { CommandRegistryProvider } from "./command-context.js";
@@ -333,16 +334,6 @@ export const SplitButtonTooltip: Story = {
     );
     await within(canvasElement.ownerDocument.body).findByRole("tooltip");
   },
-};
-
-/** Opens File › Open Recent, from the keyboard as the arrow key opens a submenu. */
-const openRecent = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-  await userEvent.click(within(canvasElement).getByRole("menuitem", { name: "File" }));
-  // The menus are in a portal on the body; the arrow key opens a submenu.
-  const page = within(canvasElement.ownerDocument.body);
-  (await page.findByRole("menuitem", { name: "Open Recent" })).focus();
-  await userEvent.keyboard("{ArrowRight}");
-  await page.findByRole("menu", { name: "Open Recent" });
 };
 
 /** File › Open Recent open (3.18): the latest sites, the folder where two share a name. */

@@ -70,6 +70,7 @@ export function drawArea({
     info: { name: "Webforge", version: "1.0.0" },
     siteOpen: true,
     recentSites: createRecentList(api.project, t("site.start.listUnreadable")),
+    openSite: session.history.document,
     startOver: () => undefined,
     // The canvas, there from the start, for an area that waits for it.
     engine: { whileMounted: (start: (canvas: object) => () => void) => start(CANVAS) },

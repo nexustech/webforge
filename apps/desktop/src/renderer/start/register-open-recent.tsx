@@ -1,11 +1,13 @@
 import { ConfirmDialog, clipFileName, toast } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
+import { shownSiteName } from "../../shared/site-name.js";
 import { callMain } from "../call-main.js";
 import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { createDialogRequest } from "../shell/dialog-request.js";
+import type { OpenSite } from "../shell/shell-context.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { openSiteWith } from "./open-site.js";
 import type { RecentList } from "./recent-list.js";
@@ -17,16 +19,25 @@ const OPEN_RECENT_MAX = 5;
 const clip = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
-/** A site's label in the submenu: its name, and its folder when another shown shares the name. */
+/**
+ * A site's label in the submenu: its name, and its folder when another shown shares the name, or its
+ * file when that one is in a folder of the same name too (#3147), as a copy or a version opened as a
+ * new site often is.
+ */
 function labelOf(site: RecentSite, shown: readonly RecentSite[]): string {
   const name = clip(site.name, 50);
-  const shared = shown.some((other) => other.id !== site.id && other.name === site.name);
-  if (!shared) return name;
-  return t("command.openRecent.inFolder", {
-    name,
-    // A file's name keeps its .wforge, cut in the middle (#1767); a folder's is cut at its end.
-    folder: site.folder === "" ? clipFileName(site.fileName, 25) : clip(site.folder, 25),
-  });
+  const namesakes = shown.filter((other) => other.id !== site.id && other.name === site.name);
+  if (namesakes.length === 0) return name;
+  // Only the files tell these apart, often by a version's name at the end: room for that too, beside
+  // a name that leaves it, or the menu would be wider than a small window with larger text.
+  const sameFolder = namesakes.some((other) => other.folder === site.folder);
+  // A file's name keeps its .wforge, cut in the middle (#1767); a folder's is cut at its end.
+  const where = sameFolder
+    ? clipFileName(site.fileName, Math.min(40, 75 - name.length))
+    : site.folder === ""
+      ? clipFileName(site.fileName, 25)
+      : clip(site.folder, 25);
+  return t("command.openRecent.inFolder", { name, folder: where });
 }
 
 /** What File › Open Recent works with. */
@@ -37,6 +48,8 @@ type OpenRecentContext = {
   readonly project: Pick<ProjectApi, "openRecent" | "clearRecent">;
   /** The window's recent sites, which the start screen's Recent list shows too. */
   readonly recentSites: RecentList;
+  /** The open site, whose line has the name its settings have now; none on the start screen. */
+  readonly openSite: OpenSite | undefined;
   /** Starts the window over with the site opened. */
   readonly startOver: () => void;
 };
@@ -49,13 +62,15 @@ type OpenRecentContext = {
  * (F-ED-26). A site opens as the start screen's Recent list opens it: main saves the open site
  * first, and a file that has gone is taken off the list, with the start screen's message as a
  * toast. The renderer knows a site by its id only, never its path. Reads the list as it's
- * registered, and registers its items again as the list changes (#2008). Returns what removes it.
+ * registered, and registers its items again as the list changes (#2008), or the open site's name does
+ * (#3147): main's list has that name only once it's saved and read again. Returns what removes it.
  */
 export function registerOpenRecent({
   commands,
   windowDialogs,
   project,
   recentSites,
+  openSite,
   startOver,
 }: OpenRecentContext): () => void {
   const confirming = createDialogRequest();
@@ -135,15 +150,33 @@ export function registerOpenRecent({
     );
   }
 
-  let removeItems = registerItems(recentSites.sites.getState());
-  const stopFollowing = recentSites.sites.subscribe((sites) => {
+  const openName = () =>
+    openSite === undefined
+      ? undefined
+      : shownSiteName(openSite.getState().settings.general.name, t("site.untitledName"));
+  const registerShown = () => {
+    const name = openName();
+    return registerItems(
+      recentSites.sites
+        .getState()
+        ?.map((site) => (site.open && name !== undefined ? { ...site, name } : site)),
+    );
+  };
+  let removeItems = registerShown();
+  const redraw = () => {
     removeItems();
-    removeItems = registerItems(sites);
+    removeItems = registerShown();
+  };
+  const stopFollowing = recentSites.sites.subscribe(redraw);
+  const stopFollowingName = openSite?.subscribe((now, before) => {
+    // The document changes with every edit; its name seldom does.
+    if (now.settings.general.name !== before.settings.general.name) redraw();
   });
   void recentSites.relist();
   return disposers(
     windowDialogs.register({ id: "clearRecent", component: ClearRecent, close: confirming.close }),
     stopFollowing,
+    () => stopFollowingName?.(),
     () => removeItems(),
   ).dispose;
 }

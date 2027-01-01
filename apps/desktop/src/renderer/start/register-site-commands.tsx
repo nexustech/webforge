@@ -122,6 +122,7 @@ export function registerSiteCommands({
   siteOpen,
   preferences,
   recentSites,
+  openSite,
   startOver,
 }: StartContext): () => void {
   const { project, templates, ai, prefs, assistant } = api;
@@ -369,7 +370,7 @@ export function registerSiteCommands({
       menu: "file",
       run: () => openWith(startOver, () => project.openZip(), "siteOpenedFromZip"),
     }),
-    registerOpenRecent({ commands, windowDialogs, project, recentSites, startOver }),
+    registerOpenRecent({ commands, windowDialogs, project, recentSites, openSite, startOver }),
     () => {
       if (typeof stopBriefs === "function") stopBriefs();
     },

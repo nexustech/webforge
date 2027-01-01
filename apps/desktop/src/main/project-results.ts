@@ -1,4 +1,5 @@
 import { basename } from "node:path";
+import { t } from "@webforge/i18n/main";
 import {
   detectSyncFolder,
   ProjectFileError,
@@ -10,6 +11,7 @@ import type {
   ProjectResult,
   ProjectSummary,
 } from "../shared/ipc-contract.js";
+import { shownSiteName } from "../shared/site-name.js";
 import { logFailure } from "./log.js";
 
 const FAILURE_REASONS = {
@@ -25,7 +27,7 @@ export function summarise(store: ProjectStore, path: string, sessionId: string):
   const { name, formatVersion } = store.info;
   return {
     sessionId,
-    name,
+    name: shownSiteName(name, t("site.untitledName")),
     fileName: basename(path),
     formatVersion,
     syncService: detectSyncFolder(path) ?? null,

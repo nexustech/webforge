@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
+import { changedDocuments } from "@webforge/model";
+import { siteNamed } from "@webforge/model/testing";
 import {
   type CreateProjectStep,
   ProjectStore,
@@ -28,9 +29,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-const siteNamed = (name: string): SiteDoc =>
-  createSite({ name, language: "en", homeTitle: "Home", notFoundTitle: "Oops" });
 
 /** A ZIP of a site called `name`, at `path`. */
 async function zipAt(path: string, name: string): Promise<string> {
