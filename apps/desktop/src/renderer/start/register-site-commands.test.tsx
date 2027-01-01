@@ -516,18 +516,28 @@ describe("a form that makes a site (#3162)", () => {
     expect(all.answers).toEqual(["declined"]);
   });
 
-  it("tells an AI app its brief came to nothing when an example is opened from it", async () => {
-    const all = setUp({ list: async () => [{ ...trades, example: true }] });
-    all.project.create.mockResolvedValue(opened);
-    await all.hand();
-    // From the last step, where a brief opens it, to the one with the examples.
-    await click(button(t("quickStart.back")));
-    await click(button(t("quickStart.back")));
-    await click(button(t("quickStart.tryExample")));
-    await all.settle();
-    expect(all.project.create).toHaveBeenCalledOnce();
-    expect(all.answers).toEqual(["declined"]);
-  });
+  it.each([
+    ["opened from it", opened],
+    [
+      "saved from it, and not opened (#2751)",
+      { status: "canceled", made: { fileName: "Example.wforge", folder: "Documents" } },
+    ],
+  ] as const)(
+    "tells an AI app its brief came to nothing when an example is %s",
+    async (_, answer) => {
+      onTestFinished(() => void toast.dismiss());
+      const all = setUp({ list: async () => [{ ...trades, example: true }] });
+      all.project.create.mockResolvedValue(answer);
+      await all.hand();
+      // From the last step, where a brief opens it, to the one with the examples.
+      await click(button(t("quickStart.back")));
+      await click(button(t("quickStart.back")));
+      await click(button(t("quickStart.tryExample")));
+      await all.settle();
+      expect(all.project.create).toHaveBeenCalledOnce();
+      expect(all.answers).toEqual(["declined"]);
+    },
+  );
 
   it("answers a brief only once its site is made or the person cancels", async () => {
     const all = setUp();
