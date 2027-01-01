@@ -34,6 +34,7 @@ import { sectionsComponents } from "./sections.js";
 export { FIRST_SCREEN_CLASSES } from "./hero.js";
 
 import { quoteComponents } from "./quote.js";
+import { scrollingTextComponents } from "./scrolling-text.js";
 import { shareButtonsComponents } from "./share-buttons.js";
 import { socialLinksComponents } from "./social-links.js";
 import { statsComponents } from "./stats.js";
@@ -87,6 +88,7 @@ export const siteLibrary: ComponentLibrary = createLibrary(
   tableComponents,
   shareButtonsComponents,
   quoteComponents,
+  scrollingTextComponents,
 );
 
 /** The page a new site starts with. */

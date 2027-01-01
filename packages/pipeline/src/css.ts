@@ -50,6 +50,8 @@ export type SiteCssOptions = {
    * the canvas's, for the canvas's CSS only (`themeCss`'s `emptyTexts`, #1589).
    */
   readonly emptyTexts?: readonly string[];
+  /** Nothing waits for the site's own scripts, for the canvas's CSS only (`themeCss`'s `noScripts`). */
+  readonly noScripts?: boolean;
   /**
    * The custom properties the site's own `custom.css` reads (6.8, `cssVariablesUsed`): the theme's
    * that no class uses are kept for it, as a look moved to CSS needs them (`--text-xl`).
@@ -148,6 +150,7 @@ export function siteStylesheetSource(
       ...(options.canvasChild === undefined ? {} : { canvasChild: options.canvasChild }),
       ...(options.shownCards === undefined ? {} : { shownCards: options.shownCards }),
       ...(options.emptyTexts === undefined ? {} : { emptyTexts: options.emptyTexts }),
+      ...(options.noScripts === undefined ? {} : { noScripts: options.noScripts }),
       textsOn,
     }),
     keptVariablesRule(options.keptVariables ?? []),

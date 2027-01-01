@@ -22,6 +22,7 @@ import { HERO_SIGN_UP_SITE } from "./hero-sign-up.js";
 import { HIDING_HEADER_SITE } from "./hiding-header.js";
 import { JOINED_SITE } from "./joined.js";
 import { LOGO_ON_DARK_SITE } from "./logo-on-dark.js";
+import { MOVING_STRIP_ARABIC_SITE, MOVING_STRIP_SITE } from "./moving-strip.js";
 import { NO_BANNER_SITE } from "./no-banner.js";
 import { OWN_COMPONENT_SITE } from "./own-component.js";
 import { PAGE_FOOT_SITE } from "./page-foot.js";
@@ -58,6 +59,8 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   CARD_ROWS_SITE,
   FEATURE_ROWS_SITE,
   GALLERY_ROW_SITE,
+  MOVING_STRIP_SITE,
+  MOVING_STRIP_ARABIC_SITE,
   PICTURE_WIDTHS_SITE,
   QUOTE_SITE,
   PRICING_SITE,

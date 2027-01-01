@@ -25,6 +25,7 @@ const KINDS = [
   "ListItem",
   "PricingPlan",
   "Quote",
+  "ScrollingText",
   "Stat",
   "Step",
   "Tab",

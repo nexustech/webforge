@@ -334,6 +334,19 @@ describe("placeholders", () => {
     ).toEqual(["new/quote", "new/name", "words/name"]);
   });
 
+  it("finds each of a Scrolling text's starter phrases, until it's changed (#1573)", () => {
+    const phrases = ["starter.phraseOne", "starter.phraseTwo", "starter.phraseThree"] as const;
+    const written = phrases.map((key, index) => ({ id: `p${index}`, text: t(key) }));
+    const left = (items: readonly object[]) =>
+      keys([testNode("ScrollingText", "band", { phrases: items })]);
+    expect(left(written)).toHaveLength(3);
+    for (const only of written) {
+      const others = written.map((each) => (each === only ? each : { ...each, text: "Open late" }));
+      expect(left(others)).toHaveLength(1);
+    }
+    expect(left([{ id: "p0", text: "Fresh every morning" }])).toEqual([]);
+  });
+
   it("finds a starter plan's sentence, and each line of its list while the others are changed (#1589)", () => {
     const list = (...lines: string[]) =>
       `<ul>${lines.map((line) => `<li><p>${line}</p></li>`).join("")}</ul>`;

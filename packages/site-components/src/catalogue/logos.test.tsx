@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n/components";
 import { describe, expect, it } from "vitest";
-import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
+import { definitionOf, pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { siteLibrary } from "./index.js";
@@ -74,6 +74,27 @@ describe("the Logos section", () => {
     expect(row.querySelector(".site-logo")?.className).not.toContain("border");
     expect(grid.querySelector(".site-logo")?.parentElement?.className).toContain("md:grid-cols-4");
     expect(grid.querySelector(".site-logo")?.className).toContain("border");
+  });
+
+  it("lays them out in a strip its script runs, each once, as a Row is until then (#2093)", () => {
+    const items = ["one", "two"].map((id) => logo(id, { image: { mediaId: "acme" } }));
+    const strip = pageOf(render({ variant: "strip", speed: "medium", items }));
+    const row = pageOf(render({ variant: "row", speed: "medium", items }));
+    const list = (doc: ReturnType<typeof pageOf>) => doc.querySelector(".site-logo")?.parentElement;
+
+    expect(list(strip)?.outerHTML).toBe(list(row)?.outerHTML);
+    expect(list(strip)?.closest("[data-wf-strip]")?.getAttribute("data-least")).toBe("2");
+    expect(strip.querySelector("[data-wf-strip-window]")?.hasAttribute("dir")).toBe(false);
+    expect(row.querySelector("[data-wf-strip]")).toBeNull();
+    const { behaviours, variantHides, fields } = definitionOf("Logos");
+    const needs = (variant: string) =>
+      typeof behaviours === "function" ? behaviours({ variant }) : behaviours;
+    expect([needs("strip"), needs("row"), needs("grid")]).toEqual([["strip"], [], []]);
+    expect(variantHides).toEqual({
+      row: ["speed", "direction"],
+      grid: ["speed", "direction"],
+    });
+    expect(fields.variant?.help).toBe(t("field.logosLayout.help"));
   });
 
   it("names a logo by its alt text here, else Media's, else the company's name", () => {

@@ -51,6 +51,7 @@ export function createCompileCss(
         canvasChild,
         shownCards: [CANVAS_SHOWN_CARD],
         emptyTexts: [CANVAS_EMPTY_TEXT],
+        noScripts: true,
         keptVariables: job.variables ?? [],
       });
       return { type: "css", css, bodyClass: BODY_CLASS };
