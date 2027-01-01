@@ -285,7 +285,7 @@ export const siteCheck = {
   "siteCheck.pageSize.never":
     "See how much a phone downloads for each page, and what the largest part is. Exporting or publishing your site checks this too.",
   "siteCheck.pageSize.checked": "Last checked: {when}",
-  "siteCheck.pageSize.changed": "You've changed your site since. Check again for the new sizes.",
+  "siteCheck.pageSize.changed": "Your site has changed since. Check again for the new sizes.",
   "siteCheck.pageSize.allGood": "Every page is a reasonable size for a phone.",
   // Every tip it has is ignored.
   "siteCheck.pageSize.ignored": "You've ignored the tips this found.",

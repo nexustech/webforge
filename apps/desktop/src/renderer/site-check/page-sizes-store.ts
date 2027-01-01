@@ -6,13 +6,14 @@ import {
   EDITOR_ONLY_PROPS,
   mapSiteElements,
   type NodeDoc,
+  publishedSite,
   type SiteCodePiece,
   type SiteDoc,
   sameJson,
 } from "@webforge/model";
-import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import { createStore } from "zustand/vanilla";
 import { leftOutOf } from "../editor/code-left-out.js";
+import { createGenerations } from "../editor/generations.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
@@ -27,11 +28,13 @@ function asBuilt(node: NodeDoc): NodeDoc {
 }
 
 /**
- * `site` without what no size depends on: what only the editor shows, and the day each page was
- * last changed, which any edit sets, a layer's name too.
+ * `site` as it's published, without what no size depends on: its drafts, what only the editor
+ * shows, and the day each page was last changed, which any edit sets, a layer's name too. It costs
+ * a few milliseconds on a large site (ADR 0016), where what a build reads took a tenth of a second
+ * and more. So it has parts no page shows too: a shared section in no page, say.
  */
 function sized(site: SiteDoc): SiteDoc {
-  const mapped = mapSiteElements(site, asBuilt);
+  const mapped = mapSiteElements(publishedSite(site), asBuilt);
   const pages = Object.entries(mapped.pages).map(([id, { updated: _updated, ...page }]) => [
     id,
     page,
@@ -39,13 +42,11 @@ function sized(site: SiteDoc): SiteDoc {
   return { ...mapped, pages: Object.fromEntries(pages) as SiteDoc["pages"] };
 }
 
-/** What a build of a site reads, to compare: none of its drafts, say, nor an image no page has. */
-type Built = {
-  readonly site: SiteDoc;
-  readonly library: ComponentLibrary;
-  content?: ReturnType<typeof siteContentFor>;
-};
-const contentOf = (built: Built) => (built.content ??= siteContentFor(built.site, built.library));
+/** Whether `now` is published as `then` was. An image added since is none of it until it's used. */
+function isSameSite(now: SiteDoc, then: SiteDoc): boolean {
+  const media = Object.entries(now.media).filter(([id]) => Object.hasOwn(then.media, id));
+  return sameJson({ ...now, media: Object.fromEntries(media) }, then);
+}
 
 /** What Site Check's *Page size on a phone* shows (#2286). */
 type PageSizesState = {
@@ -85,11 +86,10 @@ export type PageSizesOptions = {
 /**
  * Keeps what Site Check shows of page sizes (#2286). It never builds anything by itself: as
  * `document` changes it only says whether the latest sizes are still of the site as it is, by
- * comparing what the two would be built from, once the person has paused and the window is idle.
+ * comparing the two as they'd be published, once the person has paused and the window is idle.
  */
 export function createPageSizes(
   document: ReadonlyStore<SiteDoc>,
-  library: () => ComponentLibrary,
   { measured, run, commands, publishing, untrustedPieces, onTrusted }: PageSizesOptions,
 ): PageSizesCheck {
   let checking = false;
@@ -112,31 +112,26 @@ export function createPageSizes(
   };
 
   let disposed = false;
-  /** What the sizes' site was built from. */
-  let then: Built | undefined;
+  /** The sizes' site, {@link sized}. */
+  let then: SiteDoc | undefined;
   /** More of its code is trusted than when it was built. */
   let codeKept = false;
   const compare = () => {
     const latest = measured.getState();
     if (disposed || latest === undefined) return;
     const now = document.getState();
-    const isSame = () => {
-      if (now === latest.site || then === undefined) return true;
-      const built: Built = { site: sized(now), library: library() };
-      if (built.library === then.library && sameJson(built.site, then.site)) return true;
-      // What a build reads takes a large site a tenth of a second and more to work out: once only,
-      // not at each pause, as a site that's changed is the same again only once that's undone.
-      if (state.getState().changed) return false;
-      return sameJson(contentOf(built), contentOf(then));
-    };
-    state.setState({ now, changed: codeKept || !isSame() });
+    const isSame = now === latest.site || then === undefined || isSameSite(sized(now), then);
+    state.setState({ now, changed: codeKept || !isSame });
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const passes = createGenerations(state);
   const later = () => {
+    // One already waiting for the window to be idle is dropped: the site has changed again.
+    passes.end();
     clearTimeout(timer);
-    if (measured.getState() !== undefined) {
-      timer = setTimeout(() => whenIdle(compare), RECHECK_DELAY_MS);
-    }
+    if (measured.getState() === undefined) return;
+    const { live } = passes.setter();
+    timer = setTimeout(() => whenIdle(() => live() && compare()), RECHECK_DELAY_MS);
   };
 
   /** Whether code the sizes' build left out is kept now: a build would have more in it. */
@@ -152,7 +147,7 @@ export function createPageSizes(
   const taken = () => {
     codeKept = false;
     const latest = measured.getState();
-    then = latest && { site: sized(latest.site), library: library() };
+    then = latest && sized(latest.site);
     state.setState({ measured: latest, now: document.getState(), changed: false });
     // The site may have been edited, or its code kept, while it was built.
     later();

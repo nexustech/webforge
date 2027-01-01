@@ -82,7 +82,7 @@ These are tips, and they aren't counted in the title bar. They're sizes, not tim
 
 {appName} makes every image in several sizes, and a phone picks the one it needs. So making an image smaller yourself before you add it changes little here.
 
-- **Last checked** tells you when the sizes were worked out. If you've changed your site since, it says so: check again for the new sizes.
+- **Last checked** tells you when the sizes were worked out. If your site has changed since, it says so: check again for the new sizes.
 - **Weren't measured** tells you that items are left out of the sizes: those whose code you haven't chosen to keep, or those that won't be on your website.
 - An image further down that's hidden on phones isn't counted, as a phone doesn't download it. An image near the top may be downloaded all the same, so it is.
 - The sizes don't count anything your code loads from another website.

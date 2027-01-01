@@ -1,7 +1,7 @@
 import { reason } from "@webforge/i18n";
 import type { MediaId, PageId, SiteCodePiece, SiteDoc } from "@webforge/model";
-import { testNode } from "@webforge/model/testing";
-import { siteContentFor, siteLibrary } from "@webforge/site-components";
+import { testComponent, testNode } from "@webforge/model/testing";
+import { siteContentFor } from "@webforge/site-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
@@ -11,7 +11,7 @@ import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { createPageSizes } from "./page-sizes-store.js";
 
-// Only counted: what a build reads is the slow part of comparing.
+// Only counted: what a build reads is too slow to work out where people type.
 vi.mock("@webforge/site-components", async (original) => {
   const real = await original<typeof import("@webforge/site-components")>();
   return { ...real, siteContentFor: vi.fn(real.siteContentFor) };
@@ -50,7 +50,7 @@ function setUp({ weighed = true }: { weighed?: boolean } = {}) {
         finish = resolve;
       }),
   );
-  const check = createPageSizes(session.history.document, () => siteLibrary, {
+  const check = createPageSizes(session.history.document, {
     measured,
     run,
     commands,
@@ -152,21 +152,7 @@ describe("whether the page sizes are still the site's (#2286)", () => {
     expect(now().changed).toBe(false);
   });
 
-  it("works out what a build reads once as the site changes, not at each pause", async () => {
-    const { edit, settled, now } = setUp();
-    edit("Edited Text", writeText("Cakes"));
-    await settled();
-    expect(now().changed).toBe(true);
-    // The site as it is, and the sizes' site.
-    expect(siteContentFor).toHaveBeenCalledTimes(2);
-
-    edit("Edited Text", writeText("Cakes and pies"));
-    await settled();
-    expect(now().changed).toBe(true);
-    expect(siteContentFor).toHaveBeenCalledTimes(2);
-  });
-
-  it("isn't changed by a draft, which no build has", async () => {
+  it("isn't changed by a draft, which no build has, and works out nothing slow for it", async () => {
     const { edit, settled, now, weigh } = setUp({ weighed: false });
     const draft = "draft" as PageId;
     edit("Added a draft", (site) => {
@@ -181,12 +167,54 @@ describe("whether the page sizes are still the site's (#2286)", () => {
       site.pageOrder.push(draft);
     });
     weigh();
-    edit("Renamed the draft", (site) => {
-      const page = site.pages[draft];
-      if (page !== undefined) page.title = "Winter menu";
+    for (const title of ["Winter menu", "Winter menu and cakes"]) {
+      edit("Renamed the draft", (site) => {
+        const page = site.pages[draft];
+        if (page !== undefined) page.title = title;
+      });
+      await settled();
+      expect(now()).toMatchObject({ changed: false, now: { pages: { [draft]: { title } } } });
+    }
+    expect(siteContentFor).not.toHaveBeenCalled();
+  });
+
+  it("is so of a component of the site's own changed or deleted, and not once that's undone", async () => {
+    const card = testComponent("pricecard0000000");
+    const { edit, weigh, settled, now, session } = setUp({ weighed: false });
+    edit("Added Price card", (site) => {
+      site.components[card.id] = card;
     });
+    weigh();
+    const changes: [string, (site: SiteDoc) => void][] = [
+      [
+        "Changed Price card",
+        (site) => void Object.assign(site.components, { [card.id]: { ...card, source: "new" } }),
+      ],
+      ["Deleted Price card", (site) => void delete site.components[card.id]],
+    ];
+    for (const [label, change] of changes) {
+      edit(label, change);
+      await settled();
+      expect(now().changed).toBe(true);
+      session.history.undo();
+      await settled();
+      expect(now().changed).toBe(false);
+    }
+  });
+
+  it("drops a comparison that waits for the window to be idle as another edit comes", async () => {
+    const waiting: (() => void)[] = [];
+    vi.stubGlobal("requestIdleCallback", (work: () => void) => waiting.push(work));
+    const { edit, settled, now } = setUp();
+    edit("Edited Text", writeText("Cakes"));
     await settled();
+    edit("Edited Text", writeText("Cakes and pies"));
+    for (const work of waiting.splice(0)) work();
     expect(now().changed).toBe(false);
+
+    await settled();
+    for (const work of waiting) work();
+    expect(now().changed).toBe(true);
   });
 
   it("compares with the latest sizes' site, not the one before's", async () => {

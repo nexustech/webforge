@@ -2647,6 +2647,8 @@ describe("buildSite: site files (3.5)", () => {
       expect(text(result, "_redirects")).toContain("/about-us.html /about.html 301!");
       expect(text(result, "sitemap.xml")).not.toContain("about-us");
       expect(text(result, "thank-you.html")).toContain("Thank you");
+      // Named by its title wherever its path would do (#2286).
+      expect(result.titles.get("thank-you")).toBe("Thank you");
       expect(text(result, "thank-you.html")).not.toContain("http-equiv");
       // No rule for it either: Netlify would send every form's visitors away from it.
       expect(text(result, "_redirects")).not.toContain("thank-you");

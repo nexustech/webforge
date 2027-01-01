@@ -718,7 +718,7 @@ describe("Page size on a phone (#2286)", () => {
       }),
     );
     recheck();
-    expect(section().getByText(/^You've changed your site since/)).toBeTruthy();
+    expect(section().getByText(/^Your site has changed since/)).toBeTruthy();
   });
 
   it("shows nothing of a page that has gone, until it's back", async () => {

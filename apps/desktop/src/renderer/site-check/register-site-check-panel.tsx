@@ -146,11 +146,7 @@ export function registerSiteCheckPanel(
     if (latest !== before.ignored) ignored.setState(latest, true);
     if (report !== before.report) toFix?.setState(toFixCount(report), true);
   });
-  const pageSizes = createPageSizes(
-    session.history.document,
-    () => session.library,
-    pageSizesOptions,
-  );
+  const pageSizes = createPageSizes(session.history.document, pageSizesOptions);
   // Here, not in the panel, whose drawer may be closed when a rule is asked for.
   const toShow = createStore<{ readonly wanted?: RuleToShow | undefined }>(() => ({}));
   const stopShow = panels.onShow((id, rule) => {
