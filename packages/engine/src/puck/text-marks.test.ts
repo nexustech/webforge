@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { Editor, Node } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { Node } from "@tiptap/core";
+import { describe, expect, it } from "vitest";
+import { testEditor } from "./text-editor.test-helper.js";
 import { markRoles, ThemeColor, ThemeHighlight } from "./text-marks.js";
 
 // The smallest schema rich text has: paragraphs of text, and the two marks under test.
@@ -14,13 +15,8 @@ const Paragraph = Node.create({
 });
 const Text = Node.create({ name: "text", group: "inline" });
 
-let editor: Editor | undefined;
-afterEach(() => editor?.destroy());
-
 function editorWith(content: string) {
-  editor?.destroy();
-  editor = new Editor({ extensions: [Doc, Paragraph, Text, ThemeHighlight, ThemeColor], content });
-  return editor;
+  return testEditor({ extensions: [Doc, Paragraph, Text, ThemeHighlight, ThemeColor], content });
 }
 
 describe("text marks (2.25, ST-3)", () => {

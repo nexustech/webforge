@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
+import { RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { testNode } from "@webforge/model/testing";
 import { editRichText } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
@@ -53,11 +53,26 @@ const holdNotices = (text: Locator) =>
     );
   });
 
+/**
+ * Selects all of `text` straight after the focus comes to it, or puts the caret at its end, and
+ * gives what's selected once the editor's own timer has run, 20 ms after the focus.
+ */
+const selectJustAfterFocus = (text: Locator, { collapse = false } = {}) =>
+  text.evaluate(async (element, toEnd) => {
+    const selection = element.ownerDocument.getSelection();
+    element.blur();
+    element.focus();
+    selection?.selectAllChildren(element);
+    if (toEnd) selection?.collapseToEnd();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return selection?.toString() ?? "";
+  }, collapse);
+
 const SIDES = [
   {
     where: "on the canvas",
     open: async () => {
-      const text = editor(page).canvas.locator(`[data-puck-component="words"] ${RICH_TEXT}`);
+      const text = editor(page).richText("words");
       await editRichText(text);
       return { text, tools: editor(page).canvas.locator(RICH_TEXT_MENU) };
     },
@@ -65,7 +80,7 @@ const SIDES = [
   {
     where: "in the Edit panel",
     open: async () => {
-      await editRichText(editor(page).canvas.locator(`[data-puck-component="q1"] ${RICH_TEXT}`));
+      await editRichText(editor(page).richText("q1"));
       const { right } = editor(page);
       const text = right.getByRole("textbox", { name: "Answer", exact: true });
       await text.click();
@@ -118,15 +133,7 @@ for (const { where, open } of SIDES) {
       const { text } = await open();
       await placeCaret(text, "start");
       await holdNotices(text);
-      const selected = await text.evaluate(async (element) => {
-        const selection = element.ownerDocument.getSelection();
-        element.blur();
-        element.focus();
-        selection?.selectAllChildren(element);
-        // The editor's own timer, 20 ms after the focus, has run by then.
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        return selection?.toString() ?? "";
-      });
+      const selected = await selectJustAfterFocus(text);
       expect(selected).toContain("Second words here");
       await page.keyboard.press("ControlOrMeta+k");
       await expect(page.getByRole("dialog", { name: "Link", exact: true })).toBeVisible();
@@ -136,15 +143,7 @@ for (const { where, open } of SIDES) {
       const { text } = await open();
       await placeCaret(text, "start");
       await holdNotices(text);
-      await text.evaluate(async (element) => {
-        const selection = element.ownerDocument.getSelection();
-        element.blur();
-        element.focus();
-        selection?.selectAllChildren(element);
-        selection?.collapseToEnd();
-        // The editor's own timer, 20 ms after the focus, has run by then.
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      });
+      await selectJustAfterFocus(text, { collapse: true });
       await page.keyboard.press("Backspace");
       await expect(text.locator("p")).toHaveText(["First words here", "Second words her"]);
     });

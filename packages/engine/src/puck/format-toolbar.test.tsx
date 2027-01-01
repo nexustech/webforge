@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Editor, Mark, Node } from "@tiptap/core";
+import { type Editor, Mark, Node } from "@tiptap/core";
 import { reason } from "@webforge/i18n";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { applyChromeStyles } from "./chrome.js";
 import { TIP_ATTRIBUTE, WHY_ATTRIBUTE } from "./frame-tooltips.js";
 import { createFormatToolbar } from "./rich-text.js";
+import { testEditor } from "./text-editor.test-helper.js";
 
 // Why Link…, Remove link and Rewrite… are off, in the toolbar over text being edited on the canvas (#2801).
 
@@ -39,10 +40,8 @@ const Toolbar = createFormatToolbar(
 );
 
 let root: Root | undefined;
-let editor: Editor | undefined;
 afterEach(async () => {
   await act(async () => root?.unmount());
-  editor?.destroy();
   document.body.replaceChildren();
 });
 
@@ -60,9 +59,7 @@ async function draw(of: Editor | null) {
 }
 
 function editorWith(content: string): Editor {
-  editor?.destroy();
-  editor = new Editor({ extensions: [Doc, Paragraph, Text, Link, ThemeColor], content });
-  return editor;
+  return testEditor({ extensions: [Doc, Paragraph, Text, Link, ThemeColor], content });
 }
 
 const link = () => document.querySelector<HTMLButtonElement>('[title="Link…"]');

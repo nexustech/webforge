@@ -1,5 +1,4 @@
 import type { Locator, Page } from "@playwright/test";
-import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { testNode } from "@webforge/model/testing";
 import { editRichText } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
@@ -39,12 +38,9 @@ test.beforeEach(async ({ page: window }) => {
   await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-const textOf = (id: keyof typeof TEXTS) =>
-  editor(page).canvas.locator(`[data-puck-component="${id}"] ${RICH_TEXT}`);
-
 /** Opens the text of `id`, and gives it with its paragraphs. */
 async function open(id: keyof typeof TEXTS) {
-  const text = textOf(id);
+  const text = editor(page).richText(id);
   await editRichText(text);
   return { text, paragraphs: text.locator("p") };
 }
@@ -58,10 +54,21 @@ async function onlyEdited(text: Locator): Promise<void> {
   await page.keyboard.type("!");
   await expect(text).toHaveText(/!$/);
   await expect(text).toBeFocused();
-  for (const id of ["words", "list", "quotation"] as const) await expect(textOf(id)).toHaveCount(1);
+  for (const id of Object.keys(TEXTS)) await expect(editor(page).richText(id)).toHaveCount(1);
   const steps = editor(page).undoSteps;
   await expect(steps.first()).toHaveText("Edited Text text");
   await expect(steps.filter({ hasNotText: "Edited Text text" })).toHaveText(["Opened page"]);
+}
+
+/** Empties `text` with `key`, presses it once more in the empty text, and types there. */
+async function emptyAndType(text: Locator, key: "Backspace" | "Delete"): Promise<void> {
+  await selectText(text);
+  await page.keyboard.press(key);
+  await expect(text.locator("p")).toHaveText([""]);
+  await page.keyboard.press(key);
+  await page.keyboard.type("New");
+  await onlyEdited(text);
+  await expect(text.locator("p")).toHaveText(["New!"]);
 }
 
 test("Backspace, in the middle, held down, at the start, over all of it and in an empty text", async () => {
@@ -78,13 +85,7 @@ test("Backspace, in the middle, held down, at the start, over all of it and in a
   await onlyEdited(text);
   await expect(paragraphs).toHaveText(["First words h", "Second words here!"]);
 
-  await selectText(text);
-  await page.keyboard.press("Backspace");
-  await expect(paragraphs).toHaveText([""]);
-  await page.keyboard.press("Backspace");
-  await page.keyboard.type("New");
-  await onlyEdited(text);
-  await expect(paragraphs).toHaveText(["New!"]);
+  await emptyAndType(text, "Backspace");
 });
 
 test("Delete, in the middle, at the end, over all of it and in an empty text", async () => {
@@ -97,13 +98,7 @@ test("Delete, in the middle, at the end, over all of it and in an empty text", a
   await onlyEdited(text);
   await expect(paragraphs).toHaveText(["First words here", "econd words here!"]);
 
-  await selectText(text);
-  await page.keyboard.press("Delete");
-  await expect(paragraphs).toHaveText([""]);
-  await page.keyboard.press("Delete");
-  await page.keyboard.type("New");
-  await onlyEdited(text);
-  await expect(paragraphs).toHaveText(["New!"]);
+  await emptyAndType(text, "Delete");
 });
 
 // What each does to the words is the system's: a letter, a word or the whole line goes. The other

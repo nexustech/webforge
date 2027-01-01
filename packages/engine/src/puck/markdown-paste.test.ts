@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { Editor, Mark, Node } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { Mark, Node } from "@tiptap/core";
+import { describe, expect, it } from "vitest";
 import { MarkdownPaste } from "./markdown-paste.js";
+import { testEditor } from "./text-editor.test-helper.js";
 
 // Paragraphs, bold, italic and lists: enough of rich text's schema to see the paste's formatting.
 const Doc = Node.create({ name: "doc", topNode: true, content: "block+" });
@@ -37,13 +38,9 @@ const ListItem = Node.create({
   renderHTML: () => ["li", 0],
 });
 
-let editor: Editor | undefined;
-afterEach(() => editor?.destroy());
-
 /** Pastes `text` (and `html`, as a page or Word gives it) at the end of an empty paragraph. */
 function paste(text: string, html = ""): string {
-  editor?.destroy();
-  editor = new Editor({
+  const editor = testEditor({
     extensions: [Doc, Paragraph, Text, Bold, Italic, BulletList, ListItem, MarkdownPaste],
     content: "<p></p>",
   });
@@ -52,7 +49,7 @@ function paste(text: string, html = ""): string {
   if (html !== "") data.setData("text/html", html);
   const event = new ClipboardEvent("paste", { clipboardData: data });
   const handled = editor.view.someProp("handlePaste", (handle) =>
-    handle(editor?.view as never, event, editor?.state.doc.slice(0) as never),
+    handle(editor.view as never, event, editor.state.doc.slice(0) as never),
   );
   return handled === true ? editor.getHTML() : "(as before)";
 }
