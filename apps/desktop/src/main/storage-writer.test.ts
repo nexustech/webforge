@@ -562,7 +562,10 @@ describe("the storage writer thread (R13b)", () => {
               build: (_writer, at) => read.build(at, "New"),
               beforeOpen: async () => "go",
             });
-            expect(made).toMatchObject({ status: "opened", project: { name: "New" } });
+            expect(made).toMatchObject({
+              status: "opened",
+              project: { name: "Bakery", fileName: "New.wforge" },
+            });
           }),
         );
       } finally {

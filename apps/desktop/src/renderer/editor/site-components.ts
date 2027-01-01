@@ -17,15 +17,15 @@ import {
   componentReach,
   usesOf,
 } from "@webforge/site-components/catalogue-data";
-import type { EditorSession } from "./editor-session.js";
+import type { Announcement, EditorSession } from "./editor-session.js";
 import { selectedIds, withSelected } from "./selection.js";
 import { copySelection } from "./shared-sections.js";
 
 /**
- * A site's own components in the editor (C1, ADR 0028): adding, changing, keeping and removing one,
+ * A site's own components in the editor (C1, ADR 0028): adding, changing and removing one,
  * each one step Undo takes back, named by the component's own name. Adding one from a file (C7,
- * #2165) and the Add panel's Delete call them; C10, C11 (#2169) and C12 (#2170) will, each asking
- * first where it should.
+ * #2165), the Add panel's Delete and the review of an AI's (C12, #2170) call them, each asking first
+ * where it should.
  * Version History's restore changes the part too, through `restoreSite`.
  *
  * Each gives the editor another list of components, which draws the canvas anew: so each sends the
@@ -51,8 +51,8 @@ type StepOptions = {
   readonly fits?: (site: SiteDoc) => boolean;
   /** Its step's label, when it isn't "Added “Price card”" or "Changed “Price card”". */
   readonly label?: string;
-  /** Says the step in a notice, with Undo. */
-  readonly announce?: boolean;
+  /** Says the step in a notice, with Undo: in its label's words, or its own. */
+  readonly announce?: Announcement;
 };
 
 /**
@@ -100,7 +100,7 @@ export async function changeComponent(
   if (old === undefined) return false;
   const changed = changedComponent(site, old, change, kept === undefined ? {} : { kept });
   if (changed === undefined) return false;
-  // Nothing to change: no step (as keepComponent).
+  // Nothing to change: no step.
   if (changed === "unchanged") return true;
   session.edit(
     "props",
@@ -108,27 +108,6 @@ export async function changeComponent(
       t("history.changedComponent", { name: shownComponentName(changed.component.descriptor) }),
     changed.recipe,
     { announce },
-  );
-  return true;
-}
-
-/**
- * Marks component `id` kept, as the person made it (C12's _Keep_), in one step ("Kept “Price
- * card”"). A label only: whether its code runs is decided on this computer (ADR 0028 point 2).
- * Returns whether the site has it.
- */
-export async function keepComponent(session: ComponentSession, id: ComponentId): Promise<boolean> {
-  await session.sendHeldText();
-  const component = componentOf(session.history.document.getState(), id);
-  if (component === undefined) return false;
-  if (component.kept) return true;
-  session.edit(
-    "props",
-    t("history.keptComponent", { name: shownComponentName(component.descriptor) }),
-    (doc) => {
-      const entry = doc.components[id];
-      if (entry !== undefined) entry.kept = true;
-    },
   );
   return true;
 }

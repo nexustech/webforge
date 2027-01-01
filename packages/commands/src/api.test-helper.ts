@@ -52,6 +52,7 @@ export type Setup = {
     published: ReturnType<typeof vi.fn<CommandHost["published"]>>;
     catalogue: ReturnType<typeof vi.fn<CommandHost["catalogue"]>>;
     checkComponent: ReturnType<typeof vi.fn<CommandHost["checkComponent"]>>;
+    codeWritten: ReturnType<typeof vi.fn<CommandHost["codeWritten"]>>;
   };
   readonly confirm: ReturnType<typeof vi.fn<CommandHost["confirm"]>>;
 };
@@ -77,6 +78,7 @@ export function setup(answer: boolean | "never" = true, edit?: (doc: SiteDoc) =>
     // Couldn't be checked, unless a test says what came of it (#2169).
     checkComponent: vi.fn<CommandHost["checkComponent"]>(async () => ({ status: "failed" })),
     madeUp: madeUpRecord(),
+    codeWritten: vi.fn<CommandHost["codeWritten"]>(),
   };
   return { history, host, confirm };
 }

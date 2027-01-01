@@ -40,7 +40,7 @@ function shownPictures(
 export function commandHost(
   session: Pick<
     EditorSession,
-    "history" | "edit" | "held" | "ui" | "catalogue" | "sendHeldText" | "madeUp"
+    "history" | "edit" | "held" | "ui" | "catalogue" | "sendHeldText" | "madeUp" | "writtenCode"
   >,
   preferences: Pick<PreferencesStore, "getState">,
   siteWide: Pick<
@@ -73,6 +73,7 @@ export function commandHost(
     sendHeldText: session.sendHeldText,
     checkComponent,
     madeUp: session.madeUp,
+    codeWritten: session.writtenCode.add,
     confirm(confirmation, signal, options) {
       const { pictures, ...asked } = confirmation;
       const action: SiteWideAction = {
@@ -133,6 +134,7 @@ export function answerRequest(
   const { appId } = request;
   return api.run(request.name, request.input, {
     app: request.app,
+    appId,
     signal,
     onAsking,
     unasked: request.unasked === true,

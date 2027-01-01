@@ -122,6 +122,12 @@ patchedDependencies:
 # copies at 9.0.9 and 10.2.6 (development tools only) are left: 11 is outside what they ask for.
 overrides:
   happy-dom: 21.0.4
+  # The text editor library under Tiptap, which asks for ^1.42.6. 1.42.9 is the first that doesn't
+  # undo a caret move made just after the focus: a key then acted in the wrong place (#3094, #3215;
+  # packages/engine/src/puck/read-caret.ts, whose tests fail on an older one). Held at that release,
+  # as from 1.43.0 the library handles selecting with the mouse itself, a change to take and test on
+  # its own. Drop it once Tiptap asks for a later one and that has been tested.
+  prosemirror-view: 1.42.9
   js-beautify>glob: 15.0.14
   editorconfig>minimatch: 11.0.25
   # cross-spawn 7.0.x lets a batch file's arguments inject commands on Windows (GHSA-ghv9-86vm-4v8m,

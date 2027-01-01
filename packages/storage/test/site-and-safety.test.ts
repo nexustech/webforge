@@ -263,6 +263,13 @@ describe("a site saved before the site format's floor (5.53)", () => {
     return path;
   }
 
+  it("still gives the site's name, for a site of any older format (#3147)", () => {
+    const path = siteFileAt(OLDEST_SITE_FORMAT - 1);
+    const store = ProjectStore.open(path);
+    expect(store.info.name).toBe(newSite().settings.general.name);
+    store.close();
+  });
+
   it("is told apart as the file opens, and nothing about it is written", () => {
     const path = siteFileAt(OLDEST_SITE_FORMAT - 1);
     const before = readFileSync(path);

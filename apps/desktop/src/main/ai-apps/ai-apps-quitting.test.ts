@@ -47,6 +47,7 @@ function started(
       current: () => ({ sessionId: "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d" }),
       projectId: () => PROJECT,
     },
+    codeSent: () => undefined,
     credentials: wrap(credentialsIn(dir)),
     templates: () => [],
     versions: { saveVersionBefore: async () => ({ status: "skipped" }) },

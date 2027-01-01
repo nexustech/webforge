@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { Toaster, TooltipProvider } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { siteNamed } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectResult, RecentSite } from "../../shared/ipc-contract.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
@@ -13,7 +14,7 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { LONG_NAMES, preferencesForTest } from "../testing/fixtures.js";
+import { LONG_NAMES, preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { endSiteOpening } from "./open-site.js";
 import { createRecentList } from "./recent-list.js";
@@ -63,15 +64,18 @@ function api(recent: RecentSite[], result: ProjectResult = { status: "opened", p
   };
 }
 
+/** The editor's session with a site named `name` open. */
+const sessionNamed = (name: string) => sessionWith(siteNamed(name));
+
 /** The title bar's menus with the File menu's site commands, File › Open Recent among them. */
-async function setUp(fake: ReturnType<typeof api>) {
+async function setUp(fake: ReturnType<typeof api>, session = sessionWith()) {
   const registry = createCommandRegistry();
   const restart = vi.fn();
   const windowDialogs = createWindowDialogs();
   // The editor's window's message, naming File › Open Site….
   const recentSites = createRecentList(fake, t("site.start.listUnreadable"));
   // As a window registers them (#2008): the site commands, Open Recent among them.
-  registerSiteCommands({
+  const remove = registerSiteCommands({
     api: fakePreloadApi({ project: fake, templates: { list: async () => [] } }),
     commands: registry,
     windowDialogs,
@@ -80,6 +84,7 @@ async function setUp(fake: ReturnType<typeof api>) {
     preferences: preferencesForTest(),
     settings: createSettingsRegistry(),
     recentSites,
+    openSite: session.history.document,
     startOver: restart,
   });
   render(
@@ -93,7 +98,7 @@ async function setUp(fake: ReturnType<typeof api>) {
   );
   await waitFor(() => expect(fake.listRecent).toHaveBeenCalled());
   await act(async () => undefined);
-  return { registry, restart, recentSites };
+  return { registry, restart, recentSites, remove };
 }
 
 /** Open Recent's submenu, as its commands. */
@@ -160,7 +165,7 @@ describe("File › Open Recent (3.18, PF-1)", () => {
 
   it("shows the site open now, off: opening it again would only start the window over", async () => {
     const fake = api([site("Bakery", 2, { open: true }), site("Florist", 1)]);
-    const { registry } = await setUp(fake);
+    const { registry } = await setUp(fake, sessionNamed("Bakery"));
 
     expect(submenu(registry).map((command) => [command.label, command.enabled])).toEqual([
       ["Bakery", false],
@@ -199,6 +204,97 @@ describe("File › Open Recent (3.18, PF-1)", () => {
       "Florist",
       "Clear Recent…",
     ]);
+  });
+
+  it("names a site's file when another shown shares its name and its folder (#3147)", async () => {
+    const { registry } = await setUp(
+      api([
+        site("Bakery", 4),
+        // Cut as short as a folder is, both would end "…er).wforge".
+        site("Bakery", 3, { fileName: "Bakery (Before Easter).wforge" }),
+        site("Bakery", 1, { fileName: "Bakery (After the winter).wforge" }),
+        site("Bakery", 2, { folder: "Old" }),
+      ]),
+    );
+
+    expect(submenu(registry).map((command) => command.label)).toEqual([
+      "Bakery (Bakery.wforge)",
+      "Bakery (Bakery (Before Easter).wforge)",
+      "Bakery (Old)",
+      "Bakery (Bakery (After the winter).wforge)",
+      "Clear Recent…",
+    ]);
+  });
+
+  it("leaves a long name's file only the room the menu has (#3147)", async () => {
+    const { registry } = await setUp(
+      api([
+        site(LONG_NAMES.site, 2, { fileName: LONG_NAMES.fileName }),
+        site(LONG_NAMES.site, 1, { fileName: "Plumbing.wforge" }),
+      ]),
+    );
+
+    expect(submenu(registry).map((command) => command.label)).toEqual([
+      "Hightown Plumbing, Heating, and Bathroom Renovati… (Hightown Plumb…026.wforge)",
+      "Hightown Plumbing, Heating, and Bathroom Renovati… (Plumbing.wforge)",
+      "Clear Recent…",
+    ]);
+  });
+
+  it("follows the open site's name as it changes and is undone, drawn again only then (#3147)", async () => {
+    const session = sessionNamed("Bakery");
+    const fake = api([site("Bakery", 2, { open: true }), site("Café", 1)]);
+    const { registry } = await setUp(fake, session);
+    const labels = () => submenu(registry).map((command) => command.label);
+    const registered = vi.spyOn(registry, "register");
+
+    act(() => {
+      session.edit("props", "Edited the description", (draft) => {
+        draft.settings.general.description = "Bread";
+      });
+    });
+    expect(registered).not.toHaveBeenCalled();
+
+    act(() => {
+      session.edit("props", "Edited the site's name", (draft) => {
+        draft.settings.general.name = "Café";
+      });
+    });
+    // The other site of that name is told apart too, with the list not read again.
+    expect(labels()).toEqual(["Café (Bakery.wforge)", "Café (Café.wforge)", "Clear Recent…"]);
+    expect(fake.listRecent).toHaveBeenCalledOnce();
+
+    act(() => {
+      session.history.undo();
+    });
+    expect(labels()).toEqual(["Bakery", "Café", "Clear Recent…"]);
+  });
+
+  it.each([
+    ["on several lines", "Rosa's\nBakery\u2028!", "Rosa's Bakery !"],
+    ["that turns words round", "\u202EyrekaB", "yrekaB"],
+    ["thousands of characters long", "A".repeat(5_000), `${"A".repeat(49)}…`],
+    ["nobody can see", "\u200B\u202E", "My site"],
+  ])("shows the open site's name made safe: a name %s (#3147)", async (_, name, label) => {
+    const fake = api([site("Bakery", 2, { open: true })]);
+    const { registry } = await setUp(fake, sessionNamed(name));
+
+    expect(submenu(registry)[0]?.label).toBe(label);
+  });
+
+  it("stops following the open site once it's removed (#3147)", async () => {
+    const session = sessionNamed("Bakery");
+    const fake = api([site("Bakery", 2, { open: true })]);
+    const { registry, remove } = await setUp(fake, session);
+
+    act(() => remove());
+    act(() => {
+      session.edit("props", "Edited the site's name", (draft) => {
+        draft.settings.general.name = "Café";
+      });
+    });
+
+    expect(submenu(registry)).toEqual([]);
   });
 
   it("cuts a long file's name in the middle, never inside its .wforge (#1767)", async () => {

@@ -85,7 +85,7 @@ export const LeftOut: Story = {
   },
 };
 
-/** One that has the same mistakes on many lines, and shows the date: the most a warning says. */
+/** One that has the same mistakes on many lines, shows the date and has an effect: the most a warning says. */
 export const OnManyLines: Story = {
   args: {
     state: {
@@ -98,6 +98,7 @@ export const OnManyLines: Story = {
           guessed: true,
         }),
         componentProblem("dead-button"),
+        componentProblem("effect", { line: 33, name: "useEffect" }),
       ],
     },
   },

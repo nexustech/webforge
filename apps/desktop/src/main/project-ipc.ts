@@ -4,6 +4,7 @@ import { safeFileName } from "@webforge/model";
 import { writeInPlace } from "@webforge/storage";
 import type { NewSiteRequest, ProjectResult, ReadSiteResult } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
+import { shownSiteName } from "../shared/site-name.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { Backups } from "./backups.js";
 import { copyContents } from "./copy-contents.js";
@@ -262,11 +263,14 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         saveZip: withSite(
           session,
           async (sessionId) => {
-            const current = session.current();
-            if (current === null) return { status: "failed", reason: "no-site" };
             // Before it asks where, so nobody chooses a file for a copy that can't be made (#3018).
             const unsaved = await saveFirst(flush);
             if (unsaved !== undefined) return { status: "failed", reason: unsaved };
+            // Only now: the changes just saved can have renamed the site (#3147).
+            const stale = session.staleReason(sessionId);
+            if (stale !== undefined) return staleCanceled(stale);
+            const current = session.current();
+            if (current === null) return staleFailure("no-site");
             const path = await dialogs.chooseSiteZipToSave(current.name);
             if (path === undefined) return { status: "canceled" };
             // The window says it's saving, if it takes long, from here on (#3162).
@@ -297,12 +301,16 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         saveKeptCopy: withSite(
           session,
           async (sessionId) => {
-            const current = session.current();
-            if (current === null) return { status: "failed", reason: "no-site" };
             const kept = keptCopyOf(sessionId);
             if (kept === undefined) {
               return { status: "failed", reason: "no-copy" };
             }
+            // For a name just changed (#3147). If it can't be saved, the kept copy still can.
+            await saveFirst(flush);
+            const stale = session.staleReason(sessionId);
+            if (stale !== undefined) return staleCanceled(stale);
+            const current = session.current();
+            if (current === null) return staleFailure("no-site");
             const releases = releasesThatOpen(kept, keptCopies.version);
             const name = safeFileName(current.name, t("site.untitledName"));
             const path = await dialogs.chooseKeptCopyToSave(
@@ -345,7 +353,9 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             return readers.withReader(async (reader) => {
               const site = await reader.readZip(zipPath);
               if (site.status !== "read") return site;
-              return openReadSite(deps, site, () => {
+              // The name offered for its file, which somebody else may have written (#3147).
+              const name = shownSiteName(site.name, t("site.untitledName"));
+              return openReadSite(deps, { name, build: site.build }, () => {
                 about = undefined;
               });
             });

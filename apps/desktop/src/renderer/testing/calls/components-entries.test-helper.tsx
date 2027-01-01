@@ -6,6 +6,8 @@ import { createStore } from "zustand/vanilla";
 import type { ComponentsApi } from "../../../shared/ipc/components.js";
 import { ComponentImportDialog } from "../../component-import/ComponentImportDialog.js";
 import { createComponentImport } from "../../component-import/component-import.js";
+import { ReviewComponentDialog } from "../../component-review/ReviewComponentDialog.js";
+import { draftPreviewsForTest, reviewForTest } from "../component-review.test-helper.js";
 import { sessionWith } from "../fixtures.js";
 import { button, type CallEntry, twice } from "./call-judge.test-helper.js";
 
@@ -57,7 +59,49 @@ const draw: CallEntry["draw"] = (give) => {
 
 const press = () => button("Add from a File…");
 
+/** The review of an AI's (#2170), which has it drawn as it opens, and its button. */
+const drawReview: CallEntry["draw"] = (give) => {
+  const api: Pick<ComponentsApi, "drawDraft" | "cancelCheck"> = {
+    drawDraft: async () => ({
+      drawing: { status: "drawn", html: "<p>Large tin</p>" },
+      warnings: [],
+    }),
+    cancelCheck: async () => null,
+  };
+  give(api);
+  const { session, preferences, controller, trust, id } = reviewForTest({
+    drawDraft: (...asked) => api.drawDraft(...asked),
+    cancelCheck: (operationId) => api.cancelCheck(operationId),
+  });
+  render(
+    <>
+      <Button type="button" onClick={() => void trust.confirmComponent(id)}>
+        Review “Price card”…
+      </Button>
+      <ReviewComponentDialog
+        controller={controller}
+        previews={draftPreviewsForTest}
+        preferences={preferences}
+      />
+    </>,
+  );
+  return { site: () => session.history.document.getState() };
+};
+
 export const componentsEntries = {
+  drawDraft: [
+    {
+      name: "Review “Price card”…, under the assistant's reply",
+      draw: drawReview,
+      press: () => button("Review “Price card”…"),
+      long: { stoppedBy: () => button("Not Now") },
+      excused: [
+        twice(
+          "The dialog covers the button, and a second press asks again, whose drawing takes over",
+        ),
+      ],
+    },
+  ],
   // The system's file dialog is what shows while it's open.
   chooseFile: [{ name: "Add from a File…, in the Add panel", draw, press }],
   check: [

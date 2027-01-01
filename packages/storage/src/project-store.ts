@@ -59,6 +59,7 @@ import {
   blobRowSchema,
   documentRowSchema,
   recordedSiteFormat,
+  recordedSiteName,
   siteFormatOf,
   toAssetInfo,
   toVersionInfo,
@@ -128,9 +129,10 @@ export class ProjectStore {
     this.#lastBlobAtOpen = info.newerFormat
       ? 0
       : Number(db.prepare("SELECT coalesce(max(rowid), 0) FROM blobs").pluck().get());
-    // Read from the file once, as it opens; `info` is never read from it again.
+    // Read from the file once, as it opens; from then on only a write changes `info`.
     this.#info = {
       ...info,
+      name: (info.newerFormat ? undefined : this.#settingsName()) ?? info.name,
       olderSiteFormat: !info.newerFormat && this.#olderSiteFormat(),
     };
     this.#beforeFormatChange = info.readOnly ? undefined : hooks.beforeFormatChange;
@@ -272,6 +274,18 @@ export class ProjectStore {
   }
 
   /**
+   * The site's name in its settings, if the file has a site and it can be read. A damaged one
+   * doesn't stop the file from opening: reading the site says what's wrong.
+   */
+  #settingsName(): string | undefined {
+    try {
+      return recordedSiteName(this.readDocument("settings")?.content);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
    * Writes a whole site in one transaction, e.g. a new or migrated one, and deletes the documents
    * of pages it no longer has. Saving edits uses {@link commit} with only the changed documents.
    */
@@ -327,6 +341,12 @@ export class ProjectStore {
         }
       }
     });
+    // Only once it's on disk: a commit that fails leaves the name the file has (#3147).
+    for (const change of changes) {
+      if (change.type !== "put" || change.id !== "settings") continue;
+      const name = recordedSiteName(change.content);
+      if (name !== undefined) this.#info = { ...this.#info, name };
+    }
   }
 
   /**

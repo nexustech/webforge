@@ -15,7 +15,7 @@ import {
   type RendererWindow,
   stubFileDialogs,
 } from "./sites.js";
-import { expect, test as fixture } from "./test.js";
+import { expect, test as fixture, writeSite } from "./test.js";
 
 // The latest changes can't be saved (#3018): before the window closes, or its site closes or gives
 // way to another, the system's box asks "Your latest changes aren't saved. Close anyway?". A copy
@@ -23,11 +23,11 @@ import { expect, test as fixture } from "./test.js";
 
 let bakery: string;
 
-/** The fixture (test.ts), each test's app opening Bakery, a new site in the test's folder. */
+/** The fixture (test.ts), each test's app opening Bakery, a blank site in the test's folder. */
 const test = fixture.extend({
   launch: async ({ launch, folder }, use) => {
     bakery = join(folder, "Bakery.wforge");
-    ProjectStore.create(bakery, { name: "Bakery" }).close();
+    writeSite(bakery, { name: "Bakery", build: () => undefined });
     await use({ ...launch, args: [...(launch.args ?? []), bakery] });
   },
 });
@@ -92,7 +92,7 @@ test("closing the window asks: Keep Working keeps it, and the next close saves a
   expect((await asked())[0]).toEqual({
     message: "Your latest changes aren't saved. Close anyway?",
     detail:
-      "“Bakery.wforge” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
+      "“Bakery” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
     buttons: ["Keep Working", "Close Without Saving"],
   });
   await expectKept(page);

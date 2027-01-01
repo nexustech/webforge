@@ -26,7 +26,7 @@ export const sessionIdSchema = z.uuid();
 const projectSummarySchema = z.strictObject({
   /** This opening of the site (see {@link sessionIdSchema}). */
   sessionId: sessionIdSchema,
-  /** Site name chosen when it was created. */
+  /** The site's name as last saved, as `shownSiteName` shows it: never blank (#3147). */
   name: z.string().min(1),
   /** File name with extension, e.g. `Rosa's Bakery.wforge`; never the full path. */
   fileName: z.string().min(1),

@@ -85,6 +85,8 @@ type CompiledComponent = (
   readonly found?: readonly ComponentProblem[];
   /** The line of each part of its definition. */
   readonly places?: readonly ComponentPlace[];
+  /** The lines of its effects that ask for the present date or time (#3184). */
+  readonly clockEffects?: readonly number[];
 };
 
 /**
@@ -108,11 +110,12 @@ export function compileComponent(source: string): CompiledComponent {
       disableESTransforms: true,
     }).code;
     const tree = parse(plain, { ...JS, sourceType: "module" });
-    const { found: inCode, places } = findingsIn(tree);
+    const { found: inCode, places, clockEffects } = findingsIn(tree);
     const found = [...(badTag === undefined ? [] : [componentProblem("tags", badTag)]), ...inCode];
     const read = {
       ...(found.length === 0 ? {} : { found: worstProblems(found) }),
       ...(places.length === 0 ? {} : { places }),
+      ...(clockEffects.length === 0 ? {} : { clockEffects }),
     };
     const refusals = [
       ...refusalsIn(tree),

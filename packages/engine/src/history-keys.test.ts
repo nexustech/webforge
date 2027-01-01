@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { historyCommandFor, installHistoryKeys } from "./history-keys.js";
 
 const key = (init: KeyboardEventInit) => ({
@@ -26,11 +26,57 @@ describe("historyCommandFor", () => {
     [{ key: "Escape", shiftKey: true }, null],
     [{ key: "Escape", ctrlKey: true }, null],
   ] as const)("maps %o to %s", (init, expected) => {
-    expect(historyCommandFor(key(init))).toBe(expected);
+    expect(historyCommandFor(key(init), false)).toBe(expected);
+    expect(historyCommandFor(key(init), true)).toBe(expected);
   });
+
+  it.each([
+    [{ altKey: true }, "undo"],
+    [{ altKey: true, shiftKey: true }, "redo"],
+    [{}, null],
+    [{ shiftKey: true }, null],
+    [{ ctrlKey: true }, null],
+    [{ ctrlKey: true, altKey: true }, null],
+    [{ metaKey: true, altKey: true }, null],
+  ] as const)(
+    "maps Backspace with %o to %s on Windows, and to nothing elsewhere",
+    (held, expected) => {
+      const event = key({ key: "Backspace", ...held });
+      expect(historyCommandFor(event, true)).toBe(expected);
+      expect(historyCommandFor(event, false)).toBeNull();
+    },
+  );
 });
 
 describe("installHistoryKeys", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["Win32", true],
+    ["MacIntel", false],
+    ["Linux x86_64", false],
+  ])("on %s, takes Alt+Backspace before the text editor: %s", (platform, taken) => {
+    vi.spyOn(window.navigator, "platform", "get").mockReturnValue(platform);
+    const onCommand = vi.fn();
+    const later = vi.fn();
+    const remove = installHistoryKeys(window, onCommand);
+    document.addEventListener("keydown", later);
+
+    const event = new KeyboardEvent("keydown", {
+      key: "Backspace",
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(event);
+
+    expect(onCommand.mock.calls).toEqual(taken ? [["undo"]] : []);
+    expect(event.defaultPrevented).toBe(taken);
+    expect(later).toHaveBeenCalledTimes(taken ? 0 : 1);
+    remove();
+    document.removeEventListener("keydown", later);
+  });
+
   it("takes undo and redo keys before anything else sees them", () => {
     const onCommand = vi.fn();
     const later = vi.fn();

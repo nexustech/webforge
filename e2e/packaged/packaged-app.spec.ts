@@ -26,6 +26,7 @@ import { drawOwn, ownComponent, trustSources } from "../app/own-components.js";
 import { reactDevelopmentFiles } from "../app/react-build.js";
 import { IDLE_MS, saveStatus } from "../app/save-status.js";
 import { CANVAS_FRAME } from "../app/selectors.js";
+import { writeSite } from "../app/test.js";
 import { mainLogPath } from "../app-output.js";
 import { appWindow, prepareCloseAsAPerson, startOverCdp } from "../cdp-app.js";
 
@@ -291,7 +292,7 @@ test("the packaged app opens a .wforge passed on the command line", async () => 
   }
   expect(existsSync(executable), `Missing ${executable}: run pnpm e2e:packaged`).toBe(true);
   const path = join(siteDir, "Packaged check.wforge");
-  ProjectStore.create(path, { name: "Packaged check" }).close();
+  writeSite(path, { name: "Packaged check", build: () => undefined });
 
   const app = await startOverCdp(executable, userData, [path], {
     WEBFORGE_E2E_DIALOGS: dialogAnswers,
@@ -312,7 +313,7 @@ test("a .wforge double-clicked while the app runs opens in the running window (1
     return;
   }
   const path = join(siteDir, "Handed over.wforge");
-  ProjectStore.create(path, { name: "Handed over" }).close();
+  writeSite(path, { name: "Handed over", build: () => undefined });
 
   // As Explorer or Finder starts it: just the file. It hands the file over and quits.
   const reloaded = page.waitForEvent("load");
