@@ -14,9 +14,7 @@ import {
   type MediaId,
   nodeDocSchema,
   type PageDoc,
-  type PageEntry,
   type PageId,
-  pageId,
 } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import {
@@ -37,7 +35,7 @@ import { addMedia, imageFieldRenderer } from "../../media/index.js";
 import { addMenuItem } from "../../menu/index.js";
 import { chooserForTest } from "../../testing/chooser.test-helper.js";
 import { ownDrawingsForTest, preferencesForTest, sessionWith } from "../../testing/fixtures.js";
-import { LINKED, linkedButton, linkedSite } from "../../testing/linked-site.js";
+import { anchoredSection, LINKED, linkedButton, linkedSite } from "../../testing/linked-site.js";
 import { storyPreloadApi } from "../../testing/story-preload.js";
 import {
   createEditorSession,
@@ -1148,19 +1146,8 @@ describe("EditPanelHost", () => {
     });
 
     it("names the other page, or the Blog, where something has the Header's new anchor", async () => {
-      const site = linkedSite();
-      const about = site.pages[LINKED.about]?.doc.content;
-      about?.push({ type: "Section", props: { id: "s", advanced: { anchorId: "story" } } });
-      const post = structuredClone(site.pages[LINKED.winter]);
-      const blog = site.collections[LINKED.blog];
-      if (post === undefined || blog === undefined) throw new Error("no page or blog");
-      const id = pageId("post");
-      site.pages[id] = { ...post, id, slug: id, collection: LINKED.blog } as PageEntry;
-      site.pageOrder.push(id);
-      blog.design.before.push({
-        type: "Section",
-        props: { id: "d", advanced: { anchorId: "latest" } },
-      });
+      const site = linkedSite({ withPost: true });
+      site.pages[LINKED.about]?.doc.content.push(anchoredSection("story"));
       const { labels, type } = await setupAnchor("header", undefined, site);
 
       await type("story");

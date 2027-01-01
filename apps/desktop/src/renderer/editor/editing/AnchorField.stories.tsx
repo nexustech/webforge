@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EditorLevelProvider } from "@webforge/editor-ui";
-import type { PageEntry, SiteDoc } from "@webforge/model";
+import type { SiteDoc } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
-import { LINKED, linkedSite } from "../../testing/linked-site.js";
+import { anchoredSection, LINKED, linkedSite } from "../../testing/linked-site.js";
 import { dialogStory } from "../../testing/stories.js";
 import { EditPanelHost } from "./EditPanelHost.js";
 
@@ -15,21 +15,8 @@ const LONG_NAME = "Everything you could want to know about our seasonal opening"
 
 /** The linked site, with an anchor `elsewhere` on *Contact*, and one in its Blog's design. */
 function site(): SiteDoc {
-  const made = linkedSite({ longName: LONG_NAME });
-  const contact = made.pages[LINKED.contact];
-  const blog = made.collections[LINKED.blog];
-  if (contact === undefined || blog === undefined) throw new Error("no page or blog");
-  const section = (id: string) => ({
-    type: "Section",
-    props: { id, advanced: { anchorId: id }, content: [] },
-  });
-  contact.doc.content.push(section("elsewhere"));
-  blog.design.before.push(section("latest"));
-  const post = structuredClone(made.pages[LINKED.winter]);
-  if (post !== undefined) {
-    Object.assign(post, { collection: LINKED.blog } satisfies Partial<PageEntry>);
-    made.pages[LINKED.winter] = post;
-  }
+  const made = linkedSite({ longName: LONG_NAME, withPost: true });
+  made.pages[LINKED.contact]?.doc.content.push(anchoredSection("elsewhere"));
   return made;
 }
 

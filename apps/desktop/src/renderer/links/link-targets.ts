@@ -1,7 +1,7 @@
 import { t } from "@webforge/i18n";
 import {
+  anchorClashes,
   anchorFrom,
-  anchorTaken,
   collectionById,
   copiedAnchor,
   copyHolding,
@@ -9,13 +9,13 @@ import {
   type KeptElement,
   type LinkValue,
   type NodeDoc,
-  nodeIdInShared,
   type PageId,
   type SiteDoc,
   sameJson,
 } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { elementName } from "../editor/labels.js";
+import { copySelection } from "../editor/shared-sections.js";
 
 /**
  * A section a link can go to: a top-level element of a page, or the section a copy of a shared
@@ -83,15 +83,16 @@ export function createLinkTargets(
 /**
  * A new anchor for section `nodeId` of page `pageId`, linked to for the first time (F-ED-18): made
  * from its name ("Opening times" → `opening-times`), starting with a letter, and one nothing else has
- * where it's shown ({@link anchorTaken}): on every page with a copy, for a section in a linked copy.
+ * where it's shown ({@link anchorClashes}): on every page with a copy, for a section in a linked copy.
  */
 export function newAnchorFor(site: SiteDoc, pageId: PageId, nodeId: string, label: string): string {
-  const copy = copyHolding(site.pages[pageId]?.doc.content ?? [], nodeId);
+  const inCopy = copySelection(site, pageId, nodeId);
   const element: KeptElement =
-    copy === undefined
+    inCopy === undefined
       ? { on: pageId, nodeId }
-      : { on: copy.props.sharedSectionId, nodeId: nodeIdInShared(copy.props.id, nodeId) };
-  return anchorFrom(label, (anchor) => anchorTaken(site, element, anchor) !== undefined);
+      : { on: inCopy.shared.id, nodeId: inCopy.node.props.id };
+  const clashes = anchorClashes(site, element);
+  return anchorFrom(label, (anchor) => clashes(anchor) !== undefined);
 }
 
 /**

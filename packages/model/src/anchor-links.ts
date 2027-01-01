@@ -1,30 +1,25 @@
-import { anchorFinder, eachLink, type KeptElement, type SiteTarget } from "./broken-links.js";
+import {
+  anchorFinder,
+  anchorsHeld,
+  type HeldAnchor,
+  type KeptElement,
+  pageAnchorsHeld,
+} from "./broken-links.js";
 import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { PageId } from "./ids.js";
 import { anchorIdSchema, linkValueSchema } from "./link.js";
 import type { MenuItem } from "./menu.js";
-import { eachNode } from "./node-tree.js";
-import { mapRichTextPageLinks } from "./rich-text-links.js";
-import {
-  copiedAnchor,
-  expandSharedCopies,
-  isSharedCopy,
-  nodeIdInShared,
-} from "./shared-sections.js";
+import { type MovePageLink, mapRichTextPageLinks } from "./rich-text-links.js";
+import { copiedAnchor, isSharedCopy } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
 import {
   type ElementPlace,
+  eachElement,
   elementAt,
   elementsAt,
   mapSiteElements,
   nodeInDraft,
 } from "./site-elements.js";
-
-/** What a link to a page, or a section of one, goes to. */
-type PageTarget = Pick<Extract<SiteTarget, { kind: "page" }>, "pageId" | "anchor">;
-
-/** Where a link should go instead; `undefined` leaves it as it is. */
-export type MovePageLink = (link: PageTarget) => PageTarget | undefined;
 
 /**
  * `value`, a field's value, with its links to pages going where `move` says: link values, a list's
@@ -65,106 +60,91 @@ export function mapMenuItemLinks<Item extends MenuItem>(item: Item, move: MovePa
   return link === item.link ? item : ({ ...item, link } as Item);
 }
 
-/** An anchor an element has, as a page shows it. */
-type ShownAnchor = KeptElement & { readonly anchor: string };
-
 const anchorOf = (node: NodeDoc): string | undefined => node.props.advanced?.anchorId || undefined;
 
-/** The anchors of `nodes`, kept `on`, and everything in them, as they're stored. */
-const storedAnchors = (nodes: readonly NodeDoc[], on: ElementPlace): ShownAnchor[] =>
-  Array.from(eachNode(nodes)).flatMap(({ node }) => {
-    const anchor = anchorOf(node);
-    return anchor === undefined ? [] : [{ on, nodeId: node.props.id, anchor }];
-  });
-
-/**
- * Every anchor on page `pageId`, of elements set to Don't publish too: its own, those of its copies
- * of shared sections as they show them, its collection's design's, and the Header's and Footer's,
- * which count as on every page, as for {@link anchorFinder}.
- */
-function anchorsOnPage(site: SiteDoc, pageId: PageId): ShownAnchor[] {
-  const page = site.pages[pageId];
-  const own = (page?.doc.content ?? []).flatMap((node) => {
-    if (!isSharedCopy(node)) return storedAnchors([node], pageId);
-    const { id, sharedSectionId } = node.props;
-    return storedAnchors(expandSharedCopies([node], site.sharedSections), sharedSectionId).map(
-      (each) => ({ ...each, nodeId: nodeIdInShared(id, each.nodeId) }),
-    );
-  });
-  const design = page?.collection;
-  return [
-    ...storedAnchors(site.layout.header, "header"),
-    ...(design === undefined ? [] : storedAnchors(elementsAt(site, design), design)),
-    ...own,
-    ...storedAnchors(site.layout.footer, "footer"),
-  ];
-}
+/** A page that shows an element, and how it shows an anchor there: once, or once for each copy. */
+type ShowingPage = {
+  readonly pageId: PageId;
+  readonly shown: readonly ((anchor: string) => string)[];
+};
 
 /**
  * The pages that show what's kept `on`, each with how it shows an anchor there: as it's stored, or
- * in a linked copy as that copy gives it. A page is given once for each copy on it.
+ * in linked copies as each of them gives it.
  */
-function pagesWith(
-  site: SiteDoc,
-  on: ElementPlace,
-): { readonly pageId: PageId; readonly shown: (anchor: string) => string }[] {
-  const asStored = (anchor: string) => anchor;
-  return site.pageOrder.flatMap((pageId) => {
+const pagesWith = (site: SiteDoc, on: ElementPlace): ShowingPage[] =>
+  site.pageOrder.flatMap((pageId) => {
     const page = site.pages[pageId];
     if (page === undefined) return [];
     if (on === "header" || on === "footer" || on === pageId || on === page.collection) {
-      return [{ pageId, shown: asStored }];
+      return [{ pageId, shown: [(anchor: string) => anchor] }];
     }
-    return page.doc.content
+    const shown = page.doc.content
       .filter(isSharedCopy)
       .filter((copy) => copy.props.sharedSectionId === on)
-      .map(({ props }) => ({
-        pageId,
-        shown: (anchor: string) => copiedAnchor(anchor, props.anchorSuffix),
-      }));
+      .map(
+        ({ props }) =>
+          (anchor: string) =>
+            copiedAnchor(anchor, props.anchorSuffix),
+      );
+    return shown.length === 0 ? [] : [{ pageId, shown }];
   });
-}
 
 /** What has an anchor already: where it's kept, and a page that shows both, if one does. */
 export type AnchorClash = { readonly on: ElementPlace; readonly pageId?: PageId };
 
 /**
- * What else has `anchor` where `element` would show it (F-ED-11), if anything does: in its own
- * shared section or design, or on any page that shows the element, as the page shows both. The one
- * answer to whether an anchor is free: for the Edit panel's field, the anchor the link dialog gives
- * and {@link changeAnchor}. Page `first` is looked at before the others.
+ * What says, for an anchor, what else has it where `element` would show it (F-ED-11), if anything
+ * does: in its own shared section or design, or on any page that shows the element, as the page
+ * shows both. The one answer to whether an anchor is free: for the Edit panel's field, the anchor
+ * the link dialog gives and {@link changeAnchor}. Page `first` is looked at before the others. Each
+ * page is read once, however many anchors are asked about.
  */
-export function anchorTaken(
+export function anchorClashes(
   site: SiteDoc,
   element: KeptElement,
-  anchor: string,
   first?: PageId,
-): AnchorClash | undefined {
-  const isOther = ({ on, nodeId }: KeptElement) => on !== element.on || nodeId !== element.nodeId;
+): (anchor: string) => AnchorClash | undefined {
+  const others = (anchors: readonly HeldAnchor[]) =>
+    anchors.filter(({ on, nodeId }) => on !== element.on || nodeId !== element.nodeId);
   const pages = pagesWith(site, element.on);
   const inOrder = [
     ...pages.filter(({ pageId }) => pageId === first),
     ...pages.filter(({ pageId }) => pageId !== first),
   ];
-  const mine = new Map<PageId, Set<string>>();
-  const anchorsOf = new Map<PageId, readonly ShownAnchor[]>();
-  for (const { pageId, shown } of inOrder) {
-    const would = shown(anchor);
-    // Two copies that shorten a long anchor to the same one.
-    const own = mine.get(pageId) ?? new Set();
-    if (own.has(would)) return { on: element.on, pageId };
-    mine.set(pageId, own.add(would));
-    const there = anchorsOf.get(pageId) ?? anchorsOnPage(site, pageId);
-    anchorsOf.set(pageId, there);
-    const clash = there.find((each) => each.anchor === would && isOther(each));
-    if (clash !== undefined) return { on: clash.on, pageId };
-  }
-  // A shared section on no page, or the design of a Blog with no posts.
-  const beside = storedAnchors(elementsAt(site, element.on), element.on);
-  return beside.some((each) => each.anchor === anchor && isOther(each))
-    ? { on: element.on }
-    : undefined;
+  const everywhere = others([
+    ...anchorsHeld(site.layout.header, "header"),
+    ...anchorsHeld(site.layout.footer, "footer"),
+  ]);
+  const read = new Map<PageId, readonly HeldAnchor[]>();
+  const onPage = (pageId: PageId) => {
+    const found = read.get(pageId) ?? others(pageAnchorsHeld(site, pageId));
+    read.set(pageId, found);
+    return found;
+  };
+  return (anchor) => {
+    for (const { pageId, shown } of inOrder) {
+      const mine = new Set(shown.map((as) => as(anchor)));
+      // Two copies that shorten a long anchor to the same one.
+      if (mine.size < shown.length) return { on: element.on, pageId };
+      const has = (each: HeldAnchor) => mine.has(each.anchor);
+      const clash = everywhere.find(has) ?? onPage(pageId).find(has);
+      if (clash !== undefined) return { on: clash.on, pageId };
+    }
+    if (pages.length > 0) return undefined;
+    // A shared section on no page, or the design of a Blog with no posts.
+    const beside = others(anchorsHeld(elementsAt(site, element.on), element.on));
+    return beside.some((each) => each.anchor === anchor) ? { on: element.on } : undefined;
+  };
 }
+
+/** What else has `anchor` where `element` would show it, if anything does ({@link anchorClashes}). */
+export const anchorTaken = (
+  site: SiteDoc,
+  element: KeptElement,
+  anchor: string,
+  first?: PageId,
+): AnchorClash | undefined => anchorClashes(site, element, first)(anchor);
 
 /** `site` with the anchor of `node`, one of its elements, as `anchor`. */
 const withAnchor = (site: SiteDoc, node: NodeDoc, anchor: string): SiteDoc =>
@@ -177,16 +157,20 @@ const withAnchor = (site: SiteDoc, node: NodeDoc, anchor: string): SiteDoc =>
       : each,
   );
 
-/** Where the links to `node`'s anchor go once it's `next`: what moves each, or leaves it. */
-function movedWith(site: SiteDoc, on: ElementPlace, node: NodeDoc, next: string): MovePageLink {
-  const from = anchorOf(node);
-  const moves = new Map<PageId, Map<string, string>>();
-  if (from !== undefined) {
-    for (const { pageId, shown } of pagesWith(site, on)) {
-      const there = moves.get(pageId) ?? new Map<string, string>();
-      moves.set(pageId, there.set(shown(from), shown(next)));
-    }
-  }
+/** Where the links to `from`, the anchor `node` has, go once it's `next`: what moves each, or leaves it. */
+function movedWith(
+  site: SiteDoc,
+  on: ElementPlace,
+  node: NodeDoc,
+  from: string,
+  next: string,
+): MovePageLink {
+  const moves = new Map(
+    pagesWith(site, on).map(({ pageId, shown }) => [
+      pageId,
+      new Map(shown.map((as) => [as(from), as(next)])),
+    ]),
+  );
   const anchorAfter = anchorFinder(withAnchor(site, node, next));
   return ({ pageId, anchor }) => {
     if (anchor === undefined) return undefined;
@@ -202,7 +186,8 @@ function movedWith(site: SiteDoc, on: ElementPlace, node: NodeDoc, next: string)
 /**
  * Gives `element` the anchor `next` in `draft`, an Immer draft of `site`, and points every link to
  * its old one at it (#3225), wherever they are: a page's links hold its id, so they survive a
- * rename, while a section's hold the anchor itself. So nothing may change an anchor another way. A
+ * rename, while a section's hold the anchor itself. So nothing may give an element
+ * that has one another anchor any other way. A
  * link to an old anchor that something else shown on the page has stays as it is. Changes nothing,
  * and returns false, for an element that isn't there, or an anchor that isn't valid or is taken
  * ({@link anchorTaken}).
@@ -221,19 +206,19 @@ export function changeAnchor(
   if (node === undefined || target === undefined) return false;
   if (!anchorIdSchema.safeParse(next).success) return false;
   if (anchorTaken(site, element, next) !== undefined) return false;
-  const move = movedWith(site, element.on, node, next);
-  const fields = new Map<string, KeptElement & { readonly field: string }>();
-  eachLink(site, (on, nodeId, link, at) => {
-    if (on === "menu" || link.kind !== "page" || move(link) === undefined) return;
-    const field = at.slice(0, at.lastIndexOf("#"));
-    fields.set(JSON.stringify([on, nodeId, field]), { on, nodeId, field });
-  });
   target.props.advanced = { ...node.props.advanced, anchorId: next };
-  for (const { on, nodeId, field } of fields.values()) {
-    const into = nodeInDraft(draft, site, on, nodeId);
-    const held = elementAt(site, on, nodeId)?.props[field];
-    if (into !== undefined) into.props[field] = mapPageLinks(held, move);
-  }
+  const from = anchorOf(node);
+  // Its first: nothing links to it yet.
+  if (from === undefined) return true;
+  const move = movedWith(site, element.on, node, from, next);
+  eachElement(site, ({ props }, on) => {
+    for (const [field, held] of Object.entries(props)) {
+      if (field === "advanced") continue;
+      const moved = mapPageLinks(held, move);
+      const into = moved === held ? undefined : nodeInDraft(draft, site, on, props.id);
+      if (into !== undefined) into.props[field] = moved;
+    }
+  });
   for (const [index, item] of site.menu.items.entries()) {
     const moved = mapMenuItemLinks(item, move);
     if (moved !== item) draft.menu.items[index] = moved;
