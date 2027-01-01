@@ -73,12 +73,13 @@ export async function exportThroughPipeline(
 
 /**
  * Exports a site of `pages` into `dir`, with `media`: what's on each, by its file without `.html`,
- * the first the home page.
+ * the first the home page. In `language`, or the sample site's.
  */
 export async function exportPages(
   pages: Readonly<Record<string, NodeDoc[]>>,
   media: SiteSnapshot["media"],
   dir: string,
+  language?: string,
 ): Promise<void> {
   const sample = sampleSite();
   const [home] = sample.pages;
@@ -86,6 +87,7 @@ export async function exportPages(
   const exported = await exportThroughPipeline(
     {
       ...sample,
+      ...(language === undefined ? {} : { language }),
       media,
       documents: [],
       pages: Object.entries(pages).map(([name, content], index) => ({

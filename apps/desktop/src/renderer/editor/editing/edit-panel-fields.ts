@@ -162,6 +162,7 @@ function listField(
     name,
     kind: "list",
     label: field.label,
+    ...(field.help === undefined ? {} : { help: field.help }),
     group: field.group ?? "content",
     value: items,
     ...(isFull(list, items.length)

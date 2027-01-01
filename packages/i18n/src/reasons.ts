@@ -62,6 +62,7 @@ export const DISABLED_REASON_KEYS = [
   "export.running",
   "notes.resolve.none",
   "stylesheet.target.none",
+  "stylesheet.writing",
   "findReplace.replaceAll.empty",
   "findReplace.replaceAll.none",
   "help.report.writeFirst",

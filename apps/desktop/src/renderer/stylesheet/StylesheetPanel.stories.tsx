@@ -59,3 +59,6 @@ export const Stylesheet: Story = {};
 
 /** Nothing selected: the two buttons that work on an element are off. */
 export const NothingSelected: Story = { args: { css: "", hasSelection: false } };
+
+/** A rule being made for the element, or its look moved: both buttons wait for it, and say why. */
+export const Writing: Story = { args: { writing: true } };

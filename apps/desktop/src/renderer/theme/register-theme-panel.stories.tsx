@@ -23,6 +23,13 @@ export const OwnThemesUnread: Story = panelStory((panels, session) => {
   return registerThemePanel(panels, session, { ...themePanelDepsForTest(), ownThemes });
 });
 
+/** The file My themes is in is damaged (#3165): said with no Try Again, which wouldn't mend it. */
+export const OwnThemesDamaged: Story = panelStory((panels, session) => {
+  const ownThemes = ownThemesForTest([], { damaged: true });
+  void ownThemes.refresh();
+  return registerThemePanel(panels, session, { ...themePanelDepsForTest(), ownThemes });
+});
+
 /** A brand colour hard to read, in words, with a darker shade one click away (#1174). */
 export const HardToRead: Story = panelStory(
   (panels, session) => registerThemePanel(panels, session, themePanelDepsForTest()),

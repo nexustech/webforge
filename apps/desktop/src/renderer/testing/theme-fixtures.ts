@@ -21,11 +21,14 @@ import { itemPreviewsForTest } from "./item-previews.js";
 /** The person's own themes (My themes, 2.23) for a test or a story: `listed`, and each one kept. */
 export function ownThemesForTest(
   listed: readonly OwnTheme[] = [],
-  { unread = false } = {},
+  { unread = false, damaged = false } = {},
 ): OwnThemes {
   return createOwnThemes(
     () => ({
-      list: () => (unread ? Promise.reject(new Error("unread")) : Promise.resolve([...listed])),
+      list: () =>
+        unread
+          ? Promise.reject(new Error("unread"))
+          : Promise.resolve({ themes: [...listed], damaged }),
       keep: () => Promise.resolve("kept" as const),
       remove: () => Promise.resolve(null),
     }),

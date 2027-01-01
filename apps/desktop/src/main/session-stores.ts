@@ -1,9 +1,4 @@
-import {
-  type FileIdentity,
-  ProjectStore,
-  type StagedProject,
-  type StoredFormats,
-} from "@webforge/storage";
+import { type FileIdentity, ProjectStore, type StoredFormats } from "@webforge/storage";
 import { timeStep, writeTimer } from "./step-timings.js";
 
 /** Told which file a new site's is, once it's at its path and before it's opened there (#3162). */
@@ -24,21 +19,17 @@ export type SessionStoreOptions = {
   ) => void;
   /**
    * Creates a site's file; `ProjectStore.create` unless a test wraps it. `placed` is told once the
-   * file is at its path, before it's opened there (#3162), as `stageStore`'s is.
+   * file is at its path, before it's opened there (#3162).
    */
   readonly createStore?: (path: string, name: string, placed: Placed) => ProjectStore;
-  /** Creates a site's file to fill before it's placed; `ProjectStore.stage` unless a test wraps it. */
-  readonly stageStore?: (path: string, name: string, placed: Placed) => StagedProject;
 };
 
 /** A `ProjectSession`'s ways to a site's file: the options' own, or the storage's. */
-export type SessionStores = Required<
-  Pick<SessionStoreOptions, "openStore" | "createStore" | "stageStore">
->;
+export type SessionStores = Required<Pick<SessionStoreOptions, "openStore" | "createStore">>;
 
 /**
  * `options`' ways to a site's file, each the storage's own where it gives none: opening with the
- * format-change hook and the E2E tests' write timings, creating and staging with the step timings.
+ * format-change hook and the E2E tests' write timings, creating with the step timings.
  */
 export function sessionStores(options: SessionStoreOptions): SessionStores {
   const keep = options.beforeFormatChange;
@@ -66,8 +57,5 @@ export function sessionStores(options: SessionStoreOptions): SessionStores {
     createStore:
       options.createStore ??
       ((path, name, placed) => ProjectStore.create(path, { name, timed: timeStep, placed })),
-    stageStore:
-      options.stageStore ??
-      ((path, name, placed) => ProjectStore.stage(path, { name, timed: timeStep, placed })),
   };
 }

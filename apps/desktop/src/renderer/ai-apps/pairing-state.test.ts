@@ -183,13 +183,26 @@ describe("the pairing state's status (#2010)", () => {
   it("says the address changed while it's open, and tells main it was seen (S27, #794)", async () => {
     const { mcp, now } = await opened({ moved: true });
     expect(now().moved).toBe(true);
-    expect(mcp.seenMoved).toHaveBeenCalledOnce();
+    expect(mcp.seen).toHaveBeenCalledExactlyOnceWith("moved");
 
     // Main has forgotten it; the dialog still says it until it closes.
     mcp.status.mockResolvedValue(statusOf());
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     expect(now().moved).toBe(true);
-    expect(mcp.seenMoved).toHaveBeenCalledOnce();
+    expect(mcp.seen).toHaveBeenCalledExactlyOnceWith("moved");
+  });
+
+  it("says the list was lost while it's open, and tells main only that was seen (#3165)", async () => {
+    const { pairing, mcp, now } = await opened({ lost: true });
+    expect(now()).toMatchObject({ lost: true, moved: false });
+    expect(mcp.seen).toHaveBeenCalledExactlyOnceWith("lost");
+
+    mcp.status.mockResolvedValue(statusOf());
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
+    expect(now().lost).toBe(true);
+    pairing.close();
+    pairing.open();
+    expect(now().lost).toBe(false);
   });
 
   it("says AI apps may have changed as it closes after being open, once (#1615)", async () => {
@@ -726,7 +739,7 @@ describe("disposing of the pairing state", () => {
     expect(now()).toBe(before);
     // Nor does the add that answered go on to read the status.
     expect(mcp.status).toHaveBeenCalledTimes(reads);
-    expect(mcp.seenMoved).not.toHaveBeenCalled();
+    expect(mcp.seen).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
 

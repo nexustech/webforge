@@ -23,7 +23,7 @@ gh run view <run> --json headSha,conclusion,jobs
 
 - `gh run view <run> --log-failed`. Windows logs hold NUL bytes: search them with `grep -a`.
 - The jobs API returns a run's latest attempt only. Ask for each `attempt_number` to see a first attempt that failed.
-- Report artifacts (Playwright and Storybook reports, diff images) of **your own** PR's runs may be downloaded to a scratch folder outside the repository: `gh run download <run> -n <artifact> -D <scratch folder>`. The product owner allows this for every session (31 Dec 2026), so there's no need to ask. Anything else still needs asking.
+- Report artifacts (Playwright and Storybook reports, diff images) of the runs of **your own** PR or branch may be downloaded to a scratch folder outside the repository: `gh run download <run> -n <artifact> -D <scratch folder>`. The product owner allows this for every session (31 Dec 2026), so there's no need to ask. Anything else still needs asking.
 
 ## 3. Say which kind it is
 

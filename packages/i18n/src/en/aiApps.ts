@@ -34,6 +34,11 @@ export const aiApps = {
   // At start, until AI apps has been opened (S27, #794).
   "aiApps.movedToast":
     "{appName}'s address for AI apps has changed. Open AI apps to connect your apps again.",
+  // The list of apps can't be read (#3165), which trying again wouldn't mend: at start, until AI
+  // apps has been opened, and there.
+  "aiApps.lostToast": "Your AI apps couldn't be read, so they need connecting again.",
+  "aiApps.lost":
+    "Your AI apps couldn't be read, so they need connecting again. Turn on “Let AI apps connect”, then add each one.",
   "aiApps.none": "No AI apps yet. Add one to let it work on your site.",
   // The same while Let AI apps connect is off, when Add AI App… can't be used: the step that works.
   "aiApps.none.off": "No AI apps yet. Turn on “Let AI apps connect”, then add one.",

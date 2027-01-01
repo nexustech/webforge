@@ -78,6 +78,8 @@ const DEFAULTS: Readonly<Record<string, ContentWidth>> = {
   Steps: "wide",
   // New in 6.17a (#1137): one column, so the dots join each name to its price.
   Menu: "narrow",
+  // New in #1573: a band from edge to edge.
+  ScrollingText: "full",
 };
 
 /** What a kind needs to draw its whole width: an image beside the text, a form beside it. */

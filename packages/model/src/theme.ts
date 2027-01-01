@@ -288,6 +288,12 @@ export const WALL_CLASS = "wf-wall";
 export const PICTURE_STRIP_CLASS = "wf-picture-strip";
 
 /**
+ * The class on a strip that runs sideways by itself (#2093, #1573): a Logos section's Strip and
+ * Scrolling text. The theme's CSS draws it standing still, and in one line while its script runs it.
+ */
+export const MOVING_STRIP_CLASS = "wf-moving-strip";
+
+/**
  * The classes on a list of rows (#1635), each with a picture beside its text, that puts every other
  * picture on the right: the second and on, or, with the second class, the first and on. The theme's
  * stylesheet counts them.

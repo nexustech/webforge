@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { t } from "@webforge/i18n";
+import { testSite } from "@webforge/model/testing";
+import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { type AiRequest, aiInternalChannels } from "../shared/ipc/ai.js";
@@ -10,12 +12,14 @@ import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import { prefsChannels } from "../shared/ipc/prefs.js";
 import { type ProjectSummary, projectChannels } from "../shared/ipc/project.js";
 import { updatesChannels } from "../shared/ipc/updates.js";
+import { versionsChannels } from "../shared/ipc/versions.js";
 import { allChannels } from "../shared/ipc-contract.js";
 import type { AiBridge } from "./ai-apps/ai-ipc.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
+import { fakeWriterThread } from "./fake-writer-thread.test-helper.js";
 import { FONT_SCHEME } from "./fonts.js";
 import { hiddenWindows } from "./hidden-windows.js";
 import { registerDomain } from "./ipc.js";
@@ -506,6 +510,70 @@ describe("startApp", () => {
     expect(preventDefault).toHaveBeenCalledTimes(2);
     expect(fake.app.exit).toHaveBeenCalledTimes(1);
     expect(fake.app.releaseSingleInstanceLock).toHaveBeenCalledTimes(1);
+  });
+
+  /** Threads that never answer, as on a stalled disk: gives the one asked for a job of `type`. */
+  function stalledThreads(parts: AppParts) {
+    const threads: ReturnType<typeof fakeWriterThread>[] = [];
+    vi.mocked(parts.startStorageWriter).mockImplementation(() => {
+      const fake = fakeWriterThread();
+      threads.push(fake);
+      return fake.thread;
+    });
+    const isOf = (type: string) => (each: { readonly message: unknown }) =>
+      (each.message as { readonly type: string }).type === type;
+    return (type: string) => threads.find(({ sent }) => sent.some(isOf(type)));
+  }
+
+  it("stops a version being read before its closing window saves the last changes (#2751)", async () => {
+    const fake = fakeElectron();
+    vi.mocked(fake.electron.utilityProcess.fork).mockReturnValue(
+      fakeWorker().worker as unknown as ReturnType<AppElectron["utilityProcess"]["fork"]>,
+    );
+    const asking = stalledThreads(fake.parts);
+    const path = join(tempDir(), "Bakery.wforge");
+    const store = ProjectStore.create(path, { name: "Bakery" });
+    store.saveSite(testSite());
+    const { id } = store.saveVersion("First", "manual");
+    store.close();
+    const started = fake.start();
+    fake.appEvents.emit("open-file", { preventDefault: vi.fn() }, path);
+    await started;
+    const sessionId = (await fake.invoke(projectChannels.getCurrent))?.sessionId ?? "";
+    const opening = fake.invoke(versionsChannels.openAsNewSite, sessionId, id, "Copy");
+    await vi.waitFor(() => expect(asking("read-version")).toBeDefined());
+    const [window] = fake.windows;
+    const stoppedFirst: boolean[] = [];
+    window?.webContents.send.mockImplementation((channel: string) => {
+      if (channel === "app:flush") {
+        stoppedFirst.push(asking("read-version")?.terminate.mock.calls.length === 1);
+      }
+    });
+
+    window?.events.emit("close", { preventDefault: vi.fn() });
+
+    expect(stoppedFirst).toEqual([true]);
+    expect(await opening).toEqual({ status: "canceled" });
+    fake.appEvents.emit("will-quit", { preventDefault: vi.fn() });
+    await vi.waitFor(() => expect(fake.app.exit).toHaveBeenCalled());
+  });
+
+  it("stops a site's ZIP being read as it quits (#2751)", async () => {
+    const fake = fakeElectron();
+    const asking = stalledThreads(fake.parts);
+    fake.dialog.showOpenDialog.mockResolvedValue({
+      canceled: false,
+      filePaths: [join(fake.userData, "Bakery.zip")],
+    } as never);
+    await fake.start();
+    void fake.invoke(projectChannels.openZip);
+    await vi.waitFor(() => expect(asking("read-site-zip")).toBeDefined());
+
+    fake.appEvents.emit("before-quit");
+    fake.appEvents.emit("will-quit", { preventDefault: vi.fn() });
+    await vi.waitFor(() => expect(fake.app.exit).toHaveBeenCalledWith(0));
+
+    expect(asking("read-site-zip")?.terminate).toHaveBeenCalledOnce();
   });
 
   it("forgets the copied images when its window is focused after something else was copied", async () => {

@@ -115,6 +115,8 @@ function isSaveShortcut(input: KeyInput): boolean {
  */
 export function createFlushOnClose(options: {
   readonly timeoutMs?: number;
+  /** Before the last save: stops what it would wait behind, such as a version being read (#2751). */
+  readonly beforeSave: () => void;
   /** After the last save and before the window goes, e.g. to capture the Recent thumbnail. */
   readonly beforeClose: (window: ClosableWindow) => Promise<void>;
   /** The latest changes aren't saved: asks whether to close all the same (#3018). */
@@ -201,6 +203,7 @@ export function createFlushOnClose(options: {
       const leave = async (sessionEnding: boolean): Promise<void> => {
         leaving = true;
         try {
+          options.beforeSave();
           const answer = await requestFlush(window);
           if (answer === "not-saved") {
             if ((await options.askUnsaved()) === "stay") {

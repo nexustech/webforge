@@ -3,9 +3,9 @@
 id: sections
 title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
-components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
+components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem, ScrollingText]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Sections
@@ -158,7 +158,9 @@ How it works, in a few steps: "Get in touch", "Get a quote", "We get to work". E
 
 ## Logos
 
-"As seen in", your customers or your partners: a row of logos, each with an optional link. **Layouts:** _Row_ or _Grid of tiles_.
+"As seen in", your customers or your partners: a row of logos, each with an optional link. **Layouts:** _Row_, _Grid of tiles_ or _Strip_.
+
+In a _Strip_ the logos move slowly across the page, over and over, as many as you add. Choose **Speed** and **Direction** in the Style tab. The strip stands still while you edit: use **Preview** to see it move. Visitors can stop it and start it again with the button above it, and it waits while the mouse is on it. For visitors who prefer less motion, and on paper, it stands still with every logo showing. One logo on its own always stands still.
 
 ## Video
 
@@ -202,3 +204,15 @@ A blank band to fill with any elements you like. **Space between elements** sets
 ## Contact buttons
 
 Round **Call**, **WhatsApp** and **Email** buttons that stay at the bottom left of the screen while visitors scroll, so they can get in touch from anywhere on the page. Adding them from the Add panel puts them after the Footer, so they're on every page; on the canvas they show there, and on your site they stay in the corner. They use the phone number and email address in Site Settings › Contact & hours, unless you type others in the Edit panel. Turn each button on or off; **WhatsApp** is off until you turn it on, and needs the number with its country code (+44 7700 900123). A button with no number or address isn't shown. With all three turned off, the canvas says to turn one on. Each is a plain link: your site loads nothing from anyone until a visitor taps one.
+
+## Scrolling text
+
+A thin band of short phrases that moves across the page, such as _Fresh every morning_, _Open till late_ and _Free delivery_. Two to six short phrases work best.
+
+Type the **Phrases** in the Edit panel, where you can also add, remove and reorder them. In the Style tab:
+
+- **Symbol between them:** _Dot_, _Star_ or _Sparkle_.
+- **Speed:** _Slow_ or _Medium_.
+- **Direction:** _Forwards_ goes to the left, or to the right for languages read from right to left, such as Arabic. _Backwards_ goes the other way.
+
+The band stands still while you edit, on more than one line if it needs to: use **Preview** to see it move. Visitors can stop it and start it again with the button at its end, and it waits while the mouse is on it. For visitors who prefer less motion, and on paper, it stands still with every phrase showing.

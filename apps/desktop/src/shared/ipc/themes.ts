@@ -13,25 +13,47 @@ export const ownThemeSchema = themeTokensSchema.extend({
 /** A theme of the person's own: the site's theme tokens, with `own` set. */
 export type OwnTheme = z.infer<typeof ownThemeSchema>;
 
+/** My themes, as main lists them. */
+const ownThemesListedSchema = z.strictObject({
+  /** The person's own themes on this computer, most recently kept first. */
+  themes: z.array(ownThemeSchema).max(MAX_OWN_THEMES),
+  /** Whether the file they're in can't be read (#3165): it's kept, and `themes` lists none of it. */
+  damaged: z.boolean(),
+});
+
+/** See {@link ownThemesListedSchema}. */
+export type OwnThemesListed = z.infer<typeof ownThemesListedSchema>;
+
+/**
+ * What keeping a theme did: kept it; kept it in a new list, as the one before is damaged
+ * (`new-list`, #3165); or not, as My themes holds as many as it may (`full`), or as the window was
+ * closing and the list is damaged, which nobody would have been told (`left`).
+ */
+const keepOutcomeSchema = z.enum(["kept", "new-list", "full", "left"]);
+
+/** See {@link keepOutcomeSchema}. */
+export type KeepOutcome = z.infer<typeof keepOutcomeSchema>;
+
 /**
  * IPC channels of the `themes` domain (`themes:*`), keyed by `window.webforge.themes`' method names
  * (#1987). Each one's arguments are checked.
  */
 export const themesChannels = {
-  /** The person's own themes on this computer, most recently kept first. */
+  /** The person's own themes on this computer, or that the file they're in is damaged. */
   list: {
     channel: "themes:list",
     request: z.tuple([]),
-    response: z.array(ownThemeSchema).max(MAX_OWN_THEMES),
+    response: ownThemesListedSchema,
   },
   /**
    * Keeps one of the person's own themes, by its id: new, or in place of the one kept before; a new
-   * one isn't kept once My themes holds {@link MAX_OWN_THEMES} ("full").
+   * one isn't kept once My themes holds {@link MAX_OWN_THEMES}. `closing`: sent as the window
+   * closes, which never starts a new list in place of a damaged one (#3165).
    */
   keep: {
     channel: "themes:keep",
-    request: z.tuple([ownThemeSchema]),
-    response: z.enum(["kept", "full"]),
+    request: z.tuple([ownThemeSchema, z.boolean()]),
+    response: keepOutcomeSchema,
   },
   /** Removes one of the person's own themes from this computer; sites keep their copies. */
   remove: {

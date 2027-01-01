@@ -392,6 +392,13 @@ export const theme = {
   // The list on this computer couldn't be read (#3162): in place of the line above, which would say
   // they have none.
   "theme.own.unread": "{appName} couldn't read your own themes, so some may be missing here.",
+  // The file they're in is damaged (#3165), which trying again wouldn't mend; the site's own theme
+  // may be listed below it all the same.
+  "theme.own.damaged":
+    "The themes you've saved can't be read. {appName} keeps the file they're in, and starts a new list when you save a theme.",
+  // Once a theme has been saved, which can be by itself, as the site's own theme changes.
+  "theme.own.newList":
+    "Your earlier themes can't be read, so {appName} started a new list. It kept the file they were in.",
   "theme.own.new": "New Theme…",
   "theme.own.newTitle": "New Theme",
   "theme.own.newDescription":

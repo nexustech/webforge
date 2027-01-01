@@ -34,7 +34,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
 /** Props of {@link ErrorFallback}. */
 export type ErrorFallbackProps = {
-  /** What went wrong, and that the work is safe. */
+  /** What went wrong. Never that the work is saved: it may not be. */
   readonly message: string;
   /** The button that tries again, such as "Reload panel". */
   readonly actionLabel: string;

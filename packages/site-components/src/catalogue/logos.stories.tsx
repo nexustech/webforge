@@ -36,5 +36,8 @@ const logos = (variant: string): Story => ({
 /** A row of logos that wraps. */
 export const Row: Story = logos("row");
 
+/** A strip as it stands still: for less motion, as every story is drawn, and on the canvas (#2093). */
+export const Strip: Story = logos("strip");
+
 /** A grid of tiles, four to a row on a wide screen. */
 export const Grid: Story = logos("grid");

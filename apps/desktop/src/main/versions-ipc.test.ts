@@ -1,10 +1,11 @@
 import { join } from "node:path";
 import { changedDocuments, createSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import {
-  fillFromSiteZip,
+  buildSiteFile,
   ProjectStore,
   readSiteZip,
   SITE_ZIP_MANIFEST,
+  siteZipContent,
   siteZipEntries,
 } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
@@ -17,8 +18,9 @@ import { type FlushAnswer, type RequestFlush, SAVE_FIRST_WAIT_MS } from "./flush
 import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
-import { sessionForTest } from "./project-session.test-helper.js";
+import { newSiteOf, sessionForTest } from "./project-session.test-helper.js";
 import { siteContent } from "./site/site-content.test-helper.js";
+import { inlineSiteReaders } from "./site/site-readers.test-helper.js";
 import {
   BEFORE_SITE_WIDE_GAP_MS,
   e2eSlowSaveMs,
@@ -44,10 +46,7 @@ beforeEach(async () => {
     homeTitle: "Home",
     notFoundTitle: "404",
   });
-  await session.create(join(dir, "Rosa's Bakery.wforge"), {
-    name: "Rosa's Bakery",
-    fill: async ({ store }) => store.saveSite(site),
-  });
+  await session.create(join(dir, "Rosa's Bakery.wforge"), newSiteOf("Rosa's Bakery", site));
   await session.readSite();
   // Failures are logged by design; keep test output clean.
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -62,7 +61,10 @@ afterEach(async () => {
 const quiet = {
   saved: () => undefined,
   beforeSwitch: async () => "go",
+  saveAgain: async (left) => left,
+  readers: inlineSiteReaders(),
   chosen: () => undefined,
+  asking: () => undefined,
   forPage: (work) => work(),
   flush: async () => "saved",
   slowSaveMs: 0,
@@ -524,8 +526,8 @@ describe("the versions IPC calls (4.6)", () => {
     );
     const zip = readSiteZip(zipSync(entries));
     await session.create(join(dir, "From ZIP.wforge"), {
-      name: "Rosa's Bakery",
-      fill: async ({ store }) => fillFromSiteZip(store, zip),
+      build: async (_writer, path) => buildSiteFile(path, zip.name, siteZipContent(zip)),
+      beforeOpen: async () => "go",
     });
     await session.readSite();
 
@@ -583,27 +585,49 @@ describe("the versions IPC calls (4.6)", () => {
     await session.close();
   });
 
-  it("tells the window once the new site's file is chosen, never when its dialog is canceled (#1788)", async () => {
-    const chosen = vi.fn();
-    const { invoke, sessionId } = setUp({ chosen });
+  it("says the site is opening while the version is read, and once its file is chosen (#1788, #2751)", async () => {
+    const steps: string[] = [];
+    const heard = { chosen: () => steps.push("chosen"), asking: () => steps.push("asking") };
     const saved = savedOf(
-      await invoke(versionsChannels.save, sessionId, {
+      await setUp().invoke(versionsChannels.save, session.current()?.sessionId ?? "", {
         name: "First",
         reason: "manual",
       }),
     );
 
-    const canceled = setUp({ chosen, dialogs: { chooseNewProjectPath: async () => undefined } });
+    const canceled = setUp({ ...heard, dialogs: { chooseNewProjectPath: async () => undefined } });
     expect(
-      await canceled.invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy"),
+      await canceled.invoke(
+        versionsChannels.openAsNewSite,
+        canceled.sessionId,
+        saved.version.id,
+        "Copy",
+      ),
     ).toEqual({ status: "canceled" });
-    expect(chosen).not.toHaveBeenCalled();
+    // Nothing shows under the Save dialog, nor once it's cancelled.
+    expect(steps.splice(0)).toEqual(["chosen", "asking"]);
 
+    const { invoke, sessionId } = setUp(heard);
     expect(
       await invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy"),
     ).toMatchObject({ status: "opened" });
-    expect(chosen).toHaveBeenCalledOnce();
+    expect(steps).toEqual(["chosen", "asking", "chosen"]);
     await session.close();
+  });
+
+  it("saves the open site again before a version's new site takes its place, told how it was left (#2751)", async () => {
+    const saveAgain = vi.fn(async () => "stay" as const);
+    const { invoke, sessionId } = setUp({ saveAgain });
+    const saved = savedOf(
+      await invoke(versionsChannels.save, sessionId, { name: "First", reason: "manual" }),
+    );
+
+    expect(
+      await invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy"),
+    ).toMatchObject({ status: "canceled", made: { fileName: expect.stringMatching(/\.wforge$/) } });
+
+    expect(saveAgain).toHaveBeenCalledExactlyOnceWith("go");
+    expect(session.current()?.sessionId).toBe(sessionId);
   });
 
   it("refuses a renderer it doesn't trust", async () => {

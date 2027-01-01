@@ -20,6 +20,8 @@ export const de = {
   "siteText.nextSlide": "Nächste Folie",
   "siteText.stopSlides": "Folien anhalten",
   "siteText.startSlides": "Folien abspielen",
+  "siteText.stopMovement": "Bewegung anhalten",
+  "siteText.startMovement": "Bewegung starten",
   "siteText.openingHours": "Öffnungszeiten",
   "siteText.contactUs": "Kontakt",
   "siteText.phone": "Telefon",

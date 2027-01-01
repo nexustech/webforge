@@ -106,6 +106,43 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
     }
   });
 
+  it("turns both buttons off while a look is being moved, saying why, and on again after (#3213)", async () => {
+    let answer: () => void = () => undefined;
+    const { panels, session, commands } = setUp("advanced", {
+      itemHtml: () =>
+        new Promise((_, reject) => {
+          answer = () => reject(new Error("gone"));
+        }),
+    });
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const home = session.history.document.getState().homePageId;
+    act(() => {
+      session.edit("props", "Edited look", (draft) => {
+        const node = draft.pages[home]?.doc.content[0];
+        if (node !== undefined) node.props.lookCorners = "large";
+      });
+      const [first] = session.history.document.getState().pages[home]?.doc.content ?? [];
+      session.select(first?.props.id ?? "");
+    });
+    const [panel] = panels.list();
+    if (panel === undefined) throw new Error("No panel");
+    const Panel = panel.component;
+    render(<Panel />);
+    const both = () =>
+      ["Target This Element", "Move This Look to CSS"].map((name) => {
+        const button = screen.getByRole("button", { name });
+        return button.getAttribute("aria-disabled") === "true" ? describedText(button) : "on";
+      });
+    expect(both()).toEqual(["on", "on"]);
+
+    act(() => void commands.run(COMMAND_IDS.stylesheetMoveLook));
+    const why = t("stylesheet.writing");
+    expect(both()).toEqual([why, why]);
+    await act(async () => answer());
+    await vi.waitFor(() => expect(both()).toEqual(["on", "on"]));
+    said.mockRestore();
+  });
+
   it("puts the caret in a targeted rule once, not again when the panel reopens after Undo", async () => {
     const { panels, session, commands } = setUp("advanced");
     const home = session.history.document.getState().homePageId;
@@ -168,7 +205,15 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
 
       commands.run(id);
       commands.run(id);
+      // Both wait for it, and say why.
+      const both = () =>
+        [COMMAND_IDS.stylesheetTarget, COMMAND_IDS.stylesheetMoveLook].map(
+          (each) => commands.get(each)?.disabledReason,
+        );
+      const why = t("stylesheet.writing");
+      expect(both()).toEqual([why, why]);
       await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(both()).toEqual([undefined, undefined]);
       expect(said.mock.calls).toEqual([[t(words)]]);
 
       commands.run(id);

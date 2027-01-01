@@ -12,6 +12,7 @@ import { createHandOff } from "./hand-off.js";
 import { shippedTemplateReader } from "./new-site.js";
 import { projectFeature } from "./project-ipc.js";
 import { projectDepsForTest, sessionForTest } from "./project-session.test-helper.js";
+import { inlineSiteReaders } from "./site/site-readers.test-helper.js";
 import { createSiteSwitch } from "./site/site-switch.js";
 import type { UnsavedChoice } from "./unsaved-question.js";
 import { versionsFeature } from "./versions-ipc.js";
@@ -54,8 +55,10 @@ function setUp(dir: string, open: string, recent?: string) {
   const askUnsaved = vi.fn(async (): Promise<UnsavedChoice> => "stay");
   const requestFlush = vi.fn(async (): Promise<"saved" | "not-saved"> => "saved");
   const failed = vi.fn(async () => false);
+  const readers = inlineSiteReaders();
   const siteSwitch = createSiteSwitch({
     currentPath: () => session.currentPath(),
+    readers,
     requestFlush,
     askUnsaved,
     capture: async () => undefined,

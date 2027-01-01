@@ -13,7 +13,7 @@ import {
   VERSION_REASONS,
   type VersionReason,
 } from "@webforge/model";
-import { testHash, testImage, testSite } from "@webforge/model/testing";
+import { testComponent, testHash, testImage, testSite } from "@webforge/model/testing";
 import { copyWforgeFixture, heroPhoto, zipArchive } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import fc from "fast-check";
@@ -21,14 +21,16 @@ import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
-  fillFromSitePackage,
-  fillFromSiteZip,
+  buildSiteFile,
   ProjectStore,
+  packageContent,
   reachableBlobs,
   readSiteZip,
   SITE_ZIP_MANIFEST,
+  type SiteZip,
   SiteZipError,
   sitePackageOf,
+  siteZipContent,
   siteZipEntries,
   writeSiteZip,
 } from "../src/index.js";
@@ -72,15 +74,18 @@ function contents(store: ProjectStore) {
   };
 }
 
+/** The new project `buildSiteFile` makes of what was read from a ZIP, open (#2751). */
+function builtFrom(zip: SiteZip): ProjectStore {
+  const path = join(tempDir(), "copy.wforge");
+  buildSiteFile(path, zip.name, siteZipContent(zip));
+  return ProjectStore.open(path);
+}
+
 /** `store`'s site through a ZIP into a new project, which is returned open. */
 async function roundTrip(store: ProjectStore): Promise<ProjectStore> {
-  const dir = tempDir();
-  const zip = join(dir, "site.zip");
+  const zip = join(tempDir(), "site.zip");
   await writeSiteZip(store, zip);
-  const site = readSiteZip(readFileSync(zip));
-  const copy = ProjectStore.create(join(dir, "copy.wforge"), { name: site.name });
-  fillFromSiteZip(copy, site);
-  return copy;
+  return builtFrom(readSiteZip(readFileSync(zip)));
 }
 
 /** What a generated project holds, beyond its starting site. */
@@ -154,6 +159,9 @@ function projectFrom(plan: Plan): ProjectStore {
     ...site.theme,
     ownColors: [{ id: "sky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } }],
   };
+  // A component of the site's own (C1, #2164): a document of its own, in the site and its versions.
+  const own = testComponent("card00000000000a");
+  site.components = { [own.id]: own };
   plan.images.forEach((image, index) => {
     const id = `photo-${index}`;
     const { hash } = store.putAsset({
@@ -356,8 +364,8 @@ describe("a site package (A26)", () => {
 
     expect(withPhoto.media.map((item) => item.mediaId)).toEqual(["shop"]);
     expect(sitePackageOf(store, { ...site, media: {} }).media).toEqual([]);
-    const copy = ProjectStore.create(join(dir, "copy.wforge"), { name: "Copy" });
-    fillFromSitePackage(copy, withPhoto);
+    buildSiteFile(join(dir, "copy.wforge"), "Copy", packageContent(withPhoto));
+    const copy = ProjectStore.open(join(dir, "copy.wforge"));
     expect(copy.readSite()).toEqual(site);
     expect(copy.readAsset("shop")).toMatchObject({ width: 1600, height: 1000 });
     store.close();
@@ -407,8 +415,7 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
         });
       }),
     );
-    const copy = ProjectStore.create(join(tempDir(), "copy.wforge"), { name: "Copy" });
-    fillFromSiteZip(copy, zip);
+    const copy = builtFrom(zip);
     expect(copy.listVersions().map(({ reason, kept }) => ({ reason, kept }))).toEqual([
       { reason: "manual", kept: false },
     ]);
@@ -421,8 +428,7 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
         const versions = manifestOf(entries).versions as Record<string, unknown>[];
         withManifest(entries, { versions: versions.map((version) => ({ ...version, renamed })) });
       });
-    const copy = ProjectStore.create(join(tempDir(), "copy.wforge"), { name: "Copy" });
-    fillFromSiteZip(copy, readSiteZip(renamedTo("   ")));
+    const copy = builtFrom(readSiteZip(renamedTo("   ")));
     expect(copy.listVersions().map(({ renamed }) => renamed)).toEqual([undefined]);
     copy.close();
 
@@ -484,8 +490,7 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
     // The same id twice is still refused.
     expect(codeOf(versionsAs({ id: "v1" }, { id: "v1" }))).toBe("damaged");
 
-    const copy = ProjectStore.create(join(tempDir(), "copy.wforge"), { name: "Copy" });
-    fillFromSiteZip(copy, zip);
+    const copy = builtFrom(zip);
     // Saved at one time, so in either order.
     expect(
       copy

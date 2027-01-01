@@ -40,7 +40,9 @@ describe("the notice after a crash (#1733)", () => {
 
     act(() => showCrashNotice(app));
 
-    const shown = await screen.findByText("Webforge closed unexpectedly. Your work was saved.");
+    const shown = await screen.findByText(
+      "Webforge closed unexpectedly. Check that your latest changes are in your site.",
+    );
     expect(shown.closest("[aria-live]")?.getAttribute("aria-live")).toBe("polite");
     expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open Crash Reports Folder" }));

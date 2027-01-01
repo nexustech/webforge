@@ -136,7 +136,7 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "mcp:add": "AI apps, which are the app's, whichever site is open",
   "mcp:install": "an AI app's install, as its kind does, the app's, whichever site is open",
   "mcp:remove": "AI apps, which are the app's, whichever site is open",
-  "mcp:seen-moved": "AI apps, which are the app's, whichever site is open",
+  "mcp:seen": "AI apps, which are the app's, whichever site is open",
   "posts:choose-files":
     "files chosen to import posts from, read as text; the renderer adds the posts (6.10b)",
   "prefs:get": "the person's preferences",

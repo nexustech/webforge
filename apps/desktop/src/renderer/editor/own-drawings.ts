@@ -1,4 +1,5 @@
 import type { CanvasEngine } from "@webforge/engine";
+import type { ReadonlyStore } from "@webforge/history";
 import {
   createRecentlyUsed,
   hasPicture,
@@ -119,6 +120,14 @@ export type OwnDrawings = DrawnClasses & {
     StoreApi<ReadonlySet<string>>,
     "getState" | "getInitialState" | "subscribe"
   >;
+  /**
+   * `true` once an element on the page shown keeps what it drew before its last change, as it has
+   * failed for a minute or more, whatever changed meanwhile (#3213); `false` once none does. One
+   * never drawn says so in its place.
+   */
+  readonly outdated: ReadonlyStore<boolean>;
+  /** Draws those again now. */
+  readonly retry: () => void;
   /** How many drawings have come: `drawnOn` and `catalogue` may say more each time it changes. */
   readonly count: Pick<StoreApi<number>, "getState" | "getInitialState" | "subscribe">;
 };
@@ -234,6 +243,9 @@ function wantedFor(
  * - **No drawing is kept once main says some no longer holds,** nor shown if it still waits, as
  *   another component broke the view it was drawn in: what's shown stays while it's asked for again.
  *   Nor is it kept that one hung or crashed, as a build may have drawn it since.
+ * - **One that couldn't be drawn just then is asked for once more, after a minute.** What it drew
+ *   before its last change stays meanwhile, and {@link OwnDrawings.outdated} says so once one fails a
+ *   minute or more after its first failure since it was last drawn, whatever changed between (#3213).
  */
 export function createOwnDrawings({
   draw,
@@ -246,6 +258,9 @@ export function createOwnDrawings({
   const styled = createStore<ReadonlySet<string>>(() => new Set());
   const count = createStore<number>(() => 0);
   const unstyled = createStore<ReadonlySet<string>>(() => new Set());
+  const outdated = createStore<boolean>(() => false);
+  /** Asks the canvas connected last for what it gave up on. */
+  let retryShown: () => void = () => undefined;
 
   /** A number for each version of a component, which the document keeps while it's unchanged. */
   const names = new WeakMap<StoredComponent, number>();
@@ -335,8 +350,50 @@ export function createOwnDrawings({
     const drawing = new Set<string>();
     let ready = false;
     let stopped = false;
-    /** Asks once more for what couldn't be drawn just then: one time until the page changes. */
-    let again: ReturnType<typeof setTimeout> | undefined;
+    /** Asks once more for what couldn't be drawn just then, at `at`. */
+    let again: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | undefined;
+    /** Whether that has come since the page changed: after its minute, one failing waits for a change. */
+    let askedAgain = false;
+    /** Asks once more in `ms`, or when it's to already, if that's sooner. */
+    const askLater = (ms = DRAW_AGAIN_MS) => {
+      const at = Date.now() + ms;
+      if (again !== undefined && again.at <= at) return;
+      clearTimeout(again?.timer);
+      const timer = setTimeout(() => {
+        again = undefined;
+        askedAgain = true;
+        askAll();
+      }, ms);
+      again = { at, timer };
+    };
+    const dontAskLater = () => {
+      clearTimeout(again?.timer);
+      again = undefined;
+    };
+    /**
+     * When each element first failed since it was last drawn (#3213). A change to the page doesn't
+     * start its minute again: trying again is what people do when nothing moves.
+     */
+    const failedSince = new Map<string, number>();
+    /** Notes that `nodeId` couldn't be drawn just then: asks later, or gives it up after its minute. */
+    const failedNow = (nodeId: string) => {
+      const since = failedSince.get(nodeId) ?? Date.now();
+      failedSince.set(nodeId, since);
+      const left = since + DRAW_AGAIN_MS - Date.now();
+      if (left > 0) {
+        askLater(left);
+        return;
+      }
+      gaveUp.add(nodeId);
+      if (!askedAgain) askLater();
+    };
+    /** Notes that `nodeId` was drawn, or has its drawing already, as after an Undo. */
+    const noLongerFailing = (nodeId: string) => {
+      failedSince.delete(nodeId);
+      gaveUp.delete(nodeId);
+    };
+    /** The elements given up on, until they're drawn, changed back or gone. */
+    const gaveUp = new Set<string>();
     /** Whether what no longer held was asked for again already since the page changed. */
     let askedSpoiled = false;
 
@@ -356,6 +413,19 @@ export function createOwnDrawings({
         [...shown.values(), ...held.values()].flatMap(({ drawing }) => classesOf(drawing)),
       );
       if (canCompile(all)) classes.setState([...all], true);
+    };
+
+    /** Works out {@link OwnDrawings.outdated}: what's shown of them was drawn from other values. */
+    const noteOutdated = () => {
+      for (const nodeId of gaveUp) {
+        const one = wanted.get(nodeId);
+        const isOld = one !== undefined && known(one) === undefined;
+        if (!isOld || shown.get(nodeId)?.key === one.key) gaveUp.delete(nodeId);
+      }
+      outdated.setState(
+        [...gaveUp].some((nodeId) => shown.has(nodeId)),
+        true,
+      );
     };
 
     const tell = () => {
@@ -407,7 +477,7 @@ export function createOwnDrawings({
         const drawing = drawingOf(result);
         return drawing === undefined ? undefined : { drawing, isDead: hasDied(result) };
       } catch (error) {
-        // silent: it is drawn again once, after a minute, and the canvas keeps what it shows.
+        // silent: it's drawn again once, after a minute; the canvas's notice says so if that fails.
         reportFailure("canvas.ownComponents", error);
         return undefined;
       }
@@ -426,10 +496,11 @@ export function createOwnDrawings({
         const answer = await ask(one);
         drawing.delete(id);
         if (stopped) return;
-        if (answer === undefined) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
+        if (answer === undefined) failedNow(nodeId);
         // Else it was trusted while it was asked for: that answer is out of date, and it waits again.
         else if (answer.drawing !== UNTRUSTED || trust === untrusted) {
           keep(one, answer);
+          noLongerFailing(nodeId);
           // The values have changed since: a drawing shows all the same until theirs comes, so
           // what's being typed is followed, unless theirs is here or shown already (an Undo) or the
           // component is another now. Why the old ones couldn't be drawn says nothing of these.
@@ -456,9 +527,11 @@ export function createOwnDrawings({
         const drawn = known(one);
         if (drawn === undefined) continue;
         waiting.get(one.component.id)?.delete(one.nodeId);
+        noLongerFailing(one.nodeId);
         changed = show(one, drawn) || changed;
       }
       if (changed) tell();
+      noteOutdated();
     };
 
     /** Asks for every element whose drawing isn't known. */
@@ -493,8 +566,9 @@ export function createOwnDrawings({
         if (now?.component !== component || shown.get(nodeId)?.key === now.key) drop(nodeId);
       }
       if (gone) tell();
-      clearTimeout(again);
-      again = undefined;
+      // All are asked for now: one that fails again is asked for at what's left of its minute.
+      dontAskLater();
+      askedAgain = false;
       askedSpoiled = false;
       askAll();
     };
@@ -521,20 +595,28 @@ export function createOwnDrawings({
         forgetTold();
         // One that waited in a place with nothing in it yet has to be asked for, however often.
         if ([...held.keys()].some((nodeId) => !shown.has(nodeId)) && askedSpoiled) {
-          clearTimeout(again);
-          again = undefined;
+          dontAskLater();
+          askedAgain = false;
         }
         for (const nodeId of held.keys()) drop(nodeId);
         // At once the first time: two that break each other's view would go on and on.
-        if (askedSpoiled) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
-        else askAll();
+        if (!askedSpoiled) askAll();
+        else if (!askedAgain) askLater();
         askedSpoiled = true;
       }),
     ];
     update();
+    const retryHere = () => {
+      // Their minute is over already, so one that fails now is said at once.
+      gaveUp.clear();
+      askAll();
+    };
+    retryShown = retryHere;
     return () => {
       stopped = true;
-      clearTimeout(again);
+      if (retryShown === retryHere) retryShown = () => undefined;
+      outdated.setState(false, true);
+      dontAskLater();
       for (const nodeId of held.keys()) drop(nodeId);
       for (const each of stop) each();
       unstyled.setState(new Set(), true);
@@ -630,6 +712,8 @@ export function createOwnDrawings({
     catalogueForPublish,
     told,
     unstyled,
+    outdated,
+    retry: () => retryShown(),
     count,
   };
 }

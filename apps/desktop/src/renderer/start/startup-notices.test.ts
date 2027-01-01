@@ -163,12 +163,14 @@ describe("the notice after a crash (#1733)", () => {
     return click;
   };
 
-  it("says {appName} closed and the work was saved, stays until closed, and offers the folder", async () => {
+  it("says {appName} closed and what to check, stays until closed, and offers the folder", async () => {
     const { api } = registered([SITE], false, true);
 
     await vi.waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
     const [title, options] = shown();
-    expect(title).toBe("Webforge closed unexpectedly. Your work was saved.");
+    expect(title).toBe(
+      "Webforge closed unexpectedly. Check that your latest changes are in your site.",
+    );
     expect(options).toMatchObject({
       description:
         "A crash report was saved on this computer. It contains no site content or personal details, and nothing was sent anywhere.",

@@ -187,7 +187,9 @@ test("after a crash, the next start says so in the window once, after the tour's
   );
   // Started again on the same user data and site, once the editor shows.
   const { page } = await relaunch();
-  const notice = page.getByText("Webforge closed unexpectedly. Your work was saved.");
+  const notice = page.getByText(
+    "Webforge closed unexpectedly. Check that your latest changes are in your site.",
+  );
   const notNow = page.getByRole("button", { name: "Not Now" });
   await expect(notNow).toBeVisible();
   await expect(notice).toHaveCount(0);
@@ -202,7 +204,9 @@ test("after a crash, the next start says so in the window once, after the tour's
     (window as unknown as RendererWindow).webforge.app.hasCrashNotice(),
   );
   expect(told).toBe(false);
-  await expect(again.getByText("Webforge closed unexpectedly. Your work was saved.")).toHaveCount(
-    0,
-  );
+  await expect(
+    again.getByText(
+      "Webforge closed unexpectedly. Check that your latest changes are in your site.",
+    ),
+  ).toHaveCount(0);
 });

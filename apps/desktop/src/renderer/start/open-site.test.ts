@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "@webforge/editor-ui";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   endSiteOpening,
   isSiteOpening,
@@ -32,6 +33,34 @@ describe("openSiteWith", () => {
     ).resolves.toEqual({ status: "opened" });
     expect(restart).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["Documents", "Your new site is saved as “New.wforge” in Documents."],
+    ["", "Your new site is saved as “New.wforge”."],
+  ])(
+    "says where a new site is that isn't open, as the person kept working, in “%s” (#2751)",
+    async (folder, title) => {
+      const said = vi.spyOn(toast, "success").mockReturnValue("");
+      onTestFinished(() => said.mockRestore());
+      const restart = vi.fn();
+
+      await expect(
+        openSiteWith(
+          async () => ({ status: "canceled", made: { fileName: "New.wforge", folder } }),
+          restart,
+        ),
+      ).resolves.toEqual({ status: "saved" });
+
+      expect(said).toHaveBeenCalledExactlyOnceWith(title, {
+        description:
+          "It isn't open, as you chose to keep working on this one. To open it, choose File › Open Site…",
+        // The only word of it: it stays until it's closed.
+        duration: Number.POSITIVE_INFINITY,
+        closeButton: true,
+      });
+      expect(restart).not.toHaveBeenCalled();
+    },
+  );
 
   it("asks for its notice before the window starts over, only when the site opened (#1740)", async () => {
     sessionStorage.clear();

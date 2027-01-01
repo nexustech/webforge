@@ -6,8 +6,9 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import {
-  fillFromSitePackage,
+  buildSiteFile,
   ProjectStore,
+  packageContent,
   SITE_ZIP_MANIFEST,
   sitePackageOf,
   siteZipEntries,
@@ -152,8 +153,8 @@ describe("the site's settings (#1992)", () => {
 
     // A copy filled from it has them, and starts without the others.
     const copyPath = join(tempDir(), "copy.wforge");
-    const copy = ProjectStore.create(copyPath, { name: "Copy" });
-    fillFromSitePackage(copy, packed);
+    buildSiteFile(copyPath, "Copy", packageContent(packed));
+    const copy = ProjectStore.open(copyPath);
     try {
       expect(copy.readMeta("editorMode")).toBe("content");
       expect(copy.readMeta("siteCheckIgnored")).toEqual(WRITTEN.siteCheckIgnored);

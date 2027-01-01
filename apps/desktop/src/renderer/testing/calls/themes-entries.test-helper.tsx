@@ -16,7 +16,11 @@ const MINE: OwnTheme = {
 
 const draw: CallEntry["draw"] = (give) => {
   const api = fakePreloadApi({
-    themes: { list: async () => [MINE], keep: async () => "kept", remove: async () => null },
+    themes: {
+      list: async () => ({ themes: [MINE], damaged: false }),
+      keep: async () => "kept",
+      remove: async () => null,
+    },
   });
   give(api.themes);
   return drawArea({ area: themePanelArea, api, session: sessionWith(), panel: "theme" });
@@ -31,11 +35,22 @@ const studio = (own: string) => async () => {
 };
 
 export const themesEntries = {
-  list: [{ name: "My themes, as the Theme tab opens", draw }],
+  list: [
+    {
+      name: "My themes, as the Theme tab opens",
+      draw,
+      // The file they're in can't be read (#3165): an answer, as trying again wouldn't mend it.
+      answers: { damaged: { themes: [], damaged: true } },
+    },
+  ],
   keep: [
     {
       name: "Rename, in one of My themes",
       draw,
+      alsoWell: {
+        "new-list":
+          "renamed, in a list started in a damaged one's place, which a notice says (#3165)",
+      },
       before: async () => {
         await studio(t("theme.own.rename", { name: "Bakery" }))();
         await type(t("theme.own.name"), "Bakery, warmer");

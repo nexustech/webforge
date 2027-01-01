@@ -349,6 +349,7 @@ export const site = {
   "site.settings.labelPlace.logos": "Logos",
   "site.settings.labelPlace.menu": "Header and Footer",
   "site.settings.labelPlace.moved": "Moved pages",
+  "site.settings.labelPlace.moving": "Moving logos and text",
   "site.settings.labelPlace.pictures": "Images and galleries",
   "site.settings.labelPlace.testimonials": "Testimonials",
   "site.settings.error.labelEmpty":
@@ -640,6 +641,12 @@ export const site = {
     "Saved as “{file}” in {folder}, apart from the ZIP. Change it here, then Publish or Export it.",
   "site.notice.openedFromZip.descriptionNoFolder":
     "Saved as “{file}”, apart from the ZIP. Change it here, then Publish or Export it.",
+  // A new site that was made, but not opened: the person was asked about unsaved changes, and chose
+  // Keep Working on the open one (#2751).
+  "site.notice.savedNotOpened.title": "Your new site is saved as “{file}” in {folder}.",
+  "site.notice.savedNotOpened.titleNoFolder": "Your new site is saved as “{file}”.",
+  "site.notice.savedNotOpened.description":
+    "It isn't open, as you chose to keep working on this one. To open it, choose File › Open Site…",
   "site.keptCopy.savedDescription": "Open it in the older version of {appName}.",
   "site.keptCopy.saveFailed": "The copy couldn't be saved. Try another folder.",
   "site.keptCopy.saveOverOpenSite":

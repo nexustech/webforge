@@ -144,6 +144,8 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
     /** The fields this layout doesn't use: hidden in the Edit panel, their values kept. */
     readonly hides?: readonly (keyof F & string)[];
   }[];
+  /** A sentence under the Layout choice, for what a layout's name can't say (#2093). */
+  readonly variantsHelp?: string;
   readonly render: (props: RenderPropsOf<F, Variant>) => ReactNode;
   /**
    * The theme's text style its text is set in (h1–h6, body, small), from its values; none for a
@@ -403,6 +405,7 @@ function build<const F extends Fields, const Variant extends string = never>(
 ): ComponentDef {
   const {
     variants,
+    variantsHelp,
     render,
     textStyle,
     behaviours,
@@ -457,6 +460,7 @@ function build<const F extends Fields, const Variant extends string = never>(
         kind: "select",
         group: "style",
         label: t("field.variant"),
+        ...(variantsHelp === undefined ? {} : { help: variantsHelp }),
         options: variants.map(({ label, value }) => ({ label, value })),
       },
     };

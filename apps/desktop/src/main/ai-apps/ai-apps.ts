@@ -2,8 +2,11 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { oneLine } from "@webforge/model";
 import { z } from "zod";
 import { AI_CLIENT_IDS, type AiClientId, clientOf } from "../../shared/ai-clients/index.js";
+import type { AiAppsNotice } from "../../shared/ipc/mcp.js";
 import { type FileCredentialStore, mcpCredentialKey } from "../credential-store.js";
 import type { JsonStore } from "../json-store.js";
+import { log, logFailure } from "../log.js";
+import { createUnderWay } from "../under-way.js";
 import type { McpApp } from "./mcp-server.js";
 
 /** The longest app name, as the AI contract takes it ("AI (‹app›): …"). */
@@ -123,6 +126,12 @@ export type AiApps = {
    * for a kind whose bridge checks the server, unless the name is empty or another app's.
    */
   add(name: string, kind: AppKind): Promise<Pairing>;
+  /**
+   * Removes app `id` from the list, then its proof from the credential store: in that order, so a
+   * removal that fails part-way never leaves an app listed that can't connect, or one that connects
+   * and isn't listed (#2999). A proof that couldn't be deleted opens nothing, as each request is
+   * looked up in the list. Rejects if the list couldn't be written: the app is as it was.
+   */
   remove(id: string): Promise<void>;
   /**
    * App `id` has connected: its first connection claims its pairing, once. One added with a key
@@ -136,15 +145,26 @@ export type AiApps = {
    */
   setUnasked(id: string, projectId: string, on: boolean): Promise<void>;
   /**
-   * Removes the apps that connect directly, and records that the port moved (S27): their address
-   * is stale, so they have to be added again. Claude Desktop's bridge checked the server before it
-   * sent anything, so it stays. Resolves to the ids removed.
+   * The port had to move to `port` (S27): remembers it, removes the apps that connect directly, as
+   * their address is stale and they have to be added again, and records that it moved, all in one
+   * write, so quitting never keeps part of it (#2999). Claude Desktop's bridge checked the server
+   * before it sent anything, so it stays. Resolves to the ids removed.
    */
-  movedFrom(): Promise<readonly string[]>;
+  movedTo(port: number): Promise<readonly string[]>;
   /** Whether the port moved since the person last saw AI apps. */
   moved(): Promise<boolean>;
-  /** The person has seen that the port moved. */
-  seenMoved(): Promise<void>;
+  /**
+   * Whether the apps' file is damaged (#3165): it lists none, and *AI apps* is off. The file is the
+   * memory of it: it stays where it is, over restarts too, until the person has seen so, or adds an
+   * app or turns *AI apps* on.
+   */
+  lost(): Promise<boolean>;
+  /**
+   * The person has seen `what`: that the port moved, or that the list was lost, whose damaged file
+   * is then moved aside and an empty list started. Nothing for what isn't so by now, as the file
+   * says: an app added since stays (#3165).
+   */
+  seen(what: AiAppsNotice): Promise<void>;
   /**
    * Removes every key kept from before AIA-19 (#2653), once: a proof is kept without its key's
    * hash, and an app that connects directly keeps nothing, and is marked `addedWithKey`. An entry
@@ -160,6 +180,13 @@ export type AiApps = {
   /** The remembered port, or `null` before the first time AI apps is on. */
   port(): Promise<number | null>;
   setPort(port: number): Promise<void>;
+  /**
+   * Resolves once every change already started is done, from its first step to its last, and
+   * written: before the app exits (#2999). Never rejects. The tidy-up ({@link AiApps.upgrade})
+   * reading the keychain isn't waited for, as the system may be asking the person: the next start
+   * does it again.
+   */
+  idle(): Promise<void>;
 };
 
 /** `name` as an app's name: one line, no control characters, trimmed, at most {@link NAME_MAX}. */
@@ -174,17 +201,28 @@ const secret = () => randomBytes(32).toString("base64url");
  * what's kept is what's written.
  */
 function cached(store: JsonStore<AiAppsFile>): JsonStore<AiAppsFile> {
-  let kept: AiAppsFile | undefined;
+  let kept: Awaited<ReturnType<typeof store.look>> | undefined;
+  let told = false;
+  const keep = (value: AiAppsFile, damaged: boolean) => {
+    // Once a run: the file's contents and its path stay out of the log.
+    if (damaged && !told) log.warn("Webforge found its list of AI apps damaged");
+    told ||= damaged;
+    kept = { value, damaged };
+    return kept;
+  };
+  const look = async () => {
+    if (kept !== undefined) return kept;
+    const { value, damaged } = await store.look();
+    return keep(value, damaged);
+  };
   return {
-    async read() {
-      kept ??= await store.read();
-      return kept;
-    },
+    look,
+    read: async () => (await look()).value,
     async update(change) {
       try {
-        await store.update((current) => {
-          const next = change(current);
-          kept = next ?? current;
+        await store.update((current, damaged) => {
+          const next = change(current, damaged);
+          keep(next ?? current, next === undefined && damaged);
           return next;
         });
       } catch (error) {
@@ -204,6 +242,8 @@ export function createAiApps(
   now: () => number = Date.now,
 ): AiApps {
   const file = cached(store);
+  /** Each change, from its first step to its last: quitting waits for the whole of it (#2999). */
+  const changes = createUnderWay();
   /** Each app's secret, read once: the store decrypts on every read. */
   const secrets = new Map<string, Secret | null>();
   const secretOf = async (id: string) => {
@@ -213,14 +253,24 @@ export function createAiApps(
 
   const list = async () => (await file.read()).apps;
 
-  const remove = async (id: string) => {
+  /** Forgets what the credential store keeps of app `id`, which is no longer listed. */
+  const forget = async (id: string) => {
     secrets.delete(id);
-    await credentials.delete(mcpCredentialKey(id));
+    try {
+      await credentials.delete(mcpCredentialKey(id));
+    } catch (error) {
+      // silent: the app is gone, as asked; what's left opens nothing.
+      logFailure("Webforge could not remove what it kept of an AI app", error);
+    }
+  };
+
+  const remove = async (id: string) => {
     await file.update((current) =>
       current.apps.some((app) => app.id === id)
         ? { ...current, apps: current.apps.filter((app) => app.id !== id) }
         : undefined,
     );
+    await forget(id);
   };
 
   /** Changes app `id` as `change` says, if it's still listed. */
@@ -244,10 +294,13 @@ export function createAiApps(
       // Only a build before AIA-19 kept anything for an app that connects directly: its key's
       // hash. Whether it can be read or not, the app was added with a key.
       if (!(await credentials.has(key))) return;
-      await credentials.delete(key);
-      secrets.delete(app.id);
-      await change(app.id, (each) => ({ ...each, addedWithKey: true }));
-      return;
+      const mark = async () => {
+        await credentials.delete(key);
+        secrets.delete(app.id);
+        await change(app.id, (each) => ({ ...each, addedWithKey: true }));
+      };
+      // Both, or quitting between them would leave it unmarked for good (#2999).
+      return changes.track(mark());
     }
     const stored = await credentials.get(key);
     // `get` says the same for a secret it can't read now as for none. Claude Desktop always has its
@@ -263,7 +316,7 @@ export function createAiApps(
     secrets.set(app.id, kept);
   };
 
-  return {
+  const api: Omit<AiApps, "idle"> = {
     list,
     async find(id) {
       const app = (await list()).find((each) => each.id === id);
@@ -319,19 +372,26 @@ export function createAiApps(
         return next.length === 0 ? rest : { ...rest, unaskedSites: next };
       });
     },
-    async movedFrom() {
-      const direct = (await list()).filter((app) => !clientOf(app.kind).verifiesServer);
-      for (const app of direct) await remove(app.id);
-      await file.update((current) =>
-        current.moved === true ? undefined : { ...current, moved: true },
-      );
-      return direct.map((app) => app.id);
+    async movedTo(port) {
+      let direct: readonly string[] = [];
+      await file.update((current) => {
+        const stays = (app: PairedApp) => clientOf(app.kind).verifiesServer;
+        direct = current.apps.filter((app) => !stays(app)).map((app) => app.id);
+        return { ...current, port, apps: current.apps.filter(stays), moved: true };
+      });
+      for (const id of direct) await forget(id);
+      return direct;
     },
     async moved() {
       return (await file.read()).moved === true;
     },
-    async seenMoved() {
-      await file.update((current) => {
+    async lost() {
+      return (await file.look()).damaged;
+    },
+    async seen(what) {
+      await file.update((current, damaged) => {
+        // An empty list, written in its place: the store moves the damaged file aside first.
+        if (what === "lost") return damaged ? current : undefined;
         if (current.moved !== true) return undefined;
         const { moved: _seen, ...rest } = current;
         return rest;
@@ -352,8 +412,9 @@ export function createAiApps(
           }
         }
         if (!left) {
-          await file.update((latest) =>
-            latest.keyless === true ? undefined : { ...latest, keyless: true },
+          // A damaged file is left where it is until the person has seen that it is (#3165).
+          await file.update((latest, damaged) =>
+            damaged || latest.keyless === true ? undefined : { ...latest, keyless: true },
           );
         }
       } catch {
@@ -376,6 +437,22 @@ export function createAiApps(
     },
     async setPort(port) {
       await file.update((current) => (current.port === port ? undefined : { ...current, port }));
+    },
+  };
+  return {
+    ...api,
+    // Each change is counted whole, its steps in the credential store and the file alike.
+    add: (name, kind) => changes.track(api.add(name, kind)),
+    remove: (id) => changes.track(api.remove(id)),
+    connected: (id) => changes.track(api.connected(id)),
+    setUnasked: (id, projectId, on) => changes.track(api.setUnasked(id, projectId, on)),
+    movedTo: (port) => changes.track(api.movedTo(port)),
+    seen: (what) => changes.track(api.seen(what)),
+    setEnabled: (enabled) => changes.track(api.setEnabled(enabled)),
+    setPort: (port) => changes.track(api.setPort(port)),
+    async idle() {
+      await changes.idle();
+      await file.idle();
     },
   };
 }

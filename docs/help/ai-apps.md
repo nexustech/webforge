@@ -55,6 +55,8 @@ An extension installed before this version asked for a key. It keeps working onl
 
 If {appName} couldn't read your AI apps, it says so where they'd be listed: click **Try Again**.
 
+If {appName} says **Your AI apps couldn't be read, so they need connecting again**, the file they were in is damaged. {appName} says this as it starts, until you open **AI Apps**, and keeps the file. Tick **Let AI apps connect**, then add each app again. For Claude Desktop, install its new extension too.
+
 Under an app that connects directly, such as Claude Code, VS Code or Cursor, its row shows the app's own **Address**, while **Let AI apps connect** is ticked. To give it to the app again, select it, or click **Copy this app's address** beside it. Claude Desktop's row shows none: its extension holds its address.
 
 A program you haven't added that connects shows in the title bar as _Unlisted AI app_, and its changes are named so in Undo History. It can't be let work without asking.

@@ -102,6 +102,7 @@ const WRITES_ANYWAY: ReadonlySet<string> = new Set([
   "MenuLinks",
   "Newsletter",
   "PostTags",
+  "ScrollingText",
 ]);
 
 /** What {@link textsByColour} reads of the site's components, as data, and of its page. */

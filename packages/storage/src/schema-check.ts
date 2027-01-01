@@ -214,8 +214,13 @@ export type ValidatedProject = {
  * an older format must have exactly that format's tables; a newer one only needs the metadata and
  * plain tables to read, with no views or triggers, since a newer Webforge may have added tables.
  * It is then only ever opened read-only. No SQL of the file's runs before its tables are checked.
+ * `quickCheck: false` leaves out SQLite's check of the whole file, and nothing else: only for
+ * `ProjectStore.openWithoutQuickCheck`.
  */
-export function validateProject(db: Database.Database): ValidatedProject {
+export function validateProject(
+  db: Database.Database,
+  { quickCheck }: { readonly quickCheck: boolean },
+): ValidatedProject {
   if (db.pragma("application_id", { simple: true }) !== APPLICATION_ID) {
     throw new ProjectFileError("not-a-project", "The database is not a Webforge project");
   }
@@ -225,7 +230,7 @@ export function validateProject(db: Database.Database): ValidatedProject {
   // quick_check runs the tables' CHECK constraints, so only a schema this build writes, all of
   // whose SQL is its own, is checked so. A file of a newer format opens read-only, and only its
   // tables' named columns are read.
-  if (Object.keys(SCHEMAS).some((version) => isSchemaOf(schema, Number(version)))) {
+  if (quickCheck && Object.keys(SCHEMAS).some((version) => isSchemaOf(schema, Number(version)))) {
     const check = db.pragma("quick_check", { simple: true });
     if (check !== "ok") {
       throw new ProjectFileError("corrupt", "The project fails SQLite's integrity check");

@@ -14,7 +14,17 @@ export type AiFeaturesDeps = Pick<
 > &
   Pick<
     VersionsOptions,
-    "session" | "dialogs" | "pictureOf" | "beforeSwitch" | "queue" | "chosen" | "forPage" | "flush"
+    | "session"
+    | "dialogs"
+    | "pictureOf"
+    | "beforeSwitch"
+    | "saveAgain"
+    | "readers"
+    | "queue"
+    | "chosen"
+    | "asking"
+    | "forPage"
+    | "flush"
   > & {
     readonly site: AiAppsFeatureDeps["site"] & AssistantFeatureDeps["site"];
     /** The editor's window, which answers AI apps' requests and is told of the assistant's work. */
@@ -43,8 +53,11 @@ export function aiFeatures(deps: AiFeaturesDeps) {
     saved: (sessionId, id) => sendEvent(deps.window(), versionsEvents.saved, sessionId, id),
     versionsKept: async () => deps.versionsKept(),
     beforeSwitch: deps.beforeSwitch,
+    saveAgain: deps.saveAgain,
+    readers: deps.readers,
     queue: deps.queue,
     chosen: deps.chosen,
+    asking: deps.asking,
     forPage: deps.forPage,
     // Before main saves a version itself (`saveVersionBefore`, which 4.9's AI apps use).
     flush: deps.flush,

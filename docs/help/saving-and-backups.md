@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Saving, copies and backups
@@ -26,7 +26,7 @@ The title bar shows **Saved** or **Saving…**, to the right of **Redo**. If a s
 
 If your latest changes can't be saved when you close {appName} or your site, or open another site, {appName} tries once more, then asks: _Your latest changes aren't saved. Close anyway?_
 
-- **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again.
+- **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again. If you were making a new site, or opening one from a ZIP file or a version, it may already be saved: {appName} then says where, and you can open it later.
 - **Close Without Saving** closes the site. Your changes since it last said **Saved** are lost, and Undo can't bring them back.
 
 If Windows is shutting down, it says {appName} is stopping it, and waits for your answer. If you choose _Shut down anyway_ there, or the computer turns off, those changes are lost.
@@ -92,9 +92,9 @@ To bring it here, open the site in {appName} 0.6.0 and choose **File › Save a 
 
 ## If {appName} closes unexpectedly
 
-Your work is saved as you go, so it's still there when you open {appName} again. {appName} also saves a crash report on your computer. It contains none of your site's content or personal details, and it's never sent anywhere.
+Your work is saved as you go, so it's there when you open {appName} again, except perhaps a change you made just before. {appName} also saves a crash report on your computer. It contains none of your site's content or personal details, and it's never sent anywhere.
 
-The next time you open {appName}, a message at the bottom of the window says it closed unexpectedly and your work was saved, after the tour's offer if that's showing. You don't have to close it first. **Open Crash Reports Folder** shows where the reports are, to attach one to a report (see below). The message stays until you close it.
+The next time you open {appName}, a message at the bottom of the window says it closed unexpectedly and to check that your latest changes are in your site, after the tour's offer if that's showing. You don't have to close it first. **Open Crash Reports Folder** shows where the reports are, to attach one to a report (see below). The message stays until you close it.
 
 ## Reporting a problem
 
