@@ -1227,9 +1227,9 @@ jobs:
     # shards took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit
     # (#1808, from 40 runs, 30 Nov–1 Dec 2026), and with four, some runners ran a whole group up to
     # 1.9 times slower than the rest, one past the limit (#2224, from 120 parts, 7–9 Dec 2026). So
-    # macOS's groups take about 13 minutes. Playwright's limit is 35 on every system
-    # (playwright.config.ts, #3271). Windows' three groups had grown to about 18 minutes at the median, their
-    # slowest runs to 79% of the limit, so it runs four of about 13 (#2724, 22 Dec 2026);
+    # macOS has five, of about 18 minutes each on 2 Jan 2027; Playwright's limit is 35 on every
+    # system (playwright.config.ts, #3271). Windows' three groups had grown to about 18 minutes at
+    # the median, their slowest runs to 79% of the limit then, so it runs four (#2724, 22 Dec 2026);
     # `pnpm e2e-durations --check` says how close each part comes to it. The legs come from the
     # `changes` job's `legs`, each with its OS's `app-groups`, which the shared steps read; Linux
     # has its own. macOS's are in full runs only (#2910): nightly, "Run workflow" and the release

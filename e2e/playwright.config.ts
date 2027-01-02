@@ -31,8 +31,8 @@ export default defineConfig({
   maxFailures: process.env.CI ? 10 : 0,
   // On CI, the whole run stops after 35 minutes with Playwright's report of the test it was in and
   // the ones it didn't reach: a run held up past the job's limit was cancelled with no report at all
-  // (#1161). It ends only what has hung: at 26, a slow Windows runner met it with every test passing
-  // (#3271), and `stall-watch.reporter.ts` ends a run gone quiet long before. The E2E jobs allow 45
+  // (#1161). It's meant to end only what has hung: at 26, a slow Windows runner met it with every
+  // test passing (#3271), and `stall-watch.reporter.ts` ends a run gone quiet long before. The E2E jobs allow 45
   // (ci.yml), and the 10 minutes between cover what the job does besides Playwright: its setup
   // (about 1.5), `pnpm e2e`'s build before the tests, uncached on a slow runner, and the report's
   // upload after (2.3 minutes at the median on macOS, 6.7 at most). CI runs the tests in parts
