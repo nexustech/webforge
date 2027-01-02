@@ -5,7 +5,8 @@ import { pngChunk, pngHeader, testNode, withPngOrientation } from "@webforge/mod
 import type { ProjectStore } from "@webforge/storage";
 import { coloursOf, type Point } from "../screen-colour.js";
 import { chooseZoom, settledFit } from "./canvas-click.js";
-import { styled } from "./canvas-parts.js";
+import { CROP } from "./canvas-drawings.js";
+import { ALIKE, styled } from "./canvas-parts.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { openPreview, previewAddress } from "./sites.js";
@@ -72,9 +73,10 @@ function addPicture(
   site: SiteDoc,
   store: ProjectStore,
   name: string,
-  { width, height, crop, focal }: Picture,
-  data = mapPng(width, height),
+  picture: Picture,
+  data = mapPng(picture.width, picture.height),
 ): MediaId {
+  const { width, height } = picture;
   const id = name as MediaId;
   const fileName = `${name}.png`;
   const mimeType = "image/png";
@@ -87,9 +89,8 @@ function addPicture(
     height,
   });
   site.media[id] = {
-    ...{ id, hash, name, fileName, kind: "image", mimeType, width, height, alt: name },
-    ...(crop === undefined ? {} : { crop }),
-    ...(focal === undefined ? {} : { focal }),
+    ...{ id, hash, name, fileName, kind: "image", mimeType, alt: name },
+    ...picture,
   };
   return id;
 }
@@ -177,7 +178,7 @@ test.describe("out of a frame", () => {
   const WIDE: Picture = {
     width: 1600,
     height: 1000,
-    crop: { x: 0.1, y: 0.2, width: 0.8, height: 0.25 },
+    crop: CROP,
     focal: { x: 0.6, y: 0.3 },
   };
 
@@ -261,8 +262,7 @@ test.describe("out of a frame", () => {
     await chooseZoom(page, "100%");
     const site = await context.newPage();
     await openPreview(site, await previewAddress(app, page));
-    const noScrollBar = "* { scrollbar-width: none !important; }";
-    for (const side of [canvas, site]) await styled(side.locator("head"), noScrollBar);
+    for (const side of [canvas, site]) await styled(side.locator("head"), ALIKE);
     const [width, height] = await canvas
       .locator("html")
       .evaluate((html) => [html.clientWidth, html.clientHeight] as const);

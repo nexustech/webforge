@@ -24,6 +24,7 @@ export function canvasImage(
   url: (item: ImageMeta, size: "original") => string = mediaImageUrl,
 ): ResolvedImage {
   const src = url(item, "original");
+  const objectPosition = focalPosition(item);
   const base = {
     sources: [],
     src,
@@ -31,10 +32,9 @@ export function canvasImage(
     width: item.width,
     height: item.height,
     alt: item.alt,
+    ...(objectPosition === undefined ? {} : { objectPosition }),
   };
-  const objectPosition = focalPosition(item);
-  const focal = objectPosition === undefined ? {} : { objectPosition };
-  if (item.crop === undefined) return { ...base, ...focal };
+  if (item.crop === undefined) return base;
   // As the export cuts it.
   const { x, y, width, height } = croppedArea(item, item.crop);
   const edges = [
@@ -45,7 +45,6 @@ export function canvasImage(
   ].map((edge) => `${edge * 100}%`);
   return {
     ...base,
-    ...focal,
     // The crop's width, not the file's: the browser works out the picture's own size from it.
     fallback: { type: item.mimeType, srcset: `${src} ${width}w` },
     width,

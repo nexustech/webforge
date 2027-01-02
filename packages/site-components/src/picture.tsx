@@ -17,9 +17,9 @@ const PAINTS_BOX =
  * site's own can.
  */
 function wholeMask(image: ResolvedImage, className: string): CSSProperties {
+  if (image.objectViewBox === undefined || PAINTS_BOX.test(className)) return {};
   const fits = className.match(/(?:^|\s)\S*object-(?:contain|cover|fill|none|scale-down)(?=\s|$)/g);
-  const whole = fits?.length === 1 && fits[0].trim() === "object-contain";
-  if (image.objectViewBox === undefined || !whole || PAINTS_BOX.test(className)) return {};
+  if (fits?.length !== 1 || fits[0].trim() !== "object-contain") return {};
   const { width, height } = image;
   const shape = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%"/></svg>`;
   return {

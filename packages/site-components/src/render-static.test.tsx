@@ -1431,7 +1431,7 @@ describe("renderNodesToHtml", () => {
       expect(sizesIn("logos", "full")).toMatch(/^\d+px$/);
     });
 
-    it("shows a picture cropped in Media at the Images layout's shape on the canvas, not its own (#2811)", () => {
+    it("gives a picture cropped in Media no shape or fit but a Carousel layout's own, on the canvas (#2811)", () => {
       const cropped = { ...heroImage, objectViewBox: "inset(0% 37.5% 0% 0%)" };
       const styleIn = (variant: string) => {
         const slides = [
@@ -1595,7 +1595,7 @@ describe("renderNodesToHtml", () => {
       expect(galleryHtml({ variant: "featured" })).toContain("md:grid-cols-4");
     });
 
-    it("cuts a cropped image to its shape on the canvas, not the crop's, but in columns (#1531)", () => {
+    it("leaves a cropped image's shape on the canvas to the Gallery's classes (#1531)", () => {
       const cropped: RenderContext = {
         ...context,
         image: (id) =>

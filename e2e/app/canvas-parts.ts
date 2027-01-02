@@ -296,6 +296,10 @@ export function picturesApart(canvas: readonly Part[], site: readonly Part[]): s
   });
 }
 
+/** The same letters on both sides, and no scroll bar, which only one of the browsers gives room. */
+export const ALIKE =
+  "* { text-rendering: geometricPrecision !important; scrollbar-width: none !important; }";
+
 /** Adds a `<style>` with `css` to the page whose head is `head`; `remove()` it to take it out. */
 export const styled = (head: Locator, css: string) =>
   head.evaluateHandle((element, text) => {

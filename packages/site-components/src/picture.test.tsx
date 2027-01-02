@@ -62,7 +62,6 @@ describe("PlacedPicture (#1642)", () => {
       sizes: "96px",
       id: "loaf-image",
       className: "size-24 rounded-full",
-      shaped: true,
     };
 
     expect(

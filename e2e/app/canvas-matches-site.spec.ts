@@ -20,6 +20,7 @@ import {
   pageOf,
 } from "./canvas-drawings.js";
 import {
+  ALIKE,
   differencesOf,
   drawnBy,
   ITS_END,
@@ -120,10 +121,6 @@ test.beforeAll(async () => {
   components = await siteComponents();
 });
 
-/** The same letters on both sides, and no scroll bar, which only one of the browsers gives room. */
-const ALIKE = `
-  * { text-rendering: geometricPrecision !important; scrollbar-width: none !important; }
-`;
 /** No tint on the place the pointer was last over, which stays once it has left the canvas. */
 const NO_TINT = `[class*="_DropZone--hoveringOverArea_"] { --puck-slot-color-bg: transparent; }`;
 const hiding = (parts: Reasons) =>
