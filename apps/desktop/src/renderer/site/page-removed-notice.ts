@@ -18,10 +18,9 @@ let shown = 0;
 function stepThatRemoved({ state }: NoticeSession["history"], id: PageId) {
   const { entries, cursor } = state.getState();
   return entries.slice(0, cursor).findLast(({ inverse }) =>
-    // Its Undo puts the page back.
+    // The last to change the page whole, as it's gone: its Undo puts the page back.
     inverse.some(
-      ({ op, path: [list, of, ...within] }) =>
-        op === "add" && list === "pages" && of === id && within.length === 0,
+      ({ path: [list, of, ...within] }) => list === "pages" && of === id && within.length === 0,
     ),
   );
 }

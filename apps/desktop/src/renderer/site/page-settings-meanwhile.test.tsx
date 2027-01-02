@@ -45,11 +45,16 @@ const user = userEvent.setup({ delay: null });
 /** Both ways Page Settings opens: the window's command, and the Pages panel's page menu. */
 const WAYS = ["command", "panel"] as const;
 
-/** An About page with its Page Settings open, `way`, on a site `published` or not. */
-async function opened(way: (typeof WAYS)[number] = "command", published = false) {
+/** An About page with its Page Settings open, `way`, on a site `published` or not, after `before`. */
+async function opened(
+  way: (typeof WAYS)[number] = "command",
+  published = false,
+  before: (session: EditorSession, about: PageId) => void = () => undefined,
+) {
   const session = sessionWith();
   const about = addPage(session, "About");
   if (about === null) throw new Error("not added");
+  before(session, about);
   session.showPage(about);
   const site = () => session.history.document.getState();
   const steps = () => session.history.entries().map((entry) => entry.label);
@@ -294,6 +299,19 @@ describe("Page Settings of a page that goes meanwhile (#3126)", () => {
     await gone(NOT_SAVED);
   });
 
+  it("undoes nothing once the click has ended a text edit, a later step", async () => {
+    const { session, about, page, tick, site } = await opened();
+    await tick(HIDE_HEADER);
+    act(() => deletePage(session, about));
+    const undo = undoIn(await front(NOT_SAVED));
+    if (undo === null) throw new Error("no Undo in front");
+    stops.push(session.onFlush(() => renamePage(session, site().homePageId, "Typed")));
+    await user.click(undo);
+    expect(site().pages[site().homePageId]?.title).toBe("Typed");
+    expect(page()).toBeUndefined();
+    expect(undoIn(await front(NOT_SAVED))).toBeNull();
+  });
+
   it("offers no Undo when the page went by one, and goes when it's redone", async () => {
     const { session, tick } = await opened();
     stepNotices(session);
@@ -304,6 +322,16 @@ describe("Page Settings of a page that goes meanwhile (#3126)", () => {
     expect(undoIn(notice)).toBeNull();
     act(() => void session.history.redo());
     await gone(GONE);
+  });
+
+  it("names no delete that was undone before the page went by an Undo", async () => {
+    const { session, tick } = await opened("command", false, (made, page) => {
+      deletePage(made, page);
+      made.history.undo();
+    });
+    await tick(HIDE_HEADER);
+    act(() => void session.history.undo());
+    expect((await front(GONE)).textContent).not.toContain("Deleted page");
   });
 
   it("leaves the notice of the links to the page to be read once it's closed", async () => {
