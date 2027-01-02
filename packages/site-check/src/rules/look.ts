@@ -189,14 +189,16 @@ export const contrastRule: CheckRule = {
 };
 
 /** The colours that `value`'s marks give words in it, each once: none for a value that isn't text. */
-const marksIn = (value: unknown): ReadonlySet<string> =>
-  new Set(
-    typeof value === "string"
-      ? [...value.matchAll(/<span class="(text-[a-z-]+)"/g)].flatMap(
-          ([, name = ""]) => MARK_COLORS.get(name) ?? [],
-        )
-      : [],
+function marksIn(value: unknown): ReadonlySet<string> {
+  // Asked of every text, and few have a mark, so a plain search goes first.
+  if (typeof value !== "string" || !value.includes('<span class="text-')) return NO_MARKS;
+  return new Set(
+    [...value.matchAll(/<span class="(text-[a-z-]+)"/g)].flatMap(
+      ([, name = ""]) => MARK_COLORS.get(name) ?? [],
+    ),
   );
+}
+const NO_MARKS: ReadonlySet<string> = new Set();
 
 /** What a colour mark in rich text needs: text's, whatever the size it's set in. */
 const MARK_USE: ColourUse = { graphic: false, styles: [] };
