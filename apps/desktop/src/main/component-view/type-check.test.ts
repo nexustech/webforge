@@ -162,6 +162,31 @@ describe("createTypeCheck (#2167)", () => {
     expect(sent).toEqual(["a"]);
   });
 
+  it("answers each of two asks of one text, while an older one is checked", async () => {
+    const { ask, hangs, sent } = setUp();
+    hangs.add("old");
+    void ask("old");
+    await vi.advanceTimersByTimeAsync(10);
+    const both = [ask("a"), ask("a")];
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(await Promise.all(both)).toEqual([says("a"), says("a")]);
+    expect(sent).toEqual(["old", "a"]);
+  });
+
+  it("checks a text asked about again in the moment it was given up on", async () => {
+    const { ask, hangs } = setUp();
+    hangs.add("old");
+    void ask("old");
+    await vi.advanceTimersByTimeAsync(10);
+    const cancel = new AbortController();
+    const first = ask("a", cancel.signal);
+    cancel.abort();
+    const second = ask("a");
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(await first).toBeUndefined();
+    expect(await second).toEqual(says("a"));
+  });
+
   it("starts nothing for one waiting as the code view closes", async () => {
     const { types, ask, workers, hangs } = setUp();
     hangs.add("a");

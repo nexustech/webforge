@@ -331,6 +331,17 @@ describe("componentViewFeature (6.23)", () => {
     expect(typeCheck.forget).toHaveBeenCalledOnce();
   });
 
+  it("leaves no type check behind a code view that closed as it loaded (#2167)", async () => {
+    const { typeCheck, arrives, codeView } = setUp();
+    const both = [codeView("opened"), codeView("closed")];
+    arrives();
+    await Promise.all(both);
+    await vi.waitFor(() => expect(typeCheck.close).toHaveBeenCalledOnce());
+    const [opened] = typeCheck.open.mock.invocationCallOrder;
+    const [closed] = typeCheck.close.mock.invocationCallOrder;
+    if (opened !== undefined) expect(closed).toBeGreaterThan(opened);
+  });
+
   it("passes on what's asked of its types, and the review of an AI's has none of it (#2167)", async () => {
     const { feature, check, arrives, ask, drawDraft } = setUp();
     check.check.mockImplementation(passes);

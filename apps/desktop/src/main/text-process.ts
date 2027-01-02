@@ -76,6 +76,13 @@ const failed = (reason: TextFailure["reason"]): TextFailure => ({ type: "failed"
 const isFailed = (result: { readonly type: string }): result is TextFailure =>
   result.type === "failed";
 
+/** A source that waits its turn, or has it. */
+type UnderWay<T extends TextJobType> = {
+  readonly result: Promise<TextResult<T>>;
+  /** Whoever asked has given up on it, so nobody else may wait for its answer. */
+  readonly givenUp: () => boolean;
+};
+
 /** What's known of one site's components, by the SHA-256 of each one's source. */
 const newSite = <T extends TextJobType>(sizeOf: TextProcessOptions<T>["sizeOf"]) => ({
   /** The answers given at once. */
@@ -84,7 +91,7 @@ const newSite = <T extends TextJobType>(sizeOf: TextProcessOptions<T>["sizeOf"])
   ),
   /** The sources that have run out of time or memory once. */
   failedOnce: new Set<string>(),
-  underWay: new Map<string, Promise<TextResult<T>>>(),
+  underWay: new Map<string, UnderWay<T>>(),
 });
 
 /** Whose fault a source without an answer is, or that it may pass in another process. */
@@ -184,6 +191,8 @@ export function createTextProcess<T extends TextJobType>(
     let sentOne = false;
     const inItsTurn = async () => {
       if (asker !== site) return failed("worker");
+      const since = afresh ? undefined : asker.kept.get(key);
+      if (since !== undefined) return since;
       sentOne = true;
       clearTimeout(idle);
       const sent = await send(source, afresh);
@@ -222,9 +231,12 @@ export function createTextProcess<T extends TextJobType>(
       // One asked for afresh isn't the one under way, which may be the try that fails.
       const asking = afresh ? `${key} afresh` : key;
       const same = underWay.get(asking);
-      if (same !== undefined) return same;
-      const result = runInTurn(source, key, site, options).finally(() => underWay.delete(asking));
-      underWay.set(asking, result);
+      if (same !== undefined && !same.givenUp()) return same.result;
+      const result = runInTurn(source, key, site, options).finally(() => {
+        if (underWay.get(asking) === mine) underWay.delete(asking);
+      });
+      const mine = { result, givenUp: () => options.signal?.aborted ?? false };
+      underWay.set(asking, mine);
       return result;
     },
     start: () => {

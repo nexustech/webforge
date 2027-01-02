@@ -27,7 +27,12 @@ const CHECK_MS = 20_000;
 const NEWER_WAITS_MS = 2_000;
 
 /** A text asked about, and how it's given up on while it waits. */
-type Ask = { readonly source: string; readonly waiting: AbortController };
+type Ask = {
+  readonly source: string;
+  readonly waiting: AbortController;
+  /** Whoever asked no longer wants it. */
+  readonly stopped: AbortSignal;
+};
 
 /**
  * Checks the types of a site's own components (#2167, ADR 0028 point 8) in a utility process that
@@ -81,6 +86,8 @@ export function createTypeCheck(
       current = ask;
       return;
     }
+    // The very text waiting: one check answers both.
+    if (next?.source === ask.source && !next.stopped.aborted) return;
     dropNext();
     // The very text being checked: its answer is this one's too.
     if (current.source === ask.source) return letItEnd();
@@ -99,7 +106,7 @@ export function createTypeCheck(
   return {
     check: async (source, stopped) => {
       if (source.length > COMPONENT_SOURCE_MAX || stopped.aborted) return undefined;
-      const ask: Ask = { source, waiting: new AbortController() };
+      const ask: Ask = { source, waiting: new AbortController(), stopped };
       queue(ask);
       const signal = AbortSignal.any([ask.waiting.signal, stopped]);
       const result = await process.run(source, { signal });
