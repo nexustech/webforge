@@ -21,6 +21,7 @@ import { HERO_OVERLAY_SITE } from "./hero-overlay.js";
 import { HERO_SIGN_UP_SITE } from "./hero-sign-up.js";
 import { HIDING_HEADER_SITE } from "./hiding-header.js";
 import { JOINED_SITE } from "./joined.js";
+import { LINE_BREAKS_SITE } from "./line-breaks.js";
 import { LOGO_ON_DARK_SITE } from "./logo-on-dark.js";
 import { MOVING_STRIP_ARABIC_SITE, MOVING_STRIP_SITE } from "./moving-strip.js";
 import { NO_BANNER_SITE } from "./no-banner.js";
@@ -66,6 +67,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   PICTURE_WIDTHS_SITE,
   PAGE_WEIGHT_SITE,
   QUOTE_SITE,
+  LINE_BREAKS_SITE,
   PRICING_SITE,
   PLAYFUL_SITE,
   FAQ_SITE,

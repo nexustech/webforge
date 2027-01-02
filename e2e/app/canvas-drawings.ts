@@ -149,6 +149,54 @@ function filled(components: Components, type: string, own: Props = {}): NodeDoc 
   return { type, props };
 }
 
+const LONG =
+  "We bake slow sourdough and small cakes every morning in the old mill by the river, and carry them to your door before breakfast is on the table";
+/** As long as a real post: paragraphs of every length, so their last lines fall in many places. */
+const POST = Array.from({ length: 24 }, (_, at) => {
+  const words = `${LONG}, ${LONG}, ${LONG}`.split(" ");
+  return `<p>${words.slice(0, 12 + at * 3).join(" ")}.</p>`;
+}).join("");
+
+/** What titles and running text are in, each with text of several lines (#1923). */
+const LONG_TEXTS = {
+  Heading: ["text"],
+  Text: ["text"],
+  TextSection: ["title", "text"],
+  Hero: ["title", "text"],
+  CallToAction: ["title", "text"],
+  Features: ["title", "text"],
+  Feature: ["title", "text"],
+  Steps: ["title", "text"],
+  Step: ["title", "text"],
+  Faq: ["title", "text"],
+  FaqItem: ["question", "answer"],
+  Testimonials: ["title", "text"],
+  Testimonial: ["quote"],
+  Menu: ["title", "text"],
+  MenuItem: ["name", "description"],
+  ListItem: ["text"],
+  AccordionItem: ["title", "text"],
+  Quote: ["quote", "name"],
+} as const satisfies Readonly<Record<string, readonly string[]>>;
+
+/** `node`, its titles and texts and those of what it holds made several lines long. */
+function longer(components: Components, { type, props }: NodeDoc): NodeDoc {
+  const fields = components[type]?.fields ?? {};
+  const long: NodeDoc["props"] = { ...props };
+  const texts: Readonly<Record<string, readonly string[]>> = LONG_TEXTS;
+  for (const name of texts[type] ?? []) {
+    const kind = fields[name]?.kind;
+    if (kind !== "text" && kind !== "richtext") throw new Error(`${type} has no text ${name}`);
+    long[name] = kind === "text" ? LONG : `<p>${LONG}.</p><p>${LONG}, ${LONG}.</p>`;
+  }
+  for (const [name, field] of Object.entries(fields)) {
+    const held = props[name];
+    if (field.kind !== "slot" || !Array.isArray(held)) continue;
+    long[name] = held.map((each: NodeDoc) => longer(components, each));
+  }
+  return { type, props: long };
+}
+
 /** Each section whose cards can take turns, in a layout with cards. */
 const TAKING_TURNS = [
   ["Features", "cards"],
@@ -229,6 +277,18 @@ export function filledIn(components: Components): Drawing[] {
       name: "Hero, its picture filling its half",
       type: "Hero",
       node: filled(components, "Hero", { variant: "split", imageFit: "half" }),
+    },
+    ...["List", "Accordion", ...Object.keys(LONG_TEXTS)]
+      .filter((type) => components[type]?.place !== "child")
+      .map((type) => ({
+        name: `${type}, its texts long`,
+        type,
+        node: longer(components, filled(components, type)),
+      })),
+    {
+      name: "Text, as long as a post",
+      type: "Text",
+      node: { type: "Text", props: { ...components.Text?.defaults, id: "", text: POST } },
     },
   ];
 }

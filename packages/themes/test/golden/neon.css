@@ -559,6 +559,11 @@
     padding-inline-start: calc(var(--spacing) * 6);
   }
 }
+@layer components {
+  .text-h1, .text-h2, .text-h3 { text-wrap-style: balance; }
+  .text-body:not(table), .collapse-content, .site-testimonial blockquote, .site-quote { text-wrap-style: pretty; }
+  .badge, .site-list-item.rounded-selector, .site-quote figcaption { text-wrap-style: auto; }
+}
 @utility site-faq-item {
   @media (prefers-reduced-motion: reduce) {
     &[open].collapse-arrow > .collapse-title::after {

@@ -188,3 +188,30 @@ test("edits the selected layer's text with Enter in Layers", async () => {
   await page.keyboard.type("!", { delay: 20 });
   await expect(heroHeading()).toHaveText("Fresh ideas, made by hand!");
 });
+
+test("a title's lines stay even as it's typed, and the caret stays after the last letter (#1923)", async () => {
+  const title = "Slow sourdough and small cakes baked every morning in the old mill by the river";
+  await heroHeading().dblclick();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(title);
+  await expect(heroHeading()).toHaveText(title);
+  const drawn = await heroHeading().evaluate((heading) => {
+    const words = heading.ownerDocument
+      .createTreeWalker(heading, NodeFilter.SHOW_TEXT)
+      .nextNode() as Text;
+    const range = heading.ownerDocument.createRange();
+    const widths: number[] = [];
+    let last = Number.NEGATIVE_INFINITY;
+    range.selectNodeContents(words);
+    for (const { top, width } of range.getClientRects()) {
+      // A line's last space is a box of its own.
+      if (top > last + 5) widths.push(width);
+      last = Math.max(last, top);
+    }
+    const caret = heading.ownerDocument.getSelection();
+    return { widths, caret: caret?.focusOffset, letters: words.data.length };
+  });
+  expect(drawn.caret).toBe(drawn.letters);
+  expect(drawn.widths.length).toBeGreaterThan(1);
+  expect(Math.min(...drawn.widths)).toBeGreaterThan(Math.max(...drawn.widths) * 0.6);
+});
