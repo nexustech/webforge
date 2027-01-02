@@ -92,7 +92,7 @@ const ONLY = /^On [a-z ]+ only\./;
 const CASES: readonly (readonly [
   name: string,
   node: NodeDoc,
-  expected: Readonly<Record<string, readonly [part?: string, only?: string]>>,
+  expected: Readonly<Record<string, readonly [part?: string | undefined, only?: string]>>,
 ])[] = [
   [
     "a white title on black, pale when hovered",

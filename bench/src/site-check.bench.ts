@@ -78,6 +78,45 @@ describe(`Site Check's rules, each on a site of ${PAGES} large pages`, () => {
   }
 });
 
+const SEE_THROUGH = "primary/20";
+const onPhones = (desktop: string, mobile: string) => ({ $responsive: { desktop, mobile } });
+
+/** The sites Colour contrast has most to measure on, by the looks their sections take in turn. */
+const COLOURED = {
+  "see-through": [{ lookBackground: SEE_THROUGH }],
+  "other-on-phones": [{ lookBackground: onPhones(SEE_THROUGH, "accent/20") }],
+  "hard-to-read": [
+    { lookBackground: onPhones(SEE_THROUGH, "neutral"), lookColor: "base-content" },
+    { lookBackground: "neutral/80", lookColor: "base-content" },
+  ],
+} as const;
+
+// Colour contrast measures each text on what shows through under it, on each device (#3031), which
+// the large site's sections have none of. It runs a piece at a time (#3072), so this is the whole of
+// what's done over several idle periods.
+describe("Colour contrast on a site of see-through colours", () => {
+  const rule = SITE_CHECK_RULES.find(({ id }) => id === "contrast");
+  for (const [name, looks] of Object.entries(COLOURED)) {
+    test(name, async ({ bench }) => {
+      if (rule === undefined) throw new Error("no contrast rule");
+      const site = largeSite();
+      for (const page of Object.values(site.pages)) {
+        page.doc.content.forEach((section, at) => {
+          Object.assign(section.props, looks[at % looks.length]);
+        });
+      }
+      await measure(
+        bench,
+        `site-check-contrast-${name}`,
+        () => {
+          runRule(rule, { site, catalogue: CATALOGUE });
+        },
+        RULE_RUNS,
+      );
+    });
+  }
+});
+
 /** Pages in the site the links a step leaves behind are looked for on: as large as sites get. */
 const MANY_PAGES = 100;
 

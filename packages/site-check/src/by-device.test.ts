@@ -6,8 +6,9 @@ import {
   type ThemeTokens,
 } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
-import { ignoreKey, reportOf } from "./check.js";
+import { ignoreKey, reportOf, ruleSteps } from "./check.js";
 import { contrastRule } from "./rules/look.js";
 import { findIn, presetNamed } from "./test-site.test-helper.js";
 
@@ -82,6 +83,26 @@ describe("a colour for phones or tablets alone", () => {
     expect(listed(found, [computer])).toEqual({ keys: [phone], ignored: 1 });
     expect(listed(found, [phone])).toEqual({ keys: [computer], ignored: 1 });
     expect(listed(found, [computer, phone])).toEqual({ keys: [], ignored: 2 });
+  });
+});
+
+describe("the rule's steps (#3072)", () => {
+  it("take a text each, and end with what the whole check finds", () => {
+    const texts = Array.from({ length: 12 }, (_, at) =>
+      testNode("Text", `t${at}`, { text: "<p>Open late</p>", lookColor: DARK }),
+    );
+    const held = testNode("Section", "s", { lookBackground: "neutral/80", content: texts });
+    const site = testSite([held]);
+    const steps = ruleSteps(contrastRule, { site, catalogue: CATALOGUE });
+    let pieces = 0;
+    let step = steps.next();
+    while (step.done !== true) {
+      pieces += 1;
+      step = steps.next();
+    }
+    expect(pieces).toBeGreaterThanOrEqual(texts.length);
+    expect(step.value.length).toBeGreaterThanOrEqual(texts.length);
+    expect(step.value).toEqual(findIn(contrastRule, site));
   });
 });
 
