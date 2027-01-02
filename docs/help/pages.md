@@ -4,7 +4,7 @@ id: pages
 title: Pages and the menu
 summary: Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.
 related: [header-and-footer, links, site-settings, site-check, blog]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Pages and the menu
@@ -150,3 +150,5 @@ Open a page's **…** menu and choose **Page Settings…**. These settings decid
 Site Check's **Fix** for a page without a description opens Page Settings on **Search engines**.
 
 While you type, **In search results**, on **Search engines**, shows roughly how the page could look on Google on a phone. **When shared**, on **Social & sharing**, shows the card people see when the page is shared. Click **Save** to keep your changes, as one step you can undo.
+
+**Save** changes only what you changed. If an [AI app](ai-apps.md) changes the page's other settings while Page Settings is open, its changes stay. If you both changed the same one, yours is kept. If the page is deleted meanwhile, Page Settings closes, and {appName} tells you if something you typed wasn't saved.

@@ -13,7 +13,7 @@ import {
   type SettingsRegistry,
   settingsPart,
 } from "../editor/settings-registry.js";
-import { saveSiteSettings, toSettingsForm } from "./settings-form.js";
+import { saveSiteSettings, settingsAfter, toSettingsForm } from "./settings-form.js";
 import { siteSettingsSpec } from "./settings-sections.js";
 
 /** Media thumbnails, by default. */
@@ -51,7 +51,8 @@ export function siteSettingsPart(
 
 /**
  * The open site's part of Settings: its settings as the dialog opens (R9), saved as one undo step
- * named for the sections changed, or none if nothing did. `onNetlify`: whether the site has a
+ * named for the sections changed, or none if nothing did. Only what the person changed is saved: the
+ * rest stays as the site has it then (#3126). `onNetlify`: whether the site has a
  * Netlify destination as the dialog opens (4.2).
  */
 export function registerSiteSettings(
@@ -62,14 +63,17 @@ export function registerSiteSettings(
   return registry.register({
     id: "site",
     heading: "site",
-    open: () =>
-      siteSettingsPart(
-        session.history.document.getState(),
-        (settings) => {
-          saveSiteSettings(session, settings);
+    open: () => {
+      const opened = session.history.document.getState();
+      return siteSettingsPart(
+        opened,
+        (saved) => {
+          const site = session.history.document.getState();
+          saveSiteSettings(session, settingsAfter(site, opened.settings, saved));
         },
         thumbnailUrl,
         onNetlify(),
-      ),
+      );
+    },
   });
 }

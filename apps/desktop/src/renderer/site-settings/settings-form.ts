@@ -6,16 +6,21 @@ import {
   type BusinessType,
   DAYS,
   type Day,
+  fileKey,
+  KEPT_ADDRESSES_MAX,
   type MediaId,
   onlyStyleBriefChanged,
+  type SiteDoc,
   type SiteSettings,
   type SOCIAL_NETWORKS,
   sameJson,
   siteSettingsSchema,
+  tidyKeptAddresses,
   verificationCodeOf,
 } from "@webforge/model";
 import type { EditorSession } from "../editor/editor-session.js";
 import "../shell/form-messages.js";
+import { keepNewer, keepNewerEntries } from "./keep-newer.js";
 
 /** The days of the week, in the order the dialog shows them: the model's, Monday first. */
 export { DAYS };
@@ -461,6 +466,79 @@ function savedLabel(before: SiteSettings, after: SiteSettings): string {
     : t("site.settings.historySections", {
         sections: formatList(sections.map((section) => t(`site.settings.section.${section}`))),
       });
+}
+
+/**
+ * `site`'s settings with what the person changed in the dialog, and nothing else (#3126): each
+ * setting that differs between `opened`, the settings it opened with, and `saved`, what its Save
+ * gives. The old addresses are kept entry by entry, as losing one breaks links to a published site.
+ */
+export function settingsAfter(
+  site: SiteDoc,
+  opened: SiteSettings,
+  saved: SiteSettings,
+): SiteSettings {
+  // As the form gives them back untouched, so what it tidies (a space, an `@`) isn't a change.
+  const before = fromSettingsForm(toSettingsForm(opened), opened) as SiteSettings;
+  const now = site.settings;
+  const keep = <K extends Section>(
+    section: K,
+    together?: readonly (readonly (keyof SiteSettings[K])[])[],
+  ) => keepNewer(before[section], saved[section], now[section], together);
+
+  const verification = keepNewer(
+    before.search.verification ?? {},
+    saved.search.verification ?? {},
+    now.search.verification ?? {},
+  );
+  const {
+    keptAddresses: _,
+    verification: __,
+    ...search
+  } = keep("search", [
+    // One turns the other off.
+    ["readableByAi", "askNoAiTraining"],
+  ]);
+  return {
+    ...now,
+    general: keep("general", [["businessType", "businessKind"]]),
+    address: keep("address"),
+    social: keep("social"),
+    contact: keep("contact"),
+    search: {
+      ...search,
+      ...(Object.keys(verification).length === 0 ? {} : { verification }),
+      ...keptAfter(site, before, saved),
+    },
+    analytics: keep("analytics"),
+    forms: keep("forms"),
+  };
+}
+
+/** {@link settingsAfter}'s old addresses; absent when there are none. */
+function keptAfter(
+  site: SiteDoc,
+  { search: before }: SiteSettings,
+  { search: saved }: SiteSettings,
+): Pick<SiteSettings["search"], "keptAddresses"> {
+  const now = site.settings.search.keptAddresses ?? [];
+  const kept = keepNewerEntries(
+    before.keptAddresses ?? [],
+    saved.keptAddresses ?? [],
+    now,
+    ({ from }) => fileKey(from),
+  );
+  if (kept === now) return now.length === 0 ? {} : { keptAddresses: [...now] };
+  // A page may have taken an address since: tidied as a rename's are, the oldest going past the limit.
+  const tidied = {
+    ...site,
+    settings: { ...site.settings, search: { ...site.settings.search, keptAddresses: [...kept] } },
+  };
+  tidyKeptAddresses(tidied);
+  const { keptAddresses = [] } = tidied.settings.search;
+  return keptAddresses.length === 0
+    ? {}
+    : { keptAddresses: keptAddresses.slice(-KEPT_ADDRESSES_MAX) };
 }
 
 /**

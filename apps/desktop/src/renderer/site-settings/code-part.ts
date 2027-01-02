@@ -19,6 +19,7 @@ import {
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
+import { keepNewer, keepNewerEntries } from "./keep-newer.js";
 
 /**
  * What the Custom code section edits (F-ED-15, C7, 3.9): the site's own code as typed, and the
@@ -154,36 +155,44 @@ export function codeSpec(): FormSpec<CodeForm, SavedCode> {
 }
 
 /**
- * Saves the site's code and allowed addresses as one undo step, or nothing when neither changed.
- * What the owner wrote in its running parts and its addresses is theirs (#649).
+ * Saves the site's code and allowed addresses as one undo step, or nothing when neither changed:
+ * only what differs from `opened`, the site as the section opened with it, so a part an AI app
+ * changed meanwhile stays (#3126). What the owner wrote in its running parts and its addresses is
+ * theirs (#649), and only that: a part they left alone may be newer than what they saw.
  */
 export function saveSiteCode(
   session: Pick<EditorSession, "edit" | "codeWritten"> & {
     readonly history: Pick<EditorSession["history"], "document">;
   },
   saved: SavedCode,
+  opened: SiteDoc,
 ): boolean {
   const site = session.history.document.getState();
-  const { bundled, ...code } = site.code;
-  if (
-    sameJson(code, saved.code) &&
-    sameJson(site.settings.allowedExternalUrls, saved.allowedExternalUrls)
-  ) {
-    return false;
-  }
+  const { bundled, ...now } = site.code;
+  const { bundled: _, ...before } = opened.code;
+  const code = keepNewer<SiteCode>(before, saved.code, now);
+  const allowedNow = site.settings.allowedExternalUrls;
+  const allowed = keepNewerEntries(
+    // As the form gives them back untouched, so a space it trims isn't a change.
+    opened.settings.allowedExternalUrls.map((url) => url.trim()),
+    saved.allowedExternalUrls,
+    allowedNow,
+    (url) => url,
+  );
+  if (sameJson(now, code) && sameJson(allowedNow, allowed)) return false;
   session.edit("props", t("site.code.history"), (draft) => {
     // The files kept with the site (Download and bundle) aren't the form's: they stay.
     draft.code = {
-      ...saved.code,
+      ...code,
       ...(bundled === undefined ? {} : { bundled: draft.code.bundled }),
     };
-    draft.settings.allowedExternalUrls = [...saved.allowedExternalUrls];
+    draft.settings.allowedExternalUrls = [...allowed];
   });
-  for (const part of CODE_PARTS) session.codeWritten(site.code[part], saved.code[part]);
-  session.codeWritten(
-    allowListText(site.settings.allowedExternalUrls),
-    allowListText(saved.allowedExternalUrls),
-  );
+  // Written over what the part opened with: by the site's now, someone else's code undone meanwhile
+  // would come back as theirs. One left alone is written over itself, which says nothing.
+  for (const part of CODE_PARTS) session.codeWritten(before[part], saved.code[part]);
+  // The addresses are one list, which newer ones stay in: theirs only if the list now is.
+  session.codeWritten(allowListText(allowedNow), allowListText(allowed));
   return true;
 }
 
@@ -251,12 +260,14 @@ export function registerSiteCode(
     id: CODE_SECTION,
     heading: "site",
     order: 1,
-    open: () =>
-      shown()
-        ? siteCodePart(session.history.document.getState(), (saved) => {
-            saveSiteCode(session, saved);
+    open: () => {
+      const opened = session.history.document.getState();
+      return shown()
+        ? siteCodePart(opened, (saved) => {
+            saveSiteCode(session, saved, opened);
           })
-        : undefined,
+        : undefined;
+    },
   });
   return () => {
     stops.dispose();

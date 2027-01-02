@@ -5,7 +5,7 @@ title: Custom Code
 summary: Add your own HTML, CSS or JavaScript, and what {appName} asks when code comes from somewhere else.
 components: [CustomCode]
 related: [elements, site-settings, edit-panel, export, stylesheet]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Custom Code
@@ -26,6 +26,8 @@ The **Custom Code** element, in the Add panel's **Advanced** group, places your 
 - **Script (custom.js):** JavaScript of your own. It never runs in the editor.
 - **HTML in every page's head**, and **HTML at the end of every page**.
 - **Allowed outside addresses:** your website loads nothing from other websites, so it works from any folder or host. If your code must load a file from another website, add that website's `https://` address here. Otherwise [Site Check](site-check.md) lists the file as a Must fix, and can keep a copy of it with your site instead. An address that isn't a web address starting with `https://` is marked, with what to change, as you move on from it or when you save.
+
+**Save** changes only the boxes you changed. If an [AI app](ai-apps.md) changes another while Settings is open, its code stays, and {appName} still asks you about it before you preview or export.
 
 ## Code from somewhere else
 

@@ -161,7 +161,7 @@ describe("Form (2.21)", () => {
     expect(saved).toHaveBeenCalledWith({
       ok: true,
       output: { name: "Rosa", open: false, service: "formspree", value: "x1" },
-      changedGroups: [],
+      changed: { groups: [], fields: new Set() },
     });
   });
 
@@ -174,7 +174,7 @@ describe("Form (2.21)", () => {
     expect(saved).toHaveBeenCalledWith({
       ok: true,
       output: { name: "Rosa", open: true, service: "formspree", value: "x1" },
-      changedGroups: ["general"],
+      changed: { groups: ["general"], fields: new Set(["name"]) },
     });
   });
 
