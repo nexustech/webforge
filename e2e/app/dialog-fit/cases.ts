@@ -579,7 +579,8 @@ function largerCode(): FitCase {
       await add.getByRole("button", { name: "Section", exact: true }).click();
       await add.getByRole("tab", { name: "Elements" }).click();
       await add.getByRole("button", { name: "Custom Code", exact: true }).click();
-      await editor(page).right.getByRole("button", { name: "Open in a Larger Editor…" }).click();
+      const edit = await sideTab(page, "Right", "Edit");
+      await edit.getByRole("button", { name: "Open in a Larger Editor…" }).click();
       const dialog = await shown(page.getByRole("dialog", { name: "Custom Code: HTML" }));
       await expect(dialog.locator(".cm-editor")).toBeVisible();
       return dialog;

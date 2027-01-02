@@ -52,6 +52,8 @@ test("shows Custom Code's HTML on the page as it's typed, and undoes it", async 
   const suggestions = page.getByRole("listbox", { name: /completions/i });
   await expect(suggestions).toBeVisible();
   await expect(suggestions).toBeInViewport({ ratio: 1 });
+  const row = await suggestions.getByRole("option").first().boundingBox();
+  expect(row?.height).toBeGreaterThanOrEqual(24);
   await page.keyboard.press("Escape");
   await expect(suggestions).toHaveCount(0);
   await expect(html).toBeFocused();

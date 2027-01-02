@@ -130,6 +130,9 @@ const editorTheme = EditorView.theme({
     color: "var(--color-popover-foreground)",
     border: "1px solid var(--color-border)",
   },
+  // A row no lower than any other control (24 px), and the last cut, as the list scrolls.
+  ".cm-tooltip.cm-tooltip-autocomplete > ul": { maxHeight: "180px" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { lineHeight: "24px", padding: "0 6px" },
   ".cm-tooltip-autocomplete ul li[aria-selected]": {
     backgroundColor: "var(--color-accent)",
     color: "var(--color-accent-foreground)",
