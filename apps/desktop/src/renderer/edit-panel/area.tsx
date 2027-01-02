@@ -29,7 +29,7 @@ import { createDialogRequest } from "../shell/dialog-request.js";
 import { type PreferencesStore, usePreferences } from "../shell/preferences-store.js";
 import { oneOffToOwn, THEME_PANEL_ID } from "../theme/index.js";
 import { KeepCodeNotice } from "./KeepCodeNotice.js";
-import { type LargerCode, LargerCodeDialog, openLargerCode } from "./LargerCodeDialog.js";
+import { type LargerCode, largerCodeDialog, openLargerCode } from "./LargerCodeDialog.js";
 import { UnstyledNotice } from "./UnstyledNotice.js";
 
 /** `preferences` with `closed` as the option groups closed for component `type` (UX-13). */
@@ -153,7 +153,7 @@ export const editPanelArea: Area<EditorContext> = {
           const site = session.history.document.getState();
           const { pageId, nodeId } = session.ui.getState();
           const selected = selectedOn(site, pageId, nodeId);
-          // On this page alone; the Header's, a shared section's and a design's show on others.
+          // On this page alone; the Header's and a shared section's show on others too.
           return selected !== undefined &&
             selected.home === undefined &&
             selected.inCopy === undefined
@@ -175,16 +175,12 @@ export const editPanelArea: Area<EditorContext> = {
       drawings: drawings.count,
     };
     const larger = createDialogRequest<LargerCode>();
-    function Larger() {
-      return (
-        <LargerCodeDialog
-          request={larger}
-          session={session}
-          renderers={renderers}
-          flush={() => engine.flush()}
-        />
-      );
-    }
+    const LargerCodeOverlay = largerCodeDialog({
+      request: larger,
+      session,
+      renderers,
+      flush: () => engine.flush(),
+    });
     function Edit() {
       return (
         <FieldRenderersProvider renderers={renderers}>
@@ -216,7 +212,7 @@ export const editPanelArea: Area<EditorContext> = {
         icon: SlidersHorizontalIcon,
         component: Edit,
       }),
-      overlays.register({ id: "largerCode", component: Larger, close: larger.close }),
+      overlays.register({ id: "largerCode", component: LargerCodeOverlay, close: larger.close }),
     ).dispose;
   },
 };

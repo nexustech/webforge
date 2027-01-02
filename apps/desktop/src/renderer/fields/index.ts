@@ -6,8 +6,8 @@
 
 export { TEXT_PX } from "@webforge/themes";
 export { classesFieldRenderer } from "./classes/ClassesField.js";
-export { type CodeFieldContext, codeField } from "./code/field.js";
-export { type CodeFactsSource, useCodeFacts } from "./code/use-code-facts.js";
+export { codeField } from "./code/field.js";
+export { useCodeFacts } from "./code/use-code-facts.js";
 export {
   AddToColours,
   ColourField,

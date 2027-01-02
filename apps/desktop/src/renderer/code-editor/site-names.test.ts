@@ -1,8 +1,9 @@
 import { DEFAULT_THEME, type SharedSectionId, type SiteDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { createSiteFacts, themeVariables, variablesIn } from "./site-names.js";
+import { createSiteFacts, pageAnchors, themeVariables, variablesIn } from "./site-names.js";
 
 /** An idle window a test drives: each call of `next` is an idle period with no time to spare. */
 function idleByHand() {
@@ -159,6 +160,34 @@ describe("createSiteFacts (6.8)", () => {
     facts.read(undefined);
     all();
     expect(facts.read(undefined).used?.classes.has("site-heading")).toBe(true);
+  });
+});
+
+describe("pageAnchors (#1223)", () => {
+  it("lists the page's own, its shared copies' and the Header's and Footer's, and no other page's", () => {
+    const site = starterSite();
+    const [home, other] = Object.values(site.pages);
+    if (home === undefined) throw new Error("no page");
+    const anchored = (id: string, anchor: string) =>
+      testNode("Section", id, { advanced: { anchorId: anchor } });
+    const sharedId = "shared" as SharedSectionId;
+    site.sharedSections[sharedId] = {
+      id: sharedId,
+      name: "Times",
+      section: anchored("s", "times"),
+    };
+    home.doc.content = [
+      anchored("one", "hours"),
+      testNode("SharedSectionCopy", "copy", { sharedSectionId: sharedId, anchorSuffix: "2" }),
+    ];
+    if (other !== undefined) other.doc.content = [anchored("two", "prices")];
+    site.layout.footer = [anchored("foot", "find-us")];
+
+    expect(pageAnchors(site, home.id)).toEqual(
+      expect.arrayContaining(["find-us", "hours", "times-2"]),
+    );
+    expect(pageAnchors(site, home.id)).not.toContain("prices");
+    expect(other).toBeDefined();
   });
 });
 

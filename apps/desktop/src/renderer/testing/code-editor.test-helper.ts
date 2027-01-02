@@ -1,0 +1,39 @@
+import { EditorView } from "@codemirror/view";
+import { act, screen, waitFor } from "@testing-library/react";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
+import { beforeAll } from "vitest";
+
+/**
+ * Readies CodeMirror for a file's tests (#1223): loads it once, so no test waits on the import, which
+ * a busy run can take seconds over, and has the test browser say the selection changed as a real one
+ * does. That says so in the middle of CodeMirror setting it, which CodeMirror refuses.
+ */
+export function readyCodeEditor(): void {
+  beforeAll(async () => {
+    window.addEventListener("selectionchange", (event) => event.stopImmediatePropagation(), true);
+    await import("../code-editor/editor.js");
+  }, scaledTestTimeout(60_000));
+}
+
+/** The editor in place of the plain box, once it's drawn. */
+export async function editorOf(name = "HTML"): Promise<EditorView> {
+  return waitFor(
+    () => {
+      const view = EditorView.findFromDOM(screen.getByRole("textbox", { name }));
+      if (view === null) throw new Error("No editor yet");
+      return view;
+    },
+    { timeout: 10_000 },
+  );
+}
+
+/** Types `text` at the end of `view`'s code, as the person does. */
+export const typeCode = (view: EditorView, text: string) =>
+  act(() => {
+    const end = view.state.doc.length;
+    view.dispatch({
+      changes: { from: end, insert: text },
+      selection: { anchor: end + text.length },
+      userEvent: "input.type",
+    });
+  });

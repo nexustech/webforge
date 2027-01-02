@@ -129,7 +129,7 @@ export const Script: Story = {
   args: {
     inPanel: false,
     language: "javascript",
-    code: '// Counts the days\nconst days = 3;\ndocument.querySelector(".sale").textContent = `${days} days left`;',
+    code: '// Counts the days\nconst days = 3;\ndocument.querySelector(".sale").textContent = days + " days left";',
   },
 };
 

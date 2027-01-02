@@ -46,7 +46,7 @@ const specOf = (label: string): FormSpec<Values, Values> => ({
  * *Open in a Larger Editor…* (#1223): an element's code in a dialog, saved as one undo step. If the
  * element has gone by then, the dialog stays open and says so, so the code can be copied.
  */
-export function LargerCodeDialog({
+export function largerCodeDialog({
   request,
   session,
   renderers,
@@ -58,33 +58,35 @@ export function LargerCodeDialog({
   /** Ends a canvas text session before the code is saved. */
   readonly flush: () => void;
 }) {
-  const open = request.useOpen();
-  // What it last had, kept while the dialog closes.
-  const [shown, setShown] = useState(open?.value);
-  const [refused, setRefused] = useState<{ readonly message: string }>();
-  if (open !== null && open.value !== shown) {
-    setShown(open.value);
-    setRefused(undefined);
-  }
-  if (shown === undefined) return null;
-  return (
-    <FieldRenderersProvider renderers={renderers}>
-      <FormDialog
-        open={open !== null}
-        size="lg"
-        title={shown.title}
-        description={t("codeEditor.larger.description")}
-        confirm={t("codeEditor.larger.save")}
-        spec={specOf(shown.label)}
-        initial={{ code: shown.code }}
-        refused={refused}
-        onSave={({ code }) => {
-          flush();
-          if (writeCode(session, shown.place, code)) request.close();
-          else setRefused({ message: t("codeEditor.larger.gone") });
-        }}
-        onCancel={request.close}
-      />
-    </FieldRenderersProvider>
-  );
+  return function LargerCodeDialog() {
+    const open = request.useOpen();
+    // What it last had, kept while the dialog closes.
+    const [shown, setShown] = useState(open?.value);
+    const [refused, setRefused] = useState<{ readonly message: string }>();
+    if (open !== null && open.value !== shown) {
+      setShown(open.value);
+      setRefused(undefined);
+    }
+    if (shown === undefined) return null;
+    return (
+      <FieldRenderersProvider renderers={renderers}>
+        <FormDialog
+          open={open !== null}
+          size="lg"
+          title={shown.title}
+          description={t("codeEditor.larger.description")}
+          confirm={t("codeEditor.larger.save")}
+          spec={specOf(shown.label)}
+          initial={{ code: shown.code }}
+          refused={refused}
+          onSave={({ code }) => {
+            flush();
+            if (writeCode(session, shown.place, code)) request.close();
+            else setRefused({ message: t("codeEditor.larger.gone") });
+          }}
+          onCancel={request.close}
+        />
+      </FieldRenderersProvider>
+    );
+  };
 }

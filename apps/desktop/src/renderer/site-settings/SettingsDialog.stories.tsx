@@ -1,9 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { EditorLevelProvider } from "@webforge/editor-ui";
+import { expect, waitFor } from "storybook/test";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
+import { codeField } from "../fields/index.js";
 import { registerAppSettings, SettingsDialog } from "../settings/index.js";
-import { appSettingsDepsForTest, preferencesForTest } from "../testing/fixtures.js";
+import {
+  appSettingsDepsForTest,
+  CODE_FOR_TEST,
+  preferencesForTest,
+  sessionWith,
+} from "../testing/fixtures.js";
+import { storyPreloadApi } from "../testing/story-preload.js";
 import { siteCodePart } from "./code-part.js";
 import { siteSettingsPart } from "./site-part.js";
 
@@ -49,6 +58,13 @@ function parts() {
         settings: { ...site.settings, allowedExternalUrls: ["https://maps.example.com"] },
       },
       () => undefined,
+      {
+        code: codeField({
+          ...CODE_FOR_TEST,
+          session: sessionWith(site),
+          canvas: () => storyPreloadApi().canvas,
+        }),
+      },
     ),
   ];
 }
@@ -84,4 +100,20 @@ export const AiApps: Story = { args: { initialGroup: "aiApps:" } };
 export const ThisSite: Story = { args: { initialGroup: "site:general" } };
 
 /** This site › Custom code (3.9), in Advanced mode: the site's own code and allowed addresses. */
-export const CustomCode: Story = { args: { initialGroup: "code:code" } };
+export const CustomCode: Story = {
+  args: { initialGroup: "code:code" },
+  // Its fields are the code editor's in Advanced mode.
+  decorators: [
+    (Story) => (
+      <EditorLevelProvider level="advanced">
+        <Story />
+      </EditorLevelProvider>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const { body } = canvasElement.ownerDocument;
+    await waitFor(() => expect(body.querySelectorAll(".cm-content")).toHaveLength(4), {
+      timeout: 20_000,
+    });
+  },
+};

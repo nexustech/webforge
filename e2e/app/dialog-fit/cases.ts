@@ -567,6 +567,39 @@ function rewriteText(): FitCase {
   };
 }
 
+/** *Open in a Larger Editor…* (#1223): a Custom Code's HTML, in Advanced mode, which is put back. */
+function largerCode(): FitCase {
+  return {
+    name: "a Custom Code's larger editor",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+      const add = await sideTab(page, "Left", "Add");
+      await add.getByRole("button", { name: "Custom Code", exact: true }).click();
+      await editor(page).right.getByRole("button", { name: "Open in a Larger Editor…" }).click();
+      const dialog = await shown(page.getByRole("dialog", { name: "Custom Code: HTML" }));
+      await expect(dialog.locator(".cm-editor")).toBeVisible();
+      return dialog;
+    },
+    changes: [
+      {
+        name: "code longer than its box, a tag left open",
+        run: async (target) => {
+          const lines = Array.from({ length: 60 }, (_, nth) => `<p>Loaf ${nth + 1}</p>`);
+          await target.getByRole("textbox", { name: "HTML" }).fill(["<div>", ...lines].join("\n"));
+          await expect(target.getByText("Line 1: This <div> isn't closed")).toBeVisible();
+        },
+      },
+    ],
+    after: async ({ app, page }) => {
+      await closeAll(page);
+      await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
+      await expect(editor(page).right.getByRole("textbox", { name: "HTML" })).toHaveCount(0);
+      await chooseFromMenu(app, page, "View", "Use Simple Mode");
+    },
+  };
+}
+
 /** How long a site made from Start a Site may take to open, and ask for its words. */
 const NEW_SITE_MS = timeForRun(30_000);
 
@@ -1917,6 +1950,7 @@ export const CASES: readonly FitCase[] = [
       return shown(page.getByRole("dialog", { name: "Not saved", exact: true }));
     },
   },
+  largerCode(),
   // Last of all, as it turns Advanced mode on, which no case before expects: the popover a grip's
   // picker gives way to for a size in px (C4a, #1830), and its field's message. Measured as a menu
   // is: one field, with no scroll area or round of Tab stops of its own.

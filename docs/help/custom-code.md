@@ -5,7 +5,7 @@ title: Custom Code
 summary: Add your own HTML, CSS or JavaScript, and what {appName} asks when code comes from somewhere else.
 components: [CustomCode]
 related: [elements, site-settings, edit-panel, export, stylesheet]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Custom Code
@@ -17,6 +17,26 @@ Your code goes into your website exactly as you write it. {appName} can't check 
 ## The Custom Code element
 
 The **Custom Code** element, in the Add panel's **Advanced** group, places your own HTML on a page, wherever you put it. The editor shows the HTML without its scripts, styles or anything from the web; your website runs them. Use [Preview](preview.md) to see it working.
+
+Select it and write its code in the Edit panel. The page shows it as you type, and each pause in your typing is one step for **Undo**. For more room, drag the box's bottom corner, or choose **Open in a Larger Editor…**: there, nothing changes until you choose **Save**.
+
+## Writing code
+
+In Advanced mode, each box for code numbers its lines and colours its parts, and helps as you type. It suggests:
+
+- HTML tags and what they take, CSS properties, and JavaScript's own words;
+- your site's classes in a `class`, and your sections' anchors after `#` in a link;
+- the same classes and anchors in a script, in text that starts with `.` or `#`, and in the stylesheet, with your theme's variables too.
+
+Choose a suggestion with the arrow keys and Enter, or press Esc to close them. Ctrl+Space shows them when you want them.
+
+It underlines what may be wrong, and writes the first problem under the box with its line:
+
+- a tag that isn't closed, such as a `<div>` without its `</div>`. It waits until you leave the line;
+- a file from another website: [Site Check](site-check.md) would stop your site being exported with it. The mark goes once you allow its address in Settings;
+- in the stylesheet, what [the Stylesheet panel](stylesheet.md#writing-css) underlines.
+
+F8 goes to the next one. None of them stops you saving. Tab moves on to the next control, as in any other box.
 
 ## Code for every page
 

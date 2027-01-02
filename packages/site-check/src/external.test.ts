@@ -2,12 +2,28 @@ import { describe, expect, it } from "vitest";
 import {
   type AllowedFiles,
   type CodeLanguage,
+  canKeepCopy,
   cssResources,
   htmlResources,
   isAllowed,
   refusedFiles,
   scriptResources,
 } from "./external.js";
+
+describe("canKeepCopy (#1223)", () => {
+  const url = "https://cdn.example.com/a";
+  it.each([
+    [url, "script", "html", true],
+    [url, "font", "css", true],
+    ["//cdn.example.com/a", "image", "html", true],
+    // A whole page, an address that isn't secure, and one a script names, which stays as written.
+    [url, "frame", "html", false],
+    ["http://cdn.example.com/a", "image", "html", false],
+    [url, "script", "javascript", false],
+  ] as const)("%s, a %s in %s: %s", (address, kind, language, can) => {
+    expect(canKeepCopy(address, kind, language)).toBe(can);
+  });
+});
 
 describe("htmlResources (C8, 3.9)", () => {
   it("finds what the HTML loads from other websites, however it's quoted", () => {

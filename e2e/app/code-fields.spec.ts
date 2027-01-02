@@ -1,0 +1,116 @@
+import type { Page } from "@playwright/test";
+import { testNode } from "@webforge/model/testing";
+import { editor } from "./editor.js";
+import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
+
+// The code editor in Custom Code's HTML and in Settings' Custom Code (#1223): typed in the Edit panel,
+// it shows on the page, each pause one undo step; larger in a dialog, and in Settings, nothing
+// changes until it's saved, and Undo is the editor's own.
+
+test.use({
+  siteFile: {
+    name: "Bakery",
+    build: (site) => {
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.doc.content.push(testNode("CustomCode", "promo", { code: '<p class="promo">Sale</p>' }));
+    },
+  },
+});
+
+/** Turns Advanced mode on and selects the Custom Code: its editor in the Edit panel, drawn. */
+async function codeInPanel(app: Parameters<typeof chooseFromMenu>[0], page: Page) {
+  const { canvas, right, layersRow } = editor(page);
+  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  await (await layersRow(/^Custom Code/)).click();
+  await expect(right.locator(".cm-editor")).toBeVisible();
+  return { html: right.getByRole("textbox", { name: "HTML" }), promo: canvas.locator(".promo") };
+}
+
+test("shows Custom Code's HTML on the page as it's typed, and undoes it", async ({ app, page }) => {
+  const { html, promo } = await codeInPanel(app, page);
+  const { undoSteps, right } = editor(page);
+  await expect(html).toHaveText('<p class="promo">Sale</p>');
+
+  // Between "Sale" and the tag that closes it.
+  await html.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  for (const _ of "</p>") await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type(" on today", { delay: 10 });
+  await expect(promo).toHaveText("Sale on today");
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(promo).toHaveText("Sale");
+  await expect(html).toHaveText('<p class="promo">Sale</p>');
+  await expect(html).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect(promo).toHaveText("Sale on today");
+
+  // A tag left open is marked, and written under the box, once its line is left.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("<div>", { delay: 10 });
+  const problem = right.getByText("Line 2: This <div> isn't closed in this code.");
+  await page.keyboard.press("Tab");
+  await expect(html).not.toBeFocused();
+  await expect(problem).toBeVisible();
+  await expect(undoSteps.filter({ hasText: "Changed Custom Code HTML" }).first()).toBeAttached();
+});
+
+test("edits it larger: Esc closes its suggestions first, and Save is one step", async ({
+  app,
+  page,
+}) => {
+  const { html, promo } = await codeInPanel(app, page);
+  await editor(page).right.getByRole("button", { name: "Open in a Larger Editor…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Custom Code: HTML" });
+  const larger = dialog.getByRole("textbox", { name: "HTML" });
+  await expect(dialog.locator(".cm-editor")).toBeVisible();
+
+  await larger.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("<b", { delay: 10 });
+  const suggestions = dialog.getByRole("listbox");
+  await expect(suggestions).toBeVisible();
+  // All of it inside the window, to choose from.
+  await expect(suggestions).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(suggestions).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+
+  // Undo is the editor's own here, and the page waits for Save.
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("nothing", { delay: 10 });
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(larger).not.toHaveText("nothing");
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.insertText('<p class="promo">New</p>');
+  await expect(promo).toHaveText("Sale");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(promo).toHaveText("New");
+  await expect(html).toHaveText('<p class="promo">New</p>');
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(promo).toHaveText("Sale");
+});
+
+test("marks a file from another website in Settings until its address is allowed there", async ({
+  app,
+  page,
+}) => {
+  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  await page.keyboard.press("ControlOrMeta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await settings.getByRole("tab", { name: "Custom Code" }).click();
+  await expect(settings.locator(".cm-editor")).toHaveCount(4);
+  const script = settings.getByRole("textbox", { name: "Script (custom.js)" });
+  await script.click();
+  await page.keyboard.insertText('fetch("https://cdn.example.com/a.json");');
+  const problem = settings.getByText(/^Line 1: A file from another website/);
+  await expect(problem).toBeVisible();
+
+  await settings.getByRole("button", { name: /Add/ }).last().click();
+  await page.keyboard.insertText("https://cdn.example.com/a.json");
+  await expect(problem).toHaveCount(0);
+});
