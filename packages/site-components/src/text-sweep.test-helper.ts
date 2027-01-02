@@ -95,26 +95,43 @@ function onDevice(names: readonly string[], device: Breakpoint): string[] {
     .map((name) => name.replace(range, ""));
 }
 
+/** What of a page is hovered in `state`, for `item` in it. */
+const hoveredIn =
+  (state: State, item: Element): IsHovered =>
+  (each) =>
+    state === "hovered" || (state === "round" && !item.contains(each));
+type IsHovered = (each: Element) => boolean;
+
+/** The variants that count on `element` while what `isHovered` says is, the strongest first. */
+function variantsOn(element: Element, isHovered: IsHovered): readonly string[] {
+  let [hovered, all] = [0, 0];
+  for (let up = element.parentElement; up !== null; up = up.parentElement) {
+    if (!hasHoverColour(up)) continue;
+    all += 1;
+    if (isHovered(up)) hovered += 1;
+  }
+  const partly = ["wf-partly-hovered-2:", "wf-partly-hovered-1:"].slice(-hovered || 2);
+  return [
+    ...(isHovered(element) ? ["hover:"] : []),
+    ...(hovered > 0 && hovered === all ? ["wf-round-hovered:"] : []),
+    ...(hovered > 0 && hovered < all ? partly : []),
+    "",
+  ];
+}
+
 /**
- * The colour `element`'s text has in `state` on `device`, by its classes and those of what it's in;
- * `none` where they give it none, or give it the one chosen ({@link CHOSEN_CLASS}), which wins over a
- * layout's own on the same element.
+ * The colour `element`'s text has on `device` while what `isHovered` says is, by its classes and those
+ * of what it's in; `none` where they give it none, or give it the one chosen ({@link CHOSEN_CLASS}),
+ * which wins over a layout's own on the same element.
  */
 function shownText(
   element: Element,
-  item: Element,
-  state: State,
+  isHovered: IsHovered,
   device: Breakpoint = "desktop",
   none = "base-content",
 ): string {
   for (let each: Element | null = element; each !== null; each = each.parentElement) {
-    const hovered = state === "hovered" || (state === "round" && !item.contains(each));
-    let round = false;
-    for (let up = each.parentElement; up !== null; up = up.parentElement) {
-      round ||= state !== "rest" && hasHoverColour(up);
-    }
-    // The strongest first, as the theme's stylesheet has them.
-    const before = [...(hovered ? ["hover:"] : []), ...(round ? ["wf-round-hovered:"] : []), ""];
+    const before = variantsOn(each, isHovered);
     if (each.classList.contains(CHOSEN_CLASS)) return none;
     // One that's marked to win does, over a layout's own.
     const names = onDevice(each.className.split(/\s+/), device).sort(
@@ -125,7 +142,7 @@ function shownText(
         .filter((name) => name.startsWith(variant))
         .map((name) => name.slice(variant.length))
         .map((name) =>
-          /^text-(?:\(--wf-(on-[\w-]+)\)|([a-z]+(?:-\d+)?-content|inherit))!?$/.exec(name),
+          /^text-(?:\(--wf-(on-[\w-]+)\)|([a-z]+(?:-\d+)?-content|inherit|primary))!?$/.exec(name),
         )
         .find((match) => match !== null);
       const text = found?.[1] ?? found?.[2];
@@ -184,7 +201,7 @@ export function sameTexts(): { readonly name: string; readonly text: Placed["tex
         const { item, label } = textOf(page, at);
         return {
           name: nameOf(palette, section, look),
-          text: inEach((state) => shownText(label, item, state)),
+          text: inEach((state) => shownText(label, hoveredIn(state, item))),
         };
       });
     }),
@@ -217,7 +234,7 @@ export function sameTexts(): { readonly name: string; readonly text: Placed["tex
         const { item, label } = textOf(page, at);
         return DEVICES.map((device, d) => ({
           name: nameOf(palette, sections(s, d), elements(at, d)),
-          text: inEach((state) => shownText(label, item, state, device)),
+          text: inEach((state) => shownText(label, hoveredIn(state, item), device)),
         }));
       });
     }),
@@ -235,7 +252,7 @@ export function notAsChosen(): string[] {
   const COLOR = { lookColor: NOT_PAIRED };
   const wrong: string[] = [];
   const read = (where: string, label: Element, item: Element) => {
-    const text = inEach((state) => shownText(label, item, state, "desktop", "chosen"));
+    const text = inEach((state) => shownText(label, hoveredIn(state, item), "desktop", "chosen"));
     if (
       !sameJson(
         text,
@@ -333,7 +350,7 @@ export function sweep(): Placed[] {
         found.push({
           name: `${palette}, ${where} > ${kind} ${named(look)}`,
           palette,
-          text: inEach((state) => shownText(label ?? item, item, state)),
+          text: inEach((state) => shownText(label ?? item, hoveredIn(state, item))),
           ground: inEach((state) => {
             let ground: Ground | undefined;
             for (const each of outer) ground = laid(each, ground ?? under, state !== "rest");
@@ -379,7 +396,7 @@ export function sweep(): Placed[] {
         found.push({
           name: `${palette}, Hero ${named(hero)} under ${on}`,
           palette,
-          text: inEach((state) => shownText(text, root, state)),
+          text: inEach((state) => shownText(text, hoveredIn(state, root))),
           ground: inEach(() => ({ on, behind: laid(hero, under, false) })),
         });
       }
@@ -397,7 +414,7 @@ export function sweep(): Placed[] {
     found.push({
       name: `colors, Announcement bar ${named(look)}`,
       palette: "colors",
-      text: inEach((state) => shownText(text, root, state)),
+      text: inEach((state) => shownText(text, hoveredIn(state, root))),
       ground: inEach((state) => {
         const isHovered = state === "hovered" && look.lookHoverColor !== undefined;
         return laid(look, { on: covered || isHovered ? "base-100" : "neutral" }, isHovered);
@@ -405,4 +422,137 @@ export function sweep(): Placed[] {
     });
   }
   return found;
+}
+
+/** A Text, an Icon and a filled Button, each with {@link INSIDE}'s looks. */
+const KINDS = ["Text", "Icon", "Button"] as const;
+const INSIDE: readonly Look[] = [
+  {},
+  { lookBackground: "secondary/20" },
+  { lookBackground: "secondary-300" },
+  { lookBackground: "[#111111]/90" },
+  { lookBackground: "base-200/50" },
+  { lookBackground: "primary" },
+];
+
+/** An item in boxes that each have a colour for when they're hovered, with the outermost ones hovered. */
+type Nested = Pick<Placed, "name" | "palette"> & {
+  readonly kind: (typeof KINDS)[number];
+  /** How many of them are hovered, and how many there are. */
+  readonly hovered: number;
+  readonly of: number;
+  readonly text: string;
+  /** A button's edge, as its class gives it; "" for none. */
+  readonly edge: string;
+  readonly ground: Ground;
+};
+
+/**
+ * Items in two and three boxes, the outermost a section, that each have a colour for when they're
+ * hovered (#3078): with none of them hovered, the section alone, and so on to all of them.
+ */
+export function nestedHovers(): Nested[] {
+  const box = (...[background, hovered]: readonly [string | undefined, string]): Look => ({
+    ...(background === undefined ? {} : { lookBackground: background }),
+    lookHoverColor: hovered,
+  });
+  const sections = [undefined, "primary", "primary/20", "neutral"].flatMap((background) =>
+    ["primary", "primary-800/80", "primary/10", "base-100"].map((each) => box(background, each)),
+  );
+  const boxes = [
+    [box(undefined, "accent/20")],
+    [box("accent/20", "accent-800/80")],
+    [box("secondary-300", "base-200")],
+    [box(undefined, "accent/20"), box(undefined, "secondary/20")],
+    [box("[#eeeeee]/60", "primary"), box("accent/20", "neutral")],
+  ];
+  return inPalettes((palette, colors) =>
+    sections.flatMap((section) =>
+      boxes.flatMap((inner) => {
+        const looks = [section, ...inner];
+        return nestedIn(palette, colors, looks);
+      }),
+    ),
+  );
+}
+
+/** The page of {@link nestedHovers} with boxes in `looks`, read with each number of them hovered. */
+export function nestedIn(
+  palette: "colors" | "inverse",
+  colors: string,
+  looks: readonly Look[],
+): Nested[] {
+  const items = KINDS.flatMap((kind) =>
+    INSIDE.map((look, at) =>
+      siteNode(kind, {
+        id: `${kind.toLowerCase()}${at}`,
+        advanced: { anchorId: `${kind.toLowerCase()}${at}` },
+        ...(kind === "Icon" ? { icon: "star" } : {}),
+        ...(kind === "Button"
+          ? { label: "Book", style: "primary", link: { kind: "url", href: "https://example.com/" } }
+          : {}),
+        ...look,
+      }),
+    ),
+  );
+  const [section = {}, ...inner] = looks;
+  const content = inner.reduceRight<readonly NodeDoc[]>(
+    (within, look, at) => [
+      siteNode("Columns", {
+        id: `box${at}`,
+        ...look,
+        columns: [siteNode("Column", { id: `column${at}`, content: within })],
+      }),
+    ],
+    items,
+  );
+  const page = drawnPage([siteNode("Section", { id: "s", colors, ...section, content })]);
+  const under = palette === "inverse" ? "otherPalette" : ({ on: "base-100" } as const);
+  return KINDS.flatMap((kind) =>
+    INSIDE.flatMap((look, at) => {
+      const item = page.getElementById(`${kind.toLowerCase()}${at}`);
+      const all = item === null ? [] : [item, ...item.querySelectorAll("*")];
+      const drawn = all.find((each) =>
+        kind === "Text"
+          ? each.children.length === 0
+          : kind === "Icon"
+            ? each.tagName.toLowerCase() === "svg"
+            : each.classList.contains("btn"),
+      );
+      if (drawn === undefined) throw new Error(`No ${kind} ${at}`);
+      const holders: Element[] = [];
+      for (let up = drawn.parentElement; up !== null; up = up.parentElement) {
+        if (hasHoverColour(up)) holders.unshift(up);
+      }
+      if (holders.length !== looks.length) throw new Error(`${holders.length} hover colours`);
+      return Array.from({ length: looks.length + 1 }, (_, hovered): Nested => {
+        const last = holders[hovered - 1];
+        const isHovered = (each: Element) => last !== undefined && each.contains(last);
+        let ground: Ground | undefined;
+        for (const [index, each] of looks.entries()) {
+          ground = laid(each, ground ?? under, index < hovered);
+        }
+        return {
+          name: `${palette}, ${looks.map(named).join(" > ")} > ${kind} ${named(look)}`,
+          palette,
+          kind,
+          hovered,
+          of: looks.length,
+          text: shownText(drawn, isHovered),
+          edge: edgeOf(drawn, isHovered),
+          ground: laid(look, ground ?? { on: "base-100" }, false),
+        };
+      });
+    }),
+  );
+}
+
+/** The edge a button has while what `isHovered` says is, by its classes; "" for none. */
+function edgeOf(button: Element, isHovered: IsHovered): string {
+  const names = button.className.split(/\s+/);
+  for (const variant of variantsOn(button, isHovered)) {
+    const found = names.find((name) => name.startsWith(`${variant}[--wf-edge:`));
+    if (found !== undefined) return found.slice(variant.length).replace("[--wf-edge:initial]", "");
+  }
+  return "";
 }

@@ -4,6 +4,7 @@ import {
   type Ground,
   isFaint,
   type NodeDoc,
+  PARTLY_HOVERED_VARIANTS,
   parseColorRef,
   ROUND_HOVERED_VARIANT,
   sameJson,
@@ -14,6 +15,7 @@ import {
 import {
   backgroundColourOn,
   gradientEndsOn,
+  hasHoverColour,
   hoverColourOn,
   textColourOn,
 } from "./background-values.js";
@@ -57,7 +59,17 @@ export type TextAround = {
   readonly rest: TextOn;
   /** With the pointer on the item, and so on what's round it too. */
   readonly hovered: TextOn;
+  /**
+   * While only some of what's round it that has a colour for it is hovered (#3078): the outermost, then
+   * the outermost two (`PARTLY_HOVERED_VARIANTS`). None with fewer than two of those round it.
+   */
+  readonly partly?: readonly Partly[] | undefined;
+  /** How many of what's round it have a colour for when they're hovered, on any device; none for 0. */
+  readonly hoverable?: number | undefined;
 };
+
+/** The text while some of what's round it is hovered, and what it is {@link TextAround.under}. */
+type Partly = { readonly on: TextOn; readonly under: string };
 
 /** {@link TextAround} on each device. */
 export type TextsAround = Readonly<Record<Breakpoint, TextAround>>;
@@ -89,15 +101,33 @@ export const PAGE_TEXT: TextsAround = onEveryDevice(ON_PAGE);
  */
 export const forOwnText = (around: TextsAround): TextsAround =>
   eachDevice((device) => {
-    const { chosen, under, overlays = under, rest, hovered } = around[device];
+    const { chosen, under, overlays = under, rest, hovered, partly } = around[device];
     if (!chosen) return around[device];
     return {
       ...around[device],
       chosen: false,
       rest: { ...rest, text: overlays.rest },
       hovered: { ...hovered, text: overlays.hovered },
+      ...(partly && {
+        partly: partly.map((each) => ({ ...each, on: { ...each.on, text: each.under } })),
+      }),
     };
   });
+
+/**
+ * `inside`, what's in something that covers all that's `around` it, such as a card: what's round that
+ * still counts as hovered, or not, for what's in it ({@link TextAround.partly}).
+ */
+export const covering = (
+  inside: TextAround,
+  { partly, hoverable }: Pick<TextAround, "partly" | "hoverable">,
+): TextAround => ({
+  ...inside,
+  ...(partly && {
+    partly: partly.map(() => ({ on: inside.rest, under: inside.under.rest })),
+  }),
+  ...(hoverable && { hoverable }),
+});
 
 /** What's behind a section in the page's own colours: the page. */
 const PAGE_GROUND: Ground = { on: "base-100" };
@@ -201,7 +231,7 @@ const groundUnder = ({ text: _text, by: _by, ...ground }: TextOn): Ground => gro
 export type Drawn = {
   /**
    * Its text's class at rest, "" for none; with the one it has while what's round it is hovered, where
-   * that changes what's seen through its Background (`ROUND_HOVERED_VARIANT`).
+   * that changes what's seen through its Background (`ROUND_HOVERED_VARIANT`), or some of it is.
    */
   readonly rest: string;
   /** Its text's class when hovered, "" for none. */
@@ -218,6 +248,8 @@ export type Drawn = {
    * through: `inside` has it with the pointer on it.
    */
   readonly beside: TextOn;
+  /** The same while only some of it is, in each state of `around`'s. */
+  readonly partly: readonly Partly[];
 };
 
 /** A colour of text, and which kind it is. */
@@ -285,8 +317,8 @@ export const followsGround = (
  * show another colour through its Background: the main colour has to do for both.
  */
 export function isMainMark(values: Values, around: TextAround, device: Breakpoint) {
-  const { inside, beside } = drawnOn(values, around, device);
-  const rest = isSurface(inside.rest) && isSurface(beside);
+  const { inside, beside, partly } = drawnOn(values, around, device);
+  const rest = [inside.rest, beside, ...partly.map(({ on }) => on)].every(isSurface);
   const changes = hoverColourOn(values, device) !== undefined;
   return { rest, hovered: changes ? isSurface(inside.hovered) : rest };
 }
@@ -296,8 +328,12 @@ export function isMainMark(values: Values, around: TextAround, device: Breakpoin
  * surfaces alone. What draws one and what measures one
  * both ask this.
  */
-export const takesTint = ({ rest, hovered }: Pick<TextAround, "rest" | "hovered">): boolean =>
-  isSurface(rest) && isSurface(hovered);
+export const takesTint = ({
+  rest,
+  hovered,
+  partly = [],
+}: Pick<TextAround, "rest" | "hovered" | "partly">): boolean =>
+  [rest, hovered, ...partly.map(({ on }) => on)].every(isSurface);
 
 /** Whether it does with `values` of its own: a Background chosen for it takes the tint's place. */
 export const drawsTint = (values: Values, around: TextAround, device: Breakpoint): boolean =>
@@ -346,7 +382,8 @@ export function drawnOn(
   const own = textColourOn(values, device);
   const hoverOn = hoverColourOn(values, device);
   const covers = backgroundColourOn(values, device) !== undefined;
-  // Most items have no colour of their own.
+  // Most items have no colour of their own here. One hovered on another device still counts, as the
+  // site's stylesheet counts it on every device (#3078).
   if (
     own === undefined &&
     hoverOn === undefined &&
@@ -357,8 +394,17 @@ export function drawnOn(
       rest: "",
       hovered: "",
       links: NO_LINKS,
-      inside: around,
+      inside: hasHoverColour(values)
+        ? {
+            ...around,
+            ...insideOne(values, around, around.partly ?? [], {
+              on: around.hovered,
+              under: around.under.hovered,
+            }),
+          }
+        : around,
       beside: around.hovered,
+      partly: around.partly ?? [],
     };
   }
   const section = behind !== undefined;
@@ -383,6 +429,13 @@ export function drawnOn(
         backdrop(false, around.hovered.text, around.under.hovered),
       );
 
+  // And only some of it may be, as when the pointer is on the section and beside a box in it (#3078).
+  const roundPartly = (around.partly ?? []).map(({ on, under }) => ({
+    on,
+    under,
+    ink: inked(asked, atRestOver(groundUnder(on)), backdrop(false, on.text, under)),
+  }));
+
   const hoverAsks = askedBy(hoverOn);
   // Hovered, its colour takes the place of the Background and the gradient.
   const hoverGround =
@@ -398,8 +451,16 @@ export function drawnOn(
   const isAround =
     !isGiven(asked) &&
     rest?.text === around.rest.text &&
-    roundHovered?.text === (steady ? around.rest : around.hovered).text;
+    roundHovered?.text === (steady ? around.rest : around.hovered).text &&
+    roundPartly.every(({ on, ink }) => ink?.text === on.text);
   const restClass = rest === undefined || isAround ? "" : `${textClass(rest.text)}!`;
+  /** The class of each state with only some of what's round it hovered, where that changes it. */
+  const partlyClasses = roundPartly.map(({ ink }, at) => {
+    const before = at === 0 ? rest : roundPartly[at - 1]?.ink;
+    return restClass === "" || ink === undefined || ink.text === before?.text
+      ? ""
+      : ` ${PARTLY_HOVERED_VARIANTS[at]}:${textClass(ink.text)}!`;
+  });
   const roundClass =
     restClass === "" || roundHovered === undefined || roundHovered.text === rest?.text
       ? ""
@@ -423,8 +484,13 @@ export function drawnOn(
     const text = own ?? (around.chosen ? round.text : (ink?.text ?? round.text));
     return ink === undefined ? { ...round, text } : { text, ...ink.ground, by: "background" };
   };
+  const beside = told(around.hovered, roundHovered);
+  const partly = roundPartly.map(({ on, under, ink }) => ({
+    on: told(on, ink),
+    under: isPaired(asked) ? "base-content" : under,
+  }));
   return {
-    rest: chosen ? "" : `${restClass}${roundClass}`,
+    rest: chosen ? "" : `${restClass}${partlyClasses.join("")}${roundClass}`,
     hovered: chosen ? "" : hoverClass(),
     links: {
       rest: isBand(asked, rest),
@@ -439,8 +505,32 @@ export function drawnOn(
       },
       rest: told(around.rest, rest),
       hovered: told(around.hovered, pointedAt),
+      ...insideOne(values, around, partly, {
+        on: beside,
+        under: isPaired(asked) ? "base-content" : around.under.hovered,
+      }),
     },
-    beside: told(around.hovered, roundHovered),
+    beside,
+    partly,
+  };
+}
+
+/**
+ * What's {@link TextAround.partly} hovered in an item with `values`: `partly`, the item's own, and, where
+ * it has a colour for when it's hovered and something round it has too, `beside` it with it not hovered.
+ */
+function insideOne(
+  values: Values,
+  { hoverable = 0 }: TextAround,
+  partly: readonly Partly[],
+  beside: Partly,
+): Pick<TextAround, "partly" | "hoverable"> {
+  const isOne = hasHoverColour(values);
+  const now = isOne && hoverable > 0 ? [...partly, beside] : partly;
+  const count = hoverable + (isOne ? 1 : 0);
+  return {
+    ...(now.length === 0 ? {} : { partly: now.slice(0, PARTLY_HOVERED_VARIANTS.length) }),
+    ...(count === 0 ? {} : { hoverable: count }),
   };
 }
 
@@ -564,6 +654,8 @@ export function drawnInSection(
   const given: TextAround = {
     ...givenText(rest, hovered),
     under: { rest: text, hovered: text },
+    // It has its class for it all the same, though the overlay covers the colour.
+    ...(hasHoverColour(values) && { hoverable: 1 }),
   };
   // Its Background is under the overlay, so only a Text colour is left to take in.
   const drawn = drawnOn({ ...values, ...NO_BACKGROUND }, given, device);
@@ -628,9 +720,11 @@ export type PlaceFacts = Omit<SurfaceFacts, "componentOf"> & {
   readonly even?: boolean | undefined;
   /**
    * Where to keep what's in each node that holds others, for one check of a site: it's asked again for
-   * each text in it, on a computer. By `even` too, as a shared section can be in more than one place.
+   * each text in it. By `even` too, as a shared section can be in more than one place, and by device.
    */
-  readonly known?: Record<"even" | "odd", WeakMap<NodeDoc, Known>> | undefined;
+  readonly known?:
+    | Readonly<Record<"even" | "odd", Readonly<Record<Breakpoint, WeakMap<NodeDoc, Known>>>>>
+    | undefined;
 };
 
 /** What {@link drawnDownTo} has come to at a node. */
@@ -667,8 +761,7 @@ export function drawnDownTo(
   facts: PlaceFacts,
   device: Breakpoint,
 ): Drawn & Pick<TextThere, "palette"> {
-  const known =
-    device === "desktop" ? facts.known?.[facts.even === true ? "even" : "odd"] : undefined;
+  const known = facts.known?.[facts.even === true ? "even" : "odd"][device];
   const from =
     known === undefined
       ? -1
@@ -701,11 +794,15 @@ export function drawnDownTo(
     if (component?.place === "section") continue;
     if (own === "flipped") {
       palette = palette === "inverse" ? "colors" : "inverse";
-      around = ON_PAGE;
+      around = covering(ON_PAGE, around);
     } else if (own !== undefined && "ground" in own) {
       const text = textOf(own.ground) ?? "base-content";
       const on: TextOn = { text, on: own.ground, by: "background" };
-      around = { ...givenText(on), colour: text === "base-content" ? "page" : "background" };
+      const inside: TextAround = {
+        ...givenText(on),
+        colour: text === "base-content" ? "page" : "background",
+      };
+      around = covering(inside, around);
     }
     // A tint is drawn as a Background is.
     const tinted = typeof own === "object" && "tint" in own && drawsTint(values, around, device);
@@ -734,8 +831,6 @@ function inBox(around: TextAround, box: Box, striped: boolean): TextAround {
     ...ground,
     by: "frame",
   });
-  return {
-    ...givenText(inside(around.rest), inside(around.hovered)),
-    chosen: around.chosen,
-  };
+  const given = givenText(inside(around.rest), inside(around.hovered));
+  return covering({ ...given, chosen: around.chosen }, around);
 }

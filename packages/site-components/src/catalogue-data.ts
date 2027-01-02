@@ -99,12 +99,14 @@ export { textDownTo } from "./text-around.js";
 // Which chosen colour decides whether a text can be read (#2980).
 export {
   choosesColour,
+  otherDevices,
+  showsHovered,
   type TextByColour,
   type TextFacts,
   textsByColour,
 } from "./text-by-colour.js";
 // What each colour field colours, and so the contrast it needs (#2945).
-export { COLOUR_FIELDS, colourUseOf } from "./text-colour-fields.js";
+export { COLOUR_FIELDS, type ColourUse, colourUseOf } from "./text-colour-fields.js";
 // The values a site's own component is tried with, for its check (#2166).
 export { triedDraws } from "./tried-values.js";
 

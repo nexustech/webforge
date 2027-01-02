@@ -482,6 +482,23 @@ describe("moveLookToCss (CT-8)", () => {
       expect(
         await ruleIn({ lookHoverColor: "[#111111]" }, { lookBackground: "[#eeeeee]/20" }),
       ).toEqual(["text-inherit!", "wf-round-hovered:text-inherit!"]);
+      // And where the section alone is hovered, and not the box in it (#3078).
+      const inside = heading("a", { lookBackground: "[#eeeeee]/60" });
+      const box: NodeDoc = {
+        type: "Columns",
+        props: {
+          ...siteLibrary.components.Columns?.defaults,
+          id: "box",
+          lookHoverColor: "accent",
+          columns: [{ type: "Column", props: { id: "column", content: [inside] } }],
+        },
+      };
+      const { rule } = await move("a", section("s", { lookHoverColor: "[#111111]" }, box));
+      expect(rule.filter((name) => name?.includes("text-"))).toEqual([
+        "text-inherit!",
+        "wf-partly-hovered-1:text-(--wf-on-eeeeee-o60--over--111111)!",
+        "wf-round-hovered:text-(--wf-on-eeeeee-o60--from--accent-content--over--accent)!",
+      ]);
     });
 
     it("keeps the text of the Background under a faint gradient, not the one round it (#3017)", async () => {

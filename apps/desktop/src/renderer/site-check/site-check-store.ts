@@ -7,6 +7,7 @@ import {
   type Finding,
   ignoreKey,
   reportOf,
+  ruleSteps,
   runRule,
   SITE_CHECK_RULES,
   type UsedSelectors,
@@ -20,6 +21,18 @@ import { IDLE_MARGIN_MS, whenIdle } from "../editor/when-idle.js";
 
 /** How long the site has to stay unchanged before it's checked again: typing doesn't recheck it. */
 export const RECHECK_DELAY_MS = 400;
+
+/**
+ * How long each turn of a recheck is in a window with no idle period: under a frame, so the window still
+ * answers between them (#3072).
+ */
+const BUSY_TURN_MS = 12;
+
+/**
+ * The least of an idle period a recheck uses, however little is left: with something always moving on a
+ * fast screen every one is short, and a large site has thousands of pieces.
+ */
+const IDLE_TURN_MS = 2;
 
 /** What Site Check shows: the latest check, and what the person ignored. */
 type SiteCheckState = {
@@ -92,8 +105,9 @@ type SiteCheckOptions = {
  * Checks `document`'s site for an export in the background (F-CHK-1): at once, then again once it
  * has stayed unchanged for {@link RECHECK_DELAY_MS}, so typing doesn't run every rule on every
  * keystroke. A recheck runs its rules in the renderer's idle time, as many as an idle period has
- * room for, so no rule runs while the person types or a frame is due (ADR 0016); a change while it
- * runs starts it again. Ignoring a finding updates the report at once, without running the rules.
+ * room for, and a long one in pieces (#3072), so none runs while the person types or a frame is due
+ * (ADR 0016); a change while it runs starts it again. Ignoring a finding updates the report at once,
+ * without running the rules.
  */
 export function createSiteCheck(
   document: ReadonlyStore<SiteDoc>,
@@ -160,29 +174,38 @@ export function createSiteCheck(
   // setting `found` and `checked` as well as the store, through `show`, so it never sets through
   // the setter itself.
   const passes = createGenerations(state);
+  /** Every rule on `site`, given one input between them, a piece at a time. */
+  function* everyRule(site: SiteDoc): Generator<void, ReadonlyMap<CheckRule, readonly Finding[]>> {
+    const input = inputOf(site);
+    const next = new Map<CheckRule, readonly Finding[]>();
+    for (const rule of SITE_CHECK_RULES) {
+      next.set(rule, yield* ruleSteps(rule, input));
+      yield;
+    }
+    return next;
+  }
   const recheck = () => {
     passes.end();
     const { live } = passes.setter();
     const site = document.getState();
-    const next = new Map<CheckRule, readonly Finding[]>();
-    const rules = [...SITE_CHECK_RULES];
+    const pieces = everyRule(site);
+    /** Runs at least one piece, then more while this turn has room, and goes on in another. */
     const step = (deadline?: IdleDeadline) => {
       if (!live()) return;
-      // At least one rule each time; every rule left once the window has had no idle period in
-      // IDLE_TIMEOUT_MS, so a busy one still gets there.
-      const busy = deadline?.didTimeout === true;
+      // No idle period in IDLE_TIMEOUT_MS, or none to be had: a busy window still gets there.
+      const idle = deadline?.didTimeout === false ? deadline : undefined;
+      const end = performance.now() + (idle ? IDLE_TURN_MS : BUSY_TURN_MS);
       do {
-        const rule = rules.shift();
-        if (rule === undefined) break;
-        next.set(rule, runRule(rule, inputOf(site)));
-      } while (rules.length > 0 && (busy || (deadline?.timeRemaining() ?? 0) > IDLE_MARGIN_MS));
-      if (rules.length > 0) {
-        whenIdle(step);
-      } else {
-        found = next;
-        checked = site;
-        show();
-      }
+        const piece = pieces.next();
+        if (piece.done === true) {
+          found = piece.value;
+          checked = site;
+          show();
+          return;
+        }
+      } while (performance.now() < end || (idle && idle.timeRemaining() > IDLE_MARGIN_MS));
+      if (idle) whenIdle(step);
+      else setTimeout(step, 0);
     };
     whenIdle(step);
   };

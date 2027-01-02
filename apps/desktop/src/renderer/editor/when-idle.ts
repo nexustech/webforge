@@ -6,7 +6,7 @@ export const IDLE_MARGIN_MS = 4;
 
 /**
  * The longest work waits for an idle period. Site Check, in a window that has none for that long,
- * runs the rules left all at once, so it shows the report in about a second, not a rule a second:
+ * runs what's left a turn after another, so it shows the report in about a second, not a rule a second:
  * 35 rules, 35 s, which left a fixed problem showing in a busy window (#1207).
  */
 const IDLE_TIMEOUT_MS = 1000;

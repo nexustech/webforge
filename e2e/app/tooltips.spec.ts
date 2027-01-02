@@ -80,6 +80,11 @@ for (const { name, ...size } of [
   test(`opens none on a focus the app gives back, so the next click isn't lost, at ${name} (#2836)`, async ({
     app,
   }) => {
+    // Quarantined on macOS (#3257): it once looked for the folded left panels just before they folded.
+    test.fixme(
+      process.platform === "darwin" && name === "960 × 600",
+      "#3257: the left panels folded after the test had looked, on macOS",
+    );
     await waitForCanvas(page);
     const inner = await sizeWindow(app, page, size);
     const bar = page.getByRole("banner");

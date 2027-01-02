@@ -18,6 +18,7 @@ import {
   OWN_COLOR_PREFIX,
   OWN_DRAWING_CLASS,
   PAGE_PALETTE_CLASS,
+  PARTLY_HOVERED_VARIANTS,
   PICTURE_PLACE_CLASS,
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
@@ -627,6 +628,23 @@ const ROUND_HOVERED_RULE = [
   "  }",
   "}",
 ] as const;
+
+/**
+ * While at least one of what's round an item that has a colour for it is hovered, or two, and not all
+ * ({@link PARTLY_HOVERED_VARIANTS}, #3078): the pointer is on the section, and beside a box in it.
+ */
+const PARTLY_HOVERED_RULES = PARTLY_HOVERED_VARIANTS.flatMap((name, at) => {
+  const hovered = Array.from({ length: at + 1 }, () => `${HAS_HOVER_COLOUR}:hover`).join(" ");
+  return [
+    `@custom-variant ${name} {`,
+    "  @media (hover: hover) {",
+    `    :where(${hovered}) &:where(${HAS_HOVER_COLOUR}:not(:hover) *) {`,
+    "      @slot;",
+    "    }",
+    "  }",
+    "}",
+  ];
+});
 
 /** The canvas's selector of a row's child holding an element with a class: `ThemeCssOptions`'. */
 type CanvasChild = (className: string) => string;
@@ -1390,6 +1408,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...pictureRowRules(options.canvasChild),
     ...TILTED_RULE,
     ...LINKS_AS_TEXT_RULE,
+    ...PARTLY_HOVERED_RULES,
     ...ROUND_HOVERED_RULE,
     ...onGroundRule(tokens),
     ...EDGE_RULE,

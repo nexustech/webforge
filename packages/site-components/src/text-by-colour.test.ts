@@ -77,6 +77,21 @@ describe("textsByColour (#2980)", () => {
     ]);
   });
 
+  it("is the innermost colour hovered, with the boxes further in at rest (#3078)", () => {
+    const hovers = (id: string, lookHoverColor: string) =>
+      testNode("Columns", id, { lookHoverColor });
+    const found = decided(
+      section({ lookColor: "accent", lookHoverColor: "neutral" }),
+      hovers("box", "primary"),
+      hovers("inner", "base-100"),
+      text(),
+    );
+    const hovered = found.filter(({ how }) => how === "hovered").map(({ by }) => by);
+    expect(new Set(hovered)).toEqual(
+      new Set(["section lookHoverColor", "box lookHoverColor", "inner lookHoverColor"]),
+    );
+  });
+
   it("is a colour when hovered, in a chosen Text colour too", () => {
     expect(decided(section({ lookHoverColor: "primary", lookColor: "accent" }), text())).toEqual([
       { by: "section lookHoverColor", how: "hovered", text: "accent" },
