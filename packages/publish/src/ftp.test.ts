@@ -138,6 +138,7 @@ describe.each([
     redirectRules = false,
   ) => {
     const dest = { ...destination("ftp"), port: asked.port, redirectRules };
+    asked.refuse();
     await publish(OLD, dest);
     meanwhile();
     const questions: string[] = [];

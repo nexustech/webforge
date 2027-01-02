@@ -170,7 +170,8 @@ type Mended = {
  * by a rename or removed it first, so one that's there is whole, and the owner's.
  *
  * The copy is never written over before `.htaccess` is whole, so a stop at any step leaves it. Throws
- * `rules-unfinished` when it can't put the file back.
+ * `rules-unfinished` when it can't put the file back, or when a copy that may be the only whole one
+ * is there and can't be read: whatever the destination asks for, nobody else would say so.
  */
 async function* mendRules(
   files: RemoteFiles,
@@ -180,9 +181,16 @@ async function* mendRules(
   let settled = true;
   let known = current !== undefined;
   for (const path of [RULES_COPY, OLD_RULES_COPY]) {
+    const old = path === OLD_RULES_COPY;
     const copy = await files.read(path);
-    if (copy === undefined) continue;
-    if (copy.byteLength === 0) {
+    if (copy === undefined) {
+      const there = await files.isThere(path);
+      if (there === "no") continue;
+      // A host that won't say is asked again next time. None may ever be there, so it goes on.
+      settled = false;
+      if (there === "unsure") continue;
+    }
+    if (copy?.byteLength === 0) {
       settled = (await files.remove(path)) !== "refused" && settled;
       continue;
     }
@@ -190,9 +198,12 @@ async function* mendRules(
       return { current: undefined, settled: false };
     }
     known = true;
-    const old = path === OLD_RULES_COPY;
-    const mend = old && current !== undefined ? "keep" : mendFrom(current, copy);
-    if (mend === "keep") {
+    const whole = old && current !== undefined;
+    if (copy === undefined && !whole) {
+      throw rulesUnfinished(new Error("The copy of the host's .htaccess can't be read"));
+    }
+    const mend = copy === undefined || whole ? "keep" : mendFrom(current, copy);
+    if (copy === undefined || mend === "keep") {
       settled = (await dropCopy(files, path)) && settled;
       continue;
     }
@@ -200,7 +211,9 @@ async function* mendRules(
     const renamed = await files.rename(path, HTACCESS_FILE);
     if (!renamed) {
       // Written in place from the new name, where a second stop would find it.
-      if (old && !(await files.rename(path, RULES_COPY))) throw rulesRefused();
+      if (old && !(await files.rename(path, RULES_COPY))) {
+        throw rulesUnfinished(new Error("The host refused to rename its .htaccess's copy"));
+      }
       try {
         await writeInPlace(files, current, copy);
       } catch (error) {

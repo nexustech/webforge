@@ -63,6 +63,9 @@ export function sayCancelled(
 /** Failures that say by themselves what the website has by then (#3197, #3249). */
 const SAYS_ALL: readonly PublishFailure[] = ["rules-refused", "rules-unfinished"];
 
+/** Whether a publish that failed for `reason` says what the website has, until it's closed. */
+export const saysAll = (reason: PublishFailure): boolean => SAYS_ALL.includes(reason);
+
 /**
  * Says why a publish to `destination` failed part-way, and that the website may have changed, unless
  * the failure says it all by itself.
@@ -72,7 +75,7 @@ export function sayFailedPartWay(
   reason: PublishFailure,
   why: string,
 ): void {
-  const description = SAYS_ALL.includes(reason) ? undefined : t("publish.run.partWay.detail");
+  const description = saysAll(reason) ? undefined : t("publish.run.partWay.detail");
   sayOfWebsite(destination, why, description === undefined ? {} : { description });
 }
 

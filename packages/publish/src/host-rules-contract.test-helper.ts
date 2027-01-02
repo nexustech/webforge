@@ -231,6 +231,57 @@ export function describeRulesContract<D extends { readonly folder: string }>(
       expect(JSON.parse(onHost(MANIFEST_FILE)).rulesSettled).toBe(unreadable ? undefined : true);
     });
 
+    it.each([true, false])(
+      "stops beside a copy it can't read, which may be the only whole one (redirects on: %s)",
+      async (on) => {
+        for (const [path, htaccess] of [
+          [RULES_COPY, PUBLISHED.slice(0, 40)],
+          [OLD_RULES_COPY, undefined],
+        ] as const) {
+          rmSync(at(HTACCESS_FILE), { force: true });
+          if (htaccess !== undefined) put(HTACCESS_FILE, htaccess);
+          put(path, PUBLISHED);
+          unsettle();
+          under()
+            .server()
+            .refuse((request, asked) => READS.test(request) && asked === `/site/${path}`);
+
+          const { error } = await publish(on, NEXT_RULES);
+
+          allow();
+          expect(error).toMatchObject({ code: "rules-unfinished" });
+          expect(onHost(path)).toBe(PUBLISHED);
+          // Once it may be read, nothing was lost.
+          expect((await publish(true, RULES)).last).toMatchObject({ rulesPutBack: true });
+          expect(onHost(HTACCESS_FILE)).toBe(PUBLISHED);
+        }
+      },
+    );
+
+    it("removes a copy of the old name it can't read, beside a file that's there", async () => {
+      put(OLD_RULES_COPY, `# Older\n${PUBLISHED}`);
+      unsettle();
+      under()
+        .server()
+        .refuse((request, path) => READS.test(request) && path === `/site/${OLD_RULES_COPY}`);
+
+      expect((await publish(false, undefined)).last).toMatchObject({ type: "published" });
+      expect(onHost(HTACCESS_FILE)).toBe(OWN);
+      expect(copies()).toEqual([]);
+    });
+
+    it("says so when the host won't let the only copy, of the old name, be put back", async () => {
+      rmSync(at(HTACCESS_FILE));
+      put(OLD_RULES_COPY, PUBLISHED);
+      unsettle();
+      refuseRename();
+
+      const { error } = await publish(false, undefined);
+
+      expect(error).toMatchObject({ code: "rules-unfinished" });
+      expect(onHost(OLD_RULES_COPY)).toBe(PUBLISHED);
+    });
+
     it.each([
       { found: "no file", htaccess: undefined, after: PUBLISHED, putBack: true },
       { found: "an empty file", htaccess: "", after: "", putBack: false },

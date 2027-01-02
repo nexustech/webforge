@@ -28,6 +28,7 @@ import {
   sayCancelled,
   sayFailedPartWay,
   sayFailedUnsure,
+  saysAll,
 } from "./publish-notices.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
@@ -272,8 +273,8 @@ async function publishChecked(
         }
         {
           const why = publishFailure(result, site, { reached, version: versionId !== undefined });
-          // A refused .htaccess may come before any file changed, but what it says is as lasting.
-          if (result.partWay !== true && result.reason !== "rules-refused") return void fail(why);
+          // One about .htaccess may come before any file changed, but what it says is as lasting.
+          if (result.partWay !== true && !saysAll(result.reason)) return void fail(why);
           toast.dismiss(progress);
           sayFailedPartWay(destination, result.reason, why);
         }

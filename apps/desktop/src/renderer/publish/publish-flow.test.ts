@@ -469,18 +469,21 @@ describe("publishTo (4.5, F-PB-2)", () => {
     },
   );
 
-  it("says that .htaccess may be incomplete, until it's closed (#3249)", async () => {
-    const failed = { status: "failed", reason: "rules-unfinished", partWay: true } as const;
-    const { flow } = flowOf({ results: [failed] });
-    await publishTo(flow, destination);
+  it.each([{ partWay: true as const }, {}])(
+    "says that .htaccess may be incomplete, until it's closed (#3249)",
+    async (stopped) => {
+      const failed = { status: "failed", reason: "rules-unfinished", ...stopped } as const;
+      const { flow } = flowOf({ results: [failed] });
+      await publishTo(flow, destination);
 
-    expect(toast.error.mock.calls).toEqual([
-      [
-        "Publishing stopped while Webforge was changing .htaccess on your host, so that file may be incomplete. Your website may not open, or a password on it may not work. Publish again to put it right. If this comes back, ask your host to restore .htaccess from .htaccess.webforge-upload, beside it.",
-        { description: null, duration: Infinity, closeButton: true },
-      ],
-    ]);
-  });
+      expect(toast.error.mock.calls).toEqual([
+        [
+          "Publishing stopped while Webforge was changing .htaccess on your host, so that file may be incomplete. Your website may not open, or a password on it may not work. Publish again to put it right. If this comes back, ask your host to restore .htaccess from .htaccess.webforge-upload, beside it.",
+          { description: null, duration: Infinity, closeButton: true },
+        ],
+      ]);
+    },
+  );
 
   it("says nothing was sent when the host's list can't be read (#3249)", async () => {
     const { flow } = flowOf({ results: [{ status: "failed", reason: "list-unreadable" }] });
