@@ -125,6 +125,11 @@ describe("a cropped picture on the canvas (#3230)", () => {
     "object-contain border",
     "object-contain md:object-cover",
     "object-cover md:object-contain",
+    "object-contain object-left",
+    "object-contain [object-position:left]",
+    "object-contain !bg-white",
+    "object-contain shadow!",
+    "object-contain [background:#fff]",
   ])("has no mask as %s, which would cut more than the picture", (className) => {
     expect(styleOf(className)).toBe(plain);
   });

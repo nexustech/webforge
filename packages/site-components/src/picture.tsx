@@ -4,22 +4,22 @@ import type { FieldDef, RenderContext, ResolvedImage } from "./schema.js";
 
 /** A class that paints the picture's own box, in any state or on any device. */
 const PAINTS_BOX =
-  /(?:^|[\s:])(?:bg|border|shadow|inset-shadow|drop-shadow|ring|inset-ring|outline)(?:-|\s|$)/;
+  /(?:^|[\s:![])(?:bg|background|border|shadow|box-shadow|inset-shadow|drop-shadow|ring|inset-ring|outline)\b/;
 
 /**
  * The mask of a cropped picture that is shown whole in a box of another shape (`object-contain`),
  * as a wide logo is: the crop's shape, where the crop is drawn. Without it the browser fills the
  * space beside the crop with what was cropped away, which the site's file doesn't have (#3230).
  *
- * A mask cuts all the picture's box, and an inline one can't change with the device. So a picture
- * that paints its box (`bg-white`, a border, a shadow), or is shown whole on some devices only, has
- * none, and there what was cropped away can show on the canvas. No built-in component has either; a
- * site's own can.
+ * A mask cuts all the picture's box, and an inline one can't change with the device or follow a
+ * class that places the picture. So a picture that paints its box (`bg-white`, a border, a shadow),
+ * or has any other `object-` class (`md:object-cover`, `object-left`), has none, and there what was
+ * cropped away can show on the canvas. A site's own component can have those. Of the built-in ones
+ * only the Carousel's slide does, and as a logo its box keeps the crop's shape, with no space beside.
  */
 function wholeMask(image: ResolvedImage, className: string): CSSProperties {
   if (image.objectViewBox === undefined || PAINTS_BOX.test(className)) return {};
-  const fits = className.match(/(?:^|\s)\S*object-(?:contain|cover|fill|none|scale-down)(?=\s|$)/g);
-  if (fits?.length !== 1 || fits[0].trim() !== "object-contain") return {};
+  if (className.match(/\S*object-\S+/g)?.join(" ") !== "object-contain") return {};
   const { width, height } = image;
   const shape = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%"/></svg>`;
   return {
