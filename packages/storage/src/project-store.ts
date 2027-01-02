@@ -3,7 +3,10 @@ import { existsSync } from "node:fs";
 import {
   migrateSite,
   OLDEST_SITE_FORMAT,
+  type PageName,
   pageDocumentId,
+  pageNameSchema,
+  pagePath,
   type SiteDoc,
   siteDocuments,
   siteFromDocuments,
@@ -578,6 +581,33 @@ export class ProjectStore {
   readVersionSite(id: string): SiteDoc | undefined {
     const documents = this.readVersion(id);
     return documents === undefined ? undefined : migrateSite(siteFromDocuments(documents));
+  }
+
+  /**
+   * The title of each page of version `id`, or of the working copy without one, by the file it's
+   * published as (`about.html`); none for a version that isn't there. Only the pages' names are
+   * read, neither migrated nor checked, which takes a small part of {@link readVersionSite}'s time
+   * (#3197). `read` keeps what each stored page said, by its hash: most versions share most pages.
+   */
+  readPageTitles(
+    id: string | undefined,
+    read: Map<string, PageName | undefined> = new Map(),
+  ): ReadonlyMap<string, string> {
+    const manifest = id === undefined ? this.readManifest() : this.readVersionManifest(id);
+    const site = manifest?.find(({ kind }) => kind === "site");
+    const home =
+      site &&
+      z.object({ homePageId: pageNameSchema.shape.id }).safeParse(this.#readJsonBlob(site.hash));
+    const titles = new Map<string, string>();
+    if (manifest === undefined || home?.success !== true) return titles;
+    for (const { kind, hash } of manifest) {
+      if (kind !== "page") continue;
+      if (!read.has(hash)) read.set(hash, pageNameSchema.safeParse(this.#readJsonBlob(hash)).data);
+      const page = read.get(hash);
+      if (page !== undefined)
+        titles.set(`${pagePath(page, home.data.homePageId)}.html`, page.title);
+    }
+    return titles;
   }
 
   /**

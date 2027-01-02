@@ -23,6 +23,8 @@ import { failedRunResult } from "../failed-run.js";
 import { logFailure } from "../log.js";
 import type { SiteStore } from "../site/site-store.js";
 
+export { namedRefused } from "./refused-files.js";
+
 /**
  * Remembers in the site's file that it went live `at` (4.5). The publish has happened whatever
  * becomes of this, so a failure is logged, never reported as the publish's.

@@ -35,6 +35,12 @@ const HOST: PublishDestination = {
   },
 };
 
+/** Says that a publish to a web host failed for `reason`, with files sent already. */
+function failPartWay(reason: "network" | "rules-refused" | "too-large"): void {
+  const failed = { status: "failed", reason, partWay: true } as const;
+  sayFailedPartWay(HOST, reason, publishFailure(failed, testSite(), { reached: "uploading" }));
+}
+
 /** A publish cancelled then, and Netlify couldn't be asked whether that was in time (#3144). */
 export const CancelUnsure: Story = noticeStory(() => {
   sayCancelled(NETLIFY, { unsure: true });
@@ -57,6 +63,15 @@ export const RepublishPartWay: Story = noticeStory(() => {
 
 /** A publish whose connection dropped with files sent already. */
 export const FailedPartWay: Story = noticeStory(() => {
-  const failed = { status: "failed", reason: "network", partWay: true } as const;
-  sayFailedPartWay(HOST, publishFailure(failed, testSite(), { reached: "uploading" }));
+  failPartWay("network");
 }, /may already have some/);
+
+/** A host that won't let its .htaccess be changed: what the website has by then, and the way out (#3197). */
+export const RulesRefused: Story = noticeStory(() => {
+  failPartWay("rules-refused");
+}, /turn off “Redirect old addresses/);
+
+/** A file on the host far too large to read, met once files had been sent (#2949). */
+export const TooLarge: Story = noticeStory(() => {
+  failPartWay("too-large");
+}, /far too large/);
