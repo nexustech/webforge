@@ -14,7 +14,6 @@ import {
   closeSite,
   currentFile,
   exportFromEditor,
-  type RendererWindow,
   stubFileDialogs,
 } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
