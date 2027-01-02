@@ -14,6 +14,7 @@
     "./lib/*": "./src/lib/*.ts",
     "./scaffold/*": "./src/scaffold/*.ts",
     "./third-party-notices": "./src/third-party-notices.ts",
+    "./type-files": "./src/type-files.ts",
     "./ui-strings/*": "./src/ui-strings/*.ts"
   },
   "dependencies": {

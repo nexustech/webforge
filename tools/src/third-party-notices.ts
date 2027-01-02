@@ -34,8 +34,12 @@ export const NOTICES_FILE = "notices.json";
 /** The plain-text notices the build writes beside it. */
 export const NOTICES_TEXT_FILE = "THIRD_PARTY_NOTICES.txt";
 
-/** A licence or notice file of a package: LICENSE, LICENCE.md, LICENSE-MIT, COPYING, NOTICE… */
-const LICENCE_FILE = /^(?:licen[cs]e|copying|notice)(?:[.\-_].*)?$/i;
+/**
+ * A licence or notice file of a package: LICENSE, LICENCE.md, LICENSE-MIT, COPYING, NOTICE…, and
+ * TypeScript's ThirdPartyNoticeText.txt, which has those of what it's made with (#2167).
+ */
+const LICENCE_FILE =
+  /^(?:licen[cs]e|copying|notice|third-?party-?notice(?:s|text)?)(?:[.\-_].*)?$/i;
 
 /** Code or data that happens to be named so (`license.js`, `licenses.json`): not a licence. */
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|json|map)$/i;

@@ -2,13 +2,19 @@ import { t } from "@webforge/i18n";
 import type { ComponentProblem } from "@webforge/model";
 import { problemWords } from "@webforge/site-components/catalogue-data";
 
+/** What the code's own error said, or TypeScript of it (#2167), marked as that one's words. */
+const saidOf = ({ code }: ComponentProblem, details: string): string =>
+  code === "type-other"
+    ? t("componentImport.typeDetails", { details })
+    : t("componentImport.details", { details });
+
 /** A problem as text: its line, what's wrong, and what the code's own error said, marked as that. */
 export function problemText(problem: ComponentProblem): string {
   const { line, details } = problem;
   const words = problemWords(problem);
   return [
     line === undefined ? words : t("componentImport.atLine", { line, problem: words }),
-    ...(details === undefined ? [] : [t("componentImport.details", { details })]),
+    ...(details === undefined ? [] : [saidOf(problem, details)]),
   ].join("\n");
 }
 
@@ -24,9 +30,7 @@ export function Problem({ problem }: { readonly problem: ComponentProblem }) {
       )}
       {problemWords(problem)}
       {details === undefined ? null : (
-        <span className="block text-xs text-muted-foreground">
-          {t("componentImport.details", { details })}
-        </span>
+        <span className="block text-xs text-muted-foreground">{saidOf(problem, details)}</span>
       )}
     </li>
   );

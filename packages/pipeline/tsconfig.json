@@ -12,6 +12,7 @@
     { "path": "../model" },
     { "path": "../site-check" },
     { "path": "../site-components" },
-    { "path": "../test-utils" }
+    { "path": "../test-utils" },
+    { "path": "../../tools" }
   ]
 }

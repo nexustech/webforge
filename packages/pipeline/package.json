@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./check-types": "./src/check-types.ts",
     "./compile-component": "./src/compile-component.ts",
     "./light": "./src/light.ts",
     "./node": "./src/node-resources.ts",
@@ -17,6 +18,7 @@
     "@webforge/site-check": "workspace:*",
     "@webforge/templates": "workspace:*",
     "@webforge/test-utils": "workspace:*",
+    "@webforge/tools": "workspace:*",
     "fast-check": "4.10.2",
     "lightningcss": "1.33.0",
     "vitest": "catalog:"
@@ -92,6 +94,7 @@
     "sucrase": "3.35.1",
     "tailwindcss": "catalog:",
     "terser": "5.51.4",
+    "typescript6": "npm:typescript@6.0.3",
     "zod": "catalog:"
   }
 }

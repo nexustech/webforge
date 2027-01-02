@@ -63,8 +63,27 @@ export type DrawFailure = Extract<DrawResult, { status: "failed" }>["reason"];
  */
 const checkResultSchema = z.discriminatedUnion("status", [
   componentVerdictSchema,
+  /**
+   * Its code was read and its types checked, and none of it ran (`types: "only"`): what was found,
+   * which is no verdict, as the rest is checked only by running it.
+   */
+  z.strictObject({
+    status: z.literal("read"),
+    problems: z.array(componentProblemSchema).max(COMPONENT_PROBLEMS_MAX).readonly(),
+    types: z.literal("unchecked").optional(),
+  }),
   siteFailure("start", "closed", "unknown"),
 ]);
+
+/**
+ * Whether a check has the component's types checked too, by TypeScript (#2167), which is for whoever
+ * writes its code: with the rest (`with-check`), or alone (`only`), for code that mustn't run until
+ * its owner says so. Its answer then has them in the one list, or says they couldn't be checked.
+ */
+const typesAskedSchema = z.enum(["with-check", "only"]);
+
+/** See {@link typesAskedSchema}. */
+export type TypesAsked = z.infer<typeof typesAskedSchema>;
 
 /** See {@link checkResultSchema}. */
 export type CheckResult = z.infer<typeof checkResultSchema>;
@@ -130,14 +149,23 @@ export const componentsChannels = {
   /**
    * Checks the source of a component that isn't in the site yet, or is about to change there
    * (ADR 0028 point 8). It reads the code, then runs it once in a sealed view of its own, though
-   * nobody has confirmed it: ask only for a file just picked, or code just written. Passing is no
-   * trust. A source over the limit is refused, saying so, like any other. The operation's id is what
+   * nobody has confirmed it: ask only for a file just picked, or code just written, or for its
+   * `types` alone, which runs nothing. Passing is no trust. A source over the limit is refused, saying so, like any other. The operation's id is what
    * `cancelCheck` ends it by.
    */
   check: {
     channel: "components:check",
-    request: z.tuple([sessionIdSchema, operationIdSchema, z.string()]),
+    request: z.tuple([sessionIdSchema, operationIdSchema, z.string(), typesAskedSchema.optional()]),
     response: checkResultSchema,
+  },
+  /**
+   * The code view opened, or closed: what checks types starts, so the first check doesn't wait for
+   * it, or ends (#2167).
+   */
+  codeView: {
+    channel: "components:code-view",
+    request: z.tuple([sessionIdSchema, z.enum(["opened", "closed"])]),
+    response: z.null(),
   },
   /**
    * Draws a component an AI wrote, with an element's values, for its owner to look at before they keep

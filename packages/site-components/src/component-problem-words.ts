@@ -102,6 +102,7 @@ function wordsOf({ code, field = "", name = "" }: ComponentProblem): string {
     case "class-page":
     case "class-round-parts":
     case "class-arrow":
+    case "type-unknown":
       return t(`componentCheck.${code}`, { name });
     case "background": {
       const other = textOn(name);
@@ -146,6 +147,8 @@ function wordsOf({ code, field = "", name = "" }: ComponentProblem): string {
         : t("componentCheck.no-such-field.item", { name, field });
     case "no-such-option":
     case "option-needed":
+    case "type-choice":
+    case "type-value":
       return t(`componentCheck.${code}`, { field, name });
     case "choices":
     case "no-default":

@@ -89,6 +89,11 @@ export const COMPONENT_PROBLEMS = {
   clock: "warning",
   // It waits for the component to be on a page, as React's effects do (#3184).
   effect: "warning",
+  // What its types say (#2167), only where they're asked for. None of these stops a component.
+  "type-choice": "warning",
+  "type-value": "warning",
+  "type-unknown": "warning",
+  "type-other": "warning",
 } as const satisfies Readonly<Record<string, "error" | "warning">>;
 
 /** One of {@link COMPONENT_PROBLEMS}. */

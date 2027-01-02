@@ -286,6 +286,15 @@ const compileComponentJobSchema = z.strictObject({
   source: z.string().max(COMPONENT_SOURCE_MAX),
 });
 
+/**
+ * Checks the types of one of a site's own components (#2167, ADR 0028 point 8). Only the type check
+ * answers it, a process of its own (`worker/type-check.ts`).
+ */
+const checkTypesJobSchema = z.strictObject({
+  type: z.literal("check-types"),
+  source: z.string().max(COMPONENT_SOURCE_MAX),
+});
+
 /** Bytes of any buffer kind (a Node `Buffer` too), which `z.instanceof` would narrow. */
 export const bytesSchema = z.custom<Uint8Array>((value) => value instanceof Uint8Array);
 
@@ -405,6 +414,16 @@ const compileComponentOutcomeSchema = z.discriminatedUnion("type", [
 
 /** What compiling a component gives, when the compiler answers. */
 export type CompileComponentOutcome = z.infer<typeof compileComponentOutcomeSchema>;
+
+/** What a component's types say is wrong with it, or that TypeScript can't read it. */
+const checkTypesOutcomeSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("types-checked"),
+    found: z.array(componentProblemSchema).max(COMPONENT_PROBLEMS_MAX).readonly(),
+    inDescription: z.array(componentProblemSchema).max(COMPONENT_PROBLEMS_MAX).readonly(),
+  }),
+  z.strictObject({ type: z.literal("types-unread") }),
+]);
 
 /** An item's HTML as the export writes it (3.14), or a failure: always without details. */
 const itemHtmlOutcomeSchema = z.discriminatedUnion("type", [
@@ -597,13 +616,14 @@ export const WORKER_JOBS = {
   "item-html": { job: itemHtmlJobSchema, outcome: itemHtmlOutcomeSchema },
   thumbnail: { job: thumbnailJobSchema, outcome: thumbnailOutcomeSchema },
   "compile-component": { job: compileComponentJobSchema, outcome: compileComponentOutcomeSchema },
+  "check-types": { job: checkTypesJobSchema, outcome: checkTypesOutcomeSchema },
 } as const;
 
 /** The kinds of job the utility processes take. */
 export type WorkerJobType = keyof typeof WORKER_JOBS;
 
-/** The kinds the export worker takes: all but the component compiler's (6.22). */
-export type ExportWorkerJobType = Exclude<WorkerJobType, "compile-component">;
+/** The kinds the export worker takes: all but the component compiler's (6.22) and the type check's (#2167). */
+export type ExportWorkerJobType = Exclude<WorkerJobType, "compile-component" | "check-types">;
 
 /** A job of kind `T`; its `type` named again, for a call to infer `T` from the job it's given. */
 export type JobOf<T extends WorkerJobType> = z.infer<(typeof WORKER_JOBS)[T]["job"]> & {
@@ -630,6 +650,7 @@ export const workerJobSchema = z.discriminatedUnion("type", [
   WORKER_JOBS["item-html"].job,
   WORKER_JOBS.thumbnail.job,
   WORKER_JOBS["compile-component"].job,
+  WORKER_JOBS["check-types"].job,
 ]);
 
 /** Any job the worker accepts. */

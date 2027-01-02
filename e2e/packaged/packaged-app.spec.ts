@@ -223,6 +223,14 @@ test("ships main's build on React's production build, from app.asar (#2539)", ()
   expect(main.filter((file) => /component-compiler-thread-[^\\/]+\.js$/.test(file))).toHaveLength(
     1,
   );
+  // The type check's too, with the texts TypeScript knows in it: it reads nothing from the disk (#2167).
+  expect(main).toContain(join("out", "main", "type-check.js"));
+  const types = main.filter((file) => /type-check-thread-[^\\/]+\.js$/.test(file));
+  expect(types).toHaveLength(1);
+  const texts = extractFile(archive, types[0] ?? "").toString("utf8");
+  for (const path of ["/lib/lib.es5.d.ts", "/react/index.d.ts", "/component/contract.d.ts"]) {
+    expect(texts).toContain(path);
+  }
   // With the page of the hidden view that draws a site's own components, which holds React's own.
   const scripts = [...main, join("out", "preload", "component-view.cjs")].map((file) => ({
     file,
@@ -266,6 +274,9 @@ test("ships the third-party notices beside app.asar, and Chromium's licences whe
   const names = new Set(packages.map(({ name }) => name));
   for (const name of [
     "react",
+    "typescript",
+    "@types/react",
+    "csstype",
     "better-sqlite3",
     "ssh2",
     "electron",

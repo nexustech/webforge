@@ -28,6 +28,7 @@ export const componentImport = {
   "componentImport.line": "Line {line}",
   "componentImport.atLine": "Line {line}: {problem}",
   "componentImport.details": "The code says: {details}",
+  "componentImport.typeDetails": "TypeScript says: {details}",
   "componentImport.copyList": "Copy the List",
   "componentImport.copied": "Copied",
   "componentImport.copyFailed": "The list couldn't be copied. Try again.",

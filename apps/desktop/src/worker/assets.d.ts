@@ -21,3 +21,9 @@ declare module "daisyui/theme" {
   const plugin: unknown;
   export default plugin;
 }
+
+// The texts the type check knows, gathered as the app is built (electron.vite.config.ts).
+declare module "virtual:webforge-type-files" {
+  const types: import("@webforge/pipeline/check-types").TypeFiles;
+  export default types;
+}

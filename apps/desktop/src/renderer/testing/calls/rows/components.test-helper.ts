@@ -16,5 +16,10 @@ export const componentsRows: RowsOf<typeof ipcDomains.components> = {
     nobodyWaits: "a clean-up",
     why: "The dialog has closed, or shows another file: main ends each check in time by itself",
   },
+  codeView: {
+    nobodyWaits: "work behind the scenes",
+    why: "It only starts the process that checks types, or ends it: a check starts one by itself",
+    failureHeardBy: "The next check, whose answer says the types couldn't be checked (#2167)",
+  },
   chooseFile: { covered: componentsEntries.chooseFile },
 };

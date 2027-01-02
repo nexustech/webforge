@@ -17,6 +17,7 @@ import {
   packageDirOf,
   writeNotices,
 } from "@webforge/tools/third-party-notices";
+import { gatherTypeFiles } from "@webforge/tools/type-files";
 import { defineConfig } from "electron-vite";
 import { type Plugin, runnerImport } from "vite";
 import {
@@ -285,6 +286,27 @@ function thirdPartyNotices(bundled: Set<string>): Plugin {
   };
 }
 
+const TYPE_FILES = "virtual:webforge-type-files";
+
+/**
+ * The texts the type check knows (#2167): JavaScript's library, React's types and the contract, as
+ * one module, so its process reads nothing from the disk. The files they come from go into
+ * `bundled`, for the third-party notices: the app ships them as surely as what it imports.
+ */
+function typeFiles(bundled: Set<string>): Plugin {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  return {
+    name: "webforge:type-files",
+    resolveId: (source) => (source === TYPE_FILES ? `\0${TYPE_FILES}` : null),
+    load(id) {
+      if (id !== `\0${TYPE_FILES}`) return null;
+      const { types, sources } = gatherTypeFiles(root);
+      for (const source of sources) bundled.add(source);
+      return `export default ${JSON.stringify(types)};`;
+    },
+  };
+}
+
 export default defineConfig(({ command }) => {
   // The dev server injects inline scripts and styles (HMR, React Refresh); a per-run nonce lets
   // them through without weakening the policy to 'unsafe-inline'.
@@ -303,6 +325,7 @@ export default defineConfig(({ command }) => {
         bundleFonts(),
         bundleTemplates(),
         bundleBridge(bundled),
+        typeFiles(bundled),
         thirdPartyNotices(bundled),
       ],
       // Main is a server-side build, so vite leaves `process.env.NODE_ENV` to be read when it runs,
@@ -317,12 +340,14 @@ export default defineConfig(({ command }) => {
         externalizeDeps: { include: ["@microsoft/copilot-sdk"] },
         rolldownOptions: {
           // The export worker runs in its own utility process (07); it bundles the pipeline. So does
-          // the component compiler (6.22, ADR 0028), with sucrase and acorn. The
+          // the component compiler (6.22, ADR 0028), with sucrase and acorn, and the type check of
+          // a site's own components (#2167), with TypeScript 6. The
           // storage writer is a worker thread of the main process (R13b, ADR 0013).
           input: {
             index: "src/main/index.ts",
             "export-worker": "src/worker/export-worker.ts",
             "component-compiler": "src/worker/component-compiler.ts",
+            "type-check": "src/worker/type-check.ts",
             "storage-writer": "src/worker/storage-writer.ts",
           },
           output: { comments: COMMENTS },

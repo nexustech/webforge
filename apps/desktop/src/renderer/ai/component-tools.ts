@@ -36,6 +36,8 @@ export function verdictOf(result: CheckResult): CodeVerdict {
       return { status: "passed", draft: result.draft, warnings: result.warnings.map(told) };
     case "refused":
       return { status: "refused", problems: result.problems.map(told) };
+    // The types alone, which no AI's check asks for: no verdict.
+    case "read":
     case "failed":
       return { status: "failed" };
   }

@@ -15,6 +15,7 @@ import { createCanvasStyles } from "./canvas-css.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
 import { createComponentCompiler } from "./component-compiler.js";
+import { componentProcesses } from "./component-processes.js";
 import { componentViewFeature } from "./component-view/component-view-feature.js";
 import { createKeychainCredentialStore } from "./credential-store.js";
 import { createNativeDialogs } from "./dialogs.js";
@@ -55,7 +56,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const rendererDir = join(parts.dir, "../renderer");
   const preloadScript = join(parts.dir, "../preload/index.cjs");
   const exportWorkerScript = join(parts.dir, "export-worker.js");
-  const componentCompilerScript = join(parts.dir, "component-compiler.js");
 
   // electron-vite sets ELECTRON_RENDERER_URL to the Vite dev server in development only.
   const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
@@ -203,12 +203,11 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   // Every worker's crash becomes a local report (R3).
   const forkWorker = (serviceName: string) =>
     crashReports.watchWorker(electron.utilityProcess.fork(exportWorkerScript, [], { serviceName }));
-  // The site's own components are compiled in a process of their own (6.22), started by the first
-  // one that needs it: the hidden view that draws them will ask (C3, #2161).
-  const componentCompiler = createComponentCompiler(
-    (serviceName) => electron.utilityProcess.fork(componentCompilerScript, [], { serviceName }),
-    (exitCode) => crashReports.reportWorkerExit("component-compiler", exitCode),
-  );
+  // The site's own components are compiled in a process of their own (6.22), and their types checked
+  // in another (#2167), each started when first needed.
+  const processFor = componentProcesses(electron, parts.dir, crashReports.reportWorkerExit);
+  const compiling = processFor("component-compiler");
+  const componentCompiler = createComponentCompiler(compiling.start, compiling.onCrash);
   // And drawn, in a hidden view (6.23) gone with the site or the window: canvas and builds (#2163).
   const componentView = componentViewFeature({
     electron,
@@ -220,6 +219,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     pageScript: join(parts.dir, "../preload/component-view.cjs"),
     reportCrash: (exitCode) => crashReports.reportWorkerExit("component-view", exitCode),
     checkTried: (job) => canvasStyles.checkTried(job),
+    typeCheckProcess: processFor("type-check"),
     chooseFile: dialogs.components.chooseComponentFile,
   });
   // The site's preview, export and publishing (#985).

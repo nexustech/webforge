@@ -14,7 +14,11 @@ type Checked = {
   readonly draft?: { readonly descriptor: object };
   readonly problems?: readonly object[];
   readonly warnings?: readonly object[];
+  readonly types?: string;
 };
+
+/** Whether a check has the types too, beside the rest or alone (#2167). */
+type TypesAsked = "with-check" | "only";
 
 /** The renderer's `window.webforge`, as far as these calls go. */
 type OwnComponentsWindow = {
@@ -23,7 +27,13 @@ type OwnComponentsWindow = {
     readonly trust: { trust(sessionId: string, pieces: readonly object[]): Promise<unknown> };
     readonly components: {
       draw(sessionId: string, component: object, props: object): Promise<Drawn>;
-      check(sessionId: string, operationId: string, source: string): Promise<Checked>;
+      check(
+        sessionId: string,
+        operationId: string,
+        source: string,
+        types?: TypesAsked,
+      ): Promise<Checked>;
+      codeView(sessionId: string, now: "opened" | "closed"): Promise<null>;
       drawDraft(
         sessionId: string,
         operationId: string,
@@ -106,11 +116,23 @@ export function drawDraft(page: Page, source: string): Promise<{ readonly drawin
   }, source);
 }
 
-/** Checks the source of a component, in the open site (C8, #2166). */
-export function checkOwn(page: Page, source: string): Promise<Checked> {
-  return page.evaluate(async (text) => {
+/** Checks the source of a component, in the open site (C8, #2166), with its `types` if asked. */
+export function checkOwn(page: Page, source: string, types?: TypesAsked): Promise<Checked> {
+  return page.evaluate(
+    async ({ source, types }) => {
+      const { project, components } = (window as unknown as OwnComponentsWindow).webforge;
+      const { sessionId = "" } = (await project.getCurrent()) ?? {};
+      return components.check(sessionId, crypto.randomUUID(), source, types);
+    },
+    { source, types },
+  );
+}
+
+/** Says that the code view opened, or closed, as its window does (#2167). */
+export function codeView(page: Page, now: "opened" | "closed"): Promise<null> {
+  return page.evaluate(async (now) => {
     const { project, components } = (window as unknown as OwnComponentsWindow).webforge;
     const { sessionId = "" } = (await project.getCurrent()) ?? {};
-    return components.check(sessionId, crypto.randomUUID(), text);
-  }, source);
+    return components.codeView(sessionId, now);
+  }, now);
 }

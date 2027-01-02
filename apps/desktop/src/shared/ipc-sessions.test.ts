@@ -81,6 +81,7 @@ const SITE_CHANNELS = [
   "components:check",
   // A picker left open as another site opens reads nothing for that one (C7, #2165).
   "components:choose-file",
+  "components:code-view",
   "components:draw",
   "components:draw-draft",
 ] as const;

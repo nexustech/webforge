@@ -156,6 +156,13 @@ export const componentCheck = {
     "This uses today's date or time. Your website shows the ones from when it was made, and they don't change for a visitor. Use a field for a date or a year, and don't show whether it's open now or a countdown.",
   "componentCheck.effect":
     "“{name}” never runs on the finished website, so what it does won't happen there, and a visitor sees only what's shown at the start. Remove it if this works without it, or show everything from the start.",
+  "componentCheck.type-choice":
+    "The code compares “{field}” with “{name}”, which isn't one of its choices, so the two never match. Check its spelling, or add the choice.",
+  "componentCheck.type-value":
+    "“{field}” can't use what it's given for “{name}”. Use a value it takes.",
+  "componentCheck.type-unknown": "Nothing here is called “{name}”. Check its spelling, or add it.",
+  "componentCheck.type-other":
+    "Something on this line doesn't fit how it's used, so it may not show as you expect.",
   "componentCheck.alsoOn.one": "{problem} It's also on line {lines}.",
   "componentCheck.alsoOn.other": "{problem} It's also on lines {lines}.",
   "componentCheck.mayAlsoBeOn.one": "{problem} It may also be on line {lines}.",

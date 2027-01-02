@@ -11,7 +11,7 @@ import {
   worstProblems,
 } from "@webforge/model";
 import { sha256 } from "@webforge/storage/hash";
-import type { CheckResult } from "../../shared/ipc/components.js";
+import type { CheckResult, TypesAsked } from "../../shared/ipc/components.js";
 import type { CanvasStyles } from "../canvas-css.js";
 import type { ComponentCompiler } from "../component-compiler.js";
 import { createTurns, type Turns } from "../in-turn.js";
@@ -24,6 +24,8 @@ import type {
   ViewEnd,
 } from "./component-view.js";
 import { ALONE_MS } from "./shared-view.js";
+import type { TypeCheck } from "./type-check.js";
+import { isUnread, withTypes } from "./with-types.js";
 
 /** What it needs of a view, which only this check runs anything in. */
 type CheckView = Omit<ComponentView, "draw">;
@@ -39,26 +41,27 @@ export type ComponentCheckDeps = {
   readonly mayStart: () => boolean;
   /** Its turns, which the drawing of an AI's draft takes too (`draft-drawing.ts`). */
   readonly inTurn: Turns;
+  /** Checks its types, for whoever asks for them (#2167). */
+  readonly typeCheck: Pick<TypeCheck, "check">;
 };
 
 /** Checks a component's source; see {@link createComponentCheck}. */
 export type ComponentCheck = {
-  /** Checks `source`, in its turn, until `cancelled`, which answers `closed`. Never rejects. */
-  check(source: string, cancelled?: AbortSignal): Promise<CheckResult>;
+  /**
+   * Checks `source`, in its turn, until `cancelled`, which answers `closed`, with its `types` if
+   * they're asked for. Never rejects.
+   */
+  check(source: string, cancelled?: AbortSignal, types?: TypesAsked): Promise<CheckResult>;
   /** Ends every check asked for so far, answered `closed`. */
   stop(): void;
 };
 
-const failed = (reason: "start" | "closed" | "unknown"): CheckResult => ({
-  status: "failed",
-  reason,
-});
+const failed = (reason: "start" | "closed" | "unknown") =>
+  ({ status: "failed", reason }) as const satisfies CheckResult;
 
 /** The answer for `problems`, one of them an error. */
-const refused = (problems: readonly ComponentProblem[]): CheckResult => ({
-  status: "refused",
-  problems: worstProblems(problems),
-});
+const refused = (problems: readonly ComponentProblem[]) =>
+  ({ status: "refused", problems: worstProblems(problems) }) as const satisfies CheckResult;
 
 /** What reading the description came to, where it's the code's doing: a problem's code. */
 const UNREAD = {
@@ -151,6 +154,9 @@ type Run = {
  * Checks take turns, so there's one such view at most. A source that hangs the compiler holds up
  * the canvas's compiles while it does, and no longer.
  *
+ * **Its types are checked only where they're asked for** (#2167), beside the rest, and told in the one
+ * list. Asked for alone, the code is read and its types checked, in no turn, and nothing of it runs.
+ *
  * **One that's cancelled gives up its turn at once** (#3157), and its view goes with it. Its compile
  * and the reading of what it drew run on, as the canvas shares what does them: the next check waits
  * for either only when it gets that far, 5 seconds and the compiler's restart at most, or 10.
@@ -161,6 +167,7 @@ export function createComponentCheck({
   checkTried,
   mayStart,
   inTurn,
+  typeCheck,
 }: ComponentCheckDeps): ComponentCheck {
   /**
    * The readings take turns of their own, as a cancelled check's runs on: two at once in the worker,
@@ -196,7 +203,8 @@ export function createComponentCheck({
     return refused([...found, componentProblem(LOST[end], { when })]);
   };
 
-  const checkNow = async (source: string, stopped: AbortSignal): Promise<CheckResult> => {
+  /** What reading `source` as it's compiled gives, or why there's no reading it: nothing runs. */
+  const readCode = async (source: string, stopped: AbortSignal) => {
     const isClosed = () => stopped.aborted || !mayStart();
     if (isClosed()) return failed("closed");
     const compile = () => unlessStopped(compiler.compile(source), stopped);
@@ -218,14 +226,14 @@ export function createComponentCheck({
       return refused([...refusals, ...found]);
     }
     if (found.some(isProblemError)) return refused(found);
-    const answer = await inView({
-      source,
-      code: compiled.code,
-      found,
-      places,
-      clockEffects,
-      stopped,
-    });
+    return { status: "compiled", code: compiled.code, found, places, clockEffects } as const;
+  };
+
+  const checkNow = async (source: string, stopped: AbortSignal): Promise<CheckResult> => {
+    const read = await readCode(source, stopped);
+    if (read.status !== "compiled") return read;
+    const { status: _status, ...its } = read;
+    const answer = await inView({ source, ...its, stopped });
     // Whatever step it was cancelled at, or between two: it's no verdict.
     return stopped.aborted ? failed("closed") : answer;
   };
@@ -298,14 +306,48 @@ export function createComponentCheck({
         };
   };
 
+  /** Reads `source` and checks its types, and runs none of it. */
+  const readOnly = async (source: string, stopped: AbortSignal): Promise<CheckResult> => {
+    const checking = typeCheck.check(source, stopped);
+    const read = await readCode(source, stopped);
+    if (read.status === "failed") return read;
+    const told = read.status === "compiled" ? read.found : read.problems;
+    if (isUnread(told)) return { status: "read", problems: told };
+    const types = await unlessStopped(checking, stopped);
+    if (stopped.aborted) return failed("closed");
+    return types === undefined
+      ? { status: "read", problems: told, types: "unchecked" }
+      : { status: "read", problems: withTypes(told, types, { descriptionRead: false }) };
+  };
+
+  /** What the check came to, with what the component's types say once that's known. */
+  const addTypes = async (
+    result: CheckResult,
+    checking: ReturnType<TypeCheck["check"]>,
+    stopped: AbortSignal,
+  ): Promise<CheckResult> => {
+    if (result.status !== "passed" && result.status !== "refused") return result;
+    const told = result.status === "passed" ? result.warnings : result.problems;
+    if (isUnread(told)) return result;
+    const types = await unlessStopped(checking, stopped);
+    if (stopped.aborted) return failed("closed");
+    if (types === undefined) return { ...result, types: "unchecked" };
+    const all = withTypes(told, types, { descriptionRead: true });
+    return result.status === "passed" ? { ...result, warnings: all } : { ...result, problems: all };
+  };
+
   return {
-    check: (source, cancelled) => {
+    check: async (source, cancelled, types) => {
       const stopped =
         cancelled === undefined ? all.signal : AbortSignal.any([all.signal, cancelled]);
-      return inTurn(() => checkNow(source, stopped), {
+      if (types === "only") return readOnly(source, stopped);
+      const checked = inTurn(() => checkNow(source, stopped), {
         signal: stopped,
         answer: () => failed("closed"),
       });
+      if (types === undefined) return checked;
+      const checking = typeCheck.check(source, stopped);
+      return addTypes(await checked, checking, stopped);
     },
     stop: () => {
       const ended = all;

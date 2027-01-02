@@ -7,6 +7,7 @@ import {
   type CheckResult,
   componentsChannels,
   componentsEvents,
+  type TypesAsked,
 } from "../../shared/ipc/components.js";
 import type { AppElectron } from "../app-parts.js";
 import { fakeIpc } from "../fake-ipc.test-helper.js";
@@ -58,6 +59,7 @@ describe("componentViewFeature (6.23)", () => {
       pageScript,
       reportCrash: vi.fn(),
       checkTried: vi.fn(),
+      typeCheckProcess: { start: vi.fn(), onCrash: vi.fn() },
       chooseFile: async () => undefined,
     });
     const ipc = fakeIpc(APP_URL);
@@ -115,6 +117,7 @@ describe("componentViewFeature (6.23)", () => {
       pageScript,
       reportCrash: vi.fn(),
       checkTried: vi.fn(),
+      typeCheckProcess: { start: vi.fn(), onCrash: vi.fn() },
       chooseFile: async () => undefined,
     });
     const ipc = fakeIpc(APP_URL);
@@ -132,7 +135,11 @@ describe("componentViewFeature (6.23)", () => {
   function setUp() {
     const check = {
       check: vi.fn(
-        async (_source: string, _cancelled: AbortSignal): Promise<CheckResult> => ({
+        async (
+          _source: string,
+          _cancelled?: AbortSignal,
+          _types?: TypesAsked,
+        ): Promise<CheckResult> => ({
           status: "failed",
           reason: "start",
         }),
@@ -148,7 +155,8 @@ describe("componentViewFeature (6.23)", () => {
       draw: vi.fn(async () => ({ status: "drawn", html: "draft" }) as const),
       stop: vi.fn(),
     };
-    const views = { drawing, check, drafts };
+    const typeCheck = { check: vi.fn(), open: vi.fn(), close: vi.fn(), forget: vi.fn() };
+    const views = { drawing, check, drafts, typeCheck };
     const loads: PromiseWithResolvers<{ drawingInViews: () => typeof views }>[] = [];
     let quitting = false;
     const trusted = vi.fn(async () => () => true);
@@ -163,6 +171,7 @@ describe("componentViewFeature (6.23)", () => {
         pageScript: "",
         reportCrash: vi.fn(),
         checkTried: vi.fn(),
+        typeCheckProcess: { start: vi.fn(), onCrash: vi.fn() },
         chooseFile: async () => undefined,
       },
       () => {
@@ -178,6 +187,7 @@ describe("componentViewFeature (6.23)", () => {
       drawing,
       check,
       drafts,
+      typeCheck,
       trusted,
       loads,
       drawDraft: (source: string) =>
@@ -187,8 +197,9 @@ describe("componentViewFeature (6.23)", () => {
         quitting = true;
       },
       draw: () => ipc.invoke(componentsChannels.draw, SESSION, card, {}),
-      ask: (operationId: string = crypto.randomUUID(), source = "source") =>
-        ipc.invoke(componentsChannels.check, SESSION, operationId, source),
+      ask: (operationId: string = crypto.randomUUID(), source = "source", ...types: TypesAsked[]) =>
+        ipc.invoke(componentsChannels.check, SESSION, operationId, source, ...types),
+      codeView: (now: "opened" | "closed") => ipc.invoke(componentsChannels.codeView, SESSION, now),
       cancel: (operationId: string) => ipc.invoke(componentsChannels.cancelCheck, operationId),
     };
   }
@@ -199,7 +210,7 @@ describe("componentViewFeature (6.23)", () => {
     arrives();
     expect(await asked).toEqual({ status: "failed", reason: "start" });
     // The source and its cancel: nothing of the site.
-    expect(check.check).toHaveBeenCalledWith("source", expect.any(AbortSignal));
+    expect(check.check).toHaveBeenCalledWith("source", expect.any(AbortSignal), undefined);
     feature.page?.gone?.();
     expect(check.stop).toHaveBeenCalledTimes(1);
     feature.site?.closed?.();
@@ -301,6 +312,36 @@ describe("componentViewFeature (6.23)", () => {
     expect(await drawDraft("ai")).toEqual(REFUSED);
   });
 
+  it("starts the type check with the code view, and ends it with the view, the page and the site (#2167)", async () => {
+    const { feature, typeCheck, loads, arrives, codeView } = setUp();
+    // None open: nothing is loaded to end it.
+    await codeView("closed");
+    expect(loads).toHaveLength(0);
+    const opened = codeView("opened");
+    arrives();
+    expect(await opened).toBeNull();
+    expect(typeCheck.open).toHaveBeenCalledOnce();
+    await codeView("closed");
+    expect(typeCheck.close).toHaveBeenCalledTimes(1);
+    feature.page?.loading?.();
+    expect(typeCheck.close).toHaveBeenCalledTimes(2);
+    feature.page?.gone?.();
+    expect(typeCheck.close).toHaveBeenCalledTimes(3);
+    feature.site?.closed?.();
+    expect(typeCheck.forget).toHaveBeenCalledOnce();
+  });
+
+  it("passes on what's asked of its types, and the review of an AI's has none of it (#2167)", async () => {
+    const { feature, check, arrives, ask, drawDraft } = setUp();
+    check.check.mockImplementation(passes);
+    feature.sent("ai");
+    const asked = ask(undefined, "ai", "with-check");
+    arrives();
+    await asked;
+    expect(check.check).toHaveBeenCalledWith("ai", expect.any(AbortSignal), "with-check");
+    expect(await drawDraft("ai")).toEqual(REFUSED);
+  });
+
   it("runs an id that's under way once", async () => {
     const { check, arrives, ask } = setUp();
     const id = crypto.randomUUID();
@@ -397,6 +438,7 @@ describe("componentViewFeature (6.23)", () => {
         pageScript: path,
         reportCrash: vi.fn(),
         checkTried: vi.fn(),
+        typeCheckProcess: { start: vi.fn(), onCrash: vi.fn() },
         chooseFile,
       },
       load,

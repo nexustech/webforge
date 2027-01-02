@@ -15,6 +15,7 @@ import {
 } from "./component-drawing.js";
 import { createComponentView, type MemoryReading } from "./component-view.js";
 import { createDraftDrawing, type DraftDrawing } from "./draft-drawing.js";
+import { createTypeCheck, type TypeCheck } from "./type-check.js";
 import { electronViews } from "./view-window.js";
 
 /** What {@link drawingInViews} is made with. */
@@ -29,6 +30,11 @@ export type DrawingInViewsDeps = Pick<
   readonly reportCrash: (exitCode: number) => void;
   /** Reads what a component drew for its check (`component-check.ts`). */
   readonly checkTried: ComponentCheckDeps["checkTried"];
+  /** Starts the process that checks types, and hears of it going while it had nothing to do (#2167). */
+  readonly typeCheckProcess: {
+    readonly start: Parameters<typeof createTypeCheck>[0];
+    readonly onCrash: Parameters<typeof createTypeCheck>[1];
+  };
 };
 
 /**
@@ -60,8 +66,9 @@ export function drawingInViews(deps: DrawingInViewsDeps): {
   readonly drawing: ComponentDrawing;
   readonly check: ComponentCheck;
   readonly drafts: DraftDrawing;
+  readonly typeCheck: TypeCheck;
 } {
-  const { electron, reportCrash, pageScript, checkTried, ...checks } = deps;
+  const { electron, reportCrash, pageScript, checkTried, typeCheckProcess, ...checks } = deps;
   const open = electronViews(electron, (error) =>
     logFailure("Webforge could not load the view that draws a site's own components", error),
   );
@@ -76,11 +83,13 @@ export function drawingInViews(deps: DrawingInViewsDeps): {
     });
   const { compiler, mayStart } = checks;
   const inTurn = createTurns();
+  const typeCheck = createTypeCheck(typeCheckProcess.start, typeCheckProcess.onCrash);
   return {
     drawing: createComponentDrawing({ ...checks, makeView }),
     // Never given the trust: passing is none.
-    check: createComponentCheck({ compiler, mayStart, makeView, checkTried, inTurn }),
+    check: createComponentCheck({ compiler, mayStart, makeView, checkTried, inTurn, typeCheck }),
     // Nor this: what it draws is trusted by nobody.
     drafts: createDraftDrawing({ compiler, mayStart, makeView, inTurn }),
+    typeCheck,
   };
 }

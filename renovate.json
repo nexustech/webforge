@@ -68,6 +68,11 @@
       "description": "jscpd stays on 4 (pnpm code-health, #2276): jscpd 5 runs a prebuilt native binary instead of JS, which the coordinating session chose not to run on our machines and in CI (10 Dec 2026). Moving to it is a choice to make, not a routine bump.",
       "matchPackageNames": ["jscpd"],
       "allowedVersions": "<5"
+    },
+    {
+      "description": "The type check's own TypeScript (typescript6, an alias in packages/pipeline) stays on 6, the last one in JavaScript: 7 is a binary for each system, which ADR 0017 keeps out of the app (ADR 0028 point 8, #2167). The repository's own TypeScript is another package, and isn't held.",
+      "matchDepNames": ["typescript6"],
+      "allowedVersions": "<7"
     }
   ]
 }

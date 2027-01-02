@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { compileFunction } from "node:vm";
 import {
   COMPONENT_PROBLEMS,
@@ -6,10 +7,12 @@ import {
   type ComponentProblemCode,
 } from "@webforge/model";
 import { createDrawingsCheck } from "@webforge/pipeline";
+import { createTypeCheck as createSourceTypeCheck } from "@webforge/pipeline/check-types";
 import { compileComponent } from "@webforge/pipeline/compile-component";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { trialAnswer } from "@webforge/pipeline/testing";
 import { problemWords } from "@webforge/site-components/catalogue-data";
+import { gatherTypeFiles } from "@webforge/tools/type-files";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { page } from "../../component-view/view-page.test-helper.js";
 import type { ReadAnswer, TryAnswer } from "../../shared/component-view-protocol.js";
@@ -18,6 +21,7 @@ import type { ComponentCompiler } from "../component-compiler.js";
 import { createTurns } from "../in-turn.js";
 import { createComponentCheck } from "./component-check.js";
 import type { ComponentView, ReadOutcome, TryOutcome, ViewEnd } from "./component-view.js";
+import type { TypeCheck } from "./type-check.js";
 
 // The check of a component (C8, #2166) with the real compiler and the view's real page, both in this
 // process: what each mistake is told as.
@@ -42,6 +46,15 @@ beforeAll(async () => {
   styles = await loadNodeResources();
 });
 
+/** What the type check's process answers, made here: TypeScript is loaded at the first. */
+let checkTypes: ReturnType<typeof createSourceTypeCheck> | undefined;
+const typesHere: TypeCheck["check"] = async (source) => {
+  checkTypes ??= createSourceTypeCheck(
+    gatherTypeFiles(join(import.meta.dirname, "../../../../..")).types,
+  );
+  return checkTypes(source);
+};
+
 /** What the canvas styles worker does with its job. */
 const checkedHere = async (job: Omit<Parameters<typeof checkTried>[0], "type">) =>
   (await checkTried({ type: "check-tried", ...job }, checkDrawings, styles)).problems;
@@ -57,14 +70,18 @@ function setUp({
   lostAt,
   quits = false,
   checkTried: read = checkedHere,
+  typesOf = typesHere,
 }: {
   compiled?: Compiled[];
   lost?: ViewEnd;
   lostAt?: number;
   quits?: boolean;
   checkTried?: Parameters<typeof createComponentCheck>[0]["checkTried"];
+  typesOf?: TypeCheck["check"];
 } = {}) {
-  const compile = vi.fn(async (source: string) => compiled.shift() ?? compiledHere(source));
+  const typeCheck = { check: vi.fn(typesOf) };
+  const answers = [...compiled];
+  const compile = vi.fn(async (source: string) => answers.shift() ?? compiledHere(source));
   const views: Record<"read" | "tryOut" | "end", ReturnType<typeof vi.fn>>[] = [];
   /** The step the next view hangs at, until it's ended, and who hears it got there. */
   let hang: { readonly step: "read" | "tryOut"; readonly reached: () => void } | undefined;
@@ -74,6 +91,7 @@ function setUp({
     inTurn: createTurns(),
     mayStart: () => mayStart,
     checkTried: read,
+    typeCheck,
     makeView: () => {
       let its: ReturnType<typeof page> | undefined;
       let draws = 0;
@@ -115,6 +133,7 @@ function setUp({
     stop,
     compile,
     views,
+    typeCheck,
     /** Has the next view hang at `step`; `reached` once it does. */
     holdNext: (step: "read" | "tryOut") => {
       const { promise: reached, resolve } = Promise.withResolvers<void>();
@@ -146,6 +165,8 @@ const text = '{ kind: "text", label: "T" }';
 
 type Case = {
   readonly source: string;
+  /** Only the check of its types finds it (#2167). */
+  readonly typed?: true;
   readonly setUp?: Parameters<typeof setUp>[0];
   readonly is: Omit<ComponentProblem, "code">;
 };
@@ -370,16 +391,39 @@ ${define("fields", "defaults")}`,
     source: `import { useEffect } from "react";\n${drawing("<p>a</p>").replace("() => <p>", '() => { useEffect(() => { document.title = "a"; }); return <p>').replace("</p>,", "</p>; },")}`,
     is: { line: 7, name: "useEffect" },
   },
+  "type-choice": {
+    source: define(
+      '{ tone: { kind: "select", label: "T", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } }',
+      '{ tone: "a" }',
+    ).replace("() => <p>a</p>", '({ tone }) => <p>{tone === "c" ? 1 : 2}</p>'),
+    typed: true,
+    is: { line: 6, field: "tone", name: "c" },
+  },
+  "type-value": {
+    source: withParts("<div>{title}{false && <Picture value={title} />}</div>"),
+    typed: true,
+    is: { line: 8, field: "Picture", name: "value" },
+  },
+  "type-unknown": {
+    source: drawing("<p>a{false && nope}</p>"),
+    typed: true,
+    is: { line: 6, name: "nope" },
+  },
+  "type-other": {
+    source: drawing('<p>a{"a".nope}</p>'),
+    typed: true,
+    is: { line: 6, details: "Property 'nope' does not exist on type '\"a\"'." },
+  },
 };
 
 const codes = Object.keys(COMPONENT_PROBLEMS) as ComponentProblemCode[];
 
 describe("what the check says of a broken component (C8, #2166)", () => {
   it.each(codes)("%s, with where it is and words", async (code) => {
-    const { source, is, setUp: how } = BROKEN[code];
+    const { source, is, setUp: how, typed } = BROKEN[code];
     const { check } = setUp(how);
 
-    const answer = await check(source);
+    const answer = await check(source, undefined, typed && "with-check");
 
     const problem = { code, ...is };
     if (COMPONENT_PROBLEMS[code] === "error") {
@@ -728,9 +772,12 @@ describe("the check of a component (C8, #2166)", () => {
   });
 
   it("takes turns, and is closed by a stop, while the next one asked for runs", async () => {
-    const { check, stop, views, compile } = setUp();
+    const { check, stop, views, compile, holdNext } = setUp();
+    // Held, or it can be done before anyone looks, and the second under way.
+    const held = holdNext("read");
     const asked = [check(define()), check(define())];
-    await expect.poll(() => views.length).toBe(1);
+    await held.reached;
+    expect(views).toHaveLength(1);
     stop();
     expect(views[0]?.end).toHaveBeenCalled();
     const next = check(define());
@@ -851,6 +898,107 @@ describe("the check of a component (C8, #2166)", () => {
       });
       expect(await check(define(), cancel.signal)).toEqual(CLOSED);
     });
+  });
+
+  describe("its types (#2167)", () => {
+    const never = () => new Promise<never>(() => undefined);
+    /** Draws a name nothing has, on line 6, where the other draws never come to it. */
+    const unknown = drawing("<p>a{false && nope}</p>");
+    const NOPE = { code: "type-unknown", name: "nope", line: 6 };
+
+    it("are checked for nobody who doesn't ask, whose answer is as it was", async () => {
+      const { check, typeCheck } = setUp();
+      const answer = await check(unknown);
+      expect(answer).toMatchObject({ status: "passed", warnings: [] });
+      expect(answer).not.toHaveProperty("types");
+      expect(typeCheck.check).not.toHaveBeenCalled();
+    });
+
+    it("are told with what else is wrong with it", async () => {
+      const answer = await setUp().check(`${unknown}\nfetch("/a")`, undefined, "with-check");
+      expect(answer).toEqual({
+        status: "refused",
+        problems: [{ code: "network", name: "fetch", line: 8 }, NOPE],
+      });
+    });
+
+    it("are said not to have been checked, and the rest is told all the same", async () => {
+      const passed = setUp({ typesOf: async () => undefined });
+      expect(await passed.check(unknown, undefined, "with-check")).toMatchObject({
+        status: "passed",
+        warnings: [],
+        types: "unchecked",
+      });
+      expect(await passed.check(`${define()}\nfetch("/a")`, undefined, "with-check")).toEqual({
+        status: "refused",
+        problems: [{ code: "network", name: "fetch", line: 8 }],
+        types: "unchecked",
+      });
+      expect(await passed.check(unknown, undefined, "only")).toEqual({
+        status: "read",
+        problems: [],
+        types: "unchecked",
+      });
+    });
+
+    it.each(["with-check", "only"] as const)(
+      "aren't waited for where the code can't be read, nor once it's cancelled: %s",
+      async (types) => {
+        const { check } = setUp({ typesOf: never });
+        expect(await check("\nexport default (", undefined, types)).toMatchObject({
+          problems: [{ code: "syntax", line: 2 }],
+        });
+        const cancel = new AbortController();
+        const asked = check(define(), cancel.signal, types);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        cancel.abort();
+        expect(await asked).toEqual({ status: "failed", reason: "closed" });
+      },
+    );
+
+    it("asked for alone, run none of the code, and give no verdict", async () => {
+      const { check, views } = setUp();
+      const only = (source: string) => check(source, undefined, "only");
+      expect(await only(define())).toEqual({ status: "read", problems: [] });
+      expect(await only(unknown)).toEqual({ status: "read", problems: [NOPE] });
+      expect(await only(`while (true);\n${define()}`)).toMatchObject({ status: "read" });
+      expect(await only(`${define()}\nfetch("/a")`)).toEqual({
+        status: "read",
+        problems: [{ code: "network", name: "fetch", line: 8 }],
+      });
+      // Nothing else has read its description.
+      const wrong = define(`{ title: ${text} }`, "{ title: 1 }");
+      expect(await only(wrong)).toMatchObject({
+        status: "read",
+        problems: [{ code: "type-other", line: expect.any(Number) }],
+      });
+      expect(views).toHaveLength(0);
+    });
+
+    it("asked for alone, wait for no other check's turn", async () => {
+      const { check, holdNext, stop } = setUp();
+      const held = holdNext("read");
+      const first = check(define());
+      await held.reached;
+      expect(await check(unknown, undefined, "only")).toEqual({ status: "read", problems: [NOPE] });
+      stop();
+      await first;
+    });
+
+    it.each(codes.filter((code) => !BROKEN[code].typed))(
+      "can be turned off by the code, and nothing else can: %s",
+      async (code) => {
+        const { source, setUp: how } = BROKEN[code];
+        const answer = await setUp(how).check(`// @ts-nocheck\n${source}`, undefined, "with-check");
+        const told =
+          answer.status === "refused"
+            ? answer.problems
+            : answer.status === "passed"
+              ? answer.warnings
+              : [];
+        expect(told.map((problem) => problem.code)).toEqual([code]);
+      },
+    );
   });
 
   it("starts nothing once Webforge is closing", async () => {

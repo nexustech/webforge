@@ -24,6 +24,7 @@ function dispatchOf(handlers: Partial<JobHandlers>) {
       "item-html": unexpected,
       "compile-css": unexpected,
       "compile-component": unexpected,
+      "check-types": unexpected,
       ...handlers,
     },
     (message) => posted.push(message),

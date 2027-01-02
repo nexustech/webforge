@@ -5,6 +5,7 @@ import {
   componentsEvents,
   type DraftDrawn,
   type DrawResult,
+  type TypesAsked,
 } from "../../shared/ipc/components.js";
 import type { AppFeature } from "../app-feature.js";
 import { firstUse } from "../first-use.js";
@@ -77,16 +78,28 @@ export function componentViewFeature(
     _projectId: string,
     operationId: string,
     source: string,
+    types?: TypesAsked,
   ): Promise<CheckResult> => {
     const passed = drafts.opening();
     const result = await checks.run<CheckResult>(
       operationId,
       () => ({ status: "failed", reason: "unknown" }),
-      (cancelled) => ofViews((loaded) => loaded.check.check(source, cancelled)),
+      (cancelled) => ofViews((loaded) => loaded.check.check(source, cancelled, types)),
     );
-    if (result.status === "passed") passed(result);
+    // What its types say is for the code view alone: the review of an AI's has none of it.
+    if (result.status === "passed" && types === undefined) passed(result);
     return result;
   };
+
+  const codeView = async (_sessionId: string, now: "opened" | "closed"): Promise<null> => {
+    // silent: a check says by itself that types couldn't be checked, and `ofViews` has logged why.
+    if (now === "opened") await ofViews(async ({ typeCheck }) => typeCheck.open());
+    else endTypes();
+    return null;
+  };
+
+  /** The code view has gone, or its site or its window: nobody needs the type check. */
+  const endTypes = () => views.runIfAsked(({ typeCheck }) => typeCheck.close());
 
   const drawDraft = async (
     _sessionId: string,
@@ -133,6 +146,7 @@ export function componentViewFeature(
       registerDomain(ipc, isTrustedSender, componentsChannels, {
         draw: withProject(session, draw),
         check: withProject(session, check),
+        codeView: withSite(session, codeView, () => null),
         drawDraft: withSite(session, drawDraft, (reason) => ({
           drawing: staleFailure(reason),
           warnings: [],
@@ -149,17 +163,22 @@ export function componentViewFeature(
         run = {};
         views.loaded()?.drawing.forget();
         views.loaded()?.check.stop();
+        views.loaded()?.typeCheck.forget();
         endDrafts();
       },
     },
     page: {
-      // A new page knows nothing of what an AI wrote to the last.
-      loading: endDrafts,
+      // A new page knows nothing of what an AI wrote to the last, and has no code view open.
+      loading: () => {
+        endDrafts();
+        endTypes();
+      },
       gone: () => {
         run = {};
         views.loaded()?.drawing.stop();
         views.loaded()?.check.stop();
         endDrafts();
+        endTypes();
       },
     },
   };

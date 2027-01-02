@@ -226,6 +226,19 @@ export default {
       to: { path: "(^|/)node_modules/@microsoft/copilot-sdk[^/]*/" },
     },
     {
+      name: "only-the-type-check-imports-typescript",
+      severity: "error",
+      comment:
+        "TypeScript 6 is 9 MB and reads code that may be hostile, so it's loaded only in the type " +
+        "check's own process (#2167, ADR 0028 point 8). The app's build reads the texts it knows " +
+        "through tools/src/type-files.ts, which asks for it by name as it runs.",
+      from: {
+        path: "^(packages|apps)/",
+        pathNot: "^packages/pipeline/src/(check-types|type-findings)\\.ts$",
+      },
+      to: { path: "(^|/)node_modules/(typescript6|\\.pnpm/typescript@6[^/]*)/" },
+    },
+    {
       name: "only-editor-ui-imports-shadcn",
       severity: "error",
       comment: "Only editor-ui and the desktop renderer use shadcn/ui (Radix primitives).",
@@ -268,6 +281,9 @@ export default {
           // Declared subpath export: @webforge/pipeline/compile-component (compiling a site's own
           // component, with sucrase and acorn, which nothing else loads, #2160).
           "^packages/pipeline/src/compile-component\\.ts$",
+          // Declared subpath export: @webforge/pipeline/check-types (the types of a site's own
+          // component, #2167), so TypeScript is loaded by the type check's process alone.
+          "^packages/pipeline/src/check-types\\.ts$",
           // Declared subpath export: @webforge/pipeline/testing (compiles a component and runs it,
           // #2803), for tests only.
           "^packages/pipeline/src/testing\\.ts$",

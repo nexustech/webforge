@@ -3,10 +3,10 @@ import { release } from "node:os";
 import { join } from "node:path";
 import { app, crashReporter, type IpcMain, shell } from "electron";
 import { appChannels } from "../../shared/ipc/app.js";
-import { COMPONENT_COMPILER } from "../component-compiler.js";
 import { sealedContents } from "../hidden-windows.js";
 import { registerDomain } from "../ipc.js";
 import { openedPath } from "../opened-path.js";
+import { COMPONENT_COMPILER, COMPONENT_TYPE_CHECK } from "../text-process.js";
 import { installCrashHandlers } from "./crash-handlers.js";
 import { createCrashReports } from "./crash-reports.js";
 
@@ -40,7 +40,7 @@ export function startCrashReports(primary: boolean) {
     },
     // An uncaught exception leaves the main process in an unknown state; the report is written.
     () => app.exit(1),
-    [COMPONENT_COMPILER],
+    [COMPONENT_COMPILER, COMPONENT_TYPE_CHECK],
     sealedContents.is,
   );
 
@@ -88,7 +88,7 @@ export function startCrashReports(primary: boolean) {
     watchWorker: handlers.watchWorker,
     /** See `CrashReporting.reportThread`: a worker thread's crash becomes a local report (R3). */
     reportThread: handlers.reportThread,
-    /** See `CrashReporting.reportWorkerExit`: the component compiler's, while idle (6.22). */
+    /** See `CrashReporting.reportWorkerExit`: the component compiler's and the type check's, while idle (6.22, #2167). */
     reportWorkerExit: handlers.reportWorkerExit,
   };
 }
