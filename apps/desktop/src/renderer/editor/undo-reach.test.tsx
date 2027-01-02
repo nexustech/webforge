@@ -116,9 +116,17 @@ describe("a menu fading out", () => {
   menusFadeOut("dropdown-menu-content");
 
   it("keeps Undo while the focus is in it, as what was chosen there runs once it has gone", () => {
-    const { rerender } = render(<Stack open={false} over="menu" />);
-    const item = screen.getByRole("menuitem", { name: "Style" });
-    rerender(<Stack open={false} />);
+    const menu = (open: boolean) => (
+      <DropdownMenu open={open}>
+        <DropdownMenuTrigger>Edit</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Paste</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    const { rerender } = render(menu(true));
+    const item = screen.getByRole("menuitem", { name: "Paste" });
+    rerender(menu(false));
     expect(item.isConnected).toBe(true);
     expect(item.closest('[data-state="closed"]')).not.toBeNull();
     act(() => item.focus());
