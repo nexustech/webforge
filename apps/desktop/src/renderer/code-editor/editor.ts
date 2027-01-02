@@ -105,14 +105,6 @@ const highlighting = HighlightStyle.define([
   { tag: [tags.keyword, tags.modifier, tags.atom], color: "var(--color-info)" },
 ]);
 
-/** What the editor reads of the site as it goes. */
-export type CodeSite = {
-  /** The site's variables, classes and anchors, for completion. */
-  readonly names: () => SiteNames;
-  /** What the checks read besides the code. */
-  readonly checks: () => CodeChecks;
-};
-
 /** What the code editor shows, and where it says what was typed. */
 export type EditorOptions = {
   /** The code as the site has it. */
@@ -122,7 +114,8 @@ export type EditorOptions = {
   readonly label: string;
   /** Called with the whole code after each change the person types. */
   readonly onChange: (code: string) => void;
-  readonly names: CodeSite["names"];
+  /** The site's variables, classes and anchors, for completion. */
+  readonly names: () => SiteNames;
   /** What its own checks read. Left out, it marks only what {@link Editor.setMarks} gives it. */
   readonly checks?: (() => CodeChecks | undefined) | undefined;
 };

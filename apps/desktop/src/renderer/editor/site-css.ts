@@ -379,6 +379,13 @@ const listCollected = (
   looks: RenderContext["looks"],
 ): boolean => keptCollect(nodes, session.library, looks) !== undefined;
 
+/** The first of `lists` whose classes and ids aren't collected yet, or none. */
+const notCollected = (
+  lists: readonly (readonly NodeDoc[])[],
+  session: Pick<EditorSession, "library">,
+  looks: RenderContext["looks"],
+) => lists.find((nodes) => !listCollected(nodes, session, looks));
+
 /** Each shared section's list of nodes: the section alone, the same list while it's unchanged. */
 const sharedListOf = new WeakMap<NodeDoc, readonly NodeDoc[]>();
 
@@ -520,19 +527,15 @@ export function siteSelectors(
   return { classes, ids };
 }
 
-/** The first of `site`'s lists whose classes and ids aren't collected yet, or none. */
-const notCollected = (site: SiteDoc, session: Pick<EditorSession, "library">) =>
-  selectorLists(site).find((nodes) => !listCollected(nodes, session, site.theme.looks));
-
 /** Whether {@link siteSelectors} has nothing left to render, and so takes no time. */
 export const selectorsCollected = (
   site: SiteDoc,
   session: Pick<EditorSession, "library">,
-): boolean => notCollected(site, session) === undefined;
+): boolean => notCollected(selectorLists(site), session, site.theme.looks) === undefined;
 
 /** Collects one more list for {@link siteSelectors}, such as a page; answers whether there was one. */
 export function collectSelectors(site: SiteDoc, session: Pick<EditorSession, "library">): boolean {
-  const next = notCollected(site, session);
+  const next = notCollected(selectorLists(site), session, site.theme.looks);
   if (next === undefined) return false;
   listCollect(next, session, site.theme.looks);
   return true;
@@ -721,7 +724,7 @@ export function connectSiteCss(
   const collectNext = () => {
     collecting = null;
     const site = session.history.document.getState();
-    const next = siteLists(site).find((nodes) => !listCollected(nodes, session, site.theme.looks));
+    const next = notCollected(siteLists(site), session, site.theme.looks);
     if (next !== undefined) {
       try {
         listClasses(next, session, site.theme.looks);

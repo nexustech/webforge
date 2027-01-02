@@ -42,14 +42,20 @@ const moved = (found: readonly PlacedResource[], by: number): PlacedResource[] =
   found.map((each) => ({ ...each, from: each.from + by, to: each.to + by }));
 
 /**
- * `text` at `at` as an outside file, without the spaces around it, or nothing when it's no address
- * of another website.
+ * `text` at `at` as an outside file, what `kindOf` says it is, or nothing when it's no address of
+ * another website. Its place leaves out the spaces around it; `written` is how it's written there,
+ * where that differs (CSS's escapes).
  */
-function placed(text: string, at: number, kind: ExternalKind): PlacedResource[] {
+function placed(
+  text: string,
+  at: number,
+  kindOf: (url: string) => ExternalKind,
+  written = text,
+): PlacedResource[] {
   const url = text.trim();
   if (!isExternalUrl(url)) return [];
-  const from = at + text.length - text.trimStart().length;
-  return [{ url, kind, from, to: from + url.length }];
+  const from = at + written.length - written.trimStart().length;
+  return [{ url, kind: kindOf(url), from, to: at + written.trimEnd().length }];
 }
 
 /**
@@ -208,15 +214,9 @@ function placedInCss(css: string): PlacedResource[] {
   let fontFaceNext = false;
   let importing = false;
   const add = ({ value, from, to }: CssText, kind?: ExternalKind) => {
-    const url = value.trim();
-    if (!isExternalUrl(url)) return;
-    const written = css.slice(from, to);
-    found.push({
-      url,
-      kind: kind ?? (fontFace !== -1 ? "font" : (kindByExtension(url) ?? "image")),
-      from: from + written.length - written.trimStart().length,
-      to: from + written.trimEnd().length,
-    });
+    const kindOf = (url: string) =>
+      kind ?? (fontFace !== -1 ? "font" : (kindByExtension(url) ?? "image"));
+    found.push(...placed(value, from, kindOf, css.slice(from, to)));
   };
   for (const token of cssTokens(css)) {
     switch (token.type) {
@@ -274,36 +274,39 @@ export const cssResources = (css: string): ExternalResource[] => eachAddress(pla
 const isLineEnd = (code: number) =>
   code === 10 || code === 13 || code === 0x2028 || code === 0x2029;
 
+/** A string's or a template literal's text in a script, and where it is. */
+type ScriptLiteral = { readonly text: string; readonly at: number };
+
+/** The quotes a script's literals open with. */
+const SCRIPT_QUOTES = /["'`]/g;
+
 /**
- * Where the string or template literal that each quote of `script` would open ends: the place of its
- * closing quote, or -1 where it has none. A `"…"` or `'…'` string ends with its line, so an
- * apostrophe in a comment or a regular expression opens none. Read once from the end back, each
- * place going by the ones after it (#3232): looked for from each quote on, a script of nothing but
- * `\"` took the square of its length.
+ * The strings and template literals of `script`. A `"…"` or `'…'` string ends with its line, so an
+ * apostrophe in a comment or a regular expression opens none.
  */
-function literalEnds(script: string): Int32Array {
-  const ends = new Int32Array(script.length).fill(-1);
-  /** Each quote's next end from the place being read, and from the one after it. */
-  const next = { '"': -1, "'": -1, "`": -1 };
-  const afterNext = { ...next };
-  const quotes = ['"', "'", "`"] as const;
-  for (let at = script.length - 1; at >= 0; at--) {
-    const character = script.charAt(at);
-    for (const quote of quotes) {
-      const from = next[quote];
-      if (character === quote) {
-        ends[at] = from;
-        next[quote] = at;
-      } else if (character === "\\") {
-        // The character after it is taken with it, whatever it is but a line's end.
-        next[quote] = quote !== "`" && isLineEnd(script.charCodeAt(at + 1)) ? -1 : afterNext[quote];
-      } else if (character === "\n" && quote !== "`") {
-        next[quote] = -1;
-      }
-      afterNext[quote] = from;
+function scriptLiterals(script: string): ScriptLiteral[] {
+  const found: ScriptLiteral[] = [];
+  /**
+   * For each quote, where the last it opened without a close was read to. Another before there was
+   * read as an escape (`\"`), and would stop at the same place, so it isn't tried: a script of
+   * nothing but those took the square of its length (#3232).
+   */
+  const unclosed = new Map<string, number>();
+  for (const { 0: quote, index } of script.matchAll(SCRIPT_QUOTES)) {
+    const last = found.at(-1);
+    if (last !== undefined && index <= last.at + last.text.length) continue;
+    if (index < (unclosed.get(quote) ?? 0)) continue;
+    let end = index + 1;
+    while (end < script.length && script[end] !== quote) {
+      const escaped = script[end] === "\\";
+      const code = script.charCodeAt(escaped ? end + 1 : end);
+      if (quote !== "`" && (escaped ? isLineEnd(code) : code === 10)) break;
+      end += escaped ? 2 : 1;
     }
+    if (script[end] === quote) found.push({ text: script.slice(index + 1, end), at: index + 1 });
+    else unclosed.set(quote, end);
   }
-  return ends;
+  return found;
 }
 
 /**
@@ -313,18 +316,10 @@ function literalEnds(script: string): Int32Array {
  * `sendBeacon`), and the site then depends on that website too, or gives it its visitors' data
  * (#649, S1), so an address with no file name counts as well.
  */
-function placedInScript(script: string): PlacedResource[] {
-  const found: PlacedResource[] = [];
-  const ends = literalEnds(script);
-  for (let at = 0; at < script.length; at++) {
-    const end = ends[at] ?? -1;
-    if (end === -1) continue;
-    const text = script.slice(at + 1, end);
-    found.push(...placed(text, at + 1, kindByExtension(text.trim()) ?? "other"));
-    at = end;
-  }
-  return found;
-}
+const placedInScript = (script: string): PlacedResource[] =>
+  scriptLiterals(script).flatMap(({ text, at }) =>
+    placed(text, at, (url) => kindByExtension(url) ?? "other"),
+  );
 
 /** The other websites `script` uses, each address once ({@link placedInScript}). */
 export const scriptResources = (script: string): ExternalResource[] =>
@@ -367,7 +362,7 @@ function withoutComments(html: string): Uncommented {
 }
 
 /** A start tag's `<` and name. */
-const TAG_NAME = /<([a-z][a-z0-9-]*)\b/iy;
+const TAG_NAME = /<([a-z][a-z0-9-]*)\b/gi;
 
 /** A start tag: its name, lower-case, and its attributes' text and where that is. */
 type StartTag = { readonly name: string; readonly attributes: string; readonly at: number };
@@ -375,21 +370,16 @@ type StartTag = { readonly name: string; readonly attributes: string; readonly a
 /** The start tags of `html`. */
 function startTags(html: string): StartTag[] {
   const tags: StartTag[] = [];
-  let at = html.indexOf("<");
-  if (at === -1) return tags;
   // A quoted value is taken whole, so a `>` in it (`alt="Price > £5"`) doesn't end the tag.
   const ends = endsOutsideQuotes(html, ">");
-  while (at !== -1) {
-    TAG_NAME.lastIndex = at;
-    const match = TAG_NAME.exec(html);
-    const from = at + (match?.[0].length ?? 0);
-    const end = match === null ? -1 : (ends[from] ?? -1);
-    if (match !== null && end !== -1) {
-      const name = (match[1] ?? "").toLowerCase();
-      tags.push({ name, attributes: html.slice(from, end), at: from });
-      at = end;
-    }
-    at = html.indexOf("<", at + 1);
+  let next = 0;
+  for (const match of html.matchAll(TAG_NAME)) {
+    if (match.index < next) continue;
+    const at = match.index + match[0].length;
+    const end = ends[at] ?? -1;
+    if (end === -1) continue;
+    tags.push({ name: (match[1] ?? "").toLowerCase(), attributes: html.slice(at, end), at });
+    next = end + 1;
   }
   return tags;
 }
@@ -473,7 +463,7 @@ function placedInTag(
   const found: PlacedResource[] = [];
   const add = (address: AttributeValue | undefined, kind: ExternalKind) => {
     // One at most, so it can't be too many arguments for `push`, as all of a style's could be.
-    if (address !== undefined) found.push(...placed(address.value, address.at, kind));
+    if (address !== undefined) found.push(...placed(address.value, address.at, () => kind));
   };
   const addSrcset = () => {
     const srcset = attributes.get("srcset");

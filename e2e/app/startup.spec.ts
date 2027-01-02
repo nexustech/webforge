@@ -9,6 +9,7 @@ import {
   kindAt,
   modulesOf,
   packageAt,
+  STATIC_IMPORT,
   weighBy,
   weightLines,
 } from "./bundle-packages.js";
@@ -71,38 +72,38 @@ const MARKDOWN_READER = /\bnode_modules\/marked\//;
 const CODE_EDITOR = /\bnode_modules\/@codemirror\//;
 
 /**
- * `files` of the renderer's build and every script they name, at once or later, by path under
- * `built`: all the window that starts with them can load.
+ * `files` of the renderer's build and every script `namesIn` finds in their code, and in theirs, by
+ * path under `built`.
  */
-function scriptsFrom(built: string, files: readonly string[]): ReadonlyMap<string, string> {
+function scriptsReached(
+  built: string,
+  files: readonly string[],
+  namesIn: (code: string) => Iterable<string>,
+): ReadonlyMap<string, string> {
   const found = new Map<string, string>();
-  const names = new Set(readdirSync(join(built, "assets")).filter((name) => name.endsWith(".js")));
   const waiting = [...files];
   for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
     if (found.has(file)) continue;
     const code = readFileSync(join(built, file), "utf8");
     found.set(file, code);
-    for (const [name] of code.matchAll(/[\w.-]+\.js\b/g)) {
-      if (names.has(name)) waiting.push(`assets/${name}`);
-    }
+    for (const name of namesIn(code)) waiting.push(`assets/${name}`);
   }
   return found;
 }
 
-/** `files` of the renderer's build and every script they load at once with them, not by `import()`. */
-function loadedWith(built: string, files: readonly string[]): ReadonlyMap<string, string> {
-  const found = new Map<string, string>();
-  const waiting = [...files];
-  for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
-    if (found.has(file)) continue;
-    const code = readFileSync(join(built, file), "utf8");
-    found.set(file, code);
-    for (const [, name] of code.matchAll(/^import\b[^("';]*["']\.\/([\w.-]+\.js)["']/gm)) {
-      waiting.push(`assets/${name}`);
-    }
-  }
-  return found;
+/** `files` and every script they name, at once or later: all the window that starts with them can load. */
+function scriptsFrom(built: string, files: readonly string[]): ReadonlyMap<string, string> {
+  const names = new Set(readdirSync(join(built, "assets")).filter((name) => name.endsWith(".js")));
+  return scriptsReached(built, files, (code) =>
+    [...code.matchAll(/[\w.-]+\.js\b/g)].map(([name]) => name).filter((name) => names.has(name)),
+  );
 }
+
+/** `files` and every script that loads at once with them, not by `import()`. */
+const loadedWith = (built: string, files: readonly string[]) =>
+  scriptsReached(built, files, (code) =>
+    [...code.matchAll(STATIC_IMPORT)].map(([, target = ""]) => basename(target)),
+  );
 
 /** The scripts a built `page` loads at once: its entry, and what that preloads. */
 const firstScripts = (page: string) =>

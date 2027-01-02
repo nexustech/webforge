@@ -11,7 +11,7 @@ import {
 import { unusedCssRules, withCodeWords } from "@webforge/site-check";
 import { textOnGround } from "@webforge/themes";
 import type { CodeChecks, CodeMark } from "./marks.js";
-import type { SiteNames } from "./site-names.js";
+import { type SiteNames, variablesIn } from "./site-names.js";
 
 /**
  * The variables `css` reads for its text's colour on a Background (#2974), as *Move This Look to
@@ -24,9 +24,6 @@ const textOnVariables = (css: string, theme: Theme) =>
       return ground !== undefined && textOnGround(theme, ground, "colors") !== undefined;
     })
     .map(textOnVariable);
-
-/** The variables `css` defines itself (`--brand: …`), which it may use as the theme's. */
-const ownVariables = (css: string) => new Set(css.match(/--[\w-]+(?=\s*:)/g));
 
 /** Whether the position the tree resolves `pos` to is inside a block of declarations. */
 function inDeclarations(tree: Tree, pos: number): boolean {
@@ -95,7 +92,8 @@ export function cssMarks(css: string, tree: Tree, data: CodeChecks): CodeMark[] 
   });
   const known = new Set([
     ...data.variables,
-    ...ownVariables(css),
+    // Those the stylesheet defines itself, which it may use as the theme's.
+    ...variablesIn(css),
     ...textOnVariables(css, data.site.theme),
   ]);
   // A name with a fallback after it is read knowing it may be missing, as Tailwind's own are.

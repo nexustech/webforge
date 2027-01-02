@@ -244,6 +244,11 @@ describe("refusedFiles (#1223)", () => {
     expect(found[0]?.from).toBe(html.indexOf('src=" https') + 'src=" '.length);
   });
 
+  it("reads what's in quotes as text: no tag, and no string of its own", () => {
+    expect(written('<a title="<img src=//a.example/1.png>">', "html")).toEqual([]);
+    expect(written("say(\"see 'https://a.example/1.js' there\")", "javascript")).toEqual([]);
+  });
+
   it("gives an address written with escapes the place it's written", () => {
     const css = String.raw`/* https://a.example/x.png */ .a { background: url("https:\2f\2f a.example/x.png"); }`;
 

@@ -4,8 +4,6 @@ import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { createSiteFacts, themeVariables } from "./site-names.js";
 
-type Catalogue = Parameters<ReturnType<typeof createSiteFacts>["read"]>[0];
-
 /** An idle window a test drives: each call of `next` is an idle period with no time to spare. */
 function idleByHand() {
   const waiting: (() => void)[] = [];
@@ -20,7 +18,10 @@ function idleByHand() {
 }
 
 /** The facts of `site` once every page has been read. */
-function factsOf(site: SiteDoc, catalogue: Catalogue) {
+function factsOf(
+  site: SiteDoc,
+  catalogue: Parameters<ReturnType<typeof createSiteFacts>["read"]>[0],
+) {
   const { idle, all } = idleByHand();
   const facts = createSiteFacts(sessionWith(site), idle);
   facts.read(catalogue);
@@ -61,7 +62,6 @@ describe("createSiteFacts (6.8)", () => {
 
     const { names } = factsOf(site, {
       classes: ["md:flex", "[&_a]:underline", "shadow-lg"],
-      variants: ["md"],
       variables: ["--text-xl", "--color-primary"],
     });
 

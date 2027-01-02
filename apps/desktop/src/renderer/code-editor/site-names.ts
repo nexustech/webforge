@@ -19,11 +19,13 @@ export type SiteNames = {
 };
 
 /** The classes the site's styles support and Tailwind's variables, once they have come (2.18). */
-type Catalogue = {
+type ClassNames = {
   readonly classes: readonly string[];
-  readonly variants: readonly string[];
   readonly variables?: readonly string[];
 };
+
+/** The CSS variables `css` defines (`--brand: …`), in its order, each once. */
+export const variablesIn = (css: string) => [...new Set(css.match(/--[\w-]+(?=\s*:)/g))];
 
 /** Each theme's variables, worked out once. */
 const variablesOfTheme = new WeakMap<Theme, readonly string[]>();
@@ -32,7 +34,7 @@ const variablesOfTheme = new WeakMap<Theme, readonly string[]>();
 export function themeVariables(theme: Theme): readonly string[] {
   const kept = variablesOfTheme.get(theme);
   if (kept !== undefined) return kept;
-  const variables = [...new Set(themeCss(theme).match(/--[\w-]+(?=\s*:)/g))];
+  const variables = variablesIn(themeCss(theme));
   variablesOfTheme.set(theme, variables);
   return variables;
 }
@@ -60,7 +62,7 @@ type SiteFacts = {
  * - every anchor a link can go to: the pages', their shared sections' copies (`hours-2`), the
  *   Header's and the Footer's.
  */
-function namesOf(site: SiteDoc, used: UsedSelectors, catalogue: Catalogue | undefined): SiteNames {
+function namesOf(site: SiteDoc, used: UsedSelectors, catalogue: ClassNames | undefined): SiteNames {
   const anchors = anchorsIn([...site.layout.header, ...site.layout.footer]);
   for (const page of Object.values(site.pages)) {
     anchorsIn(expandSharedCopies(page.doc.content, site.sharedSections), anchors);
@@ -81,7 +83,7 @@ function namesOf(site: SiteDoc, used: UsedSelectors, catalogue: Catalogue | unde
 /** What the editor reads of the open site, as it is when it asks. */
 export type SiteFactsReader = {
   /** The facts as they are now, without waiting: some are missing while pages are still to read. */
-  read(catalogue: Catalogue | undefined): SiteFacts;
+  read(catalogue: ClassNames | undefined): SiteFacts;
   /** Calls `then` each time every page has been read; returns how to stop. */
   subscribe(then: () => void): () => void;
 };
@@ -102,18 +104,22 @@ export function createSiteFacts(
   let reading = false;
   const readNext = (deadline?: IdleDeadline) => {
     const site = session.history.document.getState();
+    // One page each time even in a busy window, never all that's left: that's the wait this avoids.
+    let more = true;
     try {
-      do {
-        if (collectSelectors(site, session)) continue;
-        reading = false;
-        for (const then of waiting) then();
-        return;
-      } while ((deadline?.timeRemaining() ?? 0) > IDLE_MARGIN_MS);
-      idle(readNext);
+      do more = collectSelectors(site, session);
+      while (more && (deadline?.timeRemaining() ?? 0) > IDLE_MARGIN_MS);
     } catch {
       // A page that can't be drawn: its classes stay unknown, and the canvas says so where it's shown.
       reading = false;
+      return;
     }
+    if (more) {
+      idle(readNext);
+      return;
+    }
+    reading = false;
+    for (const then of waiting) then();
   };
   return {
     read(catalogue) {

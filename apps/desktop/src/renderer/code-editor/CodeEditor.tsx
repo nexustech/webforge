@@ -1,8 +1,9 @@
 import { cn } from "@webforge/editor-ui";
 import type { CodeLanguage } from "@webforge/site-check";
 import { useEffect, useEffectEvent, useRef } from "react";
-import type { CodeSite, Editor } from "./editor.js";
-import type { CodeMark } from "./marks.js";
+import type { Editor } from "./editor.js";
+import type { CodeChecks, CodeMark } from "./marks.js";
+import type { SiteNames } from "./site-names.js";
 
 /** CodeMirror and the editor made with it, in a file of their own that loads when first drawn. */
 const loadEditor = () => import("./editor.js");
@@ -24,9 +25,9 @@ export type CodeEditorProps = {
   /** The person typed: the whole code as it is now. */
   readonly onChange: (code: string) => void;
   /** The site's variables, classes and anchors, for completion. */
-  readonly names: CodeSite["names"];
+  readonly names: () => SiteNames;
   /** What the editor's own checks read; left out, it marks only {@link CodeEditorProps.marks}. */
-  readonly checks?: CodeSite["checks"] | undefined;
+  readonly checks?: (() => CodeChecks) | undefined;
   /** Calls `changed` when the checks may find something else in the same code. Returns how to stop. */
   readonly followChecks?: ((changed: () => void) => () => void) | undefined;
   /** What to mark in the code, found outside the editor: for one without checks of its own. */
@@ -76,7 +77,7 @@ export function CodeEditor({
     if (parent === null) return;
     // CodeMirror loads with the editor, the first time one is drawn: never when the window opens.
     let gone = false;
-    const undo: (() => void)[] = [];
+    let stop: (() => void) | undefined;
     void loadEditor().then(({ createEditor }) => {
       if (gone) return;
       const { checked, ...shown } = first();
@@ -90,11 +91,11 @@ export function CodeEditor({
       editor.current = made;
       const stopCode = followCode((next) => made.setCode(next));
       const stopChecks = followChecked(() => made.checkAgain());
-      undo.push(
-        () => stopCode?.(),
-        () => stopChecks?.(),
-        () => made.destroy(),
-      );
+      stop = () => {
+        stopCode?.();
+        stopChecks?.();
+        made.destroy();
+      };
       // What was asked for while CodeMirror loaded (*Target this element* opening the panel).
       const pending = given();
       if (pending.marks !== undefined) made.setMarks(pending.marks);
@@ -105,7 +106,7 @@ export function CodeEditor({
     });
     return () => {
       gone = true;
-      for (const each of undo) each();
+      stop?.();
       editor.current = null;
     };
   }, [language]);
