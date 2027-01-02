@@ -198,12 +198,9 @@ describe("the command line", () => {
 });
 
 describe("Playwright's app project", () => {
-  it("stops a run on CI after SUITE_MINUTES, macOS's own and the others'", () => {
+  it("stops a run on CI after SUITE_MINUTES", () => {
     const config = readFileSync(join(ROOT, "e2e/playwright.config.ts"), "utf8");
-    expect(SUITE_MINUTES.linux).toBe(SUITE_MINUTES.windows);
-    expect(config).toContain(
-      `globalTimeout: process.env.CI ? (process.env.RUNNER_OS === "macOS" ? ${SUITE_MINUTES.macos} : ${SUITE_MINUTES.linux}) * 60_000 : 0,`,
-    );
+    expect(config).toContain(`globalTimeout: process.env.CI ? ${SUITE_MINUTES} * 60_000 : 0,`);
   });
 
   it("gives a test as many times longer when the app is slowed (#3037)", () => {
@@ -228,18 +225,12 @@ describe("ci.yml", () => {
     expect(ci).toContain(`local win_groups=${GROUPS.windows} mac_groups=${GROUPS.macos} `);
   });
 
-  it.each(["e2e-linux", "e2e-linux-export", "export-browsers"])(
-    "gives Linux's %s job Playwright's limit and 9 minutes for the rest",
+  it.each(["e2e-linux", "e2e-linux-export", "export-browsers", "e2e", "e2e-chosen"])(
+    "gives the %s job Playwright's limit and 10 minutes for the rest",
     (name) => {
-      expect(ciJobs(ci).get(name)).toContain(`\n    timeout-minutes: ${SUITE_MINUTES.linux + 9}\n`);
+      expect(ciJobs(ci).get(name)).toContain(`\n    timeout-minutes: ${SUITE_MINUTES + 10}\n`);
     },
   );
-
-  it("gives Windows' and macOS's E2E jobs Playwright's limit and time for the rest", () => {
-    expect(ci).toContain(
-      `timeout-minutes: \${{ matrix.os == 'macos-latest' && ${SUITE_MINUTES.macos + 10} || ${SUITE_MINUTES.windows + 9} }}`,
-    );
-  });
 
   it("takes each part's specs from e2e-groups.ts, not Playwright's --shard", () => {
     expect(ci).toContain(`node tools/src/e2e-groups.ts "$RUNNER_OS" "\${PART#app-}/$APP_GROUPS"`);
