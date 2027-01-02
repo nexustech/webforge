@@ -8,6 +8,9 @@ const MODULE_PATH = /^\/\/ (\S+\/\S+)$/gm;
 /** Stands for the path of what comes before a script's first path comment. */
 export const UNNAMED = "(no path)";
 
+/** A static import's target, relative (a chunk) or bare (a package), at the start of a line. */
+export const STATIC_IMPORT = /^import\s(?:[^;]*?\sfrom\s*)?"([^"]+)"/gm;
+
 /** The bundler's own helpers, the one path that is no file's. */
 const RUNTIME = "\\0rolldown/runtime.js";
 

@@ -1,23 +1,16 @@
 import { eachElement } from "@webforge/model";
 import { kindIn, ownCodeOf } from "@webforge/site-components/catalogue-data";
-import {
-  cssResources,
-  type ExternalResource,
-  htmlResources,
-  isAllowed,
-  scriptResources,
-} from "../external.js";
+import { allowedFilesOf, type CodeLanguage, eachAddress, refusedFiles } from "../external.js";
 import { elementPlace, exportedPlaces } from "../fields.js";
 import type { CheckRule, Finding, FindingPlace, SiteCodePart } from "../types.js";
 
-/** How each part of the site's own code is read for the files it loads. */
-const SITE_CODE_PARTS: readonly (readonly [SiteCodePart, (code: string) => ExternalResource[]])[] =
-  [
-    ["head", htmlResources],
-    ["bodyEnd", htmlResources],
-    ["css", cssResources],
-    ["js", scriptResources],
-  ];
+/** What each part of the site's own code is written in. */
+const SITE_CODE_PARTS: readonly (readonly [SiteCodePart, CodeLanguage])[] = [
+  ["head", "html"],
+  ["bodyEnd", "html"],
+  ["css", "css"],
+  ["js", "javascript"],
+];
 
 /**
  * A file the site's own code loads from another website (C8, 3.9): a script, a stylesheet, a font,
@@ -37,12 +30,9 @@ export const externalResourcesRule: CheckRule = {
   level: "must",
   check: ({ site, allowListConfirmed, catalogue }) => {
     const found: Finding[] = [];
-    const allowed = allowListConfirmed === true ? site.settings.allowedExternalUrls : [];
-    const kept = (site.code.bundled ?? []).map((file) => file.url);
-    const report = (place: FindingPlace, at: string, resources: readonly ExternalResource[]) => {
-      const rewritten = !(place.kind === "code" && place.part === "js");
-      for (const { url, kind } of resources) {
-        if (isAllowed(url, allowed) || (rewritten && isAllowed(url, kept))) continue;
+    const allowed = allowedFilesOf(site, allowListConfirmed === true);
+    const report = (place: FindingPlace, at: string, code: string, language: CodeLanguage) => {
+      for (const { url, kind } of eachAddress(refusedFiles(code, language, allowed))) {
         found.push({ key: `${at}/${url}`, place, values: { url, kind } });
       }
     };
@@ -53,12 +43,12 @@ export const externalResourcesRule: CheckRule = {
         // An element with HTML of its own, found by what its kind declares (#1995).
         const code = ownCodeOf(kindIn(catalogue, node.type), node.props);
         if (!exported(on) || code === undefined) return;
-        report(elementPlace({ on, node }), `${on}/${node.props.id}`, htmlResources(code));
+        report(elementPlace({ on, node }), `${on}/${node.props.id}`, code, "html");
       },
       { skipHidden: true },
     );
-    for (const [part, read] of SITE_CODE_PARTS) {
-      report({ kind: "code", part }, `code/${part}`, read(site.code[part]));
+    for (const [part, language] of SITE_CODE_PARTS) {
+      report({ kind: "code", part }, `code/${part}`, site.code[part], language);
     }
     return found;
   },

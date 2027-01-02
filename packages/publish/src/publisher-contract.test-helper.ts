@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { shortLimit } from "@webforge/test-utils/vitest";
 import { describe, expect, it, onTestFinished } from "vitest";
 import type { BuildOutput, PublishEvent, Publisher } from "./publisher.js";
-import { MANIFEST_FILE } from "./remote-folder.js";
+import { MANIFEST_FILE, uploadPathFor } from "./remote-folder.js";
 
 // What every publisher to a host's folder promises (0.3, #991), run against each one with a real
 // server of its kind (FTP, SFTP): it sends only what changed, leaves the host's other files alone,
@@ -14,8 +14,11 @@ type FolderDestination = { readonly folder: string; readonly port?: number };
 
 /** A publisher under test, read once its server has started (`beforeAll`). */
 export type PublisherUnderTest<D extends FolderDestination> = {
-  /** The publisher signing in with `password`; `quietMs` as its options have it. */
-  readonly publisher: (password: string, quietMs?: number) => Publisher<D>;
+  /** The publisher signing in with `password`; its limits as its options have them. */
+  readonly publisher: (
+    password: string,
+    limits?: { readonly quietMs?: number; readonly maxReadBytes?: number },
+  ) => Publisher<D>;
   /** The test server's site folder, as a destination names it. */
   readonly destination: () => D;
   /** Where the test server keeps the site's files on disk. */
@@ -23,13 +26,14 @@ export type PublisherUnderTest<D extends FolderDestination> = {
   /** The password the test server takes. */
   readonly password: string;
   /**
-   * The test server, for a test to drop its connections, have them answer nothing more, or hold a
-   * request by its name until what's given for it settles.
+   * The test server, for a test to drop its connections, have them answer nothing more, hold a
+   * request by its name until what's given for it settles, or refuse one by its name and path.
    */
   readonly server: () => {
     drop(): void;
     silence(): void;
     hold(next?: (request: string) => Promise<unknown> | undefined): void;
+    refuse(next?: (request: string, path: string) => boolean): void;
   };
 };
 
@@ -273,7 +277,11 @@ export function describePublisherContract<D extends FolderDestination>(
         });
 
         const { error } = await run(
-          publisher(password, 300).publish(build(NEXT), destination(), controller.signal),
+          publisher(password, { quietMs: 300 }).publish(
+            build(NEXT),
+            destination(),
+            controller.signal,
+          ),
         );
 
         expect(error).toMatchObject({ name: "PublishError", code, partWay: true });
@@ -313,7 +321,7 @@ export function describePublisherContract<D extends FolderDestination>(
         then();
       };
       const outcome = await run(
-        publisher(password, quietMs).publish(
+        publisher(password, quietMs === undefined ? {} : { quietMs }).publish(
           build(NEXT),
           destination(),
           controller.signal,
@@ -359,6 +367,235 @@ export function describePublisherContract<D extends FolderDestination>(
 
       expect(error).toBeUndefined();
       expect(events.at(-1)).toMatchObject({ type: "published", removed: 2 });
+    });
+
+    describe("a host that refuses a change (#3197, #2949)", () => {
+      /**
+       * Has the server refuse to remove or write the site's files at `paths`, until the test ends. A
+       * file is written under its upload name.
+       */
+      const refusing = (change: "remove" | "write", ...paths: string[]) => {
+        const { server } = under();
+        const requests = { remove: /^(DELE|REMOVE)$/, write: /^(STOR|OPEN)$/ };
+        const refused = new Set(
+          paths.map((path) => `/site/${change === "write" ? uploadPathFor(path) : path}`),
+        );
+        server().refuse((request, path) => requests[change].test(request) && refused.has(path));
+        onTestFinished(() => server().refuse());
+      };
+      const listed = () =>
+        JSON.parse(onHost(MANIFEST_FILE)).files as Readonly<Record<string, string>>;
+      const there = (path: string) => existsSync(join(under().siteFolder(), path));
+      const MORE = { ...EARLIER, "files/menu.pdf": "menu" };
+
+      it("finishes without the files it may not remove, says which, and removes them once it may", async () => {
+        await publish(MORE);
+        refusing("remove", "about.html", "files/menu.pdf", "assets/old.css");
+        const files = { "index.html": NEXT["index.html"], "offers.html": NEXT["offers.html"] };
+
+        const last = (await publish(files)).at(-1);
+
+        expect(last).toMatchObject({ type: "published", uploaded: 2, removed: 1 });
+        const refused = ["about.html", "assets/old.css", "files/menu.pdf"];
+        expect([...((last as { refused?: string[] }).refused ?? [])].sort()).toEqual(refused);
+        expect(refused.every(there)).toBe(true);
+        expect(onHost("index.html")).toBe(NEXT["index.html"]);
+        // Still listed, as not known to be there as it was sent, so it's tried again.
+        for (const path of refused) expect(listed()[path]).toBe("0".repeat(40));
+
+        // Nothing else to do next time, and still refused: it says so again.
+        const again = (await publish(files)).at(-1);
+        expect(again).toMatchObject({ uploaded: 0, removed: 0, nothingChanged: true });
+        expect(again).toHaveProperty("refused.length", 3);
+
+        under().server().refuse();
+        const allowed = (await publish(files)).at(-1);
+        expect(allowed).toMatchObject({ uploaded: 0, removed: 3 });
+        expect(allowed).not.toHaveProperty("refused");
+        expect(allowed).not.toHaveProperty("nothingChanged");
+        expect(refused.some(there)).toBe(false);
+        expect(Object.keys(listed()).sort()).toEqual(Object.keys(files).sort());
+      });
+
+      it("takes a file that's gone already for removed, its folder there or not", async () => {
+        const { "about.html": _about, ...kept } = EARLIER;
+        await publish({ ...MORE, "assets/deep/er/old.css": "old" });
+        for (const path of ["about.html", "files", "assets/deep"]) {
+          rmSync(join(under().siteFolder(), path), { recursive: true });
+        }
+
+        const last = (await publish(kept)).at(-1);
+
+        expect(last).toMatchObject({ uploaded: 0, removed: 3, nothingChanged: true });
+        expect(last).not.toHaveProperty("refused");
+        expect(Object.keys(listed()).sort()).toEqual(Object.keys(kept).sort());
+      });
+
+      it.each([
+        { what: "every file", refused: ["about.html", "assets/old.css"], removed: 0 },
+        { what: "one of them", refused: ["assets/old.css"], removed: 1 },
+      ])(
+        "finishes a publish cancelled as it removes files, refused $what",
+        async ({ refused, removed }) => {
+          await publish(EARLIER);
+          refusing("remove", ...refused);
+          const { publisher, destination, password } = under();
+          const controller = new AbortController();
+          const { "about.html": _about, "assets/old.css": _old, ...kept } = EARLIER;
+          let asked = false;
+          hold((request) => {
+            asked ||= /^(DELE|REMOVE)$/.test(request);
+            if (asked) controller.abort();
+            return undefined;
+          });
+
+          const { events, error } = await run(
+            publisher(password).publish(build(kept), destination(), controller.signal),
+          );
+
+          expect(controller.signal.aborted).toBe(true);
+          expect(error).toBeUndefined();
+          const last = events.at(-1);
+          expect(last).toMatchObject({ type: "published", uploaded: 0, removed, refused });
+          expect((last as { nothingChanged?: true }).nothingChanged).toBe(
+            removed === 0 ? true : undefined,
+          );
+        },
+      );
+
+      const RULES = "<IfModule mod_rewrite.c>\nRewriteEngine On\n</IfModule>";
+      /** Publishes `files`, with `htaccess` as the build's rules, the setting for them `on` or off. */
+      const publishRules = (files: Record<string, string>, on: boolean, htaccess?: string) => {
+        const { publisher, destination, password } = under();
+        return run(
+          publisher(password).publish(
+            { ...build(files), ...(htaccess === undefined ? {} : { htaccess }) },
+            { ...destination(), redirectRules: on },
+            AbortSignal.timeout(30_000),
+          ),
+        );
+      };
+
+      it("says the host refused its .htaccess, and finishes once the setting is off", async () => {
+        rmSync(join(under().siteFolder(), ".htaccess"), { force: true });
+        await publish(EARLIER);
+        refusing("write", ".htaccess");
+
+        const stopped = await publishRules(NEXT, true, RULES);
+
+        expect(stopped.error).toMatchObject({ code: "rules-refused", partWay: true });
+        // The pages were sent, and the old ones are still there.
+        expect(onHost("index.html")).toBe(NEXT["index.html"]);
+        expect(there("about.html")).toBe(true);
+
+        const finished = await publishRules(NEXT, false, RULES);
+        expect(finished.error).toBeUndefined();
+        expect(finished.events.at(-1)).toMatchObject({ type: "published", removed: 2 });
+        expect(there("about.html")).toBe(false);
+      });
+
+      it("says so of an .htaccess it may not remove, which it leaves with the setting off", async () => {
+        rmSync(join(under().siteFolder(), ".htaccess"), { force: true });
+        expect((await publishRules(EARLIER, true, RULES)).error).toBeUndefined();
+        refusing("remove", ".htaccess");
+
+        const stopped = await publishRules(NEXT, true);
+
+        expect(stopped.error).toMatchObject({ code: "rules-refused", partWay: true });
+        const finished = await publishRules(NEXT, false);
+        expect(finished.error).toBeUndefined();
+        expect(finished.events.at(-1)).toMatchObject({ type: "published", removed: 2 });
+        expect(onHost(".htaccess")).toContain(RULES);
+        // The one thing left to change, refused: nothing did.
+        const nothing = await publishRules(NEXT, false);
+        expect(nothing.events.at(-1)).toMatchObject({ removed: 0, nothingChanged: true });
+      });
+
+      // Such a host filters names as a file is renamed, but not as it's removed.
+      it.each([
+        { redirects: "on", on: true },
+        { redirects: "off", on: false },
+      ])(
+        "never loses the .htaccess of a host that refuses to rename over it, redirects $redirects",
+        async ({ on }) => {
+          const { server, siteFolder } = under();
+          const htaccess = join(siteFolder(), ".htaccess");
+          const upload = uploadPathFor(".htaccess");
+          onTestFinished(() => {
+            server().refuse();
+            rmSync(htaccess, { force: true });
+          });
+          rmSync(htaccess, { force: true });
+          const own = "AuthType Basic";
+          writeFileSync(htaccess, own);
+          expect((await publishRules(EARLIER, true, RULES)).error).toBeUndefined();
+          const before = onHost(".htaccess");
+          expect(before).toContain(own);
+
+          /** Refuses the rename, and with `all`, to write over the file as well. */
+          const refuseRename = (all: boolean) => {
+            let opened = 0;
+            server().refuse((request, path) => {
+              if (request === "EXTENDED") return true;
+              if (request === "RNTO") return path === "/site/.htaccess";
+              if (request === "RENAME") return path === `/site/${upload}`;
+              if (!all || path !== "/site/.htaccess") return false;
+              // SFTP opens it to read it first.
+              if (request === "OPEN") opened += 1;
+              return request === "STOR" || opened > 1;
+            });
+          };
+          const rules = on ? RULES.replace("On", "On\n# New") : undefined;
+
+          // Nor written over: it's whole, and nothing of it is left beside it.
+          refuseRename(true);
+          const refused = await publishRules(EARLIER, on, rules);
+          if (on) expect(refused.error).toMatchObject({ code: "rules-refused", partWay: true });
+          else {
+            expect(refused.events.at(-1)).toMatchObject({ type: "published" });
+            // The host was asked to change it, so it's not sworn that nothing did.
+            expect(refused.events.at(-1)).not.toHaveProperty("nothingChanged");
+          }
+          expect(onHost(".htaccess")).toBe(before);
+          expect(there(upload)).toBe(false);
+
+          refuseRename(false);
+          const written = await publishRules(EARLIER, on, rules);
+          expect(written.error).toBeUndefined();
+          expect(onHost(".htaccess")).toContain(own);
+          expect(onHost(".htaccess").includes("# New")).toBe(on);
+          expect(onHost(".htaccess").includes("RewriteEngine")).toBe(on);
+          expect(there(upload)).toBe(false);
+        },
+      );
+
+      it("stops at a file far larger than any it put there, whichever it is", async () => {
+        const { publisher, destination, password, siteFolder } = under();
+        const htaccess = join(siteFolder(), ".htaccess");
+        onTestFinished(() => rmSync(htaccess, { force: true }));
+        rmSync(htaccess, { force: true });
+        await publish(EARLIER);
+        const publishing = async () => {
+          const { error } = await run(
+            publisher(password, { maxReadBytes: 2_000 }).publish(
+              build(NEXT),
+              destination(),
+              AbortSignal.timeout(30_000),
+            ),
+          );
+          return error;
+        };
+        // It doesn't ask for its rules, so any other failure to read this is passed over.
+        writeFileSync(htaccess, "#".repeat(2_001));
+        expect(await publishing()).toMatchObject({ code: "too-large", partWay: true });
+        writeFileSync(htaccess, "#".repeat(2_000));
+        expect(await publishing()).toBeUndefined();
+
+        const manifest = onHost(MANIFEST_FILE);
+        writeFileSync(join(siteFolder(), MANIFEST_FILE), manifest.padEnd(2_001));
+        expect(await publishing()).toMatchObject({ code: "too-large", partWay: false });
+        writeFileSync(join(siteFolder(), MANIFEST_FILE), manifest);
+      });
     });
 
     it("tells a wrong password, a missing folder and an unreachable host apart", async () => {

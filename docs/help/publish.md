@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Publish
@@ -80,7 +80,7 @@ Click **Publish** beside a destination. With more than one, the destination you 
 
 1. Runs [Site Check](site-check.md). If anything is _Must fix_, nothing is sent: Site Check opens to show what to fix first.
 2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it at once, and your live site keeps working. If {appName} can't cancel, it says so and carries on: press **Cancel** again. See also [If you cancel at the last moment](#if-you-cancel-at-the-last-moment).
-3. Removes files your site no longer has. It only ever removes files it published itself, so anything else on your host is left alone.
+3. Removes files your site no longer has. It only ever removes files it published itself, so anything else on your host is left alone. If your web host won't let it, see [If your host refuses to remove something](#if-your-host-refuses-to-remove-something).
 
 An item this version of {appName} can't show is left out of your website, as it is from an [export](export.md): see [An item that can't be shown](elements.md#an-item-that-cant-be-shown). So is a [section or element made for your site](elements.md#a-section-or-element-made-for-your-site) that can't be shown. Once your site is live, {appName} lists what was left out, with its page and why. When you republish an earlier version that Netlify still has, Netlify puts it back as it was, so there's no list.
 
@@ -104,13 +104,29 @@ Where your text uses `{year}`, your published site shows the year you published 
 
 - **Before the first file,** **Cancel** stops at once: the notice closes, and your website stays as it was.
 - **Part-way,** it stops at once too, but the files already sent stay on your website. {appName} says that publishing stopped part-way, and the message stays until you close it, or until you publish there again and your site is live. Publish again to finish, or [republish an earlier version](version-history.md#publishing-an-earlier-version): either puts every page right.
-- **After the last file,** it's too late: your new website is live. {appName} finishes removing old files, and **Your Site Is Live** opens and says so.
+- **After the last file,** it's too late: your new website is live. {appName} finishes removing old files, and **Your Site Is Live** opens and says that **Cancel** came too late. If nothing on your website needed changing, it doesn't say that.
 
 ### If publishing doesn't work
 
 {appName} says what went wrong and what to do, such as checking the user name, password or folder in **Edit…**, or publishing again once your internet connection is back. If it stopped for no reason it can name, it says how far it got: before anything was sent, while sending your files, or after sending them, while checking your site is live. Publishing again sends whatever didn't arrive. If your web host may already have some of the changes, {appName} says that too, and the message stays until you close it, or until you publish there again and your site is live.
 
+- **Your host sent a file that's far too large:** {appName} reads two small files in your website's folder, `.webforge-publish.json` and `.htaccess`. One of them has grown far past its size, or your host never stopped sending it. Ask your host to check both. Don't delete `.webforge-publish.json` yourself: it's the list of what {appName} put there, and without it pages you've deleted stay online.
+- **Your host wouldn't let {appName} change `.htaccess`:** your pages were sent, but old pages haven't been removed yet, and old addresses may not work as they should. There are two ways out:
+  - Ask your host to let your account change `.htaccess`, then publish again.
+  - Or click **Edit…**, turn off **Redirect old addresses on Apache hosts (.htaccess)** and publish again. That finishes the publish and removes the old pages. Lines {appName} wrote in `.htaccess` before stay there and go on working, until your host lets it take them out.
+
 Only one publish runs at a time. If you click **Publish** before the last one, or its **Cancel**, has finished, {appName} says so: wait for it, then publish again.
+
+### If your host refuses to remove something
+
+When you delete a page, rename it or set it to **Don't publish**, {appName} removes its old file from your host the next time you publish. Some web hosts refuse that. Your new site is live all the same, and **Your Site Is Live** lists the pages your host refused to remove, and any files you linked to, such as a price list, as visitors may still be able to open them. The rest, such as images and styles, are only counted.
+
+You don't have to do anything at once: {appName} tries again each time you publish there, and the message stops once the files are gone. If it comes back:
+
+1. Ask your web host why your account can't remove files. Often the folder, or the file, belongs to another account.
+2. If a page has to go now, sign in to your host's control panel, open its file manager and delete the page's file, such as `about.html`, from your website's folder. {appName} notices the next time you publish.
+
+A page your host refused to remove over FTP before {appName} could tell isn't listed. If you find one still online, delete it in your host's file manager in the same way.
 
 ## Testing, changing and removing
 

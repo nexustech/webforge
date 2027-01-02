@@ -421,6 +421,41 @@ describe("publishTo (4.5, F-PB-2)", () => {
     ]);
   });
 
+  it.each([{ partWay: true as const }, {}])(
+    "says what a host that won't change .htaccess leaves, until it's closed (#3197)",
+    async (stopped) => {
+      const { flow } = flowOf({
+        results: [{ status: "failed", reason: "rules-refused", ...stopped }],
+      });
+      await publishTo(flow, destination);
+
+      expect(toast.dismiss).toHaveBeenCalledWith("progress");
+      expect(toast.error.mock.calls).toEqual([
+        [
+          "Your pages were sent, but your host wouldn't let Webforge change .htaccess. Old addresses may not work as they should, and pages that should be gone may still be online. Edit the destination to turn off “Redirect old addresses on Apache hosts (.htaccess)”, then publish again.",
+          // Nothing under it: it says by itself what the website has.
+          { description: null, duration: Infinity, closeButton: true },
+        ],
+      ]);
+    },
+  );
+
+  it.each(["publish", "republish"])(
+    "shows what the host refused to remove after a %s, its cancel too late or not (#3197)",
+    async (how) => {
+      const refused = { pages: 1, documents: 0, others: 0, listed: [{ address: "about.html" }] };
+      for (const late of [{}, { tooLate: true as const }]) {
+        const { flow } = flowOf({ results: [{ ...LIVE, refused, ...late }] });
+        if (how === "publish") await publishTo(flow, destination);
+        else await republishTo(flow, destination, { id: "version-1", name: "Before the menu" });
+        expect(flow.showLive).toHaveBeenCalledWith(
+          expect.objectContaining({ refused, ...late }),
+          destination,
+        );
+      }
+    },
+  );
+
   it("never says that nothing was sent of one that failed part-way (#3177)", () => {
     // Old files removed, with none to send: it never reached sending.
     const failed = { status: "failed", reason: "failed" } as const;

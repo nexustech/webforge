@@ -15,6 +15,7 @@ import { z } from "zod";
 import { PUBLISH_FAILURES } from "../export-worker-protocol.js";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
+import { refusedFilesSchema } from "../refused-files.js";
 import { whatToFixSchema } from "../what-to-fix.js";
 import { STALE_REASONS, sessionIdSchema, siteFailure, UNSAVED_REASONS } from "./project.js";
 import { buildProgressSchema, reportedWarningsSchema } from "./site.js";
@@ -227,6 +228,8 @@ const publishResultSchema = z.discriminatedUnion("status", [
     uploaded: z.int().nonnegative(),
     unchanged: z.int().nonnegative(),
     removed: z.int().nonnegative(),
+    /** The files the host refused to remove, if any (#3197). */
+    refused: refusedFilesSchema.optional(),
     /** Netlify made the version's earlier deploy live again: nothing was sent (#70). */
     restored: z.literal(true).optional(),
     /** The items the build left out, if any (#2937), for *Your site is live* to name. */
@@ -234,7 +237,10 @@ const publishResultSchema = z.discriminatedUnion("status", [
     /** What a phone downloads for each page (#2286): only for the open site, built for this. */
     sizes: siteWeightsSchema.optional(),
     versionSaved: z.boolean(),
-    /** It was cancelled, too late to stop it (#3144): live, and recorded as any other. */
+    /**
+     * It was cancelled, too late to stop it (#3144): live, and recorded as any other. Not said when
+     * nothing on the website changed (#3197).
+     */
     tooLate: z.literal(true).optional(),
   }),
   z.strictObject({

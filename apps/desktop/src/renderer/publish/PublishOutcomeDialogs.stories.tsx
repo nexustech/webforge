@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { expect, screen, within } from "storybook/test";
+import type { RefusedFiles } from "../../shared/refused-files.js";
 import type { ReportLines } from "../editor/build-report.js";
 import { LONG_NAMES, LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { createPublishOutcomes, PublishOutcomeDialogs } from "./PublishOutcomeDialogs.js";
@@ -123,6 +124,90 @@ export const LiveWithLargeText: Story = {
   },
   args: {
     state: withEveryNote({ issues: MANY_LEFT_OUT.issues.slice(0, 3), more: 0 }),
+  },
+};
+
+const ADDRESS = "https://www.hightownplumbingandheating.co.uk/services";
+/** What a host refused to remove (#3197): pages and documents by the longest names, and the rest. */
+const MANY_REFUSED: RefusedFiles = {
+  pages: 21,
+  documents: 2,
+  others: 48,
+  listed: Array.from({ length: 20 }, (_, at) => ({
+    address: `${ADDRESS}/boiler-servicing-repairs-and-emergency-callouts-${at + 1}.html`,
+    title: LONG_NAMES.page,
+  })),
+};
+
+/** Live, but the web host refused to remove a page deleted from the site (#3197). */
+export const LiveWithOneRefused: Story = {
+  args: {
+    state: liveState({
+      ...LIVE,
+      removed: 0,
+      refused: {
+        pages: 1,
+        documents: 0,
+        others: 0,
+        listed: [{ address: "https://www.rosasbakery.co.uk/about.html", title: "About" }],
+      },
+    }),
+  },
+};
+
+/** The same of a page and a document under the longest names, one page with none to be found. */
+export const LiveWithPagesAndDocumentsRefused: Story = {
+  args: {
+    state: liveState({
+      ...LIVE,
+      refused: {
+        pages: 2,
+        documents: 1,
+        others: 1,
+        listed: [
+          ...MANY_REFUSED.listed.slice(0, 1),
+          { address: `${ADDRESS}/opening-times.html` },
+          { address: "https://www.hightownplumbingandheating.co.uk/files/price-list-2026.pdf" },
+        ],
+      },
+    }),
+  },
+};
+
+/** Only files nobody chose the names of: no list. */
+export const LiveWithOtherFilesRefused: Story = {
+  args: {
+    state: liveState({ ...LIVE, refused: { pages: 0, documents: 0, others: 12, listed: [] } }),
+  },
+};
+
+/** Many refused, with every other note there is, in the smallest window: the dialog doesn't scroll. */
+export const LiveWithManyRefusedAndNotes: Story = {
+  tags: ["short-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+    await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+    // However little room there is, the first page's name and address show whole.
+    const [first] = within(dialog).getAllByRole("listitem");
+    const list = first?.closest("[tabindex]");
+    await expect(first?.getBoundingClientRect().bottom ?? Infinity).toBeLessThanOrEqual(
+      list?.getBoundingClientRect().bottom ?? 0,
+    );
+  },
+  // A web host's publish: what's said of who can see it is Netlify's alone.
+  args: {
+    state: liveState(
+      {
+        ...LIVE,
+        check: "different",
+        tooLate: true,
+        versionSaved: false,
+        refused: MANY_REFUSED,
+        leftOut: MANY_LEFT_OUT,
+      },
+      15,
+    ),
   },
 };
 

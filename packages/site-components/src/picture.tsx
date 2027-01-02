@@ -2,22 +2,40 @@ import { altTextFor, type ImageValue, imageValueSchema } from "@webforge/model";
 import type { CSSProperties } from "react";
 import type { FieldDef, RenderContext, ResolvedImage } from "./schema.js";
 
+/** A class that paints the picture's own box, in any state or on any device. */
+const PAINTS_BOX =
+  /(?:^|[\s:![])(?:bg|background|border|shadow|box-shadow|inset-shadow|drop-shadow|ring|inset-ring|outline)\b/;
+
 /**
- * The inline style that keeps the focal point in view and, on the canvas, shows the crop. Cut to a
- * shape of its own (`shaped`), the image leaves the crop's shape to its classes, as
- * `--picture-ratio`, for the devices it keeps it on.
+ * The mask of a cropped picture that is shown whole in a box of another shape (`object-contain`),
+ * as a wide logo is: the crop's shape, where the crop is drawn. Without it the browser fills the
+ * space beside the crop with what was cropped away, which the site's file doesn't have (#3230).
+ *
+ * A mask cuts all the picture's box, and an inline one can't change with the device or follow a
+ * class that places the picture. So a picture that paints its box (`bg-white`, a border, a shadow),
+ * or has any other `object-` class (`md:object-cover`, `object-left`), has none, and there what was
+ * cropped away can show on the canvas. A site's own component can have those. Of the built-in ones
+ * only the Carousel's slide does, and as a logo its box keeps the crop's shape, with no space beside.
  */
-function pictureStyle(image: ResolvedImage, shaped: boolean): CSSProperties | undefined {
-  const crop: Readonly<Record<string, string>> =
-    image.aspectRatio === undefined
-      ? {}
-      : shaped
-        ? { "--picture-ratio": image.aspectRatio }
-        : { aspectRatio: image.aspectRatio, objectFit: "cover" };
+function wholeMask(image: ResolvedImage, className: string): CSSProperties {
+  if (image.objectViewBox === undefined || PAINTS_BOX.test(className)) return {};
+  if (className.match(/\S*object-\S+/g)?.join(" ") !== "object-contain") return {};
+  const { width, height } = image;
+  const shape = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%"/></svg>`;
+  return {
+    mask: `url("data:image/svg+xml,${encodeURIComponent(shape)}") ${image.objectPosition ?? "50% 50%"} / contain no-repeat content-box`,
+  };
+}
+
+/** The inline style that keeps the focal point in view, and on the canvas shows the crop alone. */
+function pictureStyle(image: ResolvedImage, className: string): CSSProperties | undefined {
   const style: CSSProperties = {
     ...(image.objectPosition === undefined ? {} : { objectPosition: image.objectPosition }),
     ...(image.objectViewBox === undefined ? {} : { objectViewBox: image.objectViewBox }),
-    ...crop,
+    ...(image.aspectRatio === undefined
+      ? {}
+      : { aspectRatio: image.aspectRatio, objectFit: "cover" }),
+    ...wholeMask(image, className),
   };
   return Object.keys(style).length === 0 ? undefined : style;
 }
@@ -39,15 +57,9 @@ export function placedPicture(
   return placed === undefined ? null : context.image(placed.mediaId);
 }
 
-/**
- * The shape `image` shows at, its width ÷ its height: its crop's on the canvas, else its own (the
- * export's files are cut to the crop already).
- */
-export function pictureRatio(image: ResolvedImage): number {
-  const [across, down] = (image.aspectRatio ?? "").split("/").map((part) => Number(part.trim()));
-  if (across !== undefined && down !== undefined && across > 0 && down > 0) return across / down;
-  return image.height > 0 ? image.width / image.height : 1;
-}
+/** The shape `image` shows at, its width ÷ its height: its crop's, where it has one. */
+export const pictureRatio = (image: ResolvedImage): number =>
+  image.height > 0 ? image.width / image.height : 1;
 
 /** How the canvas's hint for an empty picture looks. */
 export const EMPTY_PICTURE_CLASSES =
@@ -82,11 +94,6 @@ export type PictureProps = {
    * `className`, the picture's own, neither would.
    */
   readonly pictureClassName?: string;
-  /**
-   * Its classes cut it to a shape of their own (3.19), the crop's being `--picture-ratio`, where
-   * there is one, for the devices that keep it.
-   */
-  readonly shaped?: boolean;
   /** The image's id, for a link it describes (a Buy button's). */
   readonly id?: string;
 };
@@ -104,7 +111,6 @@ export function Picture({
   inView = false,
   className,
   pictureClassName,
-  shaped = false,
   id,
 }: PictureProps) {
   const { sources, fallback } = spansWindow ? (image.windowWide ?? image) : image;
@@ -125,7 +131,7 @@ export function Picture({
         {...(eager ? { fetchPriority: "high" } : {})}
         decoding="async"
         className={className}
-        style={pictureStyle(image, shaped)}
+        style={pictureStyle(image, className ?? "")}
       />
     </picture>
   );

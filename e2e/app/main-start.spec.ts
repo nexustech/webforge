@@ -4,7 +4,14 @@ import { dirname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { noteNearLimit } from "./budget.js";
-import { modulesOf, packageAt, UNNAMED, weighBy, weightLines } from "./bundle-packages.js";
+import {
+  modulesOf,
+  packageAt,
+  STATIC_IMPORT,
+  UNNAMED,
+  weighBy,
+  weightLines,
+} from "./bundle-packages.js";
 import { desktopDir, mainBuildScripts } from "./launch.js";
 import { reactDevelopmentFiles } from "./react-build.js";
 
@@ -124,9 +131,6 @@ const COMPONENT_STRING = /"field\.[\w.-]+"/;
  * catalogue, `@webforge/i18n/main`, so its start-up loads none of them (#1317).
  */
 const EDITOR_STRING = /"theme\.studio\.[\w.-]+"/;
-
-/** A static import's target, relative (a chunk) or bare (a package), at the start of a line. */
-const STATIC_IMPORT = /^import\s(?:[^;]*?\sfrom\s*)?"([^"]+)"/gm;
 
 /** Which of {@link AT_FIRST_USE} are in `code`, each by its module's comment. */
 const atFirstUseIn = (code: string) => {

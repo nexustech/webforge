@@ -164,7 +164,6 @@ function ImagePicture({
       )}
       spansWindow={across}
       className={`w-full object-cover ${classes}${corners}`}
-      shaped
     />
   );
 }

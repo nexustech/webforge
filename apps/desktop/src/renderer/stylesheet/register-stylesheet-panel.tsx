@@ -6,8 +6,9 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { CanvasApi } from "../../shared/ipc/canvas.js";
 import { callMain } from "../call-main.js";
+import { createSiteFacts } from "../code-editor/index.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import { type ClassCatalogue, useClassCatalogue } from "../fields/index.js";
+import { useClassCatalogue } from "../fields/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
@@ -20,7 +21,6 @@ import {
   stylesheetOf,
   targetSelected,
 } from "./stylesheet-actions.js";
-import { type StylesheetFacts, stylesheetFacts } from "./stylesheet-data.js";
 
 /** The Stylesheet panel's id. */
 export const STYLESHEET_PANEL_ID = "stylesheet";
@@ -105,19 +105,7 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
     );
   };
 
-  /**
-   * What completion and lint read of the site, worked out again only when what it's made of
-   * changes: the pages, the Header and Footer, the shared sections, the theme or the catalogue.
-   * Typing in the stylesheet changes none of them, so a pause in it renders nothing again.
-   */
-  let siteFacts: (StylesheetFacts & { readonly made: readonly unknown[] }) | null = null;
-  const factsFor = (catalogue: ClassCatalogue | undefined) => {
-    const site = session.history.document.getState();
-    const made = [site.pages, site.layout, site.sharedSections, site.theme, catalogue];
-    if (siteFacts?.made.every((part, index) => part === made[index]) === true) return siteFacts;
-    siteFacts = { made, ...stylesheetFacts(site, session, catalogue) };
-    return siteFacts;
-  };
+  const facts = createSiteFacts(session);
 
   function Stylesheet() {
     const theme = useStore(session.history.document, (site) => site.theme);
@@ -135,17 +123,18 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
           return session.history.document.subscribe((site) => show(stylesheetOf(site)));
         }}
         onChange={(next) => editStylesheet(session, next)}
-        siteData={() => factsFor(catalogue).data}
-        lintData={() => {
-          const facts = factsFor(catalogue);
+        names={() => facts.read(catalogue).names}
+        checks={() => {
+          const { names, used } = facts.read(catalogue);
           return {
             site: session.history.document.getState(),
-            variables: facts.data.variables,
-            used: facts.used,
+            variables: names.variables,
+            used,
             allowListConfirmed: options.allowListConfirmed.getState(),
             components: session.catalogue(),
           };
         }}
+        followChecks={facts.subscribe}
         hasSelection={hasSelection}
         writing={isWriting}
         onTarget={target}

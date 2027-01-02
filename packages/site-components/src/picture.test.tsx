@@ -62,7 +62,6 @@ describe("PlacedPicture (#1642)", () => {
       sizes: "96px",
       id: "loaf-image",
       className: "size-24 rounded-full",
-      shaped: true,
     };
 
     expect(
@@ -85,5 +84,57 @@ describe("pictureToDraw (#1642)", () => {
     expect(pictureToDraw(placedAs("gone"), { image })).toBeNull();
     expect(pictureToDraw(undefined, { image })).toBeNull();
     expect(image).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a cropped picture on the canvas (#3230)", () => {
+  const cropped: ResolvedImage = {
+    ...picture,
+    width: 600,
+    height: 120,
+    objectViewBox: "inset(10% 0% 60% 0%)",
+    objectPosition: "60% 30%",
+  };
+  const styleOf = (className: string, image = cropped) => {
+    const html = renderToStaticMarkup(
+      <Picture image={image} alt="" sizes="96px" className={className} />,
+    );
+    return /\sstyle="([^"]*)"/.exec(html)?.[1] ?? "";
+  };
+  const plain = "object-position:60% 30%;object-view-box:inset(10% 0% 60% 0%)";
+
+  it("is its crop alone, cut by its classes and nothing else", () => {
+    expect(styleOf("h-48 w-full object-cover")).toBe(plain);
+    expect(styleOf("h-auto w-full")).toBe(plain);
+  });
+
+  it("is masked to the crop where it's shown whole, placed as the crop is", () => {
+    const style = styleOf("h-12 w-auto max-w-40 object-contain rounded-box p-2");
+    expect(style).toContain("mask:url(");
+    expect(style).toContain(encodeURIComponent('viewBox="0 0 600 120"'));
+    expect(style).toContain(") 60% 30% / contain no-repeat content-box");
+    const centred: ResolvedImage = { ...picture, objectViewBox: "inset(10% 0% 60% 0%)" };
+    expect(styleOf("object-contain", centred)).toContain(
+      ") 50% 50% / contain no-repeat content-box",
+    );
+  });
+
+  it.each([
+    "object-contain bg-white p-2",
+    "object-contain hover:shadow-md",
+    "object-contain border",
+    "object-contain md:object-cover",
+    "object-cover md:object-contain",
+    "object-contain object-left",
+    "object-contain [object-position:left]",
+    "object-contain !bg-white",
+    "object-contain shadow!",
+    "object-contain [background:#fff]",
+  ])("has no mask as %s, which would cut more than the picture", (className) => {
+    expect(styleOf(className)).toBe(plain);
+  });
+
+  it("has no mask in the export, whose files are cut", () => {
+    expect(styleOf("h-12 object-contain", picture)).toBe("");
   });
 });

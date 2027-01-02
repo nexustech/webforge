@@ -17,25 +17,15 @@ import { TEMPLATE_IMAGE_HASHES } from "@webforge/templates";
 import { createStore } from "zustand/vanilla";
 import { localDay } from "../../shared/local-day.js";
 import { createGenerations } from "../editor/generations.js";
+import { IDLE_MARGIN_MS, whenIdle } from "../editor/when-idle.js";
 
 /** How long the site has to stay unchanged before it's checked again: typing doesn't recheck it. */
 export const RECHECK_DELAY_MS = 400;
 
 /**
- * Time left in an idle period below which a recheck yields until the next one rather than start
- * another rule, or another piece of one (#3072). Each takes a few milliseconds at most on a large site
- * (ADR 0016).
+ * How long each turn of a recheck is in a window with no idle period: under a frame, so the window still
+ * answers between them (#3072).
  */
-const IDLE_MARGIN_MS = 4;
-
-/**
- * The longest a recheck waits for an idle period. A window that has none for that long runs what's
- * left a turn after another, so it shows the report in about a second, not a rule a second: 35 rules,
- * 35 s, which left a fixed problem showing in a busy window (#1207).
- */
-const IDLE_TIMEOUT_MS = 1000;
-
-/** How long each of those turns is: under a frame, so the window still answers between them (#3072). */
 const BUSY_TURN_MS = 12;
 
 /**
@@ -43,15 +33,6 @@ const BUSY_TURN_MS = 12;
  * fast screen every one is short, and a large site has thousands of pieces.
  */
 const IDLE_TURN_MS = 2;
-
-/** Calls `work` once the renderer is idle; on the next turn where it has no idle callbacks. */
-export function whenIdle(work: (deadline?: IdleDeadline) => void): void {
-  if (typeof requestIdleCallback === "function") {
-    requestIdleCallback(work, { timeout: IDLE_TIMEOUT_MS });
-  } else {
-    setTimeout(work, 0);
-  }
-}
 
 /** What Site Check shows: the latest check, and what the person ignored. */
 type SiteCheckState = {

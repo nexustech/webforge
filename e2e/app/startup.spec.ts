@@ -9,6 +9,7 @@ import {
   kindAt,
   modulesOf,
   packageAt,
+  STATIC_IMPORT,
   weighBy,
   weightLines,
 } from "./bundle-packages.js";
@@ -67,24 +68,42 @@ const HELP_PAGES = /(?:^|\/)(?:docs|packages)\/help\//;
 /** What reads Markdown: the editor draws the assistant's replies with it, the start screen nothing. */
 const MARKDOWN_READER = /\bnode_modules\/marked\//;
 
+/** The code editor's library: it loads when a code editor is first drawn (#1223), never as a window opens. */
+const CODE_EDITOR = /\bnode_modules\/@codemirror\//;
+
 /**
- * `files` of the renderer's build and every script they name, at once or later, by path under
- * `built`: all the window that starts with them can load.
+ * `files` of the renderer's build and every script `namesIn` finds in their code, and in theirs, by
+ * path under `built`.
  */
-function scriptsFrom(built: string, files: readonly string[]): ReadonlyMap<string, string> {
+function scriptsReached(
+  built: string,
+  files: readonly string[],
+  namesIn: (code: string) => Iterable<string>,
+): ReadonlyMap<string, string> {
   const found = new Map<string, string>();
-  const names = new Set(readdirSync(join(built, "assets")).filter((name) => name.endsWith(".js")));
   const waiting = [...files];
   for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
     if (found.has(file)) continue;
     const code = readFileSync(join(built, file), "utf8");
     found.set(file, code);
-    for (const [name] of code.matchAll(/[\w.-]+\.js\b/g)) {
-      if (names.has(name)) waiting.push(`assets/${name}`);
-    }
+    for (const name of namesIn(code)) waiting.push(`assets/${name}`);
   }
   return found;
 }
+
+/** `files` and every script they name, at once or later: all the window that starts with them can load. */
+function scriptsFrom(built: string, files: readonly string[]): ReadonlyMap<string, string> {
+  const names = new Set(readdirSync(join(built, "assets")).filter((name) => name.endsWith(".js")));
+  return scriptsReached(built, files, (code) =>
+    [...code.matchAll(/[\w.-]+\.js\b/g)].map(([name]) => name).filter((name) => names.has(name)),
+  );
+}
+
+/** `files` and every script that loads at once with them, not by `import()`. */
+const loadedWith = (built: string, files: readonly string[]) =>
+  scriptsReached(built, files, (code) =>
+    [...code.matchAll(STATIC_IMPORT)].map(([, target = ""]) => basename(target)),
+  );
 
 /** The scripts a built `page` loads at once: its entry, and what that preloads. */
 const firstScripts = (page: string) =>
@@ -383,6 +402,23 @@ test("the start screen draws without the editor's code, then loads it while idle
     .soft(
       modulesLike(MARKDOWN_READER, builds),
       "What reads Markdown, in the start screen's first load, which shows none",
+    )
+    .toEqual([]);
+  // All that loads as a site opens, before any code editor is drawn.
+  const editorStart = [...editors.keys()].filter((file) => file.includes("/editor-start-"));
+  expect(editorStart).toHaveLength(1);
+  const atOnce = loadedWith(built, [...firstLoad, ...editorStart]);
+  expect(atOnce.size).toBeGreaterThan(firstLoad.length + editorStart.length);
+  expect
+    .soft(
+      modulesLike(CODE_EDITOR, editors.values()).length,
+      `Nothing the window can load matches ${CODE_EDITOR}, so the check after this finds nothing`,
+    )
+    .toBeGreaterThan(0);
+  expect
+    .soft(
+      modulesLike(CODE_EDITOR, atOnce.values()),
+      "CodeMirror loads as the window or a site opens: import the editor from `code-editor/index.js`",
     )
     .toEqual([]);
   const preloads = join(desktopDir, "out/preload");

@@ -2,18 +2,15 @@ import { CompletionContext } from "@codemirror/autocomplete";
 import { css, cssLanguage } from "@codemirror/lang-css";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
-import { DEFAULT_THEME, type SiteDoc } from "@webforge/model";
+import type { SiteDoc } from "@webforge/model";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import {
-  type CssSiteData,
-  cssDiagnostics,
-  cssSiteCompletion,
-  themeVariables,
-} from "./css-language.js";
+import { cssMarks, cssSiteCompletion } from "./css-language.js";
+import { type CodeChecks, refusedMarks } from "./marks.js";
+import type { SiteNames } from "./site-names.js";
 
-const data: CssSiteData = {
+const data: SiteNames = {
   variables: ["--color-primary", "--radius-box"],
   classes: ["hero", "btn"],
   ids: ["hours"],
@@ -52,20 +49,17 @@ describe("cssSiteCompletion (CT-8, 6.8)", () => {
   });
 });
 
-describe("themeVariables", () => {
-  it("lists the variables the theme's CSS defines", () => {
-    const variables = themeVariables(DEFAULT_THEME);
+/** What the editor marks in the stylesheet `css`, in order. */
+const marksOf = (css: string, checks: CodeChecks) =>
+  [
+    ...cssMarks(css, cssLanguage.parser.parse(css), checks),
+    ...refusedMarks(css, "css", checks),
+  ].sort((a, b) => a.from - b.from);
 
-    expect(variables).toContain("--color-primary");
-    expect(variables).toContain("--radius-box");
-    expect(new Set(variables).size).toBe(variables.length);
-  });
-});
-
-describe("cssDiagnostics (CT-8)", () => {
+describe("cssMarks and refusedMarks (CT-8)", () => {
   const site: SiteDoc = starterSite();
   const lint = (text: string, used = { classes: new Set(["hero"]), ids: new Set<string>() }) =>
-    cssDiagnostics(text, cssLanguage.parser.parse(text), {
+    marksOf(text, {
       site,
       variables: ["--color-primary"],
       used,
@@ -111,7 +105,7 @@ describe("cssDiagnostics (CT-8)", () => {
       "  border-radius: var(--radius-lg, 0.5rem);",
       "}",
     ].join("\n");
-    const found = cssDiagnostics(moved, cssLanguage.parser.parse(moved), {
+    const found = marksOf(moved, {
       site,
       variables: ["--color-primary", "--text-xl", "--text-xl--line-height"],
       used: { classes: new Set(["heading"]), ids: new Set<string>() },
