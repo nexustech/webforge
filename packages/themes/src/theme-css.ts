@@ -897,6 +897,28 @@ const QUOTATION_RULE: readonly string[] = [
 ];
 
 /**
+ * Where lines break (#1923): a title's are about as long as each other, and a paragraph's last has
+ * more than one word where the browser can manage it. One that knows neither value breaks as it
+ * always has. Components, not classes on every text: no page's HTML changes, and a class the person
+ * adds still wins, where Tailwind would put its own `text-pretty` over their `text-nowrap`.
+ *
+ * A post's title and summary in Latest posts are named by where they are: its title's size is
+ * Scrolling text's too.
+ *
+ * `text-wrap-style` and not `text-wrap`, which would also let a line wrap again inside something
+ * that keeps it on one. Both pass down to what's inside, so what isn't a title or running text there
+ * is put back: a List's tags and who said a Quote. So is a plan's name with a badge after it, which
+ * would count as its last word: the name broke at a hyphen to even them out.
+ */
+const LINE_BREAK_RULES: readonly string[] = [
+  "@layer components {",
+  "  .text-h1, .text-h2, .text-h3, .site-post-card > h2, .site-post-card > h3, .site-post-row > h2, .site-post-row > h3 { text-wrap-style: balance; }",
+  "  .text-body:not(table), .collapse-content, .site-testimonial blockquote, .site-quote, .site-post-card > p, .site-post-row > p { text-wrap-style: pretty; }",
+  "  .text-h3:has(.badge), .site-list-item.rounded-selector, .site-quote figcaption { text-wrap-style: auto; }",
+  "}",
+];
+
+/**
  * The arrow of an open question or Accordion item, for a visitor who prefers less motion (#1542):
  * daisyUI turns it only for the others, so it would look closed. It turns at once. Utilities, so
  * only a site with one has its rule.
@@ -1417,6 +1439,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...FIELD_RULES,
     ...TICK_RULES,
     ...QUOTATION_RULE,
+    ...LINE_BREAK_RULES,
     ...OPEN_ARROW_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     ...wallRules(options.shownCards ?? []),
