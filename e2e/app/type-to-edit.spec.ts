@@ -199,19 +199,33 @@ test("a title's lines stay even as it's typed, and the caret stays after the las
     const words = heading.ownerDocument
       .createTreeWalker(heading, NodeFilter.SHOW_TEXT)
       .nextNode() as Text;
+    const caret = heading.ownerDocument.getSelection()?.focusOffset;
     const range = heading.ownerDocument.createRange();
-    const widths: number[] = [];
-    let last = Number.NEGATIVE_INFINITY;
     range.selectNodeContents(words);
-    for (const { top, width } of range.getClientRects()) {
-      // A line's last space is a box of its own.
-      if (top > last + 5) widths.push(width);
-      last = Math.max(last, top);
+    /** The shortest line's share of the longest. */
+    const evenness = () => {
+      const widths: number[] = [];
+      let last = Number.NEGATIVE_INFINITY;
+      for (const { top, width } of range.getClientRects()) {
+        // A line's last space is a box of its own.
+        if (top > last + 5) widths.push(width);
+        last = Math.max(last, top);
+      }
+      return Math.min(...widths) / Math.max(...widths);
+    };
+    // At many widths, as the last line can be a long one by chance; and as it'd be without the rule.
+    const sizes = [];
+    for (let width = 300; width <= 700; width += 20) {
+      (heading as HTMLElement).style.width = `${width}px`;
+      (heading as HTMLElement).style.removeProperty("text-wrap-style");
+      const even = evenness();
+      (heading as HTMLElement).style.setProperty("text-wrap-style", "auto");
+      sizes.push({ even, before: evenness() });
     }
-    const caret = heading.ownerDocument.getSelection();
-    return { widths, caret: caret?.focusOffset, letters: words.data.length };
+    return { sizes, caret, letters: words.data.length };
   });
   expect(drawn.caret).toBe(drawn.letters);
-  expect(drawn.widths.length).toBeGreaterThan(1);
-  expect(Math.min(...drawn.widths)).toBeGreaterThan(Math.max(...drawn.widths) * 0.6);
+  const shortest = (of: "even" | "before") => Math.min(...drawn.sizes.map((size) => size[of]));
+  expect(shortest("before")).toBeLessThan(0.4);
+  expect(shortest("even")).toBeGreaterThan(shortest("before") + 0.2);
 });
