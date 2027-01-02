@@ -76,7 +76,9 @@ describe("where lines break in titles and body text (#1923)", () => {
   it("evens out the lines of every title", () => {
     const page = everything();
     for (const size of ["h1", "h2", "h3"]) {
-      const titles = [...page.querySelectorAll(`.text-${size}`)];
+      const titles = [...page.querySelectorAll(`.text-${size}`)].filter(
+        (title) => title.querySelector(".badge") === null,
+      );
       expect(titles.length, size).toBeGreaterThan(0);
       expect(valuesOf(titles), size).toEqual(["balance"]);
     }
@@ -111,6 +113,7 @@ describe("where lines break in titles and body text (#1923)", () => {
     ["a form's labels and fields", "label, legend"],
     ["table cells", "td, th"],
     ["menus", "nav a"],
+    ["a plan's name beside its badge, and the badge", "h3:has(.badge)"],
     ["tags", ".site-list-item.rounded-selector, .badge"],
     ["captions", "figcaption"],
     ["an FAQ's questions", "summary"],
