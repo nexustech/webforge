@@ -287,7 +287,10 @@ test.describe("out of a frame", () => {
         "base64",
       );
     };
-    /** The share of a picture's pixels that are another colour in one shot than in the other. */
+    /**
+     * The share of a picture that is another colour in one shot than in the other. Only where all
+     * the pixels around one are too: not the canvas's dashed lines, or an edge a pixel further on.
+     */
     const apart = (ours: string, its: string) =>
       reader.evaluate(
         async (shots) => {
@@ -309,17 +312,18 @@ test.describe("out of a frame", () => {
             Math.min(here.width, there.width),
             Math.min(here.height, there.height),
           ];
+          // A JPEG's or WebP's colours are a little off.
+          const differs = (x: number, y: number) => {
+            const [a, b] = [(y * here.width + x) * 4, (y * there.width + x) * 4];
+            return [0, 1, 2].some(
+              (at) => Math.abs((here.data[a + at] ?? 0) - (there.data[b + at] ?? 0)) > 40,
+            );
+          };
+          const beside = [-1, 0, 1];
           let count = 0;
-          for (let y = 0; y < down; y++) {
-            for (let x = 0; x < across; x++) {
-              const [a, b] = [(y * here.width + x) * 4, (y * there.width + x) * 4];
-              // A JPEG's or WebP's colours are a little off.
-              if (
-                [0, 1, 2].some(
-                  (at) => Math.abs((here.data[a + at] ?? 0) - (there.data[b + at] ?? 0)) > 40,
-                )
-              )
-                count++;
+          for (let y = 1; y < down - 1; y++) {
+            for (let x = 1; x < across - 1; x++) {
+              if (beside.every((dy) => beside.every((dx) => differs(x + dx, y + dy)))) count++;
             }
           }
           return count / (across * down);
@@ -346,7 +350,7 @@ test.describe("out of a frame", () => {
         });
       const share = await apart(ours, its);
       console.log(name, share);
-      expect.soft(share, name).toBeLessThan(0.02);
+      expect.soft(share, name).toBeLessThan(0.002);
     }
   });
 });
