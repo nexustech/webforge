@@ -13,7 +13,6 @@ import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { currentPage, type EditorSession } from "./editor-session.js";
 import {
-  anchorsTakenInSection,
   copySelection,
   deleteSharedSection,
   detachCopy,
@@ -179,52 +178,6 @@ describe("shared sections in the editor (1.29, F-ED-23)", () => {
 
     expect(reachOf(doc, shared.id)).toEqual({ copies: 1, pages: 1 });
     expect(reachOf(more, shared.id)).toEqual({ copies: 3, pages: 2 });
-  });
-
-  it("knows the anchors an element of a shared section can't take, on every page with a copy", () => {
-    const session = savedSession();
-    const shared = theShared(session);
-    const doc = site(session);
-    const home = doc.pages[doc.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    const anchored = (id: string, anchorId: string): NodeDoc => ({
-      type: "Section",
-      props: { id, advanced: { anchorId }, content: [] },
-    });
-    const second: NodeDoc = {
-      type: SHARED_COPY_TYPE,
-      props: { id: "c2", sharedSectionId: shared.id, anchorSuffix: "2" },
-    };
-    const withMore: SiteDoc = {
-      ...doc,
-      pages: {
-        ...doc.pages,
-        [home.id]: {
-          ...home,
-          doc: {
-            ...home.doc,
-            content: [...home.doc.content, second, anchored("x", "team"), anchored("y", "menu-2")],
-          },
-        },
-      },
-    };
-
-    const taken = anchorsTakenInSection(withMore, shared.id, "heading-1");
-    // The section's own (`hours`); the page's `team` and `menu-2`, and the second copy's
-    // `hours-2`, which the first copy would show as they are; and `menu`, which the second copy
-    // would show as `menu-2`.
-    expect(taken.sort()).toEqual(["hours", "hours-2", "menu", "menu-2", "team"]);
-    // Its own anchor isn't taken from it.
-    expect(anchorsTakenInSection(withMore, shared.id, "section-1")).not.toContain("hours");
-
-    // Another element of the section anchored `title-2`: the first copy shows it as `title-2`,
-    // which the second copy would show for `title`.
-    const titled = structuredClone(withMore);
-    const text = (
-      titled.sharedSections[shared.id]?.section.props.content as NodeDoc[] | undefined
-    )?.[1];
-    if (text !== undefined) text.props.advanced = { anchorId: "title-2" };
-    expect(anchorsTakenInSection(titled, shared.id, "heading-1")).toContain("title");
   });
 
   it("detaches a copy into a normal section with new ids and the copy's anchors", () => {

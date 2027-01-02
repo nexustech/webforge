@@ -40,6 +40,10 @@ To turn this off, select the Header and turn off **Highlight the section in view
 
 When you rename a page or change its file name, {appName} updates the links to it. If a page or file a link points to is deleted, [Site Check](site-check.md) lists the broken link.
 
+The links to a section follow it too. In Advanced mode, a section's **Anchor ID** is in the **Advanced** tab of the Edit panel: change it, and every link to the section on your site goes to the new one, in the same step for **Undo**. If you clear it, those links no longer go to the section, and a notice says where they are.
+
+Links you wrote yourself in [Custom Code](custom-code.md) don't follow, and neither can addresses outside your site. If you printed a QR code, or gave Google or Facebook an address that ends in the old anchor, such as `about.html#opening-times`, it opens the page at the top instead: change it there too, or keep the anchor as it is.
+
 ## Links left behind
 
 When you delete a section or page that links go to, choose **Don't publish** for it, or make the page a draft, a notice says how many links no longer go to the right place and where they are, such as the menu or “About”. It names the part of [Site Check](site-check.md) that lists them.

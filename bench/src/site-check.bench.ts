@@ -1,4 +1,5 @@
-import { publishedSite, type SiteDoc } from "@webforge/model";
+import { createHistoryManager } from "@webforge/history";
+import { changeAnchor, publishedSite, type SiteDoc } from "@webforge/model";
 import {
   checkSite,
   linksLeftBehind,
@@ -118,6 +119,22 @@ describe(`the links a step leaves behind, on a site of ${MANY_PAGES} large pages
       bench,
       "lost-links-every-page",
       () => linksLeftBehind(seen(before), seen(after)),
+      RULE_RUNS,
+    );
+  });
+
+  test("an anchor changed, a link on every page going with it", async ({ bench }) => {
+    const element = { on: before.homePageId, nodeId: "prices" };
+    await measure(
+      bench,
+      "anchor-change-every-page",
+      () => {
+        const history = createHistoryManager({ initial: before });
+        history.run("Changed Section anchor ID", (draft) => {
+          changeAnchor(draft, before, element, "our-prices");
+        });
+        if (history.entries().length !== 1) throw new Error("the anchor didn't change");
+      },
       RULE_RUNS,
     );
   });

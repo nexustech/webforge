@@ -1,6 +1,5 @@
 import { t } from "@webforge/i18n";
 import {
-  anchorsIn,
   copiedNodeId,
   copyHolding,
   expandSharedCopies,
@@ -11,7 +10,6 @@ import {
   nodeIdInShared,
   type PageDoc,
   type PageId,
-  pageAnchors,
   pastedCopies,
   SHARED_COPY_TYPE,
   type SharedCopyNode,
@@ -114,42 +112,6 @@ export function reachOf(
     if (here > 0) pages++;
   }
   return { copies, pages };
-}
-
-/**
- * The anchors a section's element `nodeId` can't take (Advanced mode's anchor field): its
- * section's other elements', and, on every page with a copy, any a copy would show as an anchor
- * already there, another copy's of the same section included (`team-2` in one copy against `team`
- * in the copy with suffix 2).
- */
-export function anchorsTakenInSection(
-  site: SiteDoc,
-  id: SharedSectionId,
-  nodeId: string,
-): string[] {
-  const shared = sharedSection(site, id);
-  if (shared === undefined) return [];
-  // The section without the element's own anchor: whatever else every copy shows.
-  const section = structuredClone(shared.section);
-  const own = findNode([section], (node) => node.props.id === nodeId);
-  if (own?.props.advanced !== undefined) delete own.props.advanced.anchorId;
-  const without = { ...site.sharedSections, [id]: { ...shared, section } };
-  const taken = anchorsIn([section]);
-  for (const { doc } of Object.values(site.pages)) {
-    const suffixes = doc.content
-      .filter(isSharedCopy)
-      .filter((copy) => copy.props.sharedSectionId === id)
-      .map((copy) => copy.props.anchorSuffix);
-    if (suffixes.length === 0) continue;
-    for (const anchor of pageAnchors(doc.content, without, site.layout)) {
-      for (const suffix of suffixes) {
-        // The anchor this copy would show as `anchor`, if any (`hours` for `hours-2` in copy 2).
-        if (suffix === undefined) taken.add(anchor);
-        else if (anchor.endsWith(`-${suffix}`)) taken.add(anchor.slice(0, -suffix.length - 1));
-      }
-    }
-  }
-  return [...taken];
 }
 
 /**
