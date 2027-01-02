@@ -98,6 +98,19 @@ describe("CodeField (#1223)", () => {
     expect((await editorOf()).state.doc.toString()).toBe("aに");
   });
 
+  it("swaps the plain box for the editor at once, never with both on the page", async () => {
+    const shown: number[] = [];
+    const seen = new MutationObserver(() => {
+      shown.push(document.querySelectorAll('textarea, [role="textbox"]').length);
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    render(<Field value="<p>" />);
+    await editorOf();
+    await waitFor(() => expect(document.querySelector("textarea")).toBeNull());
+    seen.disconnect();
+    expect(new Set(shown)).toEqual(new Set([1]));
+  });
+
   it("focuses its box from a click on its label", async () => {
     render(<Field />);
     const view = await editorOf();

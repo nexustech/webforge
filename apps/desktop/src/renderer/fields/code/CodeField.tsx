@@ -10,6 +10,7 @@ import {
 import { t } from "@webforge/i18n";
 import { Maximize2Icon } from "lucide-react";
 import { type FocusEvent, type RefObject, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CodeEditor, type CodeProblem } from "../../code-editor/index.js";
 import { useLabelFocus } from "../use-label-focus.js";
 import { type CodeFactsSource, useCodeFacts } from "./use-code-facts.js";
@@ -99,7 +100,8 @@ function SiteCode({ source, ...props }: CodeFieldProps) {
           }}
           follow={field.follow}
           standIn={standIn}
-          onReady={() => setReady(true)}
+          // At once, so the two are never on the page together, each with the field's id and name.
+          onReady={() => flushSync(() => setReady(true))}
           onChange={onChange}
           names={facts.names}
           checks={facts.checks}
