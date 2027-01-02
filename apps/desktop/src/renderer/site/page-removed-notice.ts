@@ -1,7 +1,8 @@
 import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import type { PageEntry, PageId } from "@webforge/model";
+import { type PageEntry, type PageId, shortened } from "@webforge/model";
 import type { EditorSession } from "../editor/editor-session.js";
+import { NAME_SHOWN } from "../editor/lost-links-notice.js";
 import { isCurrent } from "../editor/undo-entry.js";
 import { newestUndo, UNASKED_TOAST_DURATION_MS } from "../editor/undo-toasts.js";
 
@@ -44,19 +45,22 @@ export function pageRemovedNotice(
     const step = stepThatRemoved(history, page.id);
     let stopWatching: () => void = () => undefined;
     const show = () => {
-      toast(step?.label ?? t("pageSettings.pageGone", { page: page.title }), {
-        ...(changed ? UNTIL_CLOSED : { duration }),
-        id,
-        description:
-          step === undefined
-            ? changed && t("pageSettings.notSaved")
-            : t(changed ? "pageSettings.closedNotSaved" : "pageSettings.closed"),
-        // A long name is cut, so Undo and Close always have their room.
-        classNames: { title: "line-clamp-2 break-words" },
-        action: step && newestUndo(history, step.id, () => session.flush()),
-        onDismiss: () => stopWatching(),
-        onAutoClose: () => stopWatching(),
-      });
+      toast(
+        step?.label ?? t("pageSettings.pageGone", { page: shortened(page.title, NAME_SHOWN) }),
+        {
+          ...(changed ? UNTIL_CLOSED : { duration }),
+          id,
+          description:
+            step === undefined
+              ? changed && t("pageSettings.notSaved")
+              : t(changed ? "pageSettings.closedNotSaved" : "pageSettings.closed"),
+          // A long name is cut, so Undo and Close always have their room.
+          classNames: { title: "line-clamp-2 break-words" },
+          action: step && newestUndo(history, step.id, () => session.flush()),
+          onDismiss: () => stopWatching(),
+          onAutoClose: () => stopWatching(),
+        },
+      );
     };
     close = () => {
       stopWatching();

@@ -18,6 +18,7 @@ import {
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
+import { undoReachesSite } from "../editor/dialog-keys.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { installStepNotices } from "../editor/lost-links-notice.js";
 import { createCommandRegistry } from "../shell/commands.js";
@@ -30,6 +31,7 @@ import { sitePanelDepsForTest } from "../testing/site-fixtures.js";
 import { insertBlog } from "./blog-actions.js";
 import { changesOf, pageSettingsSpec, pageValues } from "./PageSettingsDialog.js";
 import { addPage, changePageSettings, deletePage, renamePage } from "./page-actions.js";
+import { pageRemovedNotice } from "./page-removed-notice.js";
 import { createPageSettings, registerPageSettingsCommand } from "./page-settings-command.js";
 import { registerSitePanel } from "./register-site-panel.js";
 
@@ -244,9 +246,12 @@ describe("Page Settings of a page that goes meanwhile (#3126)", () => {
     const { session, about, page, retitle } = await opened(way);
     stepNotices(session);
     await retitle("Our story");
+    expect(undoReachesSite(document)).toBe(false);
     act(() => deletePage(session, about));
 
     const notice = await front(NOT_SAVED);
+    // The keys' Undo is the site's again too (#3262).
+    expect(undoReachesSite(document)).toBe(true);
     expect(notice.textContent).toContain("Deleted page “About”");
     expect(stays(notice)).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -322,6 +327,18 @@ describe("Page Settings of a page that goes meanwhile (#3126)", () => {
     expect(undoIn(notice)).toBeNull();
     act(() => void session.history.redo());
     await gone(GONE);
+  });
+
+  it("cuts a long page name when the page went by an Undo", async () => {
+    const session = sessionWith();
+    const title = "Everything you could want to know about our seasonal opening hours";
+    const notice = pageRemovedNotice(session);
+    stops.push(notice.dispose);
+    render(<Toaster theme="dark" />);
+    act(() => notice.tell({ id: "gone" as PageId, title }, true));
+    const shown = (await front("is no longer on your site")).textContent;
+    expect(shown).toContain("“Everything you could want to…”");
+    expect(shown).not.toContain("seasonal");
   });
 
   it("names no delete that was undone before the page went by an Undo", async () => {

@@ -12,8 +12,8 @@ import { installUndoToasts, newestUndo, type Toasts } from "./undo-toasts.js";
 /** The most places the notice names; the rest are counted. */
 const PLACES_NAMED = 3;
 
-/** The most characters of a page's, a shared section's or a Blog's name it shows. */
-const NAME_SHOWN = 30;
+/** The most characters of a page's, a shared section's or a Blog's name a notice shows. */
+export const NAME_SHOWN = 30;
 
 /**
  * How long after a change the links are looked at again: once typing stops, not at each letter.
