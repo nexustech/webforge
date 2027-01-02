@@ -17,6 +17,7 @@ import { contrastIssues, textScaleOf } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
+import { undoReachesSite } from "../../editor/dialog-keys.js";
 import { type Announcement, runHistoryCommand } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
@@ -71,6 +72,8 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Open Theme Studio" }));
     const dialog = screen.getByRole("dialog", { name: "Theme Studio" });
+    // It edits the site as it goes, so Undo in it is the site's (#3262).
+    expect(undoReachesSite(document)).toBe(true);
     expect(
       within(dialog)
         .getAllByRole("tab")
