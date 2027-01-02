@@ -117,7 +117,10 @@ export function createFlushOnClose(options: {
   readonly timeoutMs?: number;
   /** Before the last save: stops what it would wait behind, such as a version being read (#2751). */
   readonly beforeSave: () => void;
-  /** After the last save and before the window goes, e.g. to capture the Recent thumbnail. */
+  /**
+   * After the last save and before anything is asked, such as to capture the Recent thumbnail: once
+   * the person has answered, nothing holds the window up, so no publish changes its stage meanwhile.
+   */
   readonly beforeClose: (window: ClosableWindow) => Promise<void>;
   /** Asks whether to close all the same when that would cost something (#3018, #3178). */
   readonly question: LeavingQuestion;
@@ -159,6 +162,15 @@ export function createFlushOnClose(options: {
         done("no-answer");
       }
     });
+
+  /** `beforeClose`, whose failure stops neither the question nor the close. */
+  const pictured = async (window: ClosableWindow): Promise<void> => {
+    try {
+      await options.beforeClose(window);
+    } catch {
+      // The Recent list shows the site without a new picture.
+    }
+  };
 
   return {
     /**
@@ -205,12 +217,12 @@ export function createFlushOnClose(options: {
         try {
           options.beforeSave();
           const unsaved = (await requestFlush(window)) === "not-saved";
+          if (!unsaved && !sessionEnding) await pictured(window);
           if ((await options.question.ask({ unsaved })) === "stay") {
             leaving = false;
             options.onKept();
             return;
           }
-          if (!unsaved && !sessionEnding) await options.beforeClose(window);
         } catch {
           // Whatever failed, the window still closes.
         }

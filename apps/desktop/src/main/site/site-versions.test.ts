@@ -64,6 +64,13 @@ it("marks the live site's version as kept by it only when Webforge saved it (#14
   });
   const daily = store.saveVersion("", "daily");
   const published = store.saveVersion("", "on-publish");
+  store.recordPublish(published.id, {
+    destinationId: "netlify-1",
+    publishedAt: "2026-11-05T10:00:00.000Z",
+    check: "live",
+  });
+  // Sent, and may not be live: the person can keep it (#3178).
+  const sent = store.saveVersion("", "on-publish");
   // Only the store is needed, on the side a list reads.
   const site = {
     withStore: async <T>(_kind: unknown, work: (open: ProjectStore) => T) => work(store),
@@ -73,7 +80,8 @@ it("marks the live site's version as kept by it only when Webforge saved it (#14
   expect(
     listed.status === "ok" ? listed.versions.map(({ id, keptBy }) => [id, keptBy]) : [],
   ).toEqual([
-    [published.id, "live-site"],
+    [sent.id, undefined],
+    [published.id, undefined],
     [daily.id, undefined],
     [mine.id, undefined],
   ]);

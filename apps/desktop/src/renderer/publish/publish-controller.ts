@@ -183,18 +183,23 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     else stopChecking();
   };
 
-  // When each website last had a publish of this window's go live: what became of an earlier one
-  // there is only Version History's then.
+  // When what each website last had go live was sent, as far as this window knows: what became of an
+  // earlier publish there is only Version History's then.
   const wentLive = new Map<string, number>();
   const settled = (one: SettledPublish) => {
+    const { outcome } = one;
     const sentAt = Date.parse(one.sentAt);
     // Main has recorded it on its version by now, or taken that back.
     requests.published();
-    if (sentAt <= (wentLive.get(placeOf(one.destination)) ?? Number.NEGATIVE_INFINITY)) return;
-    if (one.outcome === "live") {
+    const place = placeOf(one.destination);
+    if (outcome === "overtaken" || sentAt <= (wentLive.get(place) ?? Number.NEGATIVE_INFINITY)) {
+      return;
+    }
+    if (outcome === "live") {
+      wentLive.set(place, sentAt);
       deps.publishedYear.setState(new Date(sentAt).getFullYear(), true);
     }
-    saySettled(one);
+    saySettled({ ...one, outcome });
   };
   // Listened to for as long as the window, not for each call: what main sends just before it answers
   // a call can come after the answer.

@@ -518,6 +518,24 @@ describe("what became of earlier publishes (#3178, #3233)", () => {
     expect(up.error).not.toHaveBeenCalled();
   });
 
+  it("says nothing of one a later publish overtook, but lists it", () => {
+    const up = settling(found);
+    up.say("session", { ...found, outcome: "overtaken" });
+    expect(up.listed).toHaveBeenCalledOnce();
+    expect(up.success).not.toHaveBeenCalled();
+    expect(up.error).not.toHaveBeenCalled();
+  });
+
+  it("says nothing of one sent before another it heard had gone live", () => {
+    const up = settling(found);
+    up.say("session");
+    up.say("session", { ...found, outcome: "not-live", sentAt: "2026-12-31T10:03:00.000Z" });
+    expect(up.success).toHaveBeenCalledOnce();
+    expect(up.error).not.toHaveBeenCalled();
+    up.say("session", { ...found, outcome: "not-live", sentAt: "2026-12-31T10:05:00.000Z" });
+    expect(up.error).toHaveBeenCalledOnce();
+  });
+
   it("stops listening once the window's Publish has gone", () => {
     const up = settling(found);
     expect(up.heard.size).toBe(1);

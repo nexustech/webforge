@@ -1,7 +1,6 @@
 import type { PublishDestination } from "@webforge/model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SettledPublish } from "../../shared/ipc/publish.js";
-import { closeMayHaveChanged, saySettled } from "./publish-notices.js";
+import { closeMayHaveChanged, saySettled, type ToSay } from "./publish-notices.js";
 
 const notices = vi.hoisted(() => ({ count: 0 }));
 const toast = vi.hoisted(() => ({
@@ -20,7 +19,7 @@ const destination: PublishDestination = {
   kind: "netlify",
   siteId: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
 };
-const settled = (of: Partial<SettledPublish>): SettledPublish => ({
+const settled = (of: Partial<ToSay>): ToSay => ({
   outcome: "live",
   destination,
   sentAt: "2027-01-02T10:04:00.000Z",

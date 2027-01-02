@@ -5,7 +5,7 @@ import { netlifyClient } from "@webforge/publish/light";
 import { ProjectStore } from "@webforge/storage";
 import { FAKE_TOKEN, fakeNetlify } from "@webforge/test-utils/netlify";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import type { PublishOutcome } from "../../shared/export-worker-protocol.js";
 import { publishChannels, type SettledPublish } from "../../shared/ipc/publish.js";
 import type { ExportRunner } from "../export/export-worker-client.js";
@@ -15,7 +15,11 @@ import { saveVersion } from "../site/site-versions.js";
 import { type PublishRunDeps, publishRunFeature } from "./publish-run.js";
 import { LIVE, publishableSite } from "./publish-run.test-helper.js";
 import { createPublishStage } from "./publish-stage.js";
-import { createUnsettledPublishes, type UnsettledPublish } from "./unsettled-publishes.js";
+import {
+  createUnsettledPublishes,
+  type UnsettledPublish,
+  type UnsettledPublishes,
+} from "./unsettled-publishes.js";
 
 // A publish followed from just before its website may change to what became of it (#3178, #3233),
 // with a real site file and record, and the stand-in for Netlify answering.
@@ -74,8 +78,10 @@ async function app(change?: (site: SiteDoc) => void) {
   const stage = createPublishStage();
   const now = () => new Date(time);
 
+  let added = vi.fn() as MockInstance<UnsettledPublishes["add"]>;
   const launch = () => {
     const unsettled = createUnsettledPublishes({ dir, now });
+    added = vi.spyOn(unsettled, "add");
     const siteStore: Pick<SiteStore, "withStore"> = {
       withStore: async (_kind, work, none) => (siteOpen ? work(store) : none("no-site")),
     };
@@ -129,6 +135,16 @@ async function app(change?: (site: SiteDoc) => void) {
     /** The record's file, as it is on the disk. */
     onDisk: () => readFileSync(join(dir, "unsettled-publishes.json"), "utf8"),
     store: () => store,
+    /** Each publish written down. */
+    get added() {
+      return added;
+    },
+    /** A copy of the site's file as it is now. */
+    copy: async () => {
+      const to = join(tempDir(), "copy.wforge");
+      await store.backupTo(to);
+      return to;
+    },
     versions: () => store.listVersions(),
     records: (): Promise<readonly UnsettledPublish[]> => running.unsettled.of(store.info.projectId),
     feature: () => running.feature,
@@ -174,12 +190,12 @@ async function app(change?: (site: SiteDoc) => void) {
     closeSite: () => {
       siteOpen = false;
     },
-    /** The app again, with the site's file as it is now. */
-    reopen: async (readOnly = false) => {
+    /** The app again, with the site's file as it is now, or another copy of it. */
+    reopen: async (readOnly = false, file = path) => {
       await running.feature.quit?.();
       store.close();
       open.delete(store);
-      store = ProjectStore.open(path, { readOnly });
+      store = ProjectStore.open(file, { readOnly });
       open.add(store);
       siteOpen = true;
       running = launch();
@@ -319,7 +335,7 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
     expect(await site.records()).toEqual([]);
   });
 
-  it("says nothing, and leaves the version, when Netlify can't say or no longer has it", async () => {
+  it("says nothing, and leaves the version, when Netlify can't say or no longer has it, asked for two minutes", async () => {
     for (const becomes of ["gone", "not served"] as const) {
       const site = await app();
       const deploy = await quitDuring(site);
@@ -327,11 +343,59 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
       else site.net.finishDeploys("ready", { served: false });
       await site.reopen();
       await site.settle();
+      expect(site.pause).toHaveBeenCalledTimes(24);
       expect(site.settled).toEqual([]);
       expect(await site.records()).toEqual([]);
       expect(site.versions()).toMatchObject([{ reason: "on-publish", publishedTo: undefined }]);
     }
   });
+
+  it("hears that it went live when Netlify says so only after it's ready", async () => {
+    const site = await app();
+    const only = await quitDuring(site);
+    site.net.finishDeploys("ready", { served: false });
+    site.pause.mockImplementationOnce(async () => {
+      site.net.finishDeploys("ready", { only });
+    });
+    await site.reopen();
+    await site.settle();
+    expect(site.settled).toMatchObject([{ outcome: "live" }]);
+  });
+
+  /** One the connection dropped on, its last file never sent, then one that went live. */
+  const overtaken = async (site: App, becomes: string) => {
+    await site.publish(site.netlify, async (options) => {
+      await site.deploying(options);
+      return unsure;
+    });
+    site.pass(60_000);
+    site.net.finishDeploys(becomes);
+    await site.publish(site.netlify, async (options) => ({
+      ...LIVE,
+      version: await site.deploying(options),
+    }));
+    expect(site.versions()).toHaveLength(2);
+    site.pass(11 * 60_000);
+    await site.reopen();
+    await site.settle();
+  };
+
+  it.each([
+    ["stopped, its version going", "uploading", 1],
+    ["went live before it, recorded on its version", "ready", 2],
+  ])(
+    "isn't told to the person when a later publish there has gone live: one that %s",
+    async (_, becomes, left) => {
+      const site = await app();
+      await overtaken(site, becomes);
+      // Only for Version History to be listed again.
+      expect(site.settled).toMatchObject([{ outcome: "overtaken" }]);
+      expect(await site.records()).toEqual([]);
+      const versions = site.versions();
+      expect(versions).toHaveLength(left);
+      for (const { publishedTo } of versions) expect(publishedTo).toBeDefined();
+    },
+  );
 
   it("records a version republished on that version, and never deletes it", async () => {
     for (const state of ["ready", "error"]) {
@@ -350,20 +414,44 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
     }
   });
 
-  it("keeps a version sent twice when neither went live: one was a republish of it", async () => {
-    const site = await app();
-    await quitDuring(site);
+  /** A publish the app quit during, and a republish of its version it quit during too. */
+  const sentTwice = async (site: App) => {
+    const first = await quitDuring(site);
     const id = site.versions()[0]?.id ?? "";
     await site.reopen();
-    await quitDuring(site, id);
+    return { id, first, second: await quitDuring(site, id) };
+  };
+
+  it("takes back a version sent twice once neither went live, and not before", async () => {
+    const site = await app();
+    const { id, first } = await sentTwice(site);
     expect(await site.records()).toMatchObject([
       { how: "publish", versionId: id },
       { how: "republish", versionId: id },
     ]);
+    site.net.finishDeploys("error", { only: first });
+    await site.reopen();
+    await site.settle();
+    expect(site.settled).toEqual([]);
+    expect(site.versions()).toMatchObject([{ id, reason: "on-publish" }]);
+    expect(await site.records()).toHaveLength(2);
+
+    site.net.finishDeploys("error");
+    await site.settle();
+    expect(site.settled).toMatchObject([{ outcome: "not-live" }, { outcome: "not-live" }]);
+    expect(site.versions()).toEqual([]);
+    expect(await site.records()).toEqual([]);
+  });
+
+  it("keeps a version sent twice when Netlify can't say what became of one", async () => {
+    const site = await app();
+    const { id, second } = await sentTwice(site);
+    site.net.dropDeploy(second);
     site.net.finishDeploys("error");
     await site.reopen();
     await site.settle();
-    expect(site.settled).toMatchObject([{ outcome: "not-live" }, { outcome: "not-live" }]);
+    expect(await site.records()).toEqual([]);
+    await site.settle();
     expect(site.versions()).toMatchObject([{ id, reason: "on-publish" }]);
   });
 
@@ -408,6 +496,8 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
     site.net.finishDeploys();
     await site.reopen();
     await site.settle();
+    // To another website, so this one's own end is still news.
+    expect(site.settled).toMatchObject([{ outcome: "live" }]);
     expect(site.versions()[0]?.publishedTo).toEqual(later);
     expect(site.store().readMeta("lastPublishedAt")).toBe(later.publishedAt);
   });
@@ -440,6 +530,29 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
     expect(site.settled).toEqual([]);
     expect(await site.records()).toHaveLength(1);
   });
+
+  it.each([
+    ["only read", true],
+    ["an older copy without the version", false],
+  ])(
+    "is kept when a file %s lacks its destination, for the site itself to hear",
+    async (_, readOnly) => {
+      const site = await app();
+      await quitDuring(site);
+      site.net.finishDeploys();
+      await site.reopen();
+      const whole = await site.copy();
+      site.store().writeMeta("publishDestinations", []);
+      if (!readOnly) site.store().deleteVersion(site.versions()[0]?.id ?? "");
+      await site.reopen(readOnly);
+      await site.settle();
+      expect(await site.records()).toHaveLength(1);
+
+      await site.reopen(false, whole);
+      await site.settle();
+      expect(site.settled).toMatchObject([{ outcome: "live" }]);
+    },
+  );
 
   it("asks once of a sign-in Netlify refuses, and keeps it", async () => {
     const site = await app();
@@ -637,10 +750,10 @@ describe("a publish to a web host that closing cut off (#3233)", () => {
     const site = await app();
     await site.publish(host, async (options) => {
       options.onProgress?.({ stage: "uploading", done: 0, total: 3 });
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(await site.records()).toEqual([]);
+      expect(site.added).not.toHaveBeenCalled();
       options.onPoint?.({ point: "changing" });
       await vi.waitFor(async () => expect(await site.records()).toHaveLength(1));
+      expect(site.added).toHaveBeenCalledOnce();
       return { ...failed, partWay: true };
     });
     expect(await site.records()).toEqual([]);
@@ -688,16 +801,33 @@ describe("a publish to a web host that closing cut off (#3233)", () => {
     ["removed", []],
     ["pointed at another folder", [{ ...host, settings: { ...host.settings, folder: "/shop" } }]],
   ])(
-    "is forgotten once its destination is %s: that website isn't the one cut off",
+    "isn't said once its destination is %s, as in an older copy, and is for the site itself",
     async (_, left) => {
       const site = await app();
       await cutOff(site);
+      const whole = await site.copy();
       site.store().writeMeta("publishDestinations", [site.netlify, ...left]);
       await site.settle();
       expect(site.settled).toEqual([]);
-      expect(await site.records()).toEqual([]);
+      await site.reopen(false, whole);
+      await site.settle();
+      expect(site.settled).toMatchObject([{ outcome: "cut-off" }]);
     },
   );
+
+  it("is forgotten, unsaid, once the file holds a later publish there, from another computer say", async () => {
+    const site = await app();
+    await cutOff(site);
+    const { id } = site.store().saveVersion("Menu", "manual");
+    const there = { destinationId: host.id, check: "live" as const };
+    site.store().recordPublish(id, { ...there, publishedAt: "2027-01-02T09:00:00.000Z" });
+    await site.settle();
+    expect(site.settled).toMatchObject([{ outcome: "cut-off" }]);
+    site.store().recordPublish(id, { ...there, publishedAt: "2027-01-02T10:00:30.000Z" });
+    await site.settle();
+    expect(site.settled).toHaveLength(1);
+    expect(await site.records()).toEqual([]);
+  });
 });
 
 describe("whether closing would leave a publish unfinished (#3178, #3233)", () => {

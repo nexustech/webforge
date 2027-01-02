@@ -128,17 +128,17 @@ describe("createSiteSwitch", () => {
     ]);
   });
 
-  it("asks about a publish under way once, and pictures the site, which is saved (#3178)", async () => {
+  it("asks about a publish under way once, the site saved and pictured before, so nothing waits after (#3178)", async () => {
     const jpeg = async () => new Uint8Array([0xff, 0xd8]);
     const publishing = { choice: "leave", publishing: true } as const;
     const { siteSwitch, order } = setUp("/sites/a.wforge", jpeg, undefined, publishing);
     expect(await siteSwitch.switches.beforeSwitch()).toBe("left-publishing");
     expect(order.slice(1)).toEqual([
       "flush",
+      "thumbnail",
       "project:asking-unsaved",
       "ask",
       "project:chosen",
-      "thumbnail",
     ]);
     // Once the new site is made: saved again, and asked nothing more.
     order.length = 0;

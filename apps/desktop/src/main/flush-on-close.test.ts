@@ -410,8 +410,10 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
     expect(window.close).toHaveBeenCalledOnce();
   });
 
-  it("asks about a publish once the changes are saved, and takes the Recent picture if they leave (#3178)", async () => {
-    const beforeClose = vi.fn(async () => undefined);
+  it("asks about a publish once the changes are saved and the Recent picture is taken, or fails (#3178)", async () => {
+    const pictures = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    let taken = 0;
+    const beforeClose = vi.fn(async () => pictures[taken++]?.promise);
     const choices: LeavingChoice[] = ["stay", "leave"];
     const ask = vi.fn(async () => choices.shift() ?? "stay");
     const { window, userCloses, answer, onKept } = setUp(
@@ -427,14 +429,20 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
     expect(ask).not.toHaveBeenCalled();
     await answer(1);
     await settle();
+    // Nothing waits between the answer and the close: a publish would go on meanwhile.
+    expect(beforeClose).toHaveBeenCalledOnce();
+    expect(ask).not.toHaveBeenCalled();
+    pictures[0]?.resolve();
+    await settle();
     expect(ask).toHaveBeenCalledOnce();
     expect(onKept).toHaveBeenCalledOnce();
     expect(window.close).not.toHaveBeenCalled();
 
     userCloses();
     await answer(2);
+    pictures[1]?.reject(new Error("no picture"));
     await settle();
-    expect(beforeClose).toHaveBeenCalledOnce();
+    expect(ask).toHaveBeenCalledTimes(2);
     expect(window.close).toHaveBeenCalledOnce();
   });
 

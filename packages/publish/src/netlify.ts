@@ -365,7 +365,7 @@ export function netlifyClient(options: NetlifyOptions) {
     cancelDeploy: (deployId: string, signal?: AbortSignal) =>
       request("POST", `${deploy(deployId)}/cancel`, deploySchema, { signal }),
     getDeploy: (deployId: string, signal?: AbortSignal) =>
-      request("GET", deploy(deployId), deploySchema, { signal }),
+      limited(signal, (within) => request("GET", deploy(deployId), deploySchema, within)),
     /** Sends a file, calling `movedOn` as its pieces go (#2850). */
     uploadFile: (
       deployId: string,

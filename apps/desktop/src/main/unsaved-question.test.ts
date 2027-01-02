@@ -6,6 +6,7 @@ import { createLeavingQuestion, type LeavingQuestionDeps } from "./unsaved-quest
 function setUp(name: string | undefined = "Rosa's Bakery") {
   const window = { id: 1 };
   const order: string[] = [];
+  const clock = { time: 0 };
   const answers: ((response: number) => void)[] = [];
   const showMessageBox = vi.fn((_parent: unknown, _options: MessageBoxOptions) => {
     order.push("box");
@@ -24,10 +25,11 @@ function setUp(name: string | undefined = "Rosa's Bakery") {
     dialog: { showMessageBox } as unknown as LeavingQuestionDeps["dialog"],
     siteName: () => name,
     publishing: stage.now,
+    now: () => clock.time,
   });
   /** Asks, with the latest changes not saved. */
   const ask = () => question.ask({ unsaved: true });
-  return { ask, question, stage, answers, order, showMessageBox, window };
+  return { ask, clock, question, stage, answers, order, showMessageBox, window };
 }
 
 describe("createLeavingQuestion (#3018)", () => {
@@ -197,6 +199,17 @@ describe("the question during a publish (#3178, #3233)", () => {
     expect(await up.question.ask({ ...SAVED, publishingAgreed: true })).toBe("nothing");
     void up.question.ask({ unsaved: true, publishingAgreed: true });
     expect(shown(up)?.message).toBe("Your latest changes aren't saved. Close anyway?");
+  });
+
+  it("asks again two minutes after the system said it was ending: another app may have called it off", async () => {
+    const up = setUp();
+    up.stage.begin("netlify");
+    up.question.systemEnding();
+    up.clock.time += 119_000;
+    expect(await up.question.ask(SAVED)).toBe("nothing");
+    up.clock.time += 1_000;
+    void up.question.ask(SAVED);
+    expect(up.showMessageBox).toHaveBeenCalledOnce();
   });
 
   it("never asks about one as the system ends, and answers a box up about it as Close Anyway", async () => {

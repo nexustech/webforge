@@ -319,11 +319,15 @@ export function fakeNetlify({
     },
     /**
      * Ends every deploy Netlify is still at work on in `state`, with nobody asking (#3178): `served`
-     * by its site, when it's ready, unless it says not.
+     * by its site, when it's ready, unless it says not. With `only`, that deploy alone, whatever it was.
      */
-    finishDeploys(state = "ready", { served = true }: { readonly served?: boolean } = {}) {
+    finishDeploys(
+      state = "ready",
+      { served = true, only }: { readonly served?: boolean; readonly only?: string } = {},
+    ) {
       for (const deploy of deploys.values()) {
-        if (deploy.state === "processing") end(deploy, state, served);
+        const ends = only === undefined ? deploy.state === "processing" : deploy.id === only;
+        if (ends) end(deploy, state, served);
       }
     },
     /** Publishes `siteId` from somewhere else: a newer deploy of its own, live at once. */

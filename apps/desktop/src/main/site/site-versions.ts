@@ -28,7 +28,8 @@ import type { SiteStore } from "./site-store.js";
 /**
  * A version as the renderer is told of it, with what it alone keeps, and when it was last
  * published and where: the destination's name, from `destinations` (by id), unless it's been
- * removed since (4.6b).
+ * removed since (4.6b). One sent that may not be live isn't called the live site's (#3178), though
+ * pruning leaves it alone: it goes if it never went live, so the person can keep it.
  */
 function summaryOf(
   version: VersionInfo,
@@ -50,7 +51,9 @@ function summaryOf(
     ...(version.renamed === undefined ? {} : { renamed: version.renamed }),
     ...(version.kept
       ? { keptBy: "person" as const }
-      : version.liveSite && version.kind === "auto"
+      : version.liveSite &&
+          version.kind === "auto" &&
+          (version.reason !== "on-publish" || published !== undefined)
         ? { keptBy: "live-site" as const }
         : {}),
   };

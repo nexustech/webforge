@@ -275,10 +275,12 @@ const publishResultSchema = z.discriminatedUnion("status", [
  * What became of a publish nobody heard the end of (#3178), sent at `sentAt` to `destination`: `live`
  * now; `replaced`, live and then published over from elsewhere; `not-live`, as Netlify stopped it; or
  * `cut-off`, a web host's, left part-way as the site or Webforge closed (#3233), `earlier` when a
- * version had been published there before. `republished`: it was a saved version.
+ * version had been published there before. `overtaken`: whatever became of it, a later publish there
+ * has gone live, so there's nothing to say, only the versions to list again. `republished`: it was a
+ * saved version.
  */
 const settledPublishSchema = z.strictObject({
-  outcome: z.enum(["live", "replaced", "not-live", "cut-off"]),
+  outcome: z.enum(["live", "replaced", "not-live", "cut-off", "overtaken"]),
   destination: publishDestinationSchema,
   sentAt: z.iso.datetime(),
   republished: z.literal(true).optional(),

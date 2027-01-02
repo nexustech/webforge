@@ -987,6 +987,7 @@ describe("netlifyClient", () => {
         client.currentUser(),
         client.listSites(),
         client.getSite("s"),
+        client.getDeploy("d"),
         client.createSite("shop"),
       ]) {
         await expect(call).rejects.toMatchObject({ code: "timeout" });

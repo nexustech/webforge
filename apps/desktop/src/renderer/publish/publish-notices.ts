@@ -88,9 +88,14 @@ export function sayFailedUnsure(destination: PublishDestination, reason: Publish
   sayOfWebsite(destination, message);
 }
 
+/** What became of a publish, when there's something to say of it. */
+export type ToSay = SettledPublish & {
+  readonly outcome: Exclude<SettledPublish["outcome"], "overtaken">;
+};
+
 /** What became of a publish nobody heard the end of, in words; `locale` writes its date. */
 function settledWords(
-  { outcome, destination, sentAt, republished, earlier }: SettledPublish,
+  { outcome, destination, sentAt, republished, earlier }: ToSay,
   locale?: string,
 ): string {
   const values = { destination: destination.name, date: dateTime(sentAt, locale) };
@@ -112,7 +117,7 @@ function settledWords(
 }
 
 /** Says what became of a publish nobody heard the end of (#3178), or that was cut off (#3233). */
-export function saySettled(settled: SettledPublish, locale?: string): void {
+export function saySettled(settled: ToSay, locale?: string): void {
   const good = settled.outcome === "live";
   sayOfWebsite(settled.destination, settledWords(settled, locale), { good });
 }

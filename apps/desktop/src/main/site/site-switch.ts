@@ -126,12 +126,15 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
   };
   /**
    * Saves the open site's last changes, and asks if they can't be, or if it's still being published,
-   * unless that's `publishingAgreed`.
+   * unless that's `publishingAgreed`. With `picture`, it's pictured in between, once its changes are
+   * saved: after the answer nothing may hold the site up, as a publish would go on meanwhile (#3178).
    */
-  const saveOrAsk = async (publishingAgreed = false): Promise<LeaveAnswer> => {
+  const saveOrAsk = async ({ publishingAgreed = false, picture = false }): Promise<LeaveAnswer> => {
     // The save would wait behind a version being read, and could run out of time (#2751).
     options.readers.stopReadingVersions();
     const unsaved = (await options.requestFlush()) === "not-saved";
+    // No picture of a site left unsaved: it would show changes the file lacks.
+    if (picture && !unsaved) await takePicture();
     const choice = await options.question.ask({
       unsaved,
       publishingAgreed,
@@ -150,16 +153,9 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
     options.tellWindow?.(projectEvents.chosen);
     return unsaved ? "left-unsaved" : "left-publishing";
   };
-  /**
-   * Saves the open site, asks if it should, and pictures it; does nothing without an open site.
-   * No picture of a site left unsaved: it would show changes the file lacks.
-   */
-  const leaveSite = async (): Promise<LeaveAnswer> => {
-    if (options.currentPath() === undefined) return "go";
-    const answer = await saveOrAsk();
-    if (answer === "go" || answer === "left-publishing") await takePicture();
-    return answer;
-  };
+  /** Saves the open site, pictures it, and asks if it should; does nothing without an open site. */
+  const leaveSite = async (): Promise<LeaveAnswer> =>
+    options.currentPath() === undefined ? "go" : saveOrAsk({ picture: true });
   /**
    * Saves the open site once more, just before a new site that took a while to make takes its
    * place (#2751): `left` is what `leaveSite` answered before, and only a site it saved is saved
@@ -167,7 +163,7 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
    */
   const saveAgain = async (left: LeaveAnswer): Promise<LeaveAnswer> =>
     (left === "go" || left === "left-publishing") && options.currentPath() !== undefined
-      ? saveOrAsk(left === "left-publishing")
+      ? saveOrAsk({ publishingAgreed: left === "left-publishing" })
       : left;
   /** How many pages the editor's window has started loading: the one it shows, by number. */
   let page = 0;

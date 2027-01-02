@@ -3,9 +3,14 @@ import { Toaster } from "@webforge/editor-ui";
 import { noticeStory } from "@webforge/editor-ui/stories";
 import type { PublishDestination } from "@webforge/model";
 import { testSite } from "@webforge/model/testing";
-import type { SettledPublish } from "../../shared/ipc/publish.js";
 import { publishFailure } from "./publish-flow.js";
-import { sayCancelled, sayFailedPartWay, sayFailedUnsure, saySettled } from "./publish-notices.js";
+import {
+  sayCancelled,
+  sayFailedPartWay,
+  sayFailedUnsure,
+  saySettled,
+  type ToSay,
+} from "./publish-notices.js";
 
 // What a publish says once it's over, where no dialog shows it (#3144, #3177, #3178).
 const meta = {
@@ -89,7 +94,7 @@ export const NetlifySlow: Story = noticeStory(() => {
 }, /taking a long time/);
 
 /** What became of a publish sent on 2 January, as the site is opened again. */
-function found(of: Pick<SettledPublish, "outcome" | "republished" | "earlier">): void {
+function found(of: Pick<ToSay, "outcome" | "republished" | "earlier">): void {
   const destination = of.outcome === "cut-off" ? HOST : NETLIFY;
   saySettled({ ...of, destination, sentAt: "2027-01-02T10:04:00.000Z" }, "en-GB");
 }

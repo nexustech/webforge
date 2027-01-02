@@ -6,6 +6,12 @@ import type { AppLifecycle } from "./app-lifecycle.js";
 import { messageBox } from "./message-box.js";
 import type { PublishAtStake } from "./publish/publish-stage.js";
 
+/**
+ * How long the system's end is taken to be under way. Nothing says when another app calls one off,
+ * and a close after that asks about a publish as any other does.
+ */
+const ENDING_MS = 2 * 60_000;
+
 /** What closing the open site now would cost: each is a reason to ask first. */
 type LeavingReason =
   /** Its latest changes, which can't be saved (#3018). */
@@ -39,6 +45,7 @@ export type LeavingQuestionDeps = {
   readonly siteName: () => string | undefined;
   /** The publish that closing now would leave unfinished, or unheard of. */
   readonly publishing: () => PublishAtStake | undefined;
+  readonly now?: () => number;
 };
 
 /** The one question before the open site closes. */
@@ -110,8 +117,11 @@ function wordsFor(reasons: ReadonlySet<LeavingReason>, name: string | undefined)
  * which is what the person was being asked about.
  */
 export function createLeavingQuestion(deps: LeavingQuestionDeps): LeavingQuestion {
+  const now = deps.now ?? (() => Date.now());
   let box: OpenBox | undefined;
-  let ending = false;
+  /** When the system last said it was ending, unless that was called off here. */
+  let endingSince: number | undefined;
+  const ending = () => endingSince !== undefined && now() - endingSince < ENDING_MS;
 
   /** What leaving would cost now, but for what's agreed already. */
   const reasonsNow = (
@@ -121,7 +131,7 @@ export function createLeavingQuestion(deps: LeavingQuestionDeps): LeavingQuestio
   ): ReadonlySet<LeavingReason> => {
     const reasons = new Set<LeavingReason>();
     if (unsaved) reasons.add("unsaved");
-    if (publishing !== undefined && !ending) reasons.add(`publishing-${publishing.host}`);
+    if (publishing !== undefined && !ending()) reasons.add(`publishing-${publishing.host}`);
     for (const reason of agreed) reasons.delete(reason);
     return reasons;
   };
@@ -171,14 +181,14 @@ export function createLeavingQuestion(deps: LeavingQuestionDeps): LeavingQuestio
         const { reasons: covered, answer } = box;
         if ((await answer) === "stay") {
           // The system's end was called off with it, if that's what closed the site.
-          ending = false;
+          endingSince = undefined;
           return "stay";
         }
         for (const reason of covered) agreed.add(reason);
       }
     },
     systemEnding() {
-      ending = true;
+      endingSince = now();
       box?.answerAs("leave");
     },
   };

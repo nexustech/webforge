@@ -63,7 +63,7 @@ To go back to the name the version was saved with, such as _Start of the day_ or
 
 Click **Stop Keeping** to put it back among the others. Nothing is deleted at once: it goes in its turn, the next time {appName} saves a version, if it's older than the ones kept by then.
 
-Versions you save yourself, and the one your live site came from, are always kept, so their menus don't have **Keep This Version**.
+Versions you save yourself, and the one your live site came from, are always kept, so their menus don't have **Keep This Version**. One named _Sent, may not be live_ does have it, as {appName} removes that one if it didn't go live.
 
 ## Publishing an earlier version
 

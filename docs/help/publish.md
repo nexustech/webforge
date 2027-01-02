@@ -113,7 +113,7 @@ If you close {appName} or your site, or open another site, once your website has
 If you choose **Close Anyway**, or {appName} is closed by your computer shutting down:
 
 - **On a web host,** the publish stops where it is, so your website may be a mix of old and new, or unfinished if it was your first publish there. The next time you open your site, {appName} tells you, with the destination and the date. Publish again to finish. It tells you each time you open the site, until you publish there again and your site is live.
-- **On Netlify,** your site may still go live. {appName} asks Netlify the next time you open your site, and tells you whether what you sent went live, and if the website has been published again since. Until then, [Version History](version-history.md#versions-appname-saves-for-you) lists what you sent as **Sent, may not be live**.
+- **On Netlify,** your site may still go live. {appName} asks Netlify the next time you open your site, and tells you whether what you sent went live, and if the website has been published again since. If you've published there again and that went live, it doesn't mention the earlier one. Until then, [Version History](version-history.md#versions-appname-saves-for-you) lists what you sent as **Sent, may not be live**.
 
 ### If publishing doesn't work
 

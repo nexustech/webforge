@@ -7,6 +7,7 @@ import {
   type netlifyClient,
   PublishError,
 } from "@webforge/publish/light";
+import type { VersionInfo } from "@webforge/storage";
 import type { SettledPublish } from "../../shared/ipc/publish.js";
 import { pause } from "../pause.js";
 import type { SessionSite } from "../session-site.js";
@@ -58,6 +59,13 @@ type Asked = {
   readonly client: ReturnType<typeof netlifyClient>;
 };
 
+/**
+ * What asking came to: `done`, or nothing more to ask now; or to be asked again, as it's `working` or
+ * Netlify couldn't be reached, its answer says nothing yet (`unknown`), or it stopped while another
+ * publish of the same version is still out (`waits`), which decides what becomes of that version.
+ */
+type Heard = "done" | "working" | "unknown" | "waits";
+
 /** Says what became of the open site's publishes, as each is found out, and forgets it. */
 export async function settlePublishes(deps: SettleDeps, call: Settling): Promise<void> {
   const { site, unsettled, running } = deps;
@@ -80,10 +88,13 @@ export async function settlePublishes(deps: SettleDeps, call: Settling): Promise
   for (const publish of found) {
     if (signal.aborted) return;
     const destination = read.destinations.find(({ id }) => id === publish.destinationId);
-    if (!stillThere(publish, destination)) {
-      await unsettled.drop(unsettledKey(publish));
-    } else if (publish.to === "web-host") {
-      if (call.opening) {
+    if (publish.to === "web-host") {
+      // Where it went is no longer this file's. That forgets nothing: a backup or an older copy of the
+      // site says so too, and nothing in the record tells which file is the site's own.
+      if (!stillThere(publish, destination)) continue;
+      if (publishedSince(read.versions, publish)) {
+        await unsettled.drop(unsettledKey(publish));
+      } else if (call.opening) {
         const earlier = read.versions.some(
           ({ publishedTo }) => publishedTo?.destinationId === destination.id,
         );
@@ -95,11 +106,15 @@ export async function settlePublishes(deps: SettleDeps, call: Settling): Promise
           ...(earlier ? { earlier: true } : {}),
         });
       }
-    } else if (
-      // Nothing is asked that couldn't be recorded: a site only read, or a copy without the version.
-      !read.readOnly &&
-      (publish.versionId === undefined || read.versions.some(({ id }) => id === publish.versionId))
-    ) {
+    } else {
+      const { versionId } = publish;
+      // A site only read, or a copy without the version: nothing could be recorded, or is known of it.
+      if (read.readOnly) continue;
+      if (versionId !== undefined && !read.versions.some(({ id }) => id === versionId)) continue;
+      if (!stillThere(publish, destination)) {
+        if (versionId !== undefined) await unsettled.drop(unsettledKey(publish));
+        continue;
+      }
       const signIn = (await deps.secrets.signInFor(read.projectId, destination))?.signIn;
       if (signIn !== undefined && "token" in signIn) {
         asking.push({
@@ -113,13 +128,25 @@ export async function settlePublishes(deps: SettleDeps, call: Settling): Promise
 
   const until = deps.now().getTime() + ASK_FOR_MS;
   while (asking.length > 0) {
-    const left: Asked[] = [];
+    const left: (Asked & { readonly heard: Heard })[] = [];
     for (const one of asking) {
       if (signal.aborted || site.staleReason() !== undefined) return;
-      if (await asksAgain(deps, call, one)) left.push(one);
+      const heard = await ask(deps, call, one);
+      if (heard !== "done") left.push({ ...one, heard });
     }
     asking = left;
-    if (asking.length === 0 || deps.now().getTime() >= until) return;
+    if (asking.length === 0) return;
+    if (deps.now().getTime() >= until) {
+      // Netlify won't say, so its version stays, and no other publish of that version takes it back.
+      const unsaid = left.filter(({ heard }) => heard === "unknown").map(({ publish }) => publish);
+      const theirs = new Set(unsaid.map(({ versionId }) => versionId));
+      for (const { publish, heard } of left) {
+        if (heard === "unknown" || (heard === "waits" && theirs.has(publish.versionId))) {
+          await unsettled.drop(unsettledKey(publish));
+        }
+      }
+      return;
+    }
     await (deps.pause ?? ((ends) => pause(ASK_EVERY_MS, ends)))(signal);
   }
 }
@@ -135,12 +162,20 @@ function stillThere(
     : destination.kind !== "netlify" && websiteHash(destination) === publish.website;
 }
 
-/** Asks Netlify about one, and records and says what it answers; whether to ask again. */
-async function asksAgain(
+/** Whether a version went live where `publish` went after it was sent: a later publish's. */
+const publishedSince = (versions: readonly VersionInfo[], publish: UnsettledPublish): boolean =>
+  versions.some(
+    ({ publishedTo }) =>
+      publishedTo?.destinationId === publish.destinationId &&
+      Date.parse(publishedTo.publishedAt) > Date.parse(publish.sentAt),
+  );
+
+/** Asks Netlify about one, and records and says what it answers. */
+async function ask(
   deps: SettleDeps,
   { signal, tell }: Settling,
   { publish, destination, client }: Asked,
-): Promise<boolean> {
+): Promise<Heard> {
   const sentAt = new Date(publish.sentAt);
   const restored = publish.how === "restore";
   let answer: DeployStanding;
@@ -153,33 +188,37 @@ async function asksAgain(
     );
   } catch (error) {
     // No connection may come back in a moment; a sign-in Netlify refuses won't.
-    return !(error instanceof PublishError && error.code === "unauthorized");
+    return error instanceof PublishError && error.code === "unauthorized" ? "done" : "working";
   }
   const { standing } = answer;
-  if (standing === "working") return true;
-  if (!(await recorded(deps, publish, answer, sentAt))) return false;
+  // Ready, and not yet said to be live, say: the next asking may hear more.
+  if (standing === "working" || standing === "unknown") return standing;
+  const wrote = await record(deps, publish, { ...answer, standing }, sentAt);
+  if (wrote === "waits") return "waits";
+  if (wrote === "failed") return "done";
   // Forgotten first, so it's said once.
   await deps.unsettled.drop(unsettledKey(publish));
-  if (standing === "unknown") return false;
   tell({
-    outcome: standing === "stopped" ? "not-live" : standing,
+    // What's live now is the later publish's: that an older one stopped would send them to publish again.
+    outcome: wrote === "overtaken" ? "overtaken" : standing === "stopped" ? "not-live" : standing,
     destination,
     sentAt: publish.sentAt,
     ...(publish.how === "publish" ? {} : { republished: true }),
   });
-  return false;
+  return "done";
 }
 
 /**
  * Writes `answer` in the site's file, in one turn: where its version went, or that it went nowhere.
- * Whether it could: if not, the publish stays unsettled, and nothing is said of it.
+ * `failed` when it couldn't, and the publish stays unsettled, with nothing said of it; `waits` when
+ * another publish of its version is still out; `overtaken` when a later one there has gone live.
  */
-async function recorded(
+async function record(
   deps: SettleDeps,
   publish: UnsettledDeploy,
-  answer: DeployStanding,
+  answer: DeployStanding & { readonly standing: "live" | "replaced" | "stopped" },
   sentAt: Date,
-): Promise<boolean> {
+): Promise<"recorded" | "overtaken" | "waits" | "failed"> {
   const { versionId, destinationId, deployId, how } = publish;
   // Another publish of the same version, not settled yet, still needs it.
   const shared = (await deps.unsettled.of(publish.projectId)).some(
@@ -188,16 +227,17 @@ async function recorded(
       other.versionId === versionId &&
       unsettledKey(other) !== unsettledKey(publish),
   );
-  return inFile(deps.site, "record what became of a publish", false, (store) => {
-    const version = store.listVersions().find(({ id }) => id === versionId);
-    if (versionId !== undefined && version === undefined) return false;
+  return inFile(deps.site, "record what became of a publish", "failed", (store) => {
+    const versions = store.listVersions();
+    const version = versions.find(({ id }) => id === versionId);
+    if (versionId !== undefined && version === undefined) return "failed";
+    const wrote = publishedSince(versions, publish) ? "overtaken" : "recorded";
     if (answer.standing === "stopped") {
-      if (versionId !== undefined && how === "publish" && !shared) {
-        store.withdrawVersion(versionId);
-      }
-      return true;
+      if (versionId === undefined || how !== "publish") return wrote;
+      if (shared) return "waits";
+      store.withdrawVersion(versionId);
+      return wrote;
     }
-    if (answer.standing !== "live" && answer.standing !== "replaced") return true;
     // Never the day it was found out, or it would pass for the newest publish.
     const went = Math.max(sentAt.getTime(), Date.parse(answer.at ?? publish.sentAt));
     const publishedAt = new Date(went).toISOString();
@@ -212,6 +252,6 @@ async function recorded(
     if (live && (lastLive === undefined || Date.parse(lastLive) < went)) {
       store.writeMeta("lastPublishedAt", publishedAt);
     }
-    return true;
+    return wrote;
   });
 }
