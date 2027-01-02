@@ -3,14 +3,7 @@ import type { TextEditor } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
-import {
-  type FocusEvent,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type FocusEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RichTextFieldChange } from "../../editor/link-change.js";
 import {
   createTextLinkRequests,
@@ -19,6 +12,7 @@ import {
   tellLinkNotSaved,
 } from "../../links/index.js";
 import type { FieldRendererContext } from "../field-context.js";
+import { useLabelFocus } from "../use-label-focus.js";
 import { FormatBar } from "./FormatBar.js";
 
 /** The share of the longest text there may be from which the field says how much is used. */
@@ -134,14 +128,7 @@ export function RichTextField({
     [editor, id, labelId, description, invalid, disabled],
   );
 
-  // The label is for the box, but a click on one reaches a form's own controls only.
-  useEffect(() => {
-    if (disabled) return undefined;
-    const label = document.getElementById(labelId);
-    const focus = () => document.getElementById(id)?.focus();
-    label?.addEventListener("click", focus);
-    return () => label?.removeEventListener("click", focus);
-  }, [id, labelId, disabled]);
+  useLabelFocus(id, labelId, disabled);
 
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (request !== null || event.currentTarget.contains(event.relatedTarget)) return;

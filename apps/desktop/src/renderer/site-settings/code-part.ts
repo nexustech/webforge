@@ -1,4 +1,4 @@
-import type { FormField, FormSchema, FormSpec } from "@webforge/editor-ui";
+import type { FieldRenderers, FormField, FormSchema, FormSpec } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import {
   allowListText,
@@ -84,12 +84,18 @@ const codeSchema: FormSchema<SavedCode> = {
   },
 };
 
-/** The section's fields: the four parts of the site's code, then the allowed addresses. */
-function codeFields(): FormField[] {
+/**
+ * The section's fields: the four parts of the site's code, then the allowed addresses. Each part is
+ * marked by the addresses as they're typed, before they're saved.
+ */
+function codeFields(values: CodeForm): FormField[] {
+  const allowed = values.allowed.map((row) => row.url);
   return [
     {
       kind: "code",
       name: "css",
+      language: "css",
+      allowed,
       path: "code.css",
       label: t("site.code.css"),
       help: t("site.code.cssHint"),
@@ -97,6 +103,8 @@ function codeFields(): FormField[] {
     {
       kind: "code",
       name: "js",
+      language: "javascript",
+      allowed,
       path: "code.js",
       label: t("site.code.js"),
       help: t("site.code.jsHint"),
@@ -104,6 +112,8 @@ function codeFields(): FormField[] {
     {
       kind: "code",
       name: "head",
+      language: "html",
+      allowed,
       path: "code.head",
       label: t("site.code.head"),
       help: t("site.code.headHint"),
@@ -111,6 +121,8 @@ function codeFields(): FormField[] {
     {
       kind: "code",
       name: "bodyEnd",
+      language: "html",
+      allowed,
       path: "code.bodyEnd",
       label: t("site.code.bodyEnd"),
       help: t("site.code.bodyEndHint"),
@@ -144,7 +156,7 @@ function codeFields(): FormField[] {
 export function codeSpec(): FormSpec<CodeForm, SavedCode> {
   return {
     groups: [{ id: CODE_SECTION, label: t("site.code.title") }],
-    fields: () => codeFields().map((field) => ({ ...field, group: CODE_SECTION })),
+    fields: (values) => codeFields(values).map((field) => ({ ...field, group: CODE_SECTION })),
     schema: codeSchema,
     toModel: (values) => ({
       code: { css: values.css, js: values.js, head: values.head, bodyEnd: values.bodyEnd },
@@ -188,7 +200,11 @@ export function saveSiteCode(
 }
 
 /** The site's code as a part of Settings, under *This site*, saving with `save`. */
-export function siteCodePart(site: SiteDoc, save: (saved: SavedCode) => void): OpenSettings {
+export function siteCodePart(
+  site: SiteDoc,
+  save: (saved: SavedCode) => void,
+  renderers?: FieldRenderers,
+): OpenSettings {
   return settingsPart({
     id: CODE_SECTION,
     heading: "site",
@@ -196,6 +212,7 @@ export function siteCodePart(site: SiteDoc, save: (saved: SavedCode) => void): O
     spec: codeSpec(),
     initial: toCodeForm(site),
     save,
+    renderers,
   });
 }
 
@@ -210,6 +227,8 @@ type SiteCodeDeps = {
   readonly preferences: Pick<PreferencesStore, "getState" | "subscribe">;
   /** The command palette and menus. */
   readonly commands: Pick<CommandRegistry, "register" | "update">;
+  /** How its code is drawn (#1223). */
+  readonly renderers: FieldRenderers;
 };
 
 /**
@@ -220,7 +239,7 @@ type SiteCodeDeps = {
 export function registerSiteCode(
   registry: SettingsRegistry,
   session: EditorSession,
-  { preferences, commands }: SiteCodeDeps,
+  { preferences, commands, renderers }: SiteCodeDeps,
 ): () => void {
   /** Whether Settings shows Custom Code: in Advanced mode, or once the site has code of its own. */
   const shown = () =>
@@ -253,9 +272,13 @@ export function registerSiteCode(
     order: 1,
     open: () =>
       shown()
-        ? siteCodePart(session.history.document.getState(), (saved) => {
-            saveSiteCode(session, saved);
-          })
+        ? siteCodePart(
+            session.history.document.getState(),
+            (saved) => {
+              saveSiteCode(session, saved);
+            },
+            renderers,
+          )
         : undefined,
   });
   return () => {

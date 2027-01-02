@@ -63,7 +63,7 @@ const FORM_KINDS = {
   link: { kind: "link", name: "link", label: "Link" },
   image: { kind: "image", name: "image", label: "Image" },
   icon: { kind: "icon", name: "icon", label: "Icon" },
-  code: { kind: "code", name: "code", label: "Custom Code" },
+  code: { kind: "code", name: "code", label: "Custom Code", language: "html" },
   richtext: { kind: "richtext", name: "richtext", label: "Description", maxLength: 20_000 },
   number: { kind: "number", name: "number", label: "Width (px)", min: 240, max: 3840, width: "sm" },
   time: { kind: "time", name: "time", label: "Opens" },

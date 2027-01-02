@@ -2,7 +2,7 @@ import { DEFAULT_THEME, type SharedSectionId, type SiteDoc } from "@webforge/mod
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { createSiteFacts, themeVariables, variablesIn } from "./site-names.js";
+import { createSiteFacts, siteFactsOf, themeVariables, variablesIn } from "./site-names.js";
 
 /** An idle window a test drives: each call of `next` is an idle period with no time to spare. */
 function idleByHand() {
@@ -159,6 +159,15 @@ describe("createSiteFacts (6.8)", () => {
     facts.read(undefined);
     all();
     expect(facts.read(undefined).used?.classes.has("site-heading")).toBe(true);
+  });
+});
+
+describe("siteFactsOf (#1223)", () => {
+  it("has one reader for a session, however many editors ask", () => {
+    const session = sessionWith();
+
+    expect(siteFactsOf(session)).toBe(siteFactsOf(session));
+    expect(siteFactsOf(sessionWith())).not.toBe(siteFactsOf(session));
   });
 });
 

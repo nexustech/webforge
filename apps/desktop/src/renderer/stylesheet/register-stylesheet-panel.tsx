@@ -6,9 +6,8 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { CanvasApi } from "../../shared/ipc/canvas.js";
 import { callMain } from "../call-main.js";
-import { createSiteFacts } from "../code-editor/index.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import { useClassCatalogue } from "../fields/index.js";
+import { useCodeFacts } from "../fields/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
@@ -105,15 +104,11 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
     );
   };
 
-  const facts = createSiteFacts(session);
-
   function Stylesheet() {
-    const theme = useStore(session.history.document, (site) => site.theme);
     const hasSelection = useStore(session.ui, (ui) => ui.nodeId !== null);
     const at = useStore(caret);
     const isWriting = useStore(writing);
-    // One that can't be listed only leaves its classes out of what completion offers.
-    const { catalogue } = useClassCatalogue(options.canvas, theme);
+    const facts = useCodeFacts(options, { language: "css" });
     return (
       <StylesheetPanel
         css={stylesheetOf(session.history.document.getState())}
@@ -123,18 +118,9 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
           return session.history.document.subscribe((site) => show(stylesheetOf(site)));
         }}
         onChange={(next) => editStylesheet(session, next)}
-        names={() => facts.read(catalogue).names}
-        checks={() => {
-          const { names, used } = facts.read(catalogue);
-          return {
-            site: session.history.document.getState(),
-            variables: names.variables,
-            used,
-            allowListConfirmed: options.allowListConfirmed.getState(),
-            components: session.catalogue(),
-          };
-        }}
-        followChecks={facts.subscribe}
+        names={facts.names}
+        checks={facts.checks}
+        followChecks={facts.followChecks}
         hasSelection={hasSelection}
         writing={isWriting}
         onTarget={target}

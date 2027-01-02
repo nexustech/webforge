@@ -34,7 +34,12 @@ import { linkFieldRenderer } from "../../links/index.js";
 import { addMedia, imageFieldRenderer } from "../../media/index.js";
 import { addMenuItem } from "../../menu/index.js";
 import { chooserForTest } from "../../testing/chooser.test-helper.js";
-import { ownDrawingsForTest, preferencesForTest, sessionWith } from "../../testing/fixtures.js";
+import {
+  CODE_FOR_TEST,
+  ownDrawingsForTest,
+  preferencesForTest,
+  sessionWith,
+} from "../../testing/fixtures.js";
 import { anchoredSection, LINKED, linkedButton, linkedSite } from "../../testing/linked-site.js";
 import { storyPreloadApi } from "../../testing/story-preload.js";
 import {
@@ -1641,7 +1646,11 @@ describe("the Custom Code element's code (#649)", () => {
     session.onCodeWritten(written);
     session.select("theirs");
     render(
-      <FieldRenderersProvider renderers={{ code: codeField() }}>
+      <FieldRenderersProvider
+        renderers={{
+          code: codeField({ ...CODE_FOR_TEST, session, canvas: () => storyPreloadApi().canvas }),
+        }}
+      >
         <EditPanelHost session={session} flush={vi.fn()} />
       </FieldRenderersProvider>,
     );
@@ -1720,6 +1729,7 @@ describe("the rich text of a site's own component (#2853)", () => {
     const session = sessionWith(site);
     session.select("card");
     const renderers = fieldRenderers({
+      code: CODE_FOR_TEST,
       api: storyPreloadApi(),
       session,
       preferences: preferencesForTest(),

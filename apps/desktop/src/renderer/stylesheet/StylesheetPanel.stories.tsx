@@ -41,7 +41,7 @@ const meta = {
       site,
       variables: ["--color-primary"],
       used: { classes: new Set(["opening-times"]), ids: new Set(["hours"]) },
-      allowListConfirmed: false,
+      allowed: { allowed: [], kept: [] },
       components: CATALOGUE,
     }),
     hasSelection: true,

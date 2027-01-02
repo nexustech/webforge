@@ -60,9 +60,12 @@ const SURFACES = [
   "secondary",
 ];
 
+/** A code editor, and the line being written in it (#1223). */
+const CODE = ["code", "code-line@code"];
+
 /** Foreground → backgrounds it is used on as text: at least 4.5:1 (WCAG 1.4.3). */
 const TEXT_PAIRS: Readonly<Record<string, readonly string[]>> = {
-  foreground: [...SURFACES, "hover@panel", "hover@popover", "tab-active-top"],
+  foreground: [...SURFACES, "hover@panel", "hover@popover", "tab-active-top", ...CODE],
   // On `input` too as the placeholder in a field (theme.css's `::placeholder`, #1015).
   // A disabled item's reason in a menu, the command box and a tooltip, all on `popover` (UR-11).
   "muted-foreground": [
@@ -74,6 +77,7 @@ const TEXT_PAIRS: Readonly<Record<string, readonly string[]>> = {
     "card",
     "input",
     "popover",
+    ...CODE,
   ],
   "tab-inactive": ["tabs"],
   "card-foreground": ["card"],
@@ -83,9 +87,11 @@ const TEXT_PAIRS: Readonly<Record<string, readonly string[]>> = {
   "primary-foreground": ["primary", "primary-hover"],
   "destructive-foreground": ["destructive"],
   // Errors under fields and in dialogs, and messages that something failed.
-  "destructive-text": ["background", "panel", "panel-group", "card", "popover"],
+  "destructive-text": ["background", "panel", "panel-group", "card", "popover", ...CODE],
   // Links in panels.
-  info: ["panel", "card"],
+  info: ["panel", "card", ...CODE],
+  // Strings in code.
+  success: CODE,
   "save-status": ["titlebar"],
   // Translucent highlights, written `top@base`: selected rows, open menus, hovered rows.
   "accent-foreground": ["accent@panel", "accent@popover", "accent@input", "accent@toolbar"],

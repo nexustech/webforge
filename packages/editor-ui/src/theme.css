@@ -26,6 +26,10 @@
   color-scheme: dark;
 
   --background: #2c3134;
+  /* A code editor, and the line being written in it: its strings and numbers are coloured text,
+     4.5:1 or more on both (#1223). */
+  --code: #2c3134;
+  --code-line: rgb(255 255 255 / 0.035);
   --foreground: #ffffff;
   --panel: #2f3438;
   --panel-group: #32373a;
@@ -102,6 +106,8 @@
   color-scheme: light;
 
   --background: #edf0f4;
+  --code: #ffffff;
+  --code-line: rgb(0 0 0 / 0.04);
   --foreground: #26292b;
   --panel: #f5f5f5;
   --panel-group: #eceff2;
@@ -197,6 +203,8 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-code: var(--code);
+  --color-code-line: var(--code-line);
   --color-foreground: var(--foreground);
   --color-panel: var(--panel);
   --color-panel-group: var(--panel-group);

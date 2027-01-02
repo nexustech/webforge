@@ -1,4 +1,5 @@
 import type { DisabledReasonText } from "@webforge/i18n";
+import type { CodeLanguage } from "@webforge/model";
 import type { ComponentType } from "react";
 import type { SelectOption } from "../ui/select.js";
 import type { SecretKind } from "./password-input.js";
@@ -127,8 +128,28 @@ type FieldSpecs = {
    * Its value is HTML, `maxLength` the longest the site keeps, formatting and all.
    */
   readonly richtext: { readonly maxLength: number };
-  /** Drawn by the app: code (fields/code/). */
-  readonly code: Nothing;
+  /** Drawn by the app: code (fields/code/, #1223). */
+  readonly code: {
+    /** What it's written in, which says how it's coloured, what's suggested and what's marked. */
+    readonly language: CodeLanguage;
+    /**
+     * Calls `show` with the code as the site has it now, then each time the site changes it (Undo,
+     * an AI app), at once, not at the next drawing. Returns how to stop. Left out in a form, where
+     * only its box changes it, and Undo in the box is the box's own.
+     */
+    readonly follow?: ((show: (code: string) => void) => () => void) | undefined;
+    /** Opens the code in a larger box; no button for it without. */
+    readonly openLarger?: (() => void) | undefined;
+    /** It's the larger box, in a dialog of its own. */
+    readonly large?: boolean | undefined;
+    /**
+     * The addresses the form allows files from, as typed and not saved yet, in place of the site's:
+     * a mark goes as its address is added.
+     */
+    readonly allowed?: readonly string[] | undefined;
+    /** The anchors a link in the code can go to, where they aren't all of the site's. */
+    readonly anchors?: (() => readonly string[]) | undefined;
+  };
   /**
    * Drawn by the app: one of the theme's colours (the Theme tab, 2.3a), and what it says about the
    * colour's contrast with those it is used with, already translated: nothing when it passes AA.

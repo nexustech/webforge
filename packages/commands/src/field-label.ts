@@ -15,7 +15,8 @@ export function fieldInLabel(
   before?: unknown,
   after?: unknown,
 ): string {
-  const name = field.label.toLowerCase();
+  // An abbreviation keeps its capitals: "Changed Custom Code HTML".
+  const name = /^[A-Z]{2,}$/.test(field.label) ? field.label : field.label.toLowerCase();
   if (field.kind !== "media") return name;
   if (imageChangeOf(before, after) === "alt") return t("history.part.alt");
   return name === item.toLowerCase() ? t("history.part.picture") : name;

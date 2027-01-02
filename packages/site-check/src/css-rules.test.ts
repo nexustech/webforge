@@ -80,6 +80,11 @@ describe("cssRules (6.8)", () => {
     expect(Date.now() - started).toBeLessThan(MOST_MS);
   });
 
+  it("starts a rule at its selector, not at the comments above it (#1223)", () => {
+    const css = "/* The price list */\n/* Winter */ .prices { margin: 0 }\n\n/* a */\n.hero {}";
+    expect(cssRules(css).map(({ from, to }) => css.slice(from, to))).toEqual([".prices", ".hero"]);
+  });
+
   it("reads past comments that never close in one pass, and takes out those that do", () => {
     // In strings, which the rules are read past, so all of them reach one selector.
     const started = Date.now();
