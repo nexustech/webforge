@@ -482,7 +482,8 @@ export const PUBLISH_FAILURES = [
  * What a publish job reports back (ADR 0018 §1): what went up and the live site's check, with the
  * publisher's version of it (Netlify's deploy id), for main to record; cancelled, the previous site
  * left as it was, or `unsure` when the host couldn't say so (#3144); or why it failed, by its code
- * only (standards §4). `partWay`: either stopped with some of the changes perhaps live (#3177).
+ * only (standards §4), `unsure` too when it may be live all the same (#3178). `partWay`: either
+ * stopped with some of the changes perhaps live (#3177).
  */
 const publishOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
@@ -516,12 +517,26 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("failed"),
     code: z.enum(PUBLISH_FAILURES),
+    unsure: z.literal(true).optional(),
     partWay: z.literal(true).optional(),
     /** A machine-readable detail such as a BuildError code; safe to log. */
     detail: z.string().max(200),
     ...whatToFixSchema.shape,
   }),
 ]);
+
+/**
+ * A moment of a publish after which stopping it isn't the same as not having published, told to main
+ * alone, before it comes, for what it has to keep by then: `changing`, a web host's own files are
+ * about to change (#3233); `may-go-live`, Netlify may make `deploy` live by itself (#3178).
+ */
+export const publishPointSchema = z.discriminatedUnion("point", [
+  z.strictObject({ point: z.literal("changing") }),
+  z.strictObject({ point: z.literal("may-go-live"), deploy: z.string().min(1).max(200) }),
+]);
+
+/** See {@link publishPointSchema}. */
+export type PublishPoint = z.infer<typeof publishPointSchema>;
 
 /** What a publish job reports back. */
 export type PublishOutcome = z.infer<typeof publishOutcomeSchema>;

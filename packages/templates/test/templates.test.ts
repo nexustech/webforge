@@ -852,6 +852,15 @@ describe("every template's placeholders (#1557)", () => {
   );
 });
 
+describe("every template's dots between words (#1923)", () => {
+  it("keeps each on the line of the word before it, with a fixed space", () => {
+    const apart = templates.flatMap(({ template }) =>
+      [...JSON.stringify(template.site).matchAll(/.{0,20} ·/gu)].map(([words]) => words),
+    );
+    expect(apart).toEqual([]);
+  });
+});
+
 describe("every template's examples to check (#1449)", () => {
   it("are each told apart by their text, and each say why, on every template's pages", () => {
     for (const { id, site } of everySite) {
@@ -1258,7 +1267,7 @@ describe("siteFromTemplate with the person's business (QS-2, 3.11)", () => {
     });
 
     const footer = JSON.stringify(site.layout.footer);
-    expect(footer).toContain("Rosa & Sons · Handmade pots");
+    expect(footer).toContain("Rosa & Sons\u00a0· Handmade pots");
     expect(copyOf(site)).toContain("<p>Rosa &amp; Sons makes pots, mugs and planters");
     expect(copyOf(site)).not.toContain("Fern &");
   });

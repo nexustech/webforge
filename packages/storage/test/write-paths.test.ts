@@ -77,6 +77,9 @@ const WRITERS: Record<string, (store: ProjectStore) => unknown> = {
     store.saveVersion("Daily", "daily");
     return store.pruneAutoVersions(0);
   },
+  withdrawVersion: (store) => {
+    store.withdrawVersion(store.saveVersion("", "on-publish").id);
+  },
   writeMeta: (store) => store.writeMeta("editorMode", "content"),
 };
 

@@ -44,11 +44,13 @@ export type DestinationPublisher = {
   /**
    * Makes `version`, an earlier publish of the site the host still keeps (a Netlify deploy's id),
    * live again with nothing sent, then checks it (`restoreSite`, #70): `undefined` where the host
-   * keeps none, or no longer has it, to publish a build instead. Netlify only.
+   * keeps none, or no longer has it, to publish a build instead. Netlify only. `mayGoLive` is
+   * called just before the host is asked to (#3178).
    */
   restore?(
     version: string,
     signal: AbortSignal,
+    mayGoLive?: () => void,
   ): Promise<AsyncIterable<PublishRunEvent> | undefined>;
 };
 
@@ -124,7 +126,8 @@ export function publisherFor(
     return {
       ...bound(publisher, netlify, () => netlify),
       // Netlify keeps its deploys: an earlier one can go live again (#70).
-      restore: (version, signal) => restoreSite(publisher, version, netlify, signal),
+      restore: (version, signal, mayGoLive) =>
+        restoreSite(publisher, version, netlify, signal, mayGoLive),
     };
   }
   const { settings } = destination;

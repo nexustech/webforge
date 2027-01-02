@@ -25,7 +25,7 @@ export const API_VERSION = "2026-03-10";
 /** How often it asks how the jobs go: a call of the 5,000 an hour that every session shares. */
 const POLL_MS = 60_000;
 
-/** How long it waits: a queue as long as the worst seen (26 minutes) and a job's limit, 30 to 40. */
+/** How long it waits: a queue as long as the worst seen (26 minutes) and a job's limit, up to 45. */
 const WAIT_MS = 90 * 60_000;
 
 /** The most failed tests listed for a job. */

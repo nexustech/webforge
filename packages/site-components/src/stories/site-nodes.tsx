@@ -139,6 +139,12 @@ const STORY_POSTS: SiteCollection = {
     ["A cake for every wedding", "2026-02-14", "Tastings on Saturday mornings."],
     ["Sourdough classes", "2026-01-20", "Learn to bake your own, in two hours."],
     ["Winter soups", "2025-12-05", "Three soups a day, with bread."],
+    // Long enough for its title and summary to take several lines on a card (#1923).
+    [
+      "What goes into a slow sourdough, and why ours takes two days to make",
+      "2025-11-02",
+      "Flour, water, salt and time: how we look after a starter that is older than the bakery.",
+    ],
   ].map(([title, date, summary], n) => ({
     pageId: `post-${n}`,
     path: `blog/post-${n}`,

@@ -1,9 +1,9 @@
 import type { AssistantStatus, GitHubSignedInResult } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { logFailure } from "../log.js";
+import { createOneAtATime } from "../one-at-a-time.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
 import type { GitHubTokens, GitHubTokensOptions } from "./github-tokens.js";
-import { createOneAtATime } from "./one-at-a-time.js";
 
 /**
  * The person's GitHub sign-in, for their Copilot subscription (6.37b, ADR 0030 §4): what the

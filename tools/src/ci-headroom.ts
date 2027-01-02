@@ -69,20 +69,20 @@ export const JOB_LIMITS: Readonly<Record<string, JobLimit>> = {
   // One entry for the three jobs that share the name.
   e2e: {
     name: "E2E",
-    minutes: (name) => (name.includes("macos-latest") ? 40 : 35),
+    minutes: 45,
     tests: true,
     suite: "Electron E2E tests",
   },
   // Its own time limits (tools/src/e2e-chosen.ts) are well under the job's.
   "e2e-chosen": {
     name: "Chosen E2E",
-    minutes: (name) => (name.includes("macos-latest") ? 40 : 35),
+    minutes: 45,
     tests: true,
     sometimes: true,
   },
   "export-browsers": {
     name: "Exported site",
-    minutes: 35,
+    minutes: 45,
     tests: true,
     suite: "The exported site's tests",
   },
@@ -128,7 +128,6 @@ export function timeOf(job: TimedJob): Time | undefined {
   }
   const { suite } = entry;
   if (suite === undefined) return { minutes: whole, limit: jobLimit, stopped: false };
-  const limit = job.name.includes("macos-latest") ? SUITE_MINUTES.macos : SUITE_MINUTES.linux;
   const step = job.steps.find(
     (each) => each.name.startsWith(suite) && each.conclusion !== "skipped",
   );
@@ -137,8 +136,8 @@ export function timeOf(job: TimedJob): Time | undefined {
   if (step === undefined || minutes === undefined) return;
   return {
     minutes,
-    limit,
-    stopped: step.conclusion === "failure" && minutes >= limit - AT_LIMIT,
+    limit: SUITE_MINUTES,
+    stopped: step.conclusion === "failure" && minutes >= SUITE_MINUTES - AT_LIMIT,
   };
 }
 

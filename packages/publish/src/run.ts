@@ -61,15 +61,16 @@ export async function* publishSite<D>(
  * Makes `version`, an earlier publish the host still keeps, live again with `publisher`'s
  * `restore` (Netlify, #70), then checks it as {@link publishSite} does, by the host itself: the run,
  * or `undefined` when the publisher can't restore or the host no longer has `version`, for the
- * caller to build and publish instead. Nothing is sent.
+ * caller to build and publish instead. Nothing is sent. `mayGoLive` as `restore`'s.
  */
 export async function restoreSite<D>(
   publisher: Publisher<D>,
   version: string,
   dest: D,
   signal: AbortSignal,
+  mayGoLive?: () => void,
 ): Promise<AsyncIterable<PublishRunEvent> | undefined> {
-  const restored = await publisher.restore?.(version, dest, signal);
+  const restored = await publisher.restore?.(version, dest, signal, mayGoLive);
   if (restored === undefined) return undefined;
   return checked(publisher, restored, dest, signal);
 }

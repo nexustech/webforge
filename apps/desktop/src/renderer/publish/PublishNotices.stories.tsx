@@ -3,9 +3,16 @@ import { Toaster } from "@webforge/editor-ui";
 import { noticeStory } from "@webforge/editor-ui/stories";
 import type { PublishDestination } from "@webforge/model";
 import { testSite } from "@webforge/model/testing";
-import { publishFailure, sayCancelled, sayFailedPartWay } from "./publish-flow.js";
+import { publishFailure } from "./publish-flow.js";
+import {
+  sayCancelled,
+  sayFailedPartWay,
+  sayFailedUnsure,
+  saySettled,
+  type ToSay,
+} from "./publish-notices.js";
 
-// What a publish says once it's over, where no dialog shows it (#3144, #3177).
+// What a publish says once it's over, where no dialog shows it (#3144, #3177, #3178).
 const meta = {
   title: "Shell/Publish notices",
   component: Toaster,
@@ -75,3 +82,44 @@ export const RulesRefused: Story = noticeStory(() => {
 export const TooLarge: Story = noticeStory(() => {
   failPartWay("too-large");
 }, /far too large/);
+
+/** The connection dropped once Netlify had all of it, so it may be live (#3178). */
+export const LostTouch: Story = noticeStory(() => {
+  sayFailedUnsure(NETLIFY, "network");
+}, /lost touch with Netlify/);
+
+/** Netlify still hadn't finished when the app stopped waiting. */
+export const NetlifySlow: Story = noticeStory(() => {
+  sayFailedUnsure(NETLIFY, "timeout");
+}, /taking a long time/);
+
+/** What became of a publish sent on 2 January, as the site is opened again. */
+function found(of: Pick<ToSay, "outcome" | "republished" | "earlier">): void {
+  const destination = of.outcome === "cut-off" ? HOST : NETLIFY;
+  saySettled({ ...of, destination, sentAt: "2027-01-02T10:04:00.000Z" }, "en-GB");
+}
+
+/** It went live with nobody there to hear (#3178). */
+export const WentLive: Story = noticeStory(() => {
+  found({ outcome: "live" });
+}, /went live with what you sent/);
+
+/** It went live, and the website was then published from elsewhere. */
+export const WentLiveReplaced: Story = noticeStory(() => {
+  found({ outcome: "replaced" });
+}, /published again since/);
+
+/** Netlify stopped it. */
+export const NeverWentLive: Story = noticeStory(() => {
+  found({ outcome: "not-live" });
+}, /didn't go live/);
+
+/** A publish to a web host cut off as the app closed (#3233). */
+export const CutOff: Story = noticeStory(() => {
+  found({ outcome: "cut-off", earlier: true });
+}, /a mix of old and new/);
+
+/** A saved version's republish cut off so: the longest of them. */
+export const RepublishCutOff: Story = noticeStory(() => {
+  found({ outcome: "cut-off", republished: true });
+}, /a mix of two versions/);
