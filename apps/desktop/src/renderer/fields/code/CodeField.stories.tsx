@@ -17,7 +17,15 @@ type Args = {
   readonly inPanel: boolean;
 };
 
+/** Each box's name, as the Edit panel and Settings have it. */
+const LABELS = {
+  html: "HTML",
+  css: "Stylesheet (custom.css)",
+  javascript: "Script (custom.js)",
+} as const;
+
 function Shown({ code, language, advanced, inPanel }: Args) {
+  const label = LABELS[language];
   const [value, setValue] = useState<unknown>(code);
   const [source] = useState(() => ({
     ...CODE_FOR_TEST,
@@ -40,14 +48,14 @@ function Shown({ code, language, advanced, inPanel }: Args) {
         className={`flex flex-col gap-1 border border-border-strong bg-panel p-2 ${inPanel ? "w-60" : "w-[32rem]"}`}
       >
         <span id="field-code-label" className="text-xs text-muted-foreground">
-          HTML
+          {label}
         </span>
         <CodeField
           id="field-code"
           labelId="field-code-label"
           field={{
             kind: "code",
-            label: "HTML",
+            label,
             language,
             ...(inPanel ? { openLarger: () => undefined } : {}),
           }}
@@ -121,6 +129,8 @@ export const Css: Story = {
     language: "css",
     code: "/* The price list */\n.prices {\n  color: var(--color-primary);\n  margin: 0 2rem;\n}",
   },
+  // The rule's own line, not the comment's above it.
+  play: marked("Line 2: Nothing on your site"),
 };
 
 /** A script, as in Settings. */

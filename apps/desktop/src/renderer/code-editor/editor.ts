@@ -105,7 +105,17 @@ const editorTheme = EditorView.theme({
   },
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5" },
   ".cm-content": { caretColor: "var(--color-foreground)" },
-  "&.cm-focused": { outline: "2px solid var(--color-ring)", outlineOffset: "-2px" },
+  "&.cm-focused": { outline: "none" },
+  // As `focus-ring-inset`, over the line numbers too, whose background would hide its left side.
+  "&.cm-focused::after": {
+    content: '""',
+    position: "absolute",
+    inset: "0",
+    zIndex: "201",
+    pointerEvents: "none",
+    outline: "var(--focus-width) solid var(--color-ring)",
+    outlineOffset: "calc(-1 * var(--focus-width))",
+  },
   ".cm-gutters": {
     backgroundColor: "var(--color-panel)",
     color: "var(--color-muted-foreground)",

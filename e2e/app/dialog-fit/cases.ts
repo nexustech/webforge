@@ -575,6 +575,8 @@ function largerCode(): FitCase {
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "View", "Use Advanced Mode");
       const add = await sideTab(page, "Left", "Add");
+      // Elements go inside a Section, and the page has none.
+      await add.getByRole("button", { name: "Section", exact: true }).click();
       await add.getByRole("tab", { name: "Elements" }).click();
       await add.getByRole("button", { name: "Custom Code", exact: true }).click();
       await editor(page).right.getByRole("button", { name: "Open in a Larger Editor…" }).click();
@@ -594,8 +596,10 @@ function largerCode(): FitCase {
     ],
     after: async ({ app, page }) => {
       await closeAll(page);
-      await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
+      const undo = page.getByRole("banner").getByRole("button", { name: "Undo", exact: true });
+      await undo.click();
       await expect(editor(page).right.getByRole("textbox", { name: "HTML" })).toHaveCount(0);
+      await undo.click();
       await chooseFromMenu(app, page, "View", "Use Simple Mode");
       await (await sideTab(page, "Left", "Add")).getByRole("tab", { name: "Sections" }).click();
     },
