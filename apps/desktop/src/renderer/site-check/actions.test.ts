@@ -102,6 +102,25 @@ describe("a finding in a list's item (#2942)", () => {
   });
 });
 
+describe("a finding on phones or tablets alone (#3031)", () => {
+  it("shows its element in that view, and leaves the view as it is for any other", () => {
+    const { session, actions } = setUp();
+    const on = session.history.document.getState().homePageId;
+    const nodeId = session.history.document.getState().pages[on]?.doc.content[0]?.props.id ?? "";
+    const viewed = () => session.ui.getState().viewport;
+    jumpTo({ kind: "element", on, nodeId, device: "mobile" }, actions);
+    expect(session.ui.getState().nodeId).toBe(nodeId);
+    expect(viewed()).toBe("mobile");
+    jumpTo({ kind: "element", on, nodeId, device: "tablet" }, actions);
+    expect(viewed()).toBe("tablet");
+    jumpTo({ kind: "element", on, nodeId }, actions);
+    expect(viewed()).toBe("tablet");
+    // Its page has gone: nothing to show on a phone.
+    jumpTo({ kind: "element", on: "gone" as PageId, nodeId, device: "mobile" }, actions);
+    expect(viewed()).toBe("tablet");
+  });
+});
+
 describe("a finding in a settings window (#3138)", () => {
   it.each<Finding["place"]>([{ kind: "address" }, { kind: "code", part: "js" }])(
     "says so when it couldn't be opened: $kind",

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { type FieldSpec, fieldOff } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
 import { type Breakpoint, type NodeDoc, type Responsive, resolveResponsive } from "@webforge/model";
@@ -204,6 +204,31 @@ describe("the panel, with the site shown on another device than the fault's", ()
     expect(panel(other, "mobile").lookColor).toMatch(
       /^On computers and tablets only\. Hard to read/,
     );
+  });
+
+  it("follows the device shown, with nothing else changed", () => {
+    const session = sessionOn(
+      holding({ lookBackground: per("theme", BLACK), lookColor: DARK }, words()),
+    );
+    session.select("s");
+    const Field = colourField({ session, toOwn: undefined });
+    render(
+      <Field
+        id="field"
+        labelId="label"
+        name="lookColor"
+        field={FIELD}
+        value={DARK}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        {...fieldOff(undefined)}
+      />,
+      { wrapper: atLevel("advanced") },
+    );
+    const said = () => screen.getByText(/hard to read/i).textContent;
+    expect(said()).toMatch(ONLY);
+    act(() => session.setViewport("mobile"));
+    expect(said()).not.toMatch(ONLY);
   });
 
   it("names every other set of devices", () => {

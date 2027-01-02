@@ -200,6 +200,33 @@ describe("the window's own AI tools (4.9)", () => {
     expect(JSON.stringify(answer)).not.toContain(MARKER);
   });
 
+  it("says which devices and which of a section's texts a contrast finding is about (#3031)", () => {
+    const site = siteWithBareImage();
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "TextSection",
+      props: {
+        id: "story",
+        title: MARKER,
+        text: "",
+        lookTitleColor: "[#ffffff]",
+        lookBackground: "[#000000]",
+        lookHoverColor: { $responsive: { desktop: "[#111111]", mobile: "[#eeeeee]" } },
+      },
+    });
+    const answer = setUp(site).tools.runSiteCheck();
+    const data = answer?.status === "done" && "data" in answer ? answer.data : undefined;
+    const { found } = data as { found: { rule: string; places: object[]; facts?: object[] }[] };
+    const contrast = found.find((each) => each.rule === "contrast");
+    const at = contrast?.places.findIndex((place) => "nodeId" in place && place.nodeId === "story");
+    expect(contrast?.places[at ?? -1]).toMatchObject({ device: "mobile" });
+    expect(contrast?.facts?.[at ?? -1]).toMatchObject({
+      how: "hovered",
+      part: "title",
+      device: "phones",
+    });
+    expect(JSON.stringify(answer)).not.toContain(MARKER);
+  });
+
   it("counts Netlify Forms as able to send once the site has a Netlify destination (4.2)", () => {
     const site = starterSite();
     site.settings.forms.service = { kind: "netlify" };

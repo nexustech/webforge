@@ -58,7 +58,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import { type StoreApi, useStore } from "zustand";
 import type { EditorSession } from "../../editor/editor-session.js";
-import { useDocument } from "../../editor/use-document.js";
+import { useDocument, useUi } from "../../editor/use-document.js";
 import { reportFailure } from "../../log.js";
 import { type SavingFirst, SavingFirstNote, useSavingFirst } from "../../shell/SavingFirstNote.js";
 import { ShadeButton } from "../ShadeButton.js";
@@ -87,7 +87,7 @@ export type OneOffToOwn = {
 
 /** What the colour field needs besides its field's props. */
 export type ColourFieldContext = {
-  readonly session: Pick<EditorSession, "history" | "library">;
+  readonly session: Pick<EditorSession, "history" | "library" | "ui">;
   /**
    * Offers to make a one-off one of the person's colours (TC-3): the second time it's used, and
    * from the picker for any one-off. None where it can't be (a look, *Style this ‹kind›…*).
@@ -399,6 +399,8 @@ export function ColourField({
     () => [there(), { ...(name === undefined ? undefined : hardText?.(name)), node: undefined }],
     sameJson,
   );
+  // And when another device is shown, on which either can be another (#3031).
+  useUi(session, ({ viewport }) => viewport);
   // On what the text is drawn on, in those colours (#670); none over a picture.
   const places = there();
   const [{ palette }] = places;
