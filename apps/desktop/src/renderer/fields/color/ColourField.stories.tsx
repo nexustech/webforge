@@ -268,7 +268,7 @@ const HOVERED = {
 /** What the text on each colour falls short by, as the Edit panel finds it for the selected section. */
 const HARD_TEXTS: Readonly<Record<string, HardText>> = {
   lookGradientTo: { how: "behind", ratio: 1.9, needed: 4.5, graphic: false, gradient: true },
-  lookHoverColor: { how: "hovered", ratio: 2.3, needed: 4.5, graphic: false, gradient: false },
+  lookHoverColor: HOVERED,
   lookColor: { how: "inBox", ratio: 1.2, needed: 4.5, graphic: false, gradient: false },
   lookBackground: { how: "behind", ratio: 1.9, needed: 3, graphic: true, gradient: false },
   iconHovered: { how: "hovered", ratio: 1.9, needed: 3, graphic: true, gradient: false },

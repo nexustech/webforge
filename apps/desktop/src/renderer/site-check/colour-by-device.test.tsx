@@ -4,7 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { type FieldSpec, fieldOff } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
 import { type Breakpoint, type NodeDoc, type Responsive, resolveResponsive } from "@webforge/model";
-import { testNode } from "@webforge/model/testing";
+import { perDevice, testNode } from "@webforge/model/testing";
 import { type Finding, runRule, SITE_CHECK_RULES } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -22,9 +22,6 @@ const FIELD: FieldSpec<"color"> = { kind: "color", label: "Colour", options: [] 
 const FIELDS = ["lookColor", "lookTitleColor", "lookSubtitleColor", "lookBackground"];
 const ALL = [...FIELDS, "lookHoverColor"];
 const [WHITE, BLACK, PALE, DARK] = ["[#ffffff]", "[#000000]", "[#eeeeee]", "[#222222]"];
-const per = (desktop: string, mobile?: string, tablet?: string) => ({
-  $responsive: { desktop, ...(tablet && { tablet }), ...(mobile && { mobile }) },
-});
 const story = (look: Look) =>
   testNode("TextSection", "s", { title: "Our story", text: "<p>Since 1990</p>", ...look });
 const holding = (look: Look, ...content: NodeDoc[]) =>
@@ -39,30 +36,35 @@ function sessionOn(node: NodeDoc) {
   return sessionWith(site);
 }
 
+/** Draws the colour field `name` of what's selected, in Advanced mode, with `value`. */
+function draw(session: ReturnType<typeof sessionOn>, name: string, value: unknown) {
+  const Field = colourField({ session, toOwn: undefined });
+  render(
+    <Field
+      id="field"
+      labelId="label"
+      name={name}
+      field={FIELD}
+      value={value}
+      onChange={vi.fn()}
+      onCommit={vi.fn()}
+      {...fieldOff(undefined)}
+    />,
+    { wrapper: atLevel("advanced") },
+  );
+}
+
 /** What the warning under each colour field of `id` says on `viewed`, by the field's name. */
 function panel(node: NodeDoc, viewed: Breakpoint, id = "s"): Record<string, string> {
   const session = sessionOn(node);
   session.select(id);
   session.setViewport(viewed);
-  const Field = colourField({ session, toOwn: undefined });
   const held = id === "s" ? node : (node.props.content as NodeDoc[])[0];
   return Object.fromEntries(
     ALL.flatMap((name) => {
       const value = held?.props[name] as Responsive<unknown>;
       if (value === undefined) return [];
-      render(
-        <Field
-          id="field"
-          labelId="label"
-          name={name}
-          field={FIELD}
-          value={resolveResponsive(value, viewed)}
-          onChange={vi.fn()}
-          onCommit={vi.fn()}
-          {...fieldOff(undefined)}
-        />,
-        { wrapper: atLevel("advanced") },
-      );
+      draw(session, name, resolveResponsive(value, viewed));
       const said = screen.queryByText(/hard to read/i)?.textContent;
       cleanup();
       return said == null ? [] : [[name, said]];
@@ -122,8 +124,8 @@ const CASES: readonly (readonly [
   [
     "a title for phones only, lost when hovered",
     story({
-      lookTitleColor: per(DARK, WHITE),
-      lookBackground: per(WHITE, BLACK),
+      lookTitleColor: perDevice(DARK, WHITE),
+      lookBackground: perDevice(WHITE, BLACK),
       lookHoverColor: PALE,
       text: "",
     }),
@@ -134,7 +136,7 @@ const CASES: readonly (readonly [
     story({
       lookTitleColor: WHITE,
       lookBackground: BLACK,
-      lookHoverColor: per(DARK, PALE),
+      lookHoverColor: perDevice(DARK, PALE),
       text: "",
     }),
     { lookHoverColor: ["title", "On phones only."] },
@@ -146,17 +148,17 @@ const CASES: readonly (readonly [
   ],
   [
     "a Background for phones only, under a Text colour",
-    holding({ lookBackground: per("theme", BLACK), lookColor: DARK }, words()),
+    holding({ lookBackground: perDevice("theme", BLACK), lookColor: DARK }, words()),
     { lookColor: [undefined, "On phones only."] },
   ],
   [
     "one for tablets only",
-    holding({ lookBackground: per("theme", "theme", BLACK), lookColor: DARK }, words()),
+    holding({ lookBackground: perDevice("theme", "theme", BLACK), lookColor: DARK }, words()),
     { lookColor: [undefined, "On tablets only."] },
   ],
   [
     "one for both",
-    holding({ lookBackground: per("theme", undefined, BLACK), lookColor: DARK }, words()),
+    holding({ lookBackground: perDevice("theme", undefined, BLACK), lookColor: DARK }, words()),
     { lookColor: [undefined, "On phones and tablets only."] },
   ],
   [
@@ -197,9 +199,9 @@ describe("what's hard to read by a section's colours", () => {
 describe("the panel, with the site shown on another device than the fault's", () => {
   it("measures a colour on what's behind it on that device", () => {
     // Dark text reads on a computer's white, and on a phone it's on black; and the other way round.
-    const node = holding({ lookBackground: per(WHITE, BLACK), lookColor: DARK }, words());
+    const node = holding({ lookBackground: perDevice(WHITE, BLACK), lookColor: DARK }, words());
     expect(panel(node, "mobile").lookColor).toMatch(/^Hard to read/);
-    const other = holding({ lookBackground: per(BLACK, WHITE), lookColor: DARK }, words());
+    const other = holding({ lookBackground: perDevice(BLACK, WHITE), lookColor: DARK }, words());
     expect(panel(other, "desktop").lookColor).toMatch(/^Hard to read/);
     expect(panel(other, "mobile").lookColor).toMatch(
       /^On computers and tablets only\. Hard to read/,
@@ -208,23 +210,10 @@ describe("the panel, with the site shown on another device than the fault's", ()
 
   it("follows the device shown, with nothing else changed", () => {
     const session = sessionOn(
-      holding({ lookBackground: per("theme", BLACK), lookColor: DARK }, words()),
+      holding({ lookBackground: perDevice("theme", BLACK), lookColor: DARK }, words()),
     );
     session.select("s");
-    const Field = colourField({ session, toOwn: undefined });
-    render(
-      <Field
-        id="field"
-        labelId="label"
-        name="lookColor"
-        field={FIELD}
-        value={DARK}
-        onChange={vi.fn()}
-        onCommit={vi.fn()}
-        {...fieldOff(undefined)}
-      />,
-      { wrapper: atLevel("advanced") },
-    );
+    draw(session, "lookColor", DARK);
     const said = () => screen.getByText(/hard to read/i).textContent;
     expect(said()).toMatch(ONLY);
     act(() => session.setViewport("mobile"));
@@ -237,16 +226,16 @@ describe("the panel, with the site shown on another device than the fault's", ()
         panel(holding({ lookBackground: background, lookColor: DARK }, words()), viewed)
           .lookColor ?? "",
       )?.[0];
-    expect(shown(per(BLACK, undefined, WHITE), "mobile")).toBe("On computers only.");
-    expect(shown(per(BLACK, BLACK, WHITE), "tablet")).toBe("On computers and phones only.");
-    expect(shown(per(WHITE, BLACK), "tablet")).toBe("On phones only.");
-    expect(shown(per(WHITE, WHITE, BLACK), "mobile")).toBe("On tablets only.");
+    expect(shown(perDevice(BLACK, undefined, WHITE), "mobile")).toBe("On computers only.");
+    expect(shown(perDevice(BLACK, BLACK, WHITE), "tablet")).toBe("On computers and phones only.");
+    expect(shown(perDevice(WHITE, BLACK), "tablet")).toBe("On phones only.");
+    expect(shown(perDevice(WHITE, WHITE, BLACK), "mobile")).toBe("On tablets only.");
   });
 
   it("says a Heading's own on its Colour field alone, and its Background's for a phone", () => {
     const heading = (look: Look) =>
       holding({}, testNode("Heading", "h", { text: "Hours", ...look }));
-    const chosen = heading({ lookColor: DARK, lookBackground: per("theme", BLACK) });
+    const chosen = heading({ lookColor: DARK, lookBackground: perDevice("theme", BLACK) });
     expect(Object.keys(panel(chosen, "desktop", "h"))).toEqual(["lookColor"]);
     expect(Object.keys(panel(chosen, "mobile", "h"))).toEqual(["lookColor"]);
   });

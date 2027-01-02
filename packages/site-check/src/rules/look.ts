@@ -1,5 +1,4 @@
 import {
-  type Breakpoint,
   type ColorRole,
   findUnderlinedText,
   hasLink,
@@ -94,38 +93,24 @@ export const contrastRule: CheckRule = {
     // never on their own: a pale colour kept for backgrounds isn't hard to read until it's text.
     // One walk for both: rich text's colour marks, and the fields that colour text.
     const { devicesAt, behindOf, hard } = textThereIn(input);
-    /** The colour of `placed` on `device` where it's hard to read there, and the colour itself. */
-    const ownIn = (placed: PlacedValue, use: ColourUse, ref: string, device: Breakpoint) => {
-      const behind = behindOf(placed, device);
-      const fault = behind && ownColourHard(theme, placed, use, ref, behind, device);
-      return fault && { ...fault, ref };
-    };
-    const own = (
-      placed: PlacedValue,
-      faults: readonly (HardToRead & { readonly ref: string })[],
-    ) => {
-      const refs = new Map(faults.map(({ by, ref }) => [by, ref]));
+    const own = (placed: PlacedValue, faults: readonly HardToRead[]) => {
       const isMark = !Object.hasOwn(COLOUR_FIELDS, placed.field);
       for (const rows of rowsOf(faults)) {
         found.push(
-          ...findingsOf(elementPlace(placed), rows, ({ by }) => {
-            const foreground = refs.get(by) ?? "";
-            const key = isMark ? `${fieldKey(placed)}/${foreground}` : fieldKey(placed);
-            return { key, values: { foreground } };
-          }),
+          ...findingsOf(elementPlace(placed), rows, ({ ref = "" }) => ({
+            key: isMark ? `${fieldKey(placed)}/${ref}` : fieldKey(placed),
+            values: { foreground: ref },
+          })),
         );
       }
     };
-    const marks = (placed: PlacedValue) => {
-      if (typeof placed.value !== "string") return;
-      const refs = [...placed.value.matchAll(/<span class="(text-[a-z-]+)"/g)].flatMap(
-        ([, name = ""]) => MARK_COLORS.get(name) ?? [],
-      );
-      if (refs.length === 0) return;
+    const marks = (placed: PlacedValue, refs: ReadonlySet<string>) => {
       // The first in each text that's hard to read, on each device.
       const faults = devicesAt(placed).flatMap((device) => {
+        const behind = behindOf(placed, device);
+        if (behind === undefined) return [];
         for (const ref of refs) {
-          const fault = ownIn(placed, MARK_USE, ref, device);
+          const fault = ownColourHard(theme, placed, MARK_USE, ref, behind, device);
           if (fault !== undefined) return [fault];
         }
         return [];
@@ -133,11 +118,6 @@ export const contrastRule: CheckRule = {
       own(placed, faults);
     };
     const colours = (placed: PlacedValue) => {
-      if (!Object.hasOwn(COLOUR_FIELDS, placed.field)) {
-        // A colour field's value is never rich text: only rich text has marks to read.
-        marks(placed);
-        return;
-      }
       const use = colourUseOf(
         input.catalogue[placed.node.type],
         placed.field,
@@ -146,7 +126,9 @@ export const contrastRule: CheckRule = {
       if (use === undefined) return;
       const faults = devicesAt(placed).flatMap((device) => {
         const ref = resolveResponsive(placed.value as Responsive<unknown>, device);
-        return typeof ref === "string" ? (ownIn(placed, use, ref, device) ?? []) : [];
+        const behind = typeof ref === "string" ? behindOf(placed, device) : undefined;
+        if (typeof ref !== "string" || behind === undefined) return [];
+        return ownColourHard(theme, placed, use, ref, behind, device) ?? [];
       });
       own(placed, faults);
     };
@@ -159,7 +141,11 @@ export const contrastRule: CheckRule = {
       ["richtext", "color"],
       (placed) => {
         const each = { ...placed, ancestors };
-        work.push(() => colours(each));
+        if (Object.hasOwn(COLOUR_FIELDS, placed.field)) work.push(() => colours(each));
+        else {
+          const refs = marksIn(placed.value);
+          if (refs.size > 0) work.push(() => marks(each, refs));
+        }
       },
       (placed) => {
         ancestors = [...placed.ancestors];
@@ -188,6 +174,16 @@ export const contrastRule: CheckRule = {
     return found;
   }),
 };
+
+/** The colours that `value`'s marks give words in it, each once: none for a value that isn't text. */
+const marksIn = (value: unknown): ReadonlySet<string> =>
+  new Set(
+    typeof value === "string"
+      ? [...value.matchAll(/<span class="(text-[a-z-]+)"/g)].flatMap(
+          ([, name = ""]) => MARK_COLORS.get(name) ?? [],
+        )
+      : [],
+  );
 
 /** What a colour mark in rich text needs: text's, whatever the size it's set in. */
 const MARK_USE: ColourUse = { graphic: false, styles: [] };

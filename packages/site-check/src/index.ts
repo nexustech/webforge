@@ -30,7 +30,7 @@ export { withCodeWords } from "./rules/css.js";
 export { leftOutRule } from "./rules/left-out.js";
 export { BUILT_PAGE_RULES } from "./rules/page-size.js";
 export { siteCollects, siteEmbeds } from "./rules/privacy.js";
-export { evenPlaces, placesBehind } from "./text-there.js";
+export { evenPlaces, knownPlaces, placesBehind } from "./text-there.js";
 export type {
   CheckInput,
   CheckLevel,

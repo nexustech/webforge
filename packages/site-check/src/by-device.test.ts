@@ -5,7 +5,7 @@ import {
   resolveResponsive,
   type ThemeTokens,
 } from "@webforge/model";
-import { testNode, testSite } from "@webforge/model/testing";
+import { perDevice, testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { ignoreKey, reportOf, ruleSteps } from "./check.js";
@@ -15,9 +15,6 @@ import { findIn, presetNamed } from "./test-site.test-helper.js";
 // Text that's hard to read on a phone or a tablet by a colour for those alone (#3031).
 
 type Look = Readonly<Record<string, unknown>>;
-const per = (desktop: string, mobile?: string, tablet?: string) => ({
-  $responsive: { desktop, ...(tablet && { tablet }), ...(mobile && { mobile }) },
-});
 
 const findings = (node: NodeDoc, theme: ThemeTokens = presetNamed("studio")) =>
   findIn(contrastRule, { ...testSite([node]), theme }).filter(
@@ -39,9 +36,9 @@ describe("a colour for phones or tablets alone", () => {
   it("has a row that says which, and opens on that device", () => {
     const own = { lookColor: DARK };
     for (const [background, device, only] of [
-      [per("theme", DARK), "mobile", "phones"],
-      [per("theme", "theme", DARK), "tablet", "tablets"],
-      [per("theme", undefined, DARK), "tablet", "phonesAndTablets"],
+      [perDevice("theme", DARK), "mobile", "phones"],
+      [perDevice("theme", "theme", DARK), "tablet", "tablets"],
+      [perDevice("theme", undefined, DARK), "tablet", "phonesAndTablets"],
     ] as const) {
       const [found, ...others] = findings(section({ lookBackground: background, ...own }));
       expect(others).toEqual([]);
@@ -52,12 +49,14 @@ describe("a colour for phones or tablets alone", () => {
   });
 
   it("is found behind a text's own colour, a marked word and a hovered section alike", () => {
-    const phones = { lookBackground: per("theme", DARK) };
+    const phones = { lookBackground: perDevice("theme", DARK) };
     const mark = '<p>Open <span class="text-primary">late</span></p>';
     const found = [
       findings(section(phones, { lookColor: DARK })),
-      findings(section({ lookBackground: per("theme", "primary") }, { lookColor: DARK }, mark)),
-      findings(section({ lookColor: DARK, lookHoverColor: per("theme", DARK) })),
+      findings(
+        section({ lookBackground: perDevice("theme", "primary") }, { lookColor: DARK }, mark),
+      ),
+      findings(section({ lookColor: DARK, lookHoverColor: perDevice("theme", DARK) })),
     ].map((all) =>
       all.map(({ key, values }) => [key.split("/").slice(2).join("/"), values?.device]),
     );
@@ -68,14 +67,16 @@ describe("a colour for phones or tablets alone", () => {
 
   it("has no row of its own where the fault is the computer's", () => {
     const same = findings(
-      section({ lookBackground: per(DARK, PALE), lookColor: DARK }, { lookBackground: DARK }),
+      section({ lookBackground: perDevice(DARK, PALE), lookColor: DARK }, { lookBackground: DARK }),
     );
     const keys = same.map(({ key }) => key.split("/").slice(1).join("/"));
     expect(keys).toEqual(["s/lookColor", "t/lookBackground/behind"]);
   });
 
   it("waits while the computer's row for its field is listed, and shows once that's ignored", () => {
-    const found = findings(section({ lookBackground: per(DARK, "[#222222]"), lookColor: DARK }));
+    const found = findings(
+      section({ lookBackground: perDevice(DARK, "[#222222]"), lookColor: DARK }),
+    );
     const [computer = "", phone = "", ...others] = found.map(({ key }) => key);
     expect(others).toEqual([]);
     expect(phone).toBe(`${computer}/small`);
@@ -110,24 +111,24 @@ describe("each device, against the site with that device's values alone", () => 
   const gradient = { lookGradientFrom: "base-100", lookGradientTo: "neutral" };
   const SECTIONS: readonly Look[] = [
     { lookBackground: "neutral" },
-    { lookBackground: per("theme", "neutral") },
-    { lookBackground: per("neutral", "base-100") },
-    { lookBackground: per("primary/20", undefined, "neutral") },
-    { lookBackground: per("base-200", "neutral/80", "accent") },
-    { ...gradient, lookGradientDirection: per("none", "toRight") },
-    { lookHoverColor: per("theme", "neutral") },
-    { lookBackground: per("theme", "neutral"), colors: "inverse" },
+    { lookBackground: perDevice("theme", "neutral") },
+    { lookBackground: perDevice("neutral", "base-100") },
+    { lookBackground: perDevice("primary/20", undefined, "neutral") },
+    { lookBackground: perDevice("base-200", "neutral/80", "accent") },
+    { ...gradient, lookGradientDirection: perDevice("none", "toRight") },
+    { lookHoverColor: perDevice("theme", "neutral") },
+    { lookBackground: perDevice("theme", "neutral"), colors: "inverse" },
   ];
   const COLOURS: readonly Look[] = [
     {},
     { lookColor: "base-content" },
-    { lookColor: per("base-content", "[#ffffff]") },
-    { lookColor: per("[#777777]", "base-content", "[#bbbbbb]") },
+    { lookColor: perDevice("base-content", "[#ffffff]") },
+    { lookColor: perDevice("[#777777]", "base-content", "[#bbbbbb]") },
   ];
   const ITEMS: readonly Look[] = [
     {},
     { lookBackground: "secondary/20" },
-    { lookBackground: per("theme", "base-200/50", "accent/20") },
+    { lookBackground: perDevice("theme", "base-200/50", "accent/20") },
   ];
   const onlyOn = (node: NodeDoc, device: Breakpoint): NodeDoc => ({
     ...node,

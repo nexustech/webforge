@@ -202,8 +202,12 @@ export function createSiteCheck(
     const { live } = passes.setter();
     const site = document.getState();
     const pieces = everyRule(site);
-    /** Runs at least one piece, then more while `hasRoom`; `again` has it go on later. */
-    const go = (hasRoom: () => boolean, again: () => void) => {
+    /** Runs at least one piece, then more while this turn has room, and goes on in another. */
+    const step = (deadline?: IdleDeadline) => {
+      if (!live()) return;
+      // No idle period in IDLE_TIMEOUT_MS, or none to be had: a busy window still gets there.
+      const idle = deadline?.didTimeout === false ? deadline : undefined;
+      const end = performance.now() + BUSY_TURN_MS;
       do {
         const piece = pieces.next();
         if (piece.done === true) {
@@ -212,25 +216,9 @@ export function createSiteCheck(
           show();
           return;
         }
-      } while (hasRoom());
-      again();
-    };
-    const turn = () => {
-      if (!live()) return;
-      const end = performance.now() + BUSY_TURN_MS;
-      go(
-        () => performance.now() < end,
-        () => setTimeout(turn, 0),
-      );
-    };
-    const step = (deadline?: IdleDeadline) => {
-      // No idle period in IDLE_TIMEOUT_MS, or none to be had: a busy window still gets there.
-      if (deadline === undefined || deadline.didTimeout) return turn();
-      if (!live()) return;
-      go(
-        () => deadline.timeRemaining() > IDLE_MARGIN_MS,
-        () => whenIdle(step),
-      );
+      } while (idle ? idle.timeRemaining() > IDLE_MARGIN_MS : performance.now() < end);
+      if (idle) whenIdle(step);
+      else setTimeout(step, 0);
     };
     whenIdle(step);
   };

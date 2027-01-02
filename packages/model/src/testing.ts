@@ -41,6 +41,11 @@ export const testNode = (
   props: Readonly<Record<string, unknown>> = {},
 ): NodeDoc => ({ type, props: { id, ...props } });
 
+/** A value of its own for a phone, a tablet or both, and `desktop` on the rest. */
+export const perDevice = (desktop: string, mobile?: string, tablet?: string) => ({
+  $responsive: { desktop, ...(tablet && { tablet }), ...(mobile && { mobile }) },
+});
+
 /** A made-up SHA-256 in hex, 64 of `char`: a stored file's hash, for a test. */
 export const testHash = (char = "a"): string => char.repeat(64);
 

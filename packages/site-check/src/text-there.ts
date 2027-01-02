@@ -57,12 +57,18 @@ const onEachDevice = () => ({
   desktop: new WeakMap(),
 });
 
+/** Where `textDownTo` keeps what's in each item that holds others, for many texts of one site. */
+export const knownPlaces = (): NonNullable<Parameters<typeof textDownTo>[1]["known"]> => ({
+  even: onEachDevice(),
+  odd: onEachDevice(),
+});
+
 /** What the functions here read of a site, worked out once for one check of it; see `textDownTo`. */
 function factsOf(input: CheckInput) {
   const { site, catalogue } = input;
   const read = new Map<NodeDoc, NodeDoc["props"]>();
   return {
-    known: { even: onEachDevice(), odd: onEachDevice() },
+    known: knownPlaces(),
     evens: evenPlaces(input),
     componentOf: (type: string) => catalogue[type],
     // Asked again of an element for each one in it, so copied from the site once.

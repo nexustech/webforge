@@ -12,6 +12,7 @@ import {
 import {
   type HardToRead,
   hardToRead,
+  knownPlaces,
   measuredOnce,
   ownColourHard,
   placesBehind,
@@ -29,7 +30,7 @@ import {
 } from "@webforge/site-components";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { fieldTarget } from "../../editor/field-target.js";
-import { breakpointOf } from "../../editor/responsive-value.js";
+import { breakpointOf, DEVICES } from "../../editor/responsive-value.js";
 import { placed, placeFacts } from "../../editor/where-placed.js";
 import type { FieldRendererContext } from "../field-context.js";
 import { colourFieldRenderer } from "./ColourField.js";
@@ -62,8 +63,6 @@ export const textThereIn = (
     device,
   );
 
-const DEVICES = ["desktop", "tablet", "mobile"] as const satisfies readonly Breakpoint[];
-
 /**
  * What's hard to read by a colour of the last of `nodes`, which run from a section down to it, by that
  * colour's field (#2980), with the site shown on `viewed`: its own text, or a text in it; and what its own
@@ -78,7 +77,7 @@ function hardTextsIn(
 ): ReadonlyMap<string, Said> {
   const target = nodes.at(-1);
   if (target === undefined) return new Map();
-  const facts = placeFacts(session, theme);
+  const facts = { ...placeFacts(session, theme), known: knownPlaces() };
   const valuesIn = (node: NodeDoc) => ({
     ...facts.componentOf(node.type)?.defaults,
     ...facts.valuesOf(node),

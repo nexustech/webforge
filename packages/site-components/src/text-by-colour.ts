@@ -252,7 +252,6 @@ const COLOURING: readonly string[] = [
   "lookGradientTo",
 ];
 const SMALLER = ["tablet", "mobile"] as const satisfies readonly Breakpoint[];
-const NONE: readonly Breakpoint[] = [];
 
 /**
  * The smaller devices on which an element with `values` has another colour than on a computer (#3031):
@@ -263,7 +262,6 @@ export function otherDevices(values: Readonly<Record<string, unknown>>): readonl
     const value = values[field] as Responsive<unknown>;
     return isResponsiveValue(value) ? [value] : [];
   });
-  if (set.length === 0) return NONE;
   return SMALLER.filter((device) =>
     set.some((value) => resolveResponsive(value, device) !== resolveResponsive(value, "desktop")),
   );

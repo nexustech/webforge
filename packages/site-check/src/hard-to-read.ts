@@ -35,6 +35,8 @@ export type HardToRead = Pick<TextByColour, "node" | "field" | "part"> & {
   readonly gradient: boolean;
   /** A theme colour that reads on both ends of the gradient, as a colour ref, if one does. */
   readonly suggested?: string | undefined;
+  /** For a colour of its own, that colour. */
+  readonly ref?: string | undefined;
 };
 
 /** What a text's contrast was measured on, and what it came to; none where that can't be known. */
@@ -131,7 +133,8 @@ export function ownColourHard(
   const gradient = behind.colours.length > 1;
   const suggested = gradient ? readableTextColour(theme, behind, needed) : undefined;
   const by = JSON.stringify([ref, behind.colours]);
-  return { node, field, how: "own", device, by, ratio, needed, graphic, gradient, suggested };
+  const where = { node, field, how: "own", ref, device, by } as const;
+  return { ...where, ratio, needed, graphic, gradient, suggested };
 }
 
 /** The one of `found` that falls furthest short: a title needs less contrast than the text under it. */
