@@ -24,8 +24,11 @@ type ClassNames = {
   readonly variables?: readonly string[];
 };
 
-/** The CSS variables `css` defines (`--brand: …`), in its order, each once. */
-export const variablesIn = (css: string) => [...new Set(css.match(/--[\w-]+(?=\s*:)/g))];
+/**
+ * The CSS variables `css` defines (`--brand: …`), in its order, each once. A name starts only where
+ * none is under way, so `.card--big:hover` defines none, and a long run of hyphens is read once.
+ */
+export const variablesIn = (css: string) => [...new Set(css.match(/(?<![\w-])--[\w-]+(?=\s*:)/g))];
 
 /** Each theme's variables, worked out once. */
 const variablesOfTheme = new WeakMap<Theme, readonly string[]>();
@@ -136,10 +139,9 @@ export function createSiteFacts(
         reading = true;
         idle(readNext);
       }
-      if (known !== null) return { names: known.names };
-      return {
-        names: namesOf(site, siteSelectors(site, session, { collectedOnly: true }), catalogue),
-      };
+      // Only the pages' classes wait: those known before, or what's been read so far.
+      const used = known?.used ?? siteSelectors(site, session, { collectedOnly: true });
+      return { names: namesOf(site, used, catalogue) };
     },
     subscribe(then) {
       waiting.add(then);

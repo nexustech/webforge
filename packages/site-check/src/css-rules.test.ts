@@ -79,4 +79,14 @@ describe("cssRules (6.8)", () => {
 
     expect(Date.now() - started).toBeLessThan(MOST_MS);
   });
+
+  it("reads past comments that never close in one pass, and takes out those that do", () => {
+    // In strings, which the rules are read past, so all of them reach one selector.
+    const started = Date.now();
+    const [rule] = cssRules(`${'"/*"'.repeat(LENGTH / 4)}{}`);
+
+    expect(Date.now() - started).toBeLessThan(MOST_MS);
+    expect(rule?.selector).toHaveLength(LENGTH);
+    expect(cssRules("/* a */.b/* c */.d/**/{}").map(({ selector }) => selector)).toEqual([".b .d"]);
+  });
 });

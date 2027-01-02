@@ -82,7 +82,18 @@ function stringEnd(css: string, start: number): number {
   return index + 1;
 }
 
-const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, " ");
+/** `css` with a space for each comment, in one pass (#3232). One that never closes is left in. */
+function withoutComments(css: string): string {
+  let plain = "";
+  let from = 0;
+  for (;;) {
+    const start = css.indexOf("/*", from);
+    const end = start === -1 ? -1 : css.indexOf("*/", start + 2);
+    if (end === -1) return plain + css.slice(from);
+    plain += `${css.slice(from, start)} `;
+    from = end + 2;
+  }
+}
 
 /** The selectors of a selector list: split at its commas, not those in brackets or strings. */
 function splitSelectors(list: string): string[] {

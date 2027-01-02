@@ -2,7 +2,7 @@ import { DEFAULT_THEME, type SharedSectionId, type SiteDoc } from "@webforge/mod
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { createSiteFacts, themeVariables } from "./site-names.js";
+import { createSiteFacts, themeVariables, variablesIn } from "./site-names.js";
 
 /** An idle window a test drives: each call of `next` is an idle period with no time to spare. */
 function idleByHand() {
@@ -113,11 +113,30 @@ describe("createSiteFacts (6.8)", () => {
     });
     const changed = facts.read(undefined);
     expect(changed.used).toBeUndefined();
-    expect(changed.names).toBe(read.names);
+    expect(changed.names).toEqual(read.names);
     stop();
     all();
     expect(then).toHaveBeenCalledOnce();
     expect(facts.read(undefined).names.classes).toContain("brand-new");
+  });
+
+  it("offers the theme's variables and the catalogue's at once, while the pages are read again", () => {
+    const { idle, all } = idleByHand();
+    const session = sessionWith(starterSite());
+    const facts = createSiteFacts(session, idle);
+    facts.read(undefined);
+    all();
+    expect(facts.read(undefined).names.variables).not.toContain("--color-own-sky");
+
+    session.edit("props", "Edited theme", (draft) => {
+      draft.theme.ownColors = [{ id: "sky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } }];
+      draft.theme.looks = { Heading: { lookGradientTo: "neutral" } };
+    });
+    const { names, used } = facts.read({ classes: [], variables: ["--text-xl"] });
+
+    expect(used).toBeUndefined();
+    expect(names.variables).toEqual(expect.arrayContaining(["--color-own-sky", "--text-xl"]));
+    expect(names.classes).toContain("site-heading");
   });
 
   it("reads the pages when next asked, after one that couldn't be drawn", () => {
@@ -140,6 +159,22 @@ describe("createSiteFacts (6.8)", () => {
     facts.read(undefined);
     all();
     expect(facts.read(undefined).used?.classes.has("site-heading")).toBe(true);
+  });
+});
+
+describe("variablesIn", () => {
+  it("finds each variable the CSS defines once, and no part of another name", () => {
+    const css = ":root{--a:1;--b-c :2;--a:3}.card--big:hover{color:var(--d)}";
+
+    expect(variablesIn(css)).toEqual(["--a", "--b-c"]);
+  });
+
+  // Each took the square of its length: 40 KB took 6 to 19 s (#3232). Read once, it's well under 1 s.
+  it.each(["-", "--a"])("reads nothing but %s in one pass", (part) => {
+    const started = Date.now();
+
+    expect(variablesIn(part.repeat(200_000 / part.length))).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(30_000);
   });
 });
 
