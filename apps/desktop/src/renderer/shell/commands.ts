@@ -1,5 +1,5 @@
 import { isMac, parseShortcut, toast, withKeys } from "@webforge/editor-ui";
-import { OPEN_HAS_KEYS, OPEN_OVER_PAGE } from "@webforge/editor-ui/open-dialogs";
+import { HAS_KEYS, OPEN_OVER_PAGE } from "@webforge/editor-ui/open-dialogs";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { usageCommandOf } from "../../shared/usage.js";
@@ -472,13 +472,13 @@ const CONTROL_ROLES: ReadonlySet<string> = new Set([
 
 /**
  * Whether a dialog or a menu has the keys: `target` is inside one, or the editor window `doc` has
- * a dialog or a menu open (a key pressed in the canvas while one is open counts too). Not one
- * closing, though the focus is still in it: a chosen menu fades for a moment.
+ * a dialog or a menu open (a key pressed in the canvas while one is open counts too). Not a
+ * dialog closing, though the focus is still in it; a menu closing keeps them (`MENU`).
  * Duck-typed, as in {@link isFocusedControl}.
  */
 function isInDialog(target: EventTarget | null, doc: Pick<Document, "querySelector">): boolean {
   const element = target as { closest?: (selector: string) => unknown } | null;
-  return element?.closest?.(OPEN_HAS_KEYS) != null || hasModalOpen(doc);
+  return element?.closest?.(HAS_KEYS) != null || hasModalOpen(doc);
 }
 
 /** Whether the editor window `doc` has a dialog, a question or a menu open, which has the keys. */

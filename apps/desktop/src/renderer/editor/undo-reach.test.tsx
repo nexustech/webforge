@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -108,6 +108,23 @@ describe("a dialog fading out", () => {
     const { rerender } = render(<Stack />);
     rerender(<Stack open={false} />);
     expect(screen.queryByText("Under", { selector: "h2" })).not.toBeNull();
+    expect(reaches()).toBe(true);
+  });
+});
+
+describe("a menu fading out", () => {
+  menusFadeOut("dropdown-menu-content");
+
+  it("keeps Undo while the focus is in it, as what was chosen there runs once it has gone", () => {
+    const { rerender } = render(<Stack open={false} over="menu" />);
+    const item = screen.getByRole("menuitem", { name: "Style" });
+    rerender(<Stack open={false} />);
+    expect(item.isConnected).toBe(true);
+    expect(item.closest('[data-state="closed"]')).not.toBeNull();
+    act(() => item.focus());
+    expect(reaches()).toBe(false);
+    // Gone, with what was chosen run.
+    cleanup();
     expect(reaches()).toBe(true);
   });
 });

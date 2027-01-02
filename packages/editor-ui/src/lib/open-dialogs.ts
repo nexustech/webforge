@@ -14,13 +14,15 @@ const open = (selector: string) => `${selector}:not([data-state="closed"])`;
  */
 export const OPEN_DIALOG = open('[data-slot="dialog-content"]');
 
+/**
+ * A menu, one closing too: while the focus is still in it, the command chosen there may not have run
+ * (`useMenuDialog` runs it once the menu has gone), and no key may run another before it.
+ */
+export const MENU = '[role="menu"]';
+
 /** Anything open that has the keys: a dialog, a question (`AlertDialogContent`) or a menu. */
 // pieces: a list of CSS selectors, which are code
-export const OPEN_OVER_PAGE = [
-  OPEN_DIALOG,
-  open('[role="alertdialog"]'),
-  open('[role="menu"]'),
-].join(", ");
+export const OPEN_OVER_PAGE = [OPEN_DIALOG, open('[role="alertdialog"]'), open(MENU)].join(", ");
 
 /**
  * What can hold text of its own: a dialog, a question or a popover, which Radix gives a dialog's
@@ -29,8 +31,8 @@ export const OPEN_OVER_PAGE = [
  */
 export const OPEN_HOLDS_TEXT = open(':is([role="dialog"], [role="alertdialog"])');
 
-/** Anything open that has the keys pressed in it: as {@link OPEN_HOLDS_TEXT}, and a menu. */
-export const OPEN_HAS_KEYS = `${OPEN_HOLDS_TEXT}, ${open('[role="menu"]')}`;
+/** What has the keys pressed in it: as {@link OPEN_HOLDS_TEXT}, and a {@link MENU}. */
+export const HAS_KEYS = `${OPEN_HOLDS_TEXT}, ${MENU}`;
 
 /** The mark of a dialog that edits the site as it goes: `DialogContent`'s `editsSite`. */
 export const EDITS_SITE_ATTRIBUTE = "data-edits-site";

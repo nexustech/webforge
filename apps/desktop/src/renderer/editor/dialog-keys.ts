@@ -1,5 +1,6 @@
 import {
   EDITS_SITE_ATTRIBUTE,
+  MENU,
   OPEN_HOLDS_TEXT,
   OPEN_OVER_PAGE,
 } from "@webforge/editor-ui/open-dialogs";
@@ -52,9 +53,13 @@ export function isDialogText(target: EventTarget | null): boolean {
  * while a dialog, a question or a menu is open over it, as the person is looking at that and may
  * not see the page behind it change. A dialog that edits the site as it goes (Theme Studio, P5) says
  * so (`DialogContent`'s `editsSite`), and then they do. The one on top decides, which is the last in
- * the page: each is added to its end as it opens. A popover or a notice never does.
+ * the page: each is added to its end as it opens. A popover or a notice never does. Nor while
+ * the focus is in a menu closing: the command chosen there runs first.
  */
-export function undoReachesSite(doc: Pick<Document, "querySelectorAll">): boolean {
+export function undoReachesSite(
+  doc: Pick<Document, "querySelectorAll" | "activeElement">,
+): boolean {
+  if (doc.activeElement?.closest(MENU) != null) return false;
   const top = [...doc.querySelectorAll(OPEN_OVER_PAGE)].at(-1);
   return top === undefined || top.hasAttribute(EDITS_SITE_ATTRIBUTE);
 }
