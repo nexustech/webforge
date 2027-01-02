@@ -109,11 +109,11 @@ describe("an image that fills its half (#1587)", () => {
   });
 
   it("keeps the focal point, and a crop's shape doesn't outrank the half's", () => {
-    const style = drawn(half, { ...photo, aspectRatio: "1 / 1" })
+    const style = drawn(half, { ...photo, objectViewBox: "inset(0% 37.5% 0% 0%)" })
       .querySelector("img")
       ?.getAttribute("style");
     expect(style).toContain("object-position:20% 30%");
-    expect(style).not.toMatch(/(^|;)aspect-ratio/);
+    expect(style).not.toMatch(/aspect-ratio|object-fit/);
   });
 
   it("puts the section's padding round the text, and the image first in the page", () => {

@@ -372,22 +372,12 @@ export type ResolvedImage = {
   readonly alt: string;
   /** Where to keep the image in view when it is cut to fit (`object-position`, G14). */
   readonly objectPosition?: string;
-  /**
-   * Show the image at this shape (`aspect-ratio`, e.g. `1 / 1`), cut to fit around
-   * `objectPosition`. Set on the canvas, which shows the uncut original; exports cut the files.
-   */
+  /** Show the image at this shape (`aspect-ratio`), cut to fill it: a device frame's (#1636). */
   readonly aspectRatio?: string;
   /**
-   * On the canvas, whose file is uncut, a crop as the export's file has it (#1636), for what cuts
-   * it again: the `object-view-box` that shows the crop alone, and the focal point inside it.
-   * `objectPosition` can't say it: that only moves the original, so a smaller cut of the crop
-   * would show what's outside it.
+   * The part of the file that is the picture (`object-view-box`): its crop. Only on the canvas,
+   * whose file is the uncut original; the export's files are cut (#3230).
    */
-  readonly cropped?: {
-    readonly objectViewBox: string;
-    readonly objectPosition: string | undefined;
-  };
-  /** Only the part of the file to draw, of a `cropped` image cut again. The canvas's only. */
   readonly objectViewBox?: string;
 };
 

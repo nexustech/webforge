@@ -114,11 +114,9 @@ describe("where a framed image is cut", () => {
   it("is from the crop alone on the canvas, at its focal point or its top", () => {
     const cropped = {
       ...tall,
-      aspectRatio: "3 / 4",
-      objectPosition: "50% 80%",
-      cropped: { objectViewBox: "inset(10% 0% 20% 0%)", objectPosition: undefined },
+      objectViewBox: "inset(10% 0% 20% 0%)",
     };
-    const focal = { ...cropped, cropped: { ...cropped.cropped, objectPosition: "20% 60%" } };
+    const focal = { ...cropped, objectPosition: "20% 60%" };
     for (const frame of ["browser", "phone"]) {
       const top = img("Image", { frame }, cropped).getAttribute("style");
       expect(top).toContain("object-view-box:inset(10% 0% 20% 0%)");
@@ -127,10 +125,10 @@ describe("where a framed image is cut", () => {
         "object-position:20% 60%",
       );
     }
-    // Without a frame, at the crop's own shape, as before.
-    const plain = img("Image", { frame: "none" }, cropped).getAttribute("style");
-    expect(plain).toContain("object-position:50% 80%");
-    expect(plain).not.toContain("object-view-box");
+    // Without a frame, the crop alone too, and its place only its focal point's (#3230).
+    expect(img("Image", { frame: "none" }, cropped).getAttribute("style")).toBe(
+      "object-view-box:inset(10% 0% 20% 0%)",
+    );
   });
 
   it("follows each post's picture in a Blog's design: tall, wide, or none (6.10a)", () => {
