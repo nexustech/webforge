@@ -3,7 +3,7 @@ import { Button, type EditorLevel, EditorLevelProvider, MenuClearance } from "@w
 import { reason } from "@webforge/i18n";
 import { BotIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import type { AutosaveState } from "../storage/autosave.js";
@@ -240,12 +240,18 @@ export const AdvancedMenu: Story = {
   },
 };
 
+/** One in each of the menus the rest leave empty, so all five have a title, as in the app. */
+const OTHER_MENUS: readonly CommandSpec[] = [
+  { id: COMMAND_IDS.theme, label: "Show Theme Tab", menu: "site", run: noop },
+  { id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: noop },
+];
+
 /** What the window's own buttons and the bar's edge take on Linux at 100%, in place of its 4 px. */
 const LINUX_CONTROLS_PX = 109;
 
 /** Every area's commands, with Site Check's `status` in full, its words and its number. */
 const withCount = (status: string, leastStatus?: string) =>
-  COMMANDS.map((command) =>
+  [...COMMANDS, ...OTHER_MENUS].map((command) =>
     command.id === COMMAND_IDS.siteCheck
       ? { ...command, status, shortStatus: status, leastStatus }
       : command,
@@ -273,6 +279,14 @@ export const SmallLaptopAt150: Story = {
       )}
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    const story = within(canvasElement);
+    const words = () =>
+      story.getAllByRole("button", { name: /^Site Check/ }).map((button) => button.textContent);
+    await waitFor(() => expect(words()).toEqual(["99", "", "99", ""]));
+    // The shortcut in the two wider bars only.
+    await expect(canvasElement.querySelectorAll("kbd")).toHaveLength(2);
+  },
 };
 
 /** Every optional control's commands, with Site Check's longest count. */
@@ -283,9 +297,7 @@ const EVERYTHING: readonly CommandSpec[] = [
       : command,
   ),
   USE_SIMPLE,
-  // One in each of the menus the rest leave empty, so all five have a title.
-  { id: COMMAND_IDS.theme, label: "Show Theme Tab", menu: "site", run: noop },
-  { id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: noop },
+  ...OTHER_MENUS,
 ];
 
 /** An AI app's sign, as AiAppsStatus draws it while one is connected. */
