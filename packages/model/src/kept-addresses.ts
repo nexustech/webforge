@@ -48,8 +48,8 @@ export function keptAddressWorks(
 /**
  * Leaves out of `draft`'s Site Settings the old addresses that no longer mean anything: a page is
  * at the address again (a page renamed back, or a new page), its page was deleted or is "Page not
- * found", or another entry has the address already, in any case (the later one stays). None left
- * is none at all (ADR 0012).
+ * found", or another entry has the address already, in any case (the later one stays). Past the
+ * list's limit, the oldest go too. None left is none at all (ADR 0012).
  */
 export function tidyKeptAddresses(draft: SiteDoc): void {
   const kept = draft.settings.search.keptAddresses;
@@ -61,18 +61,20 @@ export function tidyKeptAddresses(draft: SiteDoc): void {
     byFile.delete(fileKey(entry.from));
     byFile.set(fileKey(entry.from), entry);
   }
-  const tidy = [...byFile.values()];
+  const tidy = [...byFile.values()].slice(-KEPT_ADDRESSES_MAX);
+  if (tidy.length === 0) {
+    delete draft.settings.search.keptAddresses;
+    return;
+  }
   if (tidy.length === kept.length && tidy.every((entry, at) => entry === kept[at])) return;
-  if (tidy.length === 0) delete draft.settings.search.keptAddresses;
-  else draft.settings.search.keptAddresses = tidy;
+  draft.settings.search.keptAddresses = tidy;
 }
 
 /**
  * Makes `change` to `draft` (an undo step's), keeping working the old address of each ordinary page
  * whose address it changes (#862): a rename, a new file name, a move to or from a folder, a new
  * Home page. Each is added to Site Settings' list, the most recent last, then the list is tidied
- * ({@link tidyKeptAddresses}), so an address a page has again is no longer kept. Past the list's
- * limit, the oldest entries go.
+ * ({@link tidyKeptAddresses}), so an address a page has again is no longer kept.
  */
 export function keepingOldAddresses(draft: SiteDoc, change: () => void): void {
   const before = new Map(draft.pageOrder.map((id) => [id, pageFile(draft, id)]));
@@ -84,8 +86,7 @@ export function keepingOldAddresses(draft: SiteDoc, change: () => void): void {
     if (was !== undefined && was !== pageFile(draft, id)) added.push({ from: was, page: id });
   }
   if (added.length > 0) {
-    const kept = [...keptAddressesOf(draft), ...added];
-    draft.settings.search.keptAddresses = kept.slice(-KEPT_ADDRESSES_MAX);
+    draft.settings.search.keptAddresses = [...keptAddressesOf(draft), ...added];
   }
   tidyKeptAddresses(draft);
 }

@@ -7,7 +7,6 @@ import {
   DAYS,
   type Day,
   fileKey,
-  KEPT_ADDRESSES_MAX,
   type MediaId,
   onlyStyleBriefChanged,
   type SiteDoc,
@@ -529,16 +528,14 @@ function keptAfter(
     ({ from }) => fileKey(from),
   );
   if (kept === now) return now.length === 0 ? {} : { keptAddresses: [...now] };
-  // A page may have taken an address since: tidied as a rename's are, the oldest going past the limit.
+  // A page may have taken an address since, and the list may be too long: tidied as a rename's is.
   const tidied = {
     ...site,
     settings: { ...site.settings, search: { ...site.settings.search, keptAddresses: [...kept] } },
   };
   tidyKeptAddresses(tidied);
-  const { keptAddresses = [] } = tidied.settings.search;
-  return keptAddresses.length === 0
-    ? {}
-    : { keptAddresses: keptAddresses.slice(-KEPT_ADDRESSES_MAX) };
+  const { keptAddresses } = tidied.settings.search;
+  return keptAddresses === undefined ? {} : { keptAddresses };
 }
 
 /**

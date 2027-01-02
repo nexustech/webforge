@@ -180,9 +180,9 @@ export function saveSiteCode(
   opened: SiteDoc,
 ): boolean {
   const site = session.history.document.getState();
-  const { bundled, ...now } = site.code;
+  // The files kept with the site (Download and bundle) aren't the form's: the site's now stay.
   const { bundled: _, ...before } = opened.code;
-  const code = keepNewer<SiteCode>(before, saved.code, now);
+  const code = keepNewer<SiteCode>(before, saved.code, site.code);
   const allowedNow = site.settings.allowedExternalUrls;
   const allowed = keepNewerEntries(
     // As the form gives them back untouched, so a space it trims isn't a change.
@@ -191,13 +191,9 @@ export function saveSiteCode(
     allowedNow,
     (url) => url,
   );
-  if (sameJson(now, code) && sameJson(allowedNow, allowed)) return false;
+  if (sameJson(site.code, code) && sameJson(allowedNow, allowed)) return false;
   session.edit("props", t("site.code.history"), (draft) => {
-    // The files kept with the site (Download and bundle) aren't the form's: they stay.
-    draft.code = {
-      ...code,
-      ...(bundled === undefined ? {} : { bundled: draft.code.bundled }),
-    };
+    draft.code = code;
     draft.settings.allowedExternalUrls = [...allowed];
   });
   // Written over what the part opened with: by the site's now, someone else's code undone meanwhile

@@ -22,7 +22,7 @@ import { createCommandRegistry } from "../shell/commands.js";
 import { openedDialog } from "../shell/opened-dialog.test-helper.js";
 import { createPanelRegistry } from "../shell/panels.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { editPage, sessionWith } from "../testing/fixtures.js";
+import { editPage, PHOTO, sessionWith } from "../testing/fixtures.js";
 import { sitePanelDepsForTest } from "../testing/site-fixtures.js";
 import { insertBlog } from "./blog-actions.js";
 import { changesOf, pageSettingsSpec, pageValues } from "./PageSettingsDialog.js";
@@ -261,19 +261,8 @@ describe("any change by the person and any by the other side (#3126)", () => {
   function blogSite(): SiteDoc {
     const site = structuredClone(sessionWith().history.document.getState());
     insertBlog(site, "blog" as CollectionId, POST, "2026-11-10");
-    for (const id of [PICTURE, OTHER]) {
-      site.media[id] = {
-        id,
-        kind: "image",
-        hash: "a".repeat(64),
-        name: id,
-        fileName: `${id}.jpg`,
-        mimeType: "image/jpeg",
-        width: 800,
-        height: 600,
-        alt: "",
-      };
-    }
+    for (const id of [PICTURE, OTHER])
+      site.media[id] = { ...PHOTO, id, name: id, fileName: `${id}.jpg` };
     return site;
   }
   const START = blogSite();

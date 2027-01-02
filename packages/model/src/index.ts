@@ -457,7 +457,6 @@ export {
   DAYS,
   defaultSiteSettings,
   isPlaceKind,
-  KEPT_ADDRESSES_MAX,
   languageTagSchema,
   MEASUREMENT_ID_MAX,
   OPENING_HOURS_NOTE_MAX,

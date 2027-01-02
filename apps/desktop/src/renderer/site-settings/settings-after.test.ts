@@ -1,4 +1,6 @@
+import { checkForm } from "@webforge/editor-ui";
 import {
+  CODE_PARTS,
   fileKey,
   type MediaId,
   type PageId,
@@ -354,7 +356,6 @@ describe("Custom Code saved over a site that changed meanwhile (#3126)", () => {
     code: fc.record({ css: text, js: text, head: text, bodyEnd: text }),
     allowedExternalUrls: fc.uniqueArray(url),
   });
-  const PARTS = ["css", "js", "head", "bodyEnd"] as const;
   const withCode = (site: SiteDoc, { code: own, allowedExternalUrls }: SavedCode): SiteDoc => ({
     ...site,
     code: own,
@@ -369,15 +370,13 @@ describe("Custom Code saved over a site that changed meanwhile (#3126)", () => {
         const written: [string, string][] = [];
         session.onCodeWritten((before, after) => written.push([before, after]));
         // As the dialog gives it: through the form, checked.
-        const result = codeSpec().schema["~standard"].validate(
-          codeSpec().toModel(toCodeForm(withCode(opened, mine))),
-        );
-        if (result instanceof Promise || result.issues !== undefined) throw new Error("stopped");
+        const checked = checkForm(codeSpec(), toCodeForm(withCode(opened, mine)));
+        if (!("output" in checked)) throw new Error("stopped");
 
-        const changed = saveSiteCode(session, result.value, opened);
+        const changed = saveSiteCode(session, checked.output, opened);
 
         const after = session.history.document.getState();
-        for (const part of PARTS) {
+        for (const part of CODE_PARTS) {
           const person = first.code[part] !== mine.code[part];
           expect(after.code[part]).toBe((person ? mine : others).code[part]);
         }
@@ -390,10 +389,9 @@ describe("Custom Code saved over a site that changed meanwhile (#3126)", () => {
         }
         expect(session.history.entries()).toHaveLength(changed ? 1 : 0);
         // Only parts the person changed, over what they saw; the addresses over the list now.
-        const edits = PARTS.filter((part) => first.code[part] !== mine.code[part]).map((part) => [
-          first.code[part],
-          mine.code[part],
-        ]);
+        const edits = CODE_PARTS.filter((part) => first.code[part] !== mine.code[part]).map(
+          (part) => [first.code[part], mine.code[part]],
+        );
         const lists = [
           others.allowedExternalUrls.join("\n"),
           after.settings.allowedExternalUrls.join("\n"),
