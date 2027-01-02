@@ -47,8 +47,8 @@ export type TextProcessOptions<T extends TextJobType> = {
 export type TextProcess<T extends TextJobType> = {
   /**
    * What the process makes of `source`, or at once what's known of it. `afresh`, one that failed is
-   * tried again in a new process, whatever is known. Given up on with `signal` before its turn, it's
-   * never sent. Never rejects.
+   * tried again in a new process, whatever is known. Given up on with `signal` before it's
+   * sent, it never is. Never rejects.
    */
   readonly run: (
     source: string,
@@ -56,6 +56,8 @@ export type TextProcess<T extends TextJobType> = {
   ) => Promise<TextResult<T>>;
   /** Starts the process now, so the first source doesn't wait for it. */
   readonly start: () => void;
+  /** Stops the process if it's reading a source, and not if it's still starting for one. */
+  readonly stopReading: () => void;
   /** Stops the process. What's under way is answered `worker`, and isn't remembered. */
   readonly stop: () => void;
   /** Forgets every source, and stops the process: the site has closed. */
@@ -153,7 +155,10 @@ export function createTextProcess<T extends TextJobType>(
   };
 
   /** One source in the process, started if need be. */
-  const attempt = async (source: string): Promise<OutcomeOf<T> | JobFailure> => {
+  const attempt = async (
+    source: string,
+    signal?: AbortSignal,
+  ): Promise<OutcomeOf<T> | JobFailure> => {
     // An empty source first: its answer says the process has started and loaded what it needs, so
     // the source's own time starts there.
     const ready = await channel.run<T>(job(""), { timeoutMs: START_MS });
@@ -162,19 +167,26 @@ export function createTextProcess<T extends TextJobType>(
       return answered ? "unexpected" : "worker-start-failed";
     }
     answered = true;
+    if (signal?.aborted) return "closed";
     reading = true;
     const result = await channel.run<T>(job(source), { timeoutMs: runMs });
     reading = false;
     return result.ok ? result.outcome : result.reason;
   };
 
-  const send = async (source: string, afresh: boolean): Promise<TextResult<T>> => {
+  const send = async (
+    source: string,
+    afresh: boolean,
+    signal?: AbortSignal,
+  ): Promise<TextResult<T>> => {
     // Nothing else is being read: this is its turn.
     if (afresh) channel.close();
     else if (startFailed.full()) return failed("start");
-    let answer = await attempt(source);
+    let answer = await attempt(source, signal);
     // Once more in a new process, when it was the process that went wrong.
-    if (typeof answer === "string" && failureOf(answer) === "again") answer = await attempt(source);
+    if (typeof answer === "string" && failureOf(answer) === "again") {
+      answer = await attempt(source, signal);
+    }
     if (typeof answer !== "string") return answer;
     const reason = failureOf(answer);
     if (reason === "start") startFailed.count();
@@ -195,7 +207,7 @@ export function createTextProcess<T extends TextJobType>(
       if (since !== undefined) return since;
       sentOne = true;
       clearTimeout(idle);
-      const sent = await send(source, afresh);
+      const sent = await send(source, afresh, signal);
       stopLater();
       return sent;
     };
@@ -208,8 +220,8 @@ export function createTextProcess<T extends TextJobType>(
       asker.kept.set(key, result);
       return result;
     }
-    // Given up on before its turn: nothing went wrong.
-    if (!sentOne) return result;
+    // Given up on, and stopped for that: nothing went wrong.
+    if (!sentOne || (signal?.aborted && result.reason === "worker")) return result;
     log.warn(said, { reason: result.reason });
     if (result.reason === "timeout" || result.reason === "memory") {
       if (triedTwice && !asker.failedOnce.has(key)) {
@@ -243,6 +255,9 @@ export function createTextProcess<T extends TextJobType>(
       if (startFailed.full()) return;
       channel.start();
       stopLater();
+    },
+    stopReading: () => {
+      if (reading) channel.close();
     },
     stop,
     forget: () => {

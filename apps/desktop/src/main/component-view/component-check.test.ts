@@ -922,6 +922,28 @@ describe("the check of a component (C8, #2166)", () => {
       });
     });
 
+    it("find what the draws do by the same names, so each is told once", async () => {
+      const source = define(
+        `{ title: ${text}, rows: { kind: "list", label: "R", itemLabel: "I", fields: { name: ${text} }, defaults: { name: "a" } } }`,
+        '{ title: "a", rows: [{ id: "1", name: "a" }] }',
+      ).replace(
+        "() => <p>a</p>",
+        `(v) => <div>a{v.titel}
+          {v.rows.map((row) => <p key={row.id}>{row.nmae}</p>)}
+          <RichText value={undefined} size={1} />
+          <Picture /></div>`,
+      );
+      const withHelpers = `import { Picture, RichText } from "@webforge/component";\n${source}`;
+      const answer = await setUp().check(withHelpers, undefined, "with-check");
+      const told = answer.status === "passed" ? answer.warnings : [];
+      expect(told.map(({ code, field, name, line }) => [code, field, name, line])).toEqual([
+        ["no-such-field", undefined, "titel", 7],
+        ["no-such-field", "rows", "nmae", 8],
+        ["no-such-option", "RichText", "size", 9],
+        ["option-needed", "Picture", "value", 10],
+      ]);
+    });
+
     it("are said not to have been checked, and the rest is told all the same", async () => {
       const passed = setUp({ typesOf: async () => undefined });
       expect(await passed.check(unknown, undefined, "with-check")).toMatchObject({
@@ -937,6 +959,21 @@ describe("the check of a component (C8, #2166)", () => {
       expect(await passed.check(unknown, undefined, "only")).toEqual({
         status: "read",
         problems: [],
+        types: "unchecked",
+      });
+    });
+
+    it("are said not to have been checked where only TypeScript can't take its description", async () => {
+      // Its kind is any text at all to TypeScript, and "text" as it runs.
+      const source = unknown
+        .replace("export default", `const shared = ${text};\nexport default`)
+        .replace("fields: {}", "fields: { title: shared }")
+        .replace("defaults: {}", 'defaults: { title: "a" }')
+        .replace("<p>a", "<p>{title}")
+        .replace("render: ()", "render: ({ title })");
+      expect(await setUp().check(source, undefined, "with-check")).toMatchObject({
+        status: "passed",
+        warnings: [{ code: "type-unknown", name: "nope" }],
         types: "unchecked",
       });
     });

@@ -8,7 +8,10 @@ import ts from "typescript6";
 
 /** What a component's types say is wrong with it. */
 export type CheckedTypes = {
-  /** In its code. None while its description is wrong, as that makes mistakes of sound code. */
+  /**
+   * In its code. While its description is wrong, only names nothing has: that makes mistakes of
+   * sound code of the rest.
+   */
   readonly found: readonly ComponentProblem[];
   /** In what it says of itself: its fields and their defaults, which are read without types too. */
   readonly inDescription: readonly ComponentProblem[];
@@ -70,6 +73,9 @@ const ABOUT: Readonly<Record<number, "member" | "name" | "comparison" | "given">
  */
 const UNTOLD: ReadonlySet<number> = new Set([2307, 2578, 2688, 2792, 2882, 6053, 6231]);
 
+/** What TypeScript says of code for having no types, as plain JavaScript hasn't: nobody is told. */
+const isOfNoTypes = (code: number): boolean => code >= 7000 && code < 8000;
+
 /** The values only a helper can show, by the contract's names for them. */
 const PLACED_VALUES: ReadonlySet<string> = new Set(["RichTextValue", "PictureValue", "LinkValue"]);
 
@@ -101,18 +107,23 @@ export function findingsIn(errors: readonly ts.Diagnostic[], reading: Reading): 
   const found: ComponentProblem[] = [];
   const inDescription: ComponentProblem[] = [];
   for (const error of errors) {
-    if (UNTOLD.has(error.code)) continue;
+    if (UNTOLD.has(error.code) || isOfNoTypes(error.code)) continue;
     const node = nodeAt(reading.file, error);
     // One of Node's own is told of by another number, as a name that isn't there.
-    if (ts.isImportDeclaration(node.parent ?? node) && ts.isStringLiteral(node)) continue;
+    if (ts.isStringLiteral(node) && isImport(node.parent)) continue;
     if (isDescription(node, definition)) inDescription.push(...problemsOf(error, other(error)));
     else found.push(...problemsOf(error, toldOf(error, node, definition, reading)));
   }
   return {
-    found: inDescription.length > 0 ? [] : worstProblems(found),
+    found: worstProblems(
+      inDescription.length > 0 ? found.filter(({ code }) => code === "type-unknown") : found,
+    ),
     inDescription: worstProblems(inDescription),
   };
 }
+
+const isImport = (node: ts.Node): boolean =>
+  ts.isImportDeclaration(node) || ts.isExportDeclaration(node);
 
 /** The innermost node that holds all `error` is about. */
 function nodeAt(file: ts.SourceFile, { start = 0, length = 0 }: ts.Diagnostic): ts.Node {
@@ -162,7 +173,7 @@ const isRender = (part: ts.Node | undefined): boolean =>
   part !== undefined &&
   ts.isObjectLiteralElement(part) &&
   part.name !== undefined &&
-  ts.isIdentifier(part.name) &&
+  (ts.isIdentifier(part.name) || ts.isStringLiteralLike(part.name)) &&
   part.name.text === "render";
 
 function toldOf(
@@ -171,7 +182,9 @@ function toldOf(
   definition: ts.Expression | undefined,
   reading: Reading,
 ): Told {
-  switch (ABOUT[error.code]) {
+  const about = ABOUT[error.code];
+  if (about !== "name" && (isOfEmpty(node, reading) || isLeftOut(error, node, reading))) return [];
+  switch (about) {
     case "name":
       return [{ code: "type-unknown", name: node.getText(reading.file) }];
     case "member":
@@ -184,6 +197,38 @@ function toldOf(
       return other(error);
   }
 }
+
+/**
+ * Whether `node` is put in a list that's empty where it's made, or read from one: `useState([])`.
+ * TypeScript takes it that nothing ever goes in, where code without types can't say what does.
+ */
+function isOfEmpty(node: ts.Node, { checker }: Reading): boolean {
+  const { parent } = node;
+  const isNever = (type: ts.Type | undefined) =>
+    type !== undefined && (type.flags & ts.TypeFlags.Never) !== 0;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
+    return isNever(checker.getTypeAtLocation(parent.expression));
+  }
+  return ts.isExpression(node) && isNever(checker.getContextualType(node));
+}
+
+/** "Expected 2 arguments, but got 1". */
+const ARGUMENTS = 2554;
+
+/** Whether `error` is of an argument left out of a call whose function gives it no type: it may be. */
+function isLeftOut({ code }: ts.Diagnostic, node: ts.Node, { checker }: Reading): boolean {
+  if (code !== ARGUMENTS) return false;
+  let at = node;
+  while (!ts.isCallExpression(at)) {
+    if (at.parent === undefined) return false;
+    at = at.parent;
+  }
+  const left = checker.getResolvedSignature(at)?.declaration?.parameters.slice(at.arguments.length);
+  return left !== undefined && left.length > 0 && left.every((each) => !isTyped(each));
+}
+
+/** Whether a parameter says what it takes. */
+const isTyped = (each: ts.Node): boolean => ts.isParameter(each) && each.type !== undefined;
 
 /** A name that isn't one of the component's fields, nor of a list's items': `node`, as it's read. */
 function missingField(
@@ -291,19 +336,30 @@ function wronglyGiven(node: ts.Node, { file, checker }: Reading): Told | undefin
     const name = attribute.name.getText(file);
     return [{ code: isTaken(name) ? "type-value" : "no-such-option", field, name }];
   }
-  const given = checker.getTypeAtLocation(tag.attributes);
-  const extra = given.getProperties().filter(({ name }) => !isTaken(name));
+  // A part whose options have no types says nothing of which it can do without.
+  const [options] = checker.getResolvedSignature(tag)?.declaration?.parameters ?? [];
+  if (options !== undefined && !isTyped(options)) return [];
+  const given = givenTo(tag, checker);
   const missing = takes
     .getProperties()
-    .filter(
-      ({ name, flags }) =>
-        (flags & ts.SymbolFlags.Optional) === 0 && given.getProperty(name) === undefined,
-    );
-  const wrong = [
-    ...extra.map(({ name }) => ({ code: "no-such-option" as const, field, name })),
-    ...missing.map(({ name }) => ({ code: "option-needed" as const, field, name })),
-  ];
-  return wrong.length === 0 ? undefined : wrong;
+    .filter(({ name, flags }) => (flags & ts.SymbolFlags.Optional) === 0 && !given.has(name));
+  return missing.length === 0
+    ? undefined
+    : missing.map(({ name }) => ({ code: "option-needed", field, name }));
+}
+
+/** The names of all `tag` is given: its attributes, what's spread in it, and what's between its ends. */
+function givenTo(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecker): ReadonlySet<string> {
+  const names = tag.attributes.properties.flatMap((each) =>
+    ts.isJsxAttribute(each)
+      ? [each.name.getText()]
+      : checker
+          .getTypeAtLocation(each.expression)
+          .getProperties()
+          .map(({ name }) => name),
+  );
+  const hasChildren = ts.isJsxElement(tag.parent) && tag.parent.children.length > 0;
+  return new Set([...names, ...(hasChildren ? ["children"] : [])]);
 }
 
 /** The attribute `node` is the name of, or is in the value of, as far as that's written out there. */

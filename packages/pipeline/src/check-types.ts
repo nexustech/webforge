@@ -69,8 +69,9 @@ const OPTIONS: ts.CompilerOptions = {
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   jsx: ts.JsxEmit.ReactJSX,
   strict: true,
-  // Plain JavaScript is a component's code too.
-  noImplicitAny: false,
+  // On, so an empty list or a null that's filled later takes what it's given. What it says of code
+  // without types, as plain JavaScript is, nobody is told (`type-findings.ts`).
+  noImplicitAny: true,
   noImplicitThis: false,
   useUnknownInCatchVariables: false,
   skipLibCheck: true,

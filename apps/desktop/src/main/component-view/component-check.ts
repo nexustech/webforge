@@ -333,7 +333,10 @@ export function createComponentCheck({
     if (stopped.aborted) return failed("closed");
     if (types === undefined) return { ...result, types: "unchecked" };
     const all = withTypes(told, types, { descriptionRead: true });
-    return result.status === "passed" ? { ...result, warnings: all } : { ...result, problems: all };
+    const answer =
+      result.status === "passed" ? { ...result, warnings: all } : { ...result, problems: all };
+    // A description that works and that TypeScript can't take: most of the code went unchecked.
+    return types.inDescription.length > 0 ? { ...answer, types: "unchecked" } : answer;
   };
 
   return {

@@ -95,6 +95,19 @@ describe("createTypeCheck (#2167)", () => {
     expect(logged.join("\n")).not.toContain(MARKER);
   });
 
+  it("remembers one that hung though whoever asked has given up on it", async () => {
+    const { ask, sent, hangs } = setUp();
+    hangs.add("a");
+    const cancel = new AbortController();
+    const hung = ask("a", cancel.signal);
+    await vi.advanceTimersByTimeAsync(10);
+    cancel.abort();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await hung).toBeUndefined();
+    expect(await ask("a")).toBeUndefined();
+    expect(sent).toEqual(["a"]);
+  });
+
   it("never tries one that filled its memory again either", async () => {
     const { ask, workers, sent, hangs, onCrash } = setUp();
     hangs.add("a");
@@ -123,9 +136,27 @@ describe("createTypeCheck (#2167)", () => {
     expect(await old).toBeUndefined();
     expect(await newest).toEqual(says("newest"));
     expect(sent).toEqual(["old", "newest"]);
+    // Nothing went wrong.
+    expect(logged).toEqual([]);
 
     hangs.clear();
     expect(await ask("old")).toEqual(says("old"));
+  });
+
+  it("never ends a process that's still starting for a newer text, which is then checked", async () => {
+    const { ask, workers, hangs, sent } = setUp();
+    hangs.add("");
+    const old = ask("old");
+    await vi.advanceTimersByTimeAsync(10);
+    const newer = ask("newer");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(workers.map(killed)).toEqual([false]);
+    hangs.clear();
+    const id = workers[0]?.jobs.at(-1)?.id;
+    workers[0]?.answer({ id, type: "types-checked", found: [], inDescription: [] });
+    expect(await Promise.all([old, newer])).toEqual([undefined, says("newer")]);
+    expect(sent).toEqual(["newer"]);
+    expect(workers).toHaveLength(1);
   });
 
   it("gives a newer text the process as it is, once the older one is done", async () => {

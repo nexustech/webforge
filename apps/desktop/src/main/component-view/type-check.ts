@@ -42,7 +42,8 @@ type Ask = {
  * - **Only the newest text waits.** One asked about while another is checked takes the place of any
  *   still waiting.
  * - **An older text doesn't hold it up:** its check has {@link NEWER_WAITS_MS} more, then its process
- *   ends. It isn't taken for one that hangs, so it's checked again if it's asked about again.
+ *   ends, or, if it's only starting, goes on to the newer one. The older isn't taken for one that
+ *   hangs, so it's checked again if it's asked about again.
  * - **One that hangs or fills its memory** isn't tried again until it changes.
  */
 export function createTypeCheck(
@@ -93,7 +94,11 @@ export function createTypeCheck(
     if (current.source === ask.source) return letItEnd();
     next = ask;
     // From the first newer one: typing on doesn't give the older more time.
-    ending ??= setTimeout(process.stop, NEWER_WAITS_MS);
+    const older = current;
+    ending ??= setTimeout(() => {
+      older.waiting.abort();
+      process.stopReading();
+    }, NEWER_WAITS_MS);
   };
   const ended = (ask: Ask) => {
     if (ask === next) next = undefined;

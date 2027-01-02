@@ -17,11 +17,15 @@ const CARD = ownComponent("return <h2 id={useId()}>{title}<RichText value={blurb
 /** One with a name nothing has, which no draw of it comes to. */
 const UNKNOWN = ownComponent("return <p>{title}{false && nope}</p>;");
 
-/** Types that fill 256 MB before TypeScript is done with them: about 15 seconds of work. */
+/**
+ * Types that fill 256 MB long before TypeScript is done with them. Each is just small enough that
+ * TypeScript doesn't give up on it, which it does on a larger one, and there are enough of them
+ * that the memory runs out wherever it's that much.
+ */
 const HUNG = `${CARD}
 type E<N extends 0[], U> =
   N extends [0, ...infer R extends 0[]] ? E<R, U> | E<R, [U]> | E<R, { a: U }> : U;
-const a: E<[0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0> = 1;
+${[1, 2, 3, 4, 5, 6].map((n) => `const a${n}: E<[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ${n}> = 0;`).join("\n")}
 `;
 
 /** How long a process may take to start, or to be gone. */

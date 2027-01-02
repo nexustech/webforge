@@ -139,6 +139,26 @@ describe("what TypeScript finds in a component's code (#2167)", () => {
     ]);
   });
 
+  it("is told only of what a tag isn't given, however it's given the rest", () => {
+    const before =
+      "const Box = (p: { children: any; a: string; b: string }) => <p>{p.a}{p.b}{p.children}</p>;";
+    const needsB = [{ code: "option-needed", field: "Box", name: "b", line: LINE }];
+    expect(found('() => <Box a="1" key="k"><b /></Box>', { before })).toEqual(needsB);
+    expect(found('() => <Box {...{ a: "1", children: 1 }} />', { before })).toEqual(needsB);
+    // Given, and wrong: TypeScript's own words say how.
+    expect(found("() => <Picture {...{ value: 1 }} />")).toEqual([
+      { code: "type-other", line: LINE },
+    ]);
+  });
+
+  it("is the code's, and not the description's, in a render whose name is quoted", () => {
+    const quoted = component("() => <p>{nope}</p>").replace("render:", '"render":');
+    expect(checked(quoted)).toMatchObject({
+      found: [{ code: "type-unknown", name: "nope" }],
+      inDescription: [],
+    });
+  });
+
   it("names each line of a mistake made twice", () => {
     expect(found("(v) => <p>{v.titel}\n{v.titel}</p>")).toEqual([
       { code: "no-such-field", name: "titel", line: LINE, alsoOn: [LINE + 1] },
@@ -153,6 +173,34 @@ describe("what TypeScript finds in a component's code (#2167)", () => {
         ["no-such-field", undefined],
       ]),
     );
+  });
+
+  it.each([
+    ["a list filled later", "() => { const a = []; a.push(<b key='1' />); return <p>{a}</p>; }"],
+    ["a null that's set later", "({ on }) => { let a = null; if (on) a = <b />; return a; }"],
+    ["a list in an object", "({ title }) => { const a = { b: [] }; a.b.push(title); return a.b; }"],
+    [
+      "a state that starts empty",
+      "() => { const [a, set] = useState([]); return <p onClick={() => set([...a, 1])}>{a.map((b) => b.name)}</p>; }",
+    ],
+    ["an option left out of an untyped part", "({ title }) => <Part title={title}><b /></Part>"],
+    ["an argument left out of an untyped function", "({ title }) => <p>{join(title)}</p>"],
+  ])("is nothing in sound code without types: %s", (_, render) => {
+    const before = `import { useState } from "react"; const join = (a, b) => b ? a + b : a; function Part({ title, big, children }) { return <p>{big}{title}{children}</p>; }`;
+    expect(checked(component(render, { before }))).toEqual({ found: [], inDescription: [] });
+  });
+
+  it("is told of a name nothing has, put in a list that starts empty", () => {
+    expect(found("() => { const a = { b: [] }; a.b.push(nope); return a.b; }")).toEqual([
+      { code: "type-unknown", name: "nope", line: LINE },
+    ]);
+  });
+
+  it("is told of an argument left out that the function has a type for", () => {
+    const before = "const join = (a: string, b: string) => a + b;";
+    expect(found("({ title }) => <p>{join(title)}</p>", { before })).toEqual([
+      { code: "type-other", line: LINE },
+    ]);
   });
 
   it("leaves a plain tag's own attributes to React", () => {
@@ -178,6 +226,13 @@ describe("a component's description (#2167)", () => {
     const { found, inDescription } = checked(component("({ titel }) => <p>{titel}</p>", more));
     expect(found).toEqual([]);
     expect(inDescription).toMatchObject([{ code: "type-other" }]);
+  });
+
+  it("hides no name nothing has", () => {
+    const fields = FIELDS.replace('"toggle"', '"colour"');
+    expect(found("({ titel }) => <p>{titel}{nope}</p>", { fields })).toEqual([
+      { code: "type-unknown", name: "nope", line: LINE },
+    ]);
   });
 });
 
