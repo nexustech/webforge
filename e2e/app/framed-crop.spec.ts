@@ -349,7 +349,6 @@ test.describe("out of a frame", () => {
           contentType: "image/png",
         });
       const share = await apart(ours, its);
-      console.log(name, share);
       expect.soft(share, name).toBeLessThan(0.002);
     }
   });
