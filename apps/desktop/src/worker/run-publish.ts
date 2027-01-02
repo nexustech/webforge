@@ -165,7 +165,8 @@ function failureOf(error: unknown): PublishOutcome {
       ...(error.unsure ? { unsure: true as const } : {}),
       ...(error.partWay ? { partWay: true as const } : {}),
     };
-    if (code !== "cancelled") return { type: "failed", code, detail: code, ...left };
+    const copy = error.oldCopy ? { oldCopy: true as const } : {};
+    if (code !== "cancelled") return { type: "failed", code, detail: code, ...left, ...copy };
     return { type: "cancelled", ...left };
   }
   return buildFailureOf(error) ?? { type: "failed", code: "failed", detail: "unexpected" };

@@ -302,6 +302,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                   ...failedRunResult(outcome),
                   ...(outcome.unsure === true ? { unsure: true } : {}),
                   ...(outcome.partWay === true ? { partWay: true } : {}),
+                  ...(outcome.oldCopy === true ? { oldCopy: true } : {}),
                 };
               }
 

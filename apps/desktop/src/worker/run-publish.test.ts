@@ -209,6 +209,21 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
     scaledTestTimeout(60_000),
   );
 
+  it(
+    "tells that the host's whole copy has its old name (#3249)",
+    async () => {
+      const code = "rules-unfinished";
+      const { make } = fakePublisher(new PublishError(code, "Stopped", { oldCopy: true }));
+      expect(await runPublish(await job(site()), loadResources, channel(make))).toEqual({
+        type: "failed",
+        code,
+        detail: code,
+        oldCopy: true,
+      });
+    },
+    scaledTestTimeout(60_000),
+  );
+
   it.each([
     { code: "cancelled" as const, told: { type: "cancelled" } },
     { code: "network" as const, told: { type: "failed", code: "network", detail: "network" } },

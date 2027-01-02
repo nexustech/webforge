@@ -1,3 +1,4 @@
+import { UNTIL_CLOSED } from "@webforge/editor-ui";
 import {
   createSite,
   type PublishDestination,
@@ -485,13 +486,23 @@ describe("publishTo (4.5, F-PB-2)", () => {
     },
   );
 
-  it("says nothing was sent when the host's list can't be read (#3249)", async () => {
+  it("names the copy an older version left, when that's the one there (#3249)", async () => {
+    const failed = { status: "failed", reason: "rules-unfinished", oldCopy: true } as const;
+    const { flow } = flowOf({ results: [failed] });
+    await publishTo(flow, destination);
+
+    const [said] = toast.error.mock.calls[0] ?? [];
+    expect(said).toContain("restore .htaccess from ..htaccess.webforge-upload, beside it.");
+  });
+
+  it("says nothing was sent when the host's list can't be read, until it's closed (#3249)", async () => {
     const { flow } = flowOf({ results: [{ status: "failed", reason: "list-unreadable" }] });
     await publishTo(flow, destination);
 
     expect(toast.error.mock.calls).toEqual([
       [
         "Your host wouldn't let Webforge read .webforge-publish.json, its list of what's published there, so nothing was sent. Ask your host to let your account read that file, then publish again.",
+        UNTIL_CLOSED,
       ],
     ]);
   });

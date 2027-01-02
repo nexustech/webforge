@@ -327,7 +327,9 @@ export async function startSftpServer(options: {
   });
   // Its own sockets, for `drop` and `silence`: ssh2 doesn't give a connection's.
   const sockets = new Set<Socket>();
-  const server = createServer((socket) => {
+  // Each answer goes at once: ssh2 writes one in parts, and Linux holds the second back for about
+  // 40 ms (Nagle's algorithm), which made publish's SFTP tests outlast CI's limit (#3249).
+  const server = createServer({ noDelay: true }, (socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
     ssh.injectSocket(socket);

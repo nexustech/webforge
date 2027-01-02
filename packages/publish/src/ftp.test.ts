@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import type { Client } from "basic-ftp";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { OLD_RULES_COPY, RULES_COPY } from "./codes.js";
 import { type FtpDestination, ftpPublisher, tellTransfers } from "./ftp.js";
 import { startFtpServer, TEST_TLS } from "./ftp-server.test-helper.js";
-import { RULES_COPY } from "./host-rules.js";
 import { describeRulesContract } from "./host-rules-contract.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
@@ -372,6 +372,100 @@ describe("asking an FTP host about a file it won't give (#3249)", () => {
     expect(htaccess).toBe(OWN);
     expect(copy !== undefined).toBe(each.kept);
   });
+
+  it("keeps the copy when the host fails for good after its go-ahead, and can't read it again", async () => {
+    let sent = false;
+    hides.cut((path) => {
+      if (path !== HTACCESS) return undefined;
+      sent = true;
+      return { after: 10 };
+    });
+    onTestFinished(() => hides.cut());
+    const { ended, htaccess, copy } = await publishRules(
+      hides,
+      OWN,
+      (command, path) => path === HTACCESS && (command === "RNTO" || (command === "RETR" && sent)),
+    );
+
+    // It ends in 552, as a refusal might that had touched nothing.
+    expect(ended).toMatchObject({ code: "rules-unfinished", partWay: true });
+    expect(htaccess).toBe("# BEGIN We");
+    expect(copy).toContain(OWN);
+  });
+
+  const withRules = [true, false];
+  /** Publishes over what `left` has beside the site, its list saying a publish stopped. */
+  const publishOverLeft = async (
+    left: Readonly<Record<string, string>>,
+    redirectRules: boolean,
+    refuse: Parameters<typeof hides.refuse>[0],
+  ) => {
+    const at = (path: string) => join(hides.site, path);
+    const paths = [".htaccess", RULES_COPY, OLD_RULES_COPY];
+    const clear = () => {
+      hides.refuse();
+      for (const path of [...paths, MANIFEST_FILE]) rmSync(at(path), { force: true });
+    };
+    clear();
+    onTestFinished(clear);
+    for (const [path, text] of Object.entries(left)) writeFileSync(at(path), text);
+    hides.refuse(refuse);
+    let ended: unknown;
+    try {
+      const dest = { ...destination("ftp"), port: hides.port, redirectRules };
+      const output = { ...build(FILES), htaccess: RULES };
+      const signal = AbortSignal.timeout(30_000);
+      for await (const event of ftpPublisher(trusted).publish(output, dest, signal)) ended = event;
+    } catch (error) {
+      ended = error;
+    }
+    const held = Object.fromEntries(
+      paths
+        .filter((path) => existsSync(at(path)))
+        .map((path) => [path, readFileSync(at(path), "utf8")]),
+    );
+    return { ended, held };
+  };
+  const WHOLE = `# BEGIN Webforge redirects\n${RULES}\n# END Webforge redirects\n\n${OWN}`;
+  const CUT = { ".htaccess": WHOLE.slice(0, 10), [RULES_COPY]: WHOLE };
+
+  it.each(
+    withRules.flatMap((on) => [
+      { on, reply: "451 Local error", code: "network" },
+      { on, reply: "426 Transfer aborted", code: "network" },
+      { on, reply: "553 Not allowed", code: "rules-unfinished" },
+    ]),
+  )(
+    "never calls a cut .htaccess live when its copy answers '$reply' (redirects: $on)",
+    async (each) => {
+      const { ended, held } = await publishOverLeft(
+        CUT,
+        each.on,
+        (command, path) => command === "RETR" && path === `/site/${RULES_COPY}` && each.reply,
+      );
+
+      expect(ended).toMatchObject({ name: "PublishError", code: each.code });
+      expect(held).toEqual(CUT);
+    },
+  );
+
+  it.each(withRules.flatMap((on) => [RULES_COPY, OLD_RULES_COPY].map((path) => ({ on, path }))))(
+    "says so of $path when the host won't say if .htaccess is there (redirects: $on)",
+    async (each) => {
+      const left = { [each.path]: WHOLE };
+      const { ended, held } = await publishOverLeft(
+        left,
+        each.on,
+        (command, path) =>
+          noSize(command) ||
+          (command === "RNFR" && /\.htaccess(\.webforge-none)?$/.test(path) && "502 Not here"),
+      );
+
+      const oldCopy = each.path === OLD_RULES_COPY;
+      expect(ended).toMatchObject({ code: "rules-unfinished", oldCopy });
+      expect(held).toEqual(left);
+    },
+  );
 });
 
 describe("an FTPS destination on a host without FTPS (4.3)", () => {

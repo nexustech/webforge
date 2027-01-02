@@ -219,6 +219,7 @@ export async function* publishToFolder(
   /** The host's list says nothing is left beside its `.htaccess`. */
   let listSettled = previous?.rulesSettled === true && !sent;
   let rulesSettled = false;
+  let mended = false;
   try {
     rulesSettled = yield* keepRedirectRules(folder, {
       rules: wanted ? build.htaccess : undefined,
@@ -235,6 +236,9 @@ export async function* publishToFolder(
         rulesPutBack = true;
         await writeListWithOld();
       },
+      mended() {
+        mended = true;
+      },
     });
   } catch (error) {
     const code = error instanceof PublishError ? error.code : undefined;
@@ -243,8 +247,9 @@ export async function* publishToFolder(
     // part-written .htaccess may keep the website from opening, whatever was asked (#3249).
     if (code === "too-large" || code === "rules-unfinished") throw error;
     // Only a destination that asks for the rules fails for its host's .htaccess: one that doesn't
-    // only tidies away an old block, if the host lets it.
-    if (wanted) throw error;
+    // only tidies away an old block, if the host lets it. But whatever kept it from putting right what
+    // an earlier stop left is said, or the site would be called live with that file cut short.
+    if (wanted || !mended) throw error;
   }
 
   const refused: string[] = [];
@@ -343,12 +348,16 @@ export async function* publishOver(
     const publishing: FolderPublish = { ...dest, url: dest.url ?? "" };
     yield* publishToFolder(folder, build, inTime.signal, publishing, moved, howFar);
   } catch (error) {
-    const { code, message } = fileTransferError(
+    const { code, message, oldCopy } = fileTransferError(
       error,
       howFar.landed ? undefined : signal,
       gaveUp ? () => "timeout" : connection.errorCode,
     );
-    throw new PublishError(code, message, { cause: error, partWay: howFar.changing });
+    throw new PublishError(code, message, {
+      cause: error,
+      partWay: howFar.changing,
+      oldCopy,
+    });
   } finally {
     quiet?.stop();
     signal.removeEventListener("abort", cancel);

@@ -269,6 +269,8 @@ const publishResultSchema = z.discriminatedUnion("status", [
     /** Netlify may have made it live all the same (#3178). */
     unsure: z.literal(true).optional(),
     partWay: z.literal(true).optional(),
+    /** With `rules-unfinished`: the host's whole copy has its old name, to be told (#3249). */
+    oldCopy: z.literal(true).optional(),
     ...whatToFixSchema.shape,
   }),
 ]);

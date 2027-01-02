@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OLD_RULES_COPY, RULES_COPY } from "./host-rules.js";
+import { OLD_RULES_COPY, RULES_COPY } from "./codes.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import {
   MANIFEST_FILE,

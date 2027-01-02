@@ -83,12 +83,15 @@ export function ftpErrorCode(error: unknown): PublishErrorCode | undefined {
   return undefined;
 }
 
+/** What some servers say of a file that isn't there, where most say 550 (RFC 959: it's in use). */
+const BUSY_OR_MISSING = 450;
+
 /**
- * The replies servers give for a file that isn't there, or that the account may not read: 550
- * mostly, 450 or 551 on some.
+ * Whether the host gives no file: it isn't there, or the account may not read it, which hosts say by
+ * any lasting refusal (5xx), 550 mostly. Another 4xx will pass, so it's a failure.
  */
-const MISSING = new Set([450, UNAVAILABLE, 551]);
-const isMissing = (error: unknown) => error instanceof FTPError && MISSING.has(error.code);
+const isNotGiven = (error: unknown) =>
+  error instanceof FTPError && (error.code >= 500 || error.code === BUSY_OR_MISSING);
 
 /**
  * Signs in to the destination, as `basic-ftp`'s `access` does, but telling a host that refuses
@@ -226,7 +229,7 @@ function remoteFolder(client: Client, root: string, maxReadBytes?: number): Remo
       try {
         await client.downloadTo(sink, at(path));
       } catch (error) {
-        if (isMissing(error)) return undefined;
+        if (isNotGiven(error)) return undefined;
         throw error;
       }
       return file.whole();

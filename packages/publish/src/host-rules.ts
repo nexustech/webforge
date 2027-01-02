@@ -1,3 +1,4 @@
+import { OLD_RULES_COPY, RULES_COPY } from "./codes.js";
 import { HTACCESS_BEGIN, HTACCESS_FILE, withRedirectRules } from "./htaccess.js";
 import { PublishError, type PublishEvent } from "./publisher.js";
 import type { RemoteFiles } from "./remote-files.js";
@@ -5,19 +6,16 @@ import type { RemoteFiles } from "./remote-files.js";
 // The host's `.htaccess`, which has its owner's rules, such as a password (#3197, #3249): never
 // removed to make room, never replaced unread, and never left part-written with no whole copy.
 
-/** The copy sent beside `.htaccess` before it changes. Apache's usual rule hides `.ht*` names. */
-export const RULES_COPY = ".htaccess.webforge-upload";
-
-/** What the copy was called up to 0.7.0, a name that rule doesn't hide. */
-export const OLD_RULES_COPY = "..htaccess.webforge-upload";
-
 /** The host kept its `.htaccess` as it was. */
 const rulesRefused = (cause?: unknown) =>
   new PublishError("rules-refused", "The host refused the change to its .htaccess", { cause });
 
-/** `.htaccess` may hold part of what was written; {@link RULES_COPY} holds all of it. */
-const rulesUnfinished = (cause: unknown) =>
-  new PublishError("rules-unfinished", "The host's .htaccess may be part-written", { cause });
+/** `.htaccess` may hold part of what was written; the copy at `path` holds all of it. */
+const rulesUnfinished = (cause: unknown, path = RULES_COPY) =>
+  new PublishError("rules-unfinished", "The host's .htaccess may be part-written", {
+    cause,
+    oldCopy: path === OLD_RULES_COPY,
+  });
 
 const isSame = (a: Uint8Array, b: Uint8Array) => Buffer.compare(a, b) === 0;
 
@@ -153,6 +151,8 @@ type RulesPublish = {
   readonly beforeChange: () => AsyncIterable<PublishEvent>;
   /** It was put back from a copy, with the owner's rules in it: told at once, to be kept. */
   readonly putBack: () => Promise<void>;
+  /** What an earlier stop left is put right, or there was nothing: no failure from here is of that. */
+  readonly mended: () => void;
 };
 
 /** `.htaccess` as it's found, once what an earlier stop left is put right. */
@@ -165,13 +165,15 @@ type Mended = {
 
 /**
  * Puts right what a publish stopped as it wrote `.htaccess` left (#3249): a missing or part-written
- * file is put back from the copy beside it, and copies go. One the account can't read is left, and
- * its copies with it. Under the old name, only a missing file is put back: those versions replaced it
- * by a rename or removed it first, so one that's there is whole, and the owner's.
+ * file is put back from the copy beside it, and copies go. Under the old name, only a missing file is
+ * put back: those versions replaced it by a rename or removed it first, so one that's there is whole,
+ * and the owner's.
  *
  * The copy is never written over before `.htaccess` is whole, so a stop at any step leaves it. Throws
- * `rules-unfinished` when it can't put the file back, or when a copy that may be the only whole one
- * is there and can't be read: whatever the destination asks for, nobody else would say so.
+ * `rules-unfinished` when it can't put the file back, or can't tell whether it has to: a copy that may
+ * be the only whole one is there and can't be read, or stands beside a file that can't. The copy is
+ * only there when a publish was about to change the file. Whatever the destination asks for, nobody
+ * else would say so.
  */
 async function* mendRules(
   files: RemoteFiles,
@@ -194,13 +196,22 @@ async function* mendRules(
       settled = (await files.remove(path)) !== "refused" && settled;
       continue;
     }
-    if (!known && (await files.isThere(HTACCESS_FILE)) !== "no") {
-      return { current: undefined, settled: false };
+    if (!known) {
+      const there = await files.isThere(HTACCESS_FILE);
+      if (there !== "no") {
+        // Cut short as it was sent, the copy came before any change, and nobody should restore it.
+        const untouched =
+          (old && there === "yes") || (copy !== undefined && copyKind(copy) === "cut");
+        if (!untouched)
+          throw rulesUnfinished(new Error("The host's .htaccess can't be read"), path);
+        settled = false;
+        continue;
+      }
+      known = true;
     }
-    known = true;
     const whole = old && current !== undefined;
     if (copy === undefined && !whole) {
-      throw rulesUnfinished(new Error("The copy of the host's .htaccess can't be read"));
+      throw rulesUnfinished(new Error("The copy of the host's .htaccess can't be read"), path);
     }
     const mend = copy === undefined || whole ? "keep" : mendFrom(current, copy);
     if (copy === undefined || mend === "keep") {
@@ -212,7 +223,7 @@ async function* mendRules(
     if (!renamed) {
       // Written in place from the new name, where a second stop would find it.
       if (old && !(await files.rename(path, RULES_COPY))) {
-        throw rulesUnfinished(new Error("The host refused to rename its .htaccess's copy"));
+        throw rulesUnfinished(new Error("The host refused to rename its .htaccess's copy"), path);
       }
       try {
         await writeInPlace(files, current, copy);
@@ -248,6 +259,7 @@ export async function* keepRedirectRules(
   const { current, settled } = publish.settled
     ? { current: await files.read(HTACCESS_FILE), settled: true }
     : yield* mendRules(files, publish);
+  publish.mended();
   const existing = current === undefined ? undefined : textOf(current);
   if (current !== undefined && existing === undefined) return settled;
   const next = withRedirectRules(existing, publish.rules);

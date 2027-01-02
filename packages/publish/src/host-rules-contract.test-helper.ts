@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { OLD_RULES_COPY, RULES_COPY } from "./host-rules.js";
+import { OLD_RULES_COPY, RULES_COPY } from "./codes.js";
 import { HTACCESS_FILE, withRedirectRules } from "./htaccess.js";
 import { build, type PublisherUnderTest, run } from "./publisher-contract.test-helper.js";
 import { MANIFEST_FILE } from "./remote-folder.js";
@@ -210,25 +210,51 @@ export function describeRulesContract<D extends { readonly folder: string }>(
     it.each([
       { found: "a whole file", htaccess: PUBLISHED },
       { found: "one changed since", htaccess: `${PUBLISHED}# Mine\n` },
-      { found: "one it may not read", htaccess: PUBLISHED, unreadable: true },
-    ])("keeps $found beside a copy", async ({ htaccess, unreadable = false }) => {
+    ])("keeps $found beside a copy", async ({ htaccess }) => {
       put(HTACCESS_FILE, htaccess);
       put(RULES_COPY, `# Older\n${PUBLISHED}`);
       unsettle();
-      if (unreadable) {
-        under()
-          .server()
-          .refuse((request, path) => READS.test(request) && path === "/site/.htaccess");
-      }
 
-      const { last } = await publish(!unreadable, RULES);
+      const { last } = await publish(true, RULES);
 
       expect(last).toMatchObject({ type: "published" });
       expect(last).not.toHaveProperty("rulesPutBack");
       expect(onHost(HTACCESS_FILE)).toBe(htaccess);
-      // What the copy is can't be known without it, so it's looked at again next time.
-      expect(copies()).toEqual(unreadable ? [RULES_COPY] : []);
-      expect(JSON.parse(onHost(MANIFEST_FILE)).rulesSettled).toBe(unreadable ? undefined : true);
+      expect(copies()).toEqual([]);
+      expect(JSON.parse(onHost(MANIFEST_FILE)).rulesSettled).toBe(true);
+    });
+
+    const cutShort = PUBLISHED.slice(0, 10);
+    it.each(
+      [true, false].flatMap((on) => [
+        { on, beside: "a whole copy", path: RULES_COPY, copy: PUBLISHED, ends: "rules-unfinished" },
+        // Neither says the file was being changed: a cut copy came before, and the old name after.
+        { on, beside: "a cut copy", path: RULES_COPY, copy: cutShort, ends: undefined },
+        {
+          on,
+          beside: "one of the old name",
+          path: OLD_RULES_COPY,
+          copy: PUBLISHED,
+          ends: undefined,
+        },
+      ]),
+    )("leaves one it may not read beside $beside, redirects on: $on", async (each) => {
+      const { on, path, copy, ends } = each;
+      put(HTACCESS_FILE, cutShort);
+      put(path, copy);
+      unsettle();
+      under()
+        .server()
+        .refuse((request, asked) => READS.test(request) && asked === "/site/.htaccess");
+
+      const { last, error } = await publish(on, NEXT_RULES);
+
+      const code = ends ?? (on ? "rules-refused" : undefined);
+      if (code === undefined) expect(last).toMatchObject({ type: "published" });
+      else expect(error).toMatchObject({ code, oldCopy: false });
+      expect(onHost(HTACCESS_FILE)).toBe(cutShort);
+      expect(onHost(path)).toBe(copy);
+      expect(JSON.parse(onHost(MANIFEST_FILE)).rulesSettled).toBeUndefined();
     });
 
     it.each([true, false])(
@@ -249,7 +275,8 @@ export function describeRulesContract<D extends { readonly folder: string }>(
           const { error } = await publish(on, NEXT_RULES);
 
           allow();
-          expect(error).toMatchObject({ code: "rules-unfinished" });
+          const oldCopy = path === OLD_RULES_COPY;
+          expect(error).toMatchObject({ code: "rules-unfinished", oldCopy });
           expect(onHost(path)).toBe(PUBLISHED);
           // Once it may be read, nothing was lost.
           expect((await publish(true, RULES)).last).toMatchObject({ rulesPutBack: true });
@@ -278,7 +305,7 @@ export function describeRulesContract<D extends { readonly folder: string }>(
 
       const { error } = await publish(false, undefined);
 
-      expect(error).toMatchObject({ code: "rules-unfinished" });
+      expect(error).toMatchObject({ code: "rules-unfinished", oldCopy: true });
       expect(onHost(OLD_RULES_COPY)).toBe(PUBLISHED);
     });
 

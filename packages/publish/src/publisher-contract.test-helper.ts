@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { join } from "node:path";
 import { shortLimit } from "@webforge/test-utils/vitest";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { RULES_COPY } from "./host-rules.js";
+import { RULES_COPY } from "./codes.js";
 import type { BuildOutput, PublishEvent, Publisher } from "./publisher.js";
 import { MANIFEST_FILE, uploadPathFor } from "./remote-folder.js";
 

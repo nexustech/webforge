@@ -431,9 +431,9 @@ export const publish = {
   // {setting} is the switch's own label, publish.fileTransfer.redirectRules (#3197).
   "publish.failed.rules-refused":
     "Your pages were sent, but your host wouldn't let {appName} change .htaccess. Old addresses may not work as they should, and pages that should be gone may still be online. Edit the destination to turn off “{setting}”, then publish again.",
-  // Both files are named for the host's support (#3249). The second is the whole copy.
+  // Both files are named for the host's support (#3249): {copy} is the whole copy's name.
   "publish.failed.rules-unfinished":
-    "Publishing stopped while {appName} was changing .htaccess on your host, so that file may be incomplete. Your website may not open, or a password on it may not work. Publish again to put it right. If this comes back, ask your host to restore .htaccess from .htaccess.webforge-upload, beside it.",
+    "Publishing stopped while {appName} was changing .htaccess on your host, so that file may be incomplete. Your website may not open, or a password on it may not work. Publish again to put it right. If this comes back, ask your host to restore .htaccess from {copy}, beside it.",
   "publish.failed.list-unreadable":
     "Your host wouldn't let {appName} read .webforge-publish.json, its list of what's published there, so nothing was sent. Ask your host to let your account read that file, then publish again.",
   "publish.failed.failed": "Publishing didn't finish. Publish again to send the rest.",

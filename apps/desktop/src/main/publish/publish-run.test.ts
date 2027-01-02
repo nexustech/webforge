@@ -861,6 +861,13 @@ describe("Publish (4.5, ADR 0018)", () => {
     });
   });
 
+  it("passes on that the host's whole copy has its old name (#3249)", async () => {
+    const code = "rules-unfinished";
+    const outcome: PublishOutcome = { type: "failed", code, detail: code, oldCopy: true };
+    const { publish } = handlers({ outcome: async () => outcome });
+    expect(await publish()).toEqual({ status: "failed", reason: code, oldCopy: true });
+  });
+
   it("saves the version that was sent, not the site as it's been edited since, for a late cancel (#3177)", async () => {
     const live = Promise.withResolvers<PublishOutcome>();
     const { invoke, publish, runner, store } = handlers({ outcome: () => live.promise });

@@ -521,6 +521,8 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     code: z.enum(PUBLISH_FAILURES),
     unsure: z.literal(true).optional(),
     partWay: z.literal(true).optional(),
+    /** With `rules-unfinished`: the host's whole copy has its old name (#3249). */
+    oldCopy: z.literal(true).optional(),
     /** A machine-readable detail such as a BuildError code; safe to log. */
     detail: z.string().max(200),
     ...whatToFixSchema.shape,

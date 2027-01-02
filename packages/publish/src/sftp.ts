@@ -267,7 +267,10 @@ function connect(
           untrusted = hostKeyFingerprint(key) !== dest.hostKey;
           return !untrusted;
         },
-      });
+      })
+      // ssh2 writes a request in parts, and the system may hold one back until the host acknowledges
+      // the part before (Nagle's algorithm): about 40 ms more a request, on Linux (#3249).
+      .setNoDelay(true);
   });
 }
 

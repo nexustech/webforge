@@ -67,3 +67,9 @@ export const PUBLISH_ERROR_CODES = [
 
 /** One of {@link PUBLISH_ERROR_CODES}. */
 export type PublishErrorCode = (typeof PUBLISH_ERROR_CODES)[number];
+
+/** The copy sent beside `.htaccess` before it changes. Apache's usual rule hides `.ht*` names. */
+export const RULES_COPY = ".htaccess.webforge-upload";
+
+/** What the copy was called up to 0.7.0, a name that rule doesn't hide. */
+export const OLD_RULES_COPY = "..htaccess.webforge-upload";

@@ -27,6 +27,8 @@ export class PublishError extends WebforgeError<PublishErrorCode> {
    * live site may have some of the changes (#3177).
    */
   readonly partWay: boolean;
+  /** With `rules-unfinished`: the whole copy has the name versions up to 0.7.0 gave it (#3249). */
+  readonly oldCopy: boolean;
 
   constructor(
     code: PublishErrorCode,
@@ -34,12 +36,18 @@ export class PublishError extends WebforgeError<PublishErrorCode> {
     {
       unsure = false,
       partWay = false,
+      oldCopy = false,
       ...options
-    }: ErrorOptions & { readonly unsure?: boolean; readonly partWay?: boolean } = {},
+    }: ErrorOptions & {
+      readonly unsure?: boolean;
+      readonly partWay?: boolean;
+      readonly oldCopy?: boolean;
+    } = {},
   ) {
     super(code, message, options);
     this.unsure = unsure;
     this.partWay = partWay;
+    this.oldCopy = oldCopy;
   }
 }
 

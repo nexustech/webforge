@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
 import { sourcesMatching } from "@webforge/test-utils/sources";
+import ssh2 from "ssh2";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { RULES_COPY } from "./host-rules.js";
+import { RULES_COPY } from "./codes.js";
 import { describeRulesContract } from "./host-rules-contract.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
@@ -282,6 +283,13 @@ describe("sftpPublisher (0.3)", () => {
       expect(ended.held).toBe(held);
     },
   );
+
+  it("sends each request at once, none held back until the last is acknowledged (#3249)", async () => {
+    const atOnce = vi.spyOn(ssh2.Client.prototype, "setNoDelay");
+    onTestFinished(() => atOnce.mockRestore());
+    await publish({ "index.html": "home" });
+    expect(atOnce).toHaveBeenCalledWith(true);
+  });
 
   it("doesn't tell of each piece of a file it reads, which would hold a slow host's for ever", async () => {
     const files = { "index.html": "home" };

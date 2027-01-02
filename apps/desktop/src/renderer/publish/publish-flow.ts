@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
   type KeepsCode,
@@ -7,6 +7,7 @@ import {
   type SiteDoc,
   withKeptCode,
 } from "@webforge/model";
+import { OLD_RULES_COPY, RULES_COPY } from "@webforge/publish/codes";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
@@ -103,6 +104,10 @@ export function publishFailure(
     case "rules-refused":
       return t("publish.failed.rules-refused", {
         setting: t("publish.fileTransfer.redirectRules"),
+      });
+    case "rules-unfinished":
+      return t("publish.failed.rules-unfinished", {
+        copy: result.oldCopy === true ? OLD_RULES_COPY : RULES_COPY,
       });
     case "not-drawn":
       return version
@@ -213,9 +218,10 @@ async function publishChecked(
     });
     // A notice of its own, not the progress's changed in place: it opens in front of any that came
     // since and stays, such as the links a delete left behind (#2873).
-    const fail = (message: string) => {
+    const fail = (message: string, options?: typeof UNTIL_CLOSED) => {
       toast.dismiss(progress);
-      toast.error(message);
+      if (options === undefined) toast.error(message);
+      else toast.error(message, options);
     };
     switch (result.status) {
       case "published": {
@@ -274,7 +280,10 @@ async function publishChecked(
         {
           const why = publishFailure(result, site, { reached, version: versionId !== undefined });
           // One about .htaccess may come before any file changed, but what it says is as lasting.
-          if (result.partWay !== true && !saysAll(result.reason)) return void fail(why);
+          if (result.partWay !== true && !saysAll(result.reason)) {
+            // It names a file to quote to the host, so it's there until it's closed.
+            return void fail(why, result.reason === "list-unreadable" ? UNTIL_CLOSED : undefined);
+          }
           toast.dismiss(progress);
           sayFailedPartWay(destination, result.reason, why);
         }
