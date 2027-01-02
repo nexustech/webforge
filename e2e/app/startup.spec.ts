@@ -89,6 +89,21 @@ function scriptsFrom(built: string, files: readonly string[]): ReadonlyMap<strin
   return found;
 }
 
+/** `files` of the renderer's build and every script they load at once with them, not by `import()`. */
+function loadedWith(built: string, files: readonly string[]): ReadonlyMap<string, string> {
+  const found = new Map<string, string>();
+  const waiting = [...files];
+  for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
+    if (found.has(file)) continue;
+    const code = readFileSync(join(built, file), "utf8");
+    found.set(file, code);
+    for (const [, name] of code.matchAll(/^import\b[^("';]*["']\.\/([\w.-]+\.js)["']/gm)) {
+      waiting.push(`assets/${name}`);
+    }
+  }
+  return found;
+}
+
 /** The scripts a built `page` loads at once: its entry, and what that preloads. */
 const firstScripts = (page: string) =>
   [
@@ -388,6 +403,11 @@ test("the start screen draws without the editor's code, then loads it while idle
       "What reads Markdown, in the start screen's first load, which shows none",
     )
     .toEqual([]);
+  // All that loads as a site opens, before any code editor is drawn.
+  const editorStart = [...editors.keys()].filter((file) => file.includes("/editor-start-"));
+  expect(editorStart).toHaveLength(1);
+  const atOnce = loadedWith(built, [...firstLoad, ...editorStart]);
+  expect(atOnce.size).toBeGreaterThan(firstLoad.length + editorStart.length);
   expect
     .soft(
       modulesLike(CODE_EDITOR, editors.values()).length,
@@ -396,8 +416,8 @@ test("the start screen draws without the editor's code, then loads it while idle
     .toBeGreaterThan(0);
   expect
     .soft(
-      modulesLike(CODE_EDITOR, builds),
-      "CodeMirror in the start screen's first load: import the editor from `code-editor/index.js`",
+      modulesLike(CODE_EDITOR, atOnce.values()),
+      "CodeMirror loads as the window or a site opens: import the editor from `code-editor/index.js`",
     )
     .toEqual([]);
   const preloads = join(desktopDir, "out/preload");

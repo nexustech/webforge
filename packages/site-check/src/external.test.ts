@@ -309,6 +309,18 @@ describe("code made of what never ends (#3232)", () => {
     expect(code.slice(found.at(-1)?.from, found.at(-1)?.to)).toBe("//a.example/1.png");
   });
 
+  it.each([
+    ["a style", "<style>", "a{b:url(//a)}", "</style>"],
+    ["a script", "<script>", "'//a',", "</script>"],
+    ["an element's style", '<p style="', "b:url(//a);", '">'],
+    ["a srcset", '<img srcset="', "//a,", '">'],
+  ])("finds one address however many times %s has it", (_, before, each, after) => {
+    const code = `${before}${each.repeat(200_000)}${after}`;
+
+    expect(refusedFiles(code, "html", { allowed: [], kept: [] })).toHaveLength(200_000);
+    expect(htmlResources(code)).toHaveLength(1);
+  });
+
   it("still finds what comes before and after it", () => {
     const image = '<img src="https://a.example/1.png">';
     const urls = (html: string) => htmlResources(html).map((each) => each.url);

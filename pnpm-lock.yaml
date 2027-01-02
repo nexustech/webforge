@@ -301,12 +301,6 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@codemirror/lang-html':
-        specifier: 6.4.12
-        version: 6.4.12
-      '@codemirror/lang-javascript':
-        specifier: 6.2.5
-        version: 6.2.5
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(supports-color@7.2.0)(zod@4.6.7)
@@ -338,6 +332,12 @@ importers:
       '@codemirror/lang-css':
         specifier: 6.3.1
         version: 6.3.1
+      '@codemirror/lang-html':
+        specifier: 6.4.12
+        version: 6.4.12
+      '@codemirror/lang-javascript':
+        specifier: 6.2.5
+        version: 6.2.5
       '@codemirror/language':
         specifier: 6.13.1
         version: 6.13.1

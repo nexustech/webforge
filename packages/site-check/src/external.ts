@@ -472,6 +472,7 @@ function placedInTag(
 ): PlacedResource[] {
   const found: PlacedResource[] = [];
   const add = (address: AttributeValue | undefined, kind: ExternalKind) => {
+    // One at most, so it can't be too many arguments for `push`, as all of a style's could be.
     if (address !== undefined) found.push(...placed(address.value, address.at, kind));
   };
   const addSrcset = () => {
@@ -516,8 +517,7 @@ function placedInTag(
       break;
   }
   const style = attributes.get("style");
-  if (style !== undefined) found.push(...moved(placedInCss(style.value), style.at));
-  return found;
+  return style === undefined ? found : found.concat(moved(placedInCss(style.value), style.at));
 }
 
 /** Each address a start tag loads, and what it is, by its `name` and `attributes`, both lower-case. */
@@ -536,15 +536,13 @@ export const tagResources = (
  */
 function placedInHtml(html: string): PlacedResource[] {
   const { text, before } = withoutComments(html);
-  const found = startTags(text).flatMap(({ name, attributes, at }) =>
-    moved(placedInTag(name, attributesOf(attributes)), at),
-  );
-  for (const style of contentsOf(text, STYLE_ELEMENT)) {
-    found.push(...moved(placedInCss(style.text), style.at));
-  }
-  for (const script of contentsOf(text, SCRIPT_ELEMENT)) {
-    found.push(...moved(placedInScript(script.text), script.at));
-  }
+  const found = [
+    startTags(text).map(({ name, attributes, at }) =>
+      moved(placedInTag(name, attributesOf(attributes)), at),
+    ),
+    contentsOf(text, STYLE_ELEMENT).map((style) => moved(placedInCss(style.text), style.at)),
+    contentsOf(text, SCRIPT_ELEMENT).map((script) => moved(placedInScript(script.text), script.at)),
+  ].flat(2);
   return found.map((each) => ({
     ...each,
     from: before(each.from),
