@@ -138,12 +138,9 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
       holdManifest: () => () => undefined,
     }).register?.(fake.ipc, trustedSender);
 
-    await fake.invoke(
-      publishChannels.settle,
-      "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
-      "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f",
-      { opening: true },
-    );
+    await fake.invoke(publishChannels.settle, "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", {
+      opening: true,
+    });
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("\n")).not.toContain(MARKER);
   });

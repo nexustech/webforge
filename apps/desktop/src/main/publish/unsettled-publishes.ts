@@ -1,12 +1,14 @@
 import { join } from "node:path";
+import { type PublishDestination, sha256HexSchema, websiteOf } from "@webforge/model";
+import { sha256 } from "@webforge/storage/hash";
 import { z } from "zod";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
 import { logFailure } from "../log.js";
 
 /**
  * The publishes this computer started and never heard the end of (#3178, #3233), in the app's user
- * data and never in the site's file, which travels to computers that couldn't ask. Ids and times
- * only: no name, address, content or sign-in. Each is written just before the website may change, and
+ * data and never in the site's file, which travels to computers that couldn't ask. Ids, times and a
+ * web host's website as a hash only: no name, address, content or sign-in. Each is written just before the website may change, and
  * goes once it's known what became of it.
  */
 
@@ -36,12 +38,12 @@ const unsettledSchema = z.discriminatedUnion("to", [
     how: z.enum(["publish", "republish", "restore"]),
     versionId: z.uuid().optional(),
   }),
-  /** A web host's files were changing. `earlier`: a version had been published there before. */
+  /** A web host's files were changing. `website`: which ({@link websiteHash}). */
   z.strictObject({
     to: z.literal("web-host"),
     ...where,
+    website: sha256HexSchema,
     republished: z.literal(true).optional(),
-    earlier: z.literal(true).optional(),
   }),
 ]);
 
@@ -65,6 +67,13 @@ export const unsettledKey = (publish: UnsettledPublish): UnsettledKey =>
 /** The key of a web host's: a newer publish there takes the older one's place. */
 export const webHostKey = (projectId: string, destinationId: string): UnsettledKey =>
   `${projectId}/${destinationId}`;
+
+/**
+ * Which website `destination` is, as a SHA-256: a destination edited since to go elsewhere is another
+ * website, and the record says nothing of either by itself.
+ */
+export const websiteHash = (destination: PublishDestination): string =>
+  sha256(websiteOf(destination));
 
 /** What {@link createUnsettledPublishes} gives. */
 export type UnsettledPublishes = {
@@ -95,22 +104,18 @@ export function createUnsettledPublishes(options: {
     onDamaged: "reset",
     ...(options.files === undefined ? {} : { files: options.files }),
   });
-  /** The publishes as last read or written: the file is read once, then only written. */
-  let known: readonly UnsettledPublish[] | undefined;
   const current = (publishes: readonly UnsettledPublish[]) =>
     publishes.filter(({ sentAt }) => now().getTime() - Date.parse(sentAt) < KEPT_MS);
 
   const change = async (to: (publishes: readonly UnsettledPublish[]) => UnsettledPublish[]) => {
     try {
-      let next: UnsettledPublish[] = [];
       await store.update((file) => {
-        next = to(current(file.publishes)).slice(-MAX_KEPT);
+        const next = to(current(file.publishes)).slice(-MAX_KEPT);
         const same =
           next.length === file.publishes.length &&
           next.every((one, at) => one === file.publishes[at]);
         return same ? undefined : { version: 1, publishes: next };
       });
-      known = next;
     } catch (error) {
       logFailure("Webforge could not write which publishes are unsettled", error);
     }
@@ -118,11 +123,11 @@ export function createUnsettledPublishes(options: {
 
   const read = async () => {
     try {
-      known ??= (await store.read()).publishes;
+      return current((await store.read()).publishes);
     } catch (error) {
       logFailure("Webforge could not read which publishes are unsettled", error);
+      return [];
     }
-    return current(known ?? []);
   };
 
   return {

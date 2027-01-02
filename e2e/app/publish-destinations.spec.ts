@@ -10,6 +10,7 @@ import { needsKeychain } from "./launch.js";
 import { answerQuestion } from "./questions.js";
 import { saveVersion } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
+import { fillTestHost } from "./web-host-form.js";
 
 // A made-up password: the test never touches a real credential.
 const PASSWORD = "test-only-sftp-password";
@@ -80,18 +81,7 @@ async function addTestHost(page: Page, sftp: SftpServer) {
   // The site's first: where it's hosted, a web host already chosen, then Next (#1014, #1750).
   await publish.getByRole("button", { name: "Next", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Publish to your web host" });
-  await form.getByLabel("Host", { exact: true }).fill("127.0.0.1");
-  await form.getByLabel("User name", { exact: true }).fill("baker");
-  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  // The rest is folded (#1172).
-  await form.getByRole("button", { name: "More Options" }).click();
-  await form.getByLabel("Connection", { exact: true }).selectOption("sftp");
-  await form.getByLabel("Port (optional)", { exact: true }).fill(String(sftp.port));
-  await form.getByLabel("Folder", { exact: true }).fill("/site");
-  await form.getByLabel("Name (optional)", { exact: true }).fill("Test host");
-  // No web address, though the form starts with Site Settings' (#1014): the live check then
-  // reaches no other website.
-  await form.getByLabel("Web address (optional)", { exact: true }).fill("");
+  await fillTestHost(form, { connection: "sftp", port: sftp.port, password: PASSWORD });
   await form.getByRole("button", { name: "Test Connection" }).click();
   await form.getByRole("button", { name: "Trust This Host" }).click();
   await expect(form.getByText(/Connected/)).toBeVisible();
@@ -195,17 +185,12 @@ test.describe(() => {
     await publish.getByRole("button", { name: "Next", exact: true }).click();
 
     const form = page.getByRole("dialog", { name: "Publish to your web host" });
-    await form.getByLabel("Host", { exact: true }).fill("127.0.0.1");
-    await form.getByLabel("User name", { exact: true }).fill("baker");
-    await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
-    await form.getByRole("button", { name: "More Options" }).click();
-    await form.getByLabel("Connection", { exact: true }).selectOption("sftp");
-    await form.getByLabel("Port (optional)", { exact: true }).fill(String(server.port));
-    await form.getByLabel("Folder", { exact: true }).fill("/site");
-    await form.getByLabel("Name (optional)", { exact: true }).fill("Test host");
-    await form
-      .getByLabel("Web address (optional)", { exact: true })
-      .fill("https://www.rosas-bakery.example");
+    await fillTestHost(form, {
+      connection: "sftp",
+      port: server.port,
+      password: PASSWORD,
+      webAddress: "https://www.rosas-bakery.example",
+    });
     // The host's key is trusted the first time, then the sign-in tested.
     await form.getByRole("button", { name: "Test Connection" }).click();
     await form.getByRole("button", { name: "Trust This Host" }).click();

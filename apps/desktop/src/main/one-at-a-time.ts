@@ -7,8 +7,9 @@ export type OneAtATime = {
 };
 
 /**
- * A sign-in, one at a time (#2865): ended at once by the next, a Cancel or a turn-off, even while
- * it's still reading or loading what it needs. Each checks its signal after everything it awaits.
+ * Something done one at a time, such as a sign-in (#2865) or asking Netlify what became of a publish
+ * (#3178): ended at once by the next, or by whoever calls `end`, even while it's still reading or
+ * loading what it needs. Each checks its signal after everything it awaits.
  */
 export function createOneAtATime(): OneAtATime {
   let current: AbortController | undefined;

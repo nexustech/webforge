@@ -410,17 +410,13 @@ export const publishChannels = {
   },
   /**
    * Finds out what became of the open site's publishes nobody heard the end of (#3178), and says each
-   * with `settled`, as `operationId`. Netlify is asked for up to two minutes, until the site closes,
+   * with `settled`. Netlify is asked for up to two minutes, until the site closes,
    * another publish starts or this is called again. `opening`: also those a web host was left part-way
    * by, which is said each time the site is opened until a publish there goes live (#3233).
    */
   settle: {
     channel: "publish:settle",
-    request: z.tuple([
-      sessionIdSchema,
-      operationIdSchema,
-      z.strictObject({ opening: z.boolean() }),
-    ]),
+    request: z.tuple([sessionIdSchema, z.strictObject({ opening: z.boolean() })]),
     response: z.null(),
   },
   /**
@@ -441,10 +437,10 @@ export const publishEvents = {
     channel: "publish:progress",
     args: z.tuple([operationIdSchema, publishProgressSchema]),
   },
-  /** What became of a publish nobody heard the end of, for the `settle` call `operationId`. */
+  /** What became of a publish of the site open as `sessionId` nobody heard the end of. */
   settled: {
     channel: "publish:settled",
-    args: z.tuple([operationIdSchema, settledPublishSchema]),
+    args: z.tuple([sessionIdSchema, settledPublishSchema]),
   },
 } as const satisfies Record<string, IpcEvent>;
 
@@ -459,9 +455,9 @@ export type PublishApi = DomainApi<
     readonly onProgress: (
       listener: (operationId: string, progress: PublishProgress) => void,
     ) => () => void;
-    /** Calls `listener` with what each `settle` finds, by its operation. Returns a stop function. */
+    /** Calls `listener` with what `settle` finds, by its site's session. Returns a stop function. */
     readonly onSettled: (
-      listener: (operationId: string, settled: SettledPublish) => void,
+      listener: (sessionId: string, settled: SettledPublish) => void,
     ) => () => void;
   }
 >;

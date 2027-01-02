@@ -16,7 +16,7 @@ const KEEP_MS = 30 * 60_000;
  * long as the check of an AI key. Without it, one that never answers held the person for minutes.
  * Signing in through the browser isn't one of these: it waits for the person, who has Cancel Sign-In.
  */
-export const CALL_LIMIT_MS = 30_000;
+const CALL_LIMIT_MS = 30_000;
 
 /** What Netlify sign-in needs from the main process. */
 export type NetlifySignInsOptions = {
@@ -50,17 +50,32 @@ export type NetlifySignIns = {
   forget(handle: string): void;
 };
 
+/** How Netlify is reached, when not as usual: as {@link NetlifySignInsOptions} says. */
+type NetlifyNetwork = {
+  readonly apiBase?: string | undefined;
+  readonly fetch?: typeof fetch | undefined;
+  readonly callLimitMs?: number | undefined;
+};
+
+const networkOf = ({ apiBase, fetch }: NetlifyNetwork) => ({
+  ...(fetch === undefined ? {} : { fetch }),
+  ...(apiBase === undefined ? {} : { apiBase }),
+});
+
+/** Netlify's API as `token` reaches it, each call within the limit. */
+export const netlifyWith = (token: string, network: NetlifyNetwork) =>
+  netlifyClient({
+    token,
+    timeLimitMs: network.callLimitMs ?? CALL_LIMIT_MS,
+    ...networkOf(network),
+  });
+
 /** Netlify sign-ins, held in memory until saved for a site or forgotten. */
 export function createNetlifySignIns(options: NetlifySignInsOptions): NetlifySignIns {
   const { clientId } = options;
   const now = options.now ?? Date.now;
-  const network = {
-    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-    ...(options.apiBase === undefined ? {} : { apiBase: options.apiBase }),
-  };
-  /** Netlify's API as `token` reaches it, each call within the limit. */
-  const clientWith = (token: string) =>
-    netlifyClient({ token, timeLimitMs: options.callLimitMs ?? CALL_LIMIT_MS, ...network });
+  const network = networkOf(options);
+  const clientWith = (token: string) => netlifyWith(token, options);
   const held = new Map<string, { readonly token: string; readonly at: number }>();
   // Each sign-in past its 30 minutes goes as another is held or read, so a dialog closed without
   // saving (and without `forget`) leaves its token no longer than that.

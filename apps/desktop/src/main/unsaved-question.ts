@@ -75,23 +75,14 @@ function wordsFor(reasons: ReadonlySet<LeavingReason>, name: string | undefined)
   if (reasons.has("unsaved")) {
     const detail = t("site.unsaved.detail", { site });
     const buttons = [t("site.unsaved.keep"), t("site.unsaved.close")];
-    if (host) {
-      const more = t("site.unsaved.publishing.detail");
-      return {
-        message: t("site.unsaved.publishing.question"),
-        detail: `${detail}\n\n${more}`,
-        buttons,
-      };
-    }
-    if (netlify) {
-      const more = t("site.unsaved.publishingNetlify.detail");
-      return {
-        message: t("site.unsaved.publishingNetlify.question"),
-        detail: `${detail}\n\n${more}`,
-        buttons,
-      };
-    }
-    return { message: t("site.unsaved.question"), detail, buttons };
+    if (!host && !netlify) return { message: t("site.unsaved.question"), detail, buttons };
+    const message = host
+      ? t("site.unsaved.publishing.question")
+      : t("site.unsaved.publishingNetlify.question");
+    const more = host
+      ? t("site.unsaved.publishing.detail")
+      : t("site.unsaved.publishingNetlify.detail");
+    return { message, detail: `${detail}\n\n${more}`, buttons };
   }
   const buttons = [t("site.publishing.wait"), t("site.publishing.close")];
   return netlify
@@ -131,7 +122,8 @@ export function createLeavingQuestion(deps: LeavingQuestionDeps): LeavingQuestio
     const reasons = new Set<LeavingReason>();
     if (unsaved) reasons.add("unsaved");
     if (publishing !== undefined && !ending) reasons.add(`publishing-${publishing.host}`);
-    return new Set([...reasons].filter((reason) => !agreed.has(reason)));
+    for (const reason of agreed) reasons.delete(reason);
+    return reasons;
   };
 
   const show = (

@@ -464,8 +464,8 @@ describe("what became of earlier publishes (#3178, #3233)", () => {
   /** A window whose next `settle` calls find `finds`, said once each has been answered, as it can be. */
   function settling(finds: SettledPublish) {
     const heard = new Set<Parameters<PublishApi["onSettled"]>[0]>();
-    const say = (operationId: string, one = finds) => {
-      for (const listener of heard) listener(operationId, one);
+    const say = (session: string, one = finds) => {
+      for (const listener of heard) listener(session, one);
     };
     const up = setUp({
       onSettled: vi.fn((listener) => {
@@ -473,11 +473,11 @@ describe("what became of earlier publishes (#3178, #3233)", () => {
         return () => heard.delete(listener);
       }),
     });
-    vi.mocked(up.api.publish.settle).mockImplementation(async (_session, operationId) => {
+    vi.mocked(up.api.publish.settle).mockImplementation(async (session) => {
       setTimeout(() => {
-        // Another window's isn't this one's.
+        // Another site's isn't this one's.
         say("another", { ...finds, outcome: "not-live" });
-        say(operationId);
+        say(session);
       });
       return null;
     });
@@ -492,9 +492,7 @@ describe("what became of earlier publishes (#3178, #3233)", () => {
     const up = settling(found);
     up.controller.opened();
     await vi.waitFor(() => expect(up.success).toHaveBeenCalledOnce());
-    expect(up.api.publish.settle).toHaveBeenCalledExactlyOnceWith("session", expect.any(String), {
-      opening: true,
-    });
+    expect(up.api.publish.settle).toHaveBeenCalledExactlyOnceWith("session", { opening: true });
     expect(up.error).not.toHaveBeenCalled();
     expect(up.listed).toHaveBeenCalledOnce();
     expect(up.publishedYear.getState()).toBe(2026);
@@ -509,9 +507,7 @@ describe("what became of earlier publishes (#3178, #3233)", () => {
     });
     up.controller.publish(ROSAS);
     await vi.waitFor(() => expect(up.success).toHaveBeenCalledOnce());
-    expect(up.api.publish.settle).toHaveBeenCalledExactlyOnceWith("session", expect.any(String), {
-      opening: false,
-    });
+    expect(up.api.publish.settle).toHaveBeenCalledExactlyOnceWith("session", { opening: false });
     expect(up.requests.running.getState()).toBe(false);
   });
 

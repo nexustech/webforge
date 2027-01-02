@@ -209,3 +209,38 @@ export async function publishable(page: Page): Promise<void> {
     page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }),
   ).toBeEnabled();
 }
+
+/** What {@link addNetlify} calls of `window.webforge`. */
+type SignInCalls = {
+  readonly webforge: {
+    readonly project: { getCurrent(): Promise<{ sessionId: string } | null> };
+    readonly netlify: {
+      signInWithToken(token: string): Promise<{ status: string; handle?: string }>;
+      saveDestination(
+        sessionId: string,
+        draft: { name: string; site: { id: string; name: string } },
+        signIn: { handle: string },
+      ): Promise<{ status: string; destination?: { id: string } }>;
+    };
+  };
+};
+
+/** Saves the mock's site `siteId` as destination "Netlify", signed in with its token. */
+export async function addNetlify(page: Page, mock: MockNetlify, siteId: string) {
+  return page.evaluate(
+    async ({ token, siteId: id }) => {
+      const { project, netlify: calls } = (window as unknown as SignInCalls).webforge;
+      const sessionId = (await project.getCurrent())?.sessionId ?? "";
+      const signedIn = await calls.signInWithToken(token);
+      if (signedIn.handle === undefined) throw new Error(`not signed in: ${signedIn.status}`);
+      const saved = await calls.saveDestination(
+        sessionId,
+        { name: "Netlify", site: { id, name: "rosas-bakery" } },
+        { handle: signedIn.handle },
+      );
+      if (saved.destination === undefined) throw new Error(`not saved: ${saved.status}`);
+      return { sessionId, destinationId: saved.destination.id };
+    },
+    { token: mock.token, siteId },
+  );
+}

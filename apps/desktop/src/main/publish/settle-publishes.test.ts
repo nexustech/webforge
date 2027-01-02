@@ -21,7 +21,6 @@ import { createUnsettledPublishes, type UnsettledPublish } from "./unsettled-pub
 // with a real site file and record, and the stand-in for Netlify answering.
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
-const ASKED = "2e3f4051-6c7d-4e8f-9091-a1b2c3d4e5f6";
 const host: PublishDestination = {
   id: "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
   name: "Live",
@@ -65,9 +64,8 @@ async function app(change?: (site: SiteDoc) => void) {
   /** How the worker's publish goes. */
   let goes = async (_options: Options): Promise<PublishOutcome> => LIVE;
   const settled: SettledPublish[] = [];
-  const pause = vi.fn(async (_signal: AbortSignal): Promise<unknown> => {
+  const pause = vi.fn(async (_signal: AbortSignal): Promise<void> => {
     time += 5_000;
-    return undefined;
   });
   const signInFor = vi.fn<PublishRunDeps["secrets"]["signInFor"]>(async (_project, to) => {
     if (to.kind !== "netlify") return { signIn: { password: "test-only-password" }, trust: {} };
@@ -97,8 +95,8 @@ async function app(change?: (site: SiteDoc) => void) {
         checkDrawings: async ({ drawings }) => ({ type: "drawings-checked", drawings }),
       },
       sendProgress: () => undefined,
-      sendSettled: (operationId, one) => {
-        expect(operationId).toBe(ASKED);
+      sendSettled: (session, one) => {
+        expect(session).toBe(SESSION);
         settled.push(one);
       },
       unsettled,
@@ -140,14 +138,27 @@ async function app(change?: (site: SiteDoc) => void) {
     signedOut: () => {
       token = undefined;
     },
-    /** Publishes, the worker's part going as `how`; `versionId` republishes it. */
-    publish: (to: PublishDestination, how: typeof goes, versionId?: string) => {
-      goes = how;
+    /**
+     * Publishes, the worker's part going as `how`; `versionId` republishes it. What `how` throws, an
+     * `expect` in it included, fails the test: main would only report that the publish failed.
+     */
+    publish: async (to: PublishDestination, how: typeof goes, versionId?: string) => {
+      const thrown: unknown[] = [];
+      goes = async (options) => {
+        try {
+          return await how(options);
+        } catch (error) {
+          thrown.push(error);
+          throw error;
+        }
+      };
       const operation = nextOperation();
-      return running.ipc.invoke(publishChannels.publish, SESSION, to.id, operation, {
+      const result = await running.ipc.invoke(publishChannels.publish, SESSION, to.id, operation, {
         replaceOtherSite: false,
         ...(versionId === undefined ? {} : { versionId }),
       });
+      if (thrown.length > 0) throw thrown[0];
+      return result;
     },
     cancelLast: () =>
       running.ipc.invoke(
@@ -173,8 +184,7 @@ async function app(change?: (site: SiteDoc) => void) {
       siteOpen = true;
       running = launch();
     },
-    settle: (opening = true) =>
-      running.ipc.invoke(publishChannels.settle, SESSION, ASKED, { opening }),
+    settle: (opening = true) => running.ipc.invoke(publishChannels.settle, SESSION, { opening }),
   };
   return made;
 }
@@ -336,6 +346,23 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
     }
   });
 
+  it("keeps a version sent twice when neither went live: one was a republish of it", async () => {
+    const site = await app();
+    await quitDuring(site);
+    const id = site.versions()[0]?.id ?? "";
+    await site.reopen();
+    await quitDuring(site, id);
+    expect(await site.records()).toMatchObject([
+      { how: "publish", versionId: id },
+      { how: "republish", versionId: id },
+    ]);
+    site.net.finishDeploys("error");
+    await site.reopen();
+    await site.settle();
+    expect(site.settled).toMatchObject([{ outcome: "not-live" }, { outcome: "not-live" }]);
+    expect(site.versions()).toMatchObject([{ id, reason: "on-publish" }]);
+  });
+
   it("tells a restore by the site serving it alone, as its deploy was live before", async () => {
     const site = await app();
     const mine = site.store().saveVersion("Menu", "manual").id;
@@ -443,7 +470,9 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
   it("reads no keychain and asks nobody when there's nothing to find out", async () => {
     const site = await app();
     const before = site.net.requests.length;
+    const read = vi.spyOn(site.store(), "listVersions");
     await site.settle();
+    expect(read).not.toHaveBeenCalled();
     expect(site.signInFor).not.toHaveBeenCalled();
     expect(site.net.requests).toHaveLength(before);
   });
@@ -452,19 +481,24 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
     const site = await app();
     await quitDuring(site);
     await site.reopen();
-    const waits = Promise.withResolvers<AbortSignal>();
-    site.pause.mockImplementation(
-      (signal) =>
-        new Promise((_, reject) => {
-          signal.addEventListener("abort", () => reject(signal.reason));
-          waits.resolve(signal);
-        }),
-    );
-    const first = site.settle();
-    const signal = await waits.promise;
-    site.feature().site?.closed?.();
-    expect(signal.aborted).toBe(true);
-    await first;
+    for (const stop of ["the site closes", "another publish starts"] as const) {
+      const waits = Promise.withResolvers<AbortSignal>();
+      site.pause.mockImplementation(
+        (signal) =>
+          new Promise((resolve) => {
+            signal.addEventListener("abort", () => resolve());
+            waits.resolve(signal);
+          }),
+      );
+      const asking = site.settle();
+      const signal = await waits.promise;
+      const asked = site.net.requests.length;
+      if (stop === "the site closes") site.feature().site?.closed?.();
+      else await site.publish(host, async () => failed);
+      expect(signal.aborted).toBe(true);
+      await asking;
+      expect(site.net.requests).toHaveLength(asked);
+    }
 
     // One still running says how it ends itself: a window that loads again leaves it alone.
     const publishing = Promise.withResolvers<PublishOutcome>();
@@ -475,6 +509,7 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
       return publishing.promise;
     });
     await passed.promise;
+    await vi.waitFor(async () => expect(await site.records()).toHaveLength(2));
     site.signedOut();
     await site.settle();
     expect(site.settled).toEqual([]);
@@ -645,14 +680,20 @@ describe("a publish to a web host that closing cut off (#3233)", () => {
     ]);
   });
 
-  it("is forgotten with its destination", async () => {
-    const site = await app();
-    await cutOff(site);
-    site.store().writeMeta("publishDestinations", [site.netlify]);
-    await site.settle();
-    expect(site.settled).toEqual([]);
-    expect(await site.records()).toEqual([]);
-  });
+  it.each<[string, readonly PublishDestination[]]>([
+    ["removed", []],
+    ["pointed at another folder", [{ ...host, settings: { ...host.settings, folder: "/shop" } }]],
+  ])(
+    "is forgotten once its destination is %s: that website isn't the one cut off",
+    async (_, left) => {
+      const site = await app();
+      await cutOff(site);
+      site.store().writeMeta("publishDestinations", [site.netlify, ...left]);
+      await site.settle();
+      expect(site.settled).toEqual([]);
+      expect(await site.records()).toEqual([]);
+    },
+  );
 });
 
 describe("whether closing would leave a publish unfinished (#3178, #3233)", () => {

@@ -25,6 +25,7 @@ import { failedRunResult, logMissingSizes } from "../failed-run.js";
 import { type RequestFlush, saveFirst } from "../flush-on-close.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
+import { createOneAtATime } from "../one-at-a-time.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
 import type { SessionSite } from "../session-site.js";
 import type { SiteFonts } from "../site/site-fonts.js";
@@ -64,8 +65,8 @@ export type PublishRunDeps = Pick<PublishCheckDeps, "drawOwn"> & {
   /** Opens an address in the default browser: `shell.openExternal`. */
   readonly openExternal: (url: string) => Promise<void>;
   readonly sendProgress: (operationId: string, progress: PublishProgress) => void;
-  /** What became of a publish nobody heard the end of (#3178), for the `settle` call it's sent to. */
-  readonly sendSettled: (operationId: string, settled: SettledPublish) => void;
+  /** What became of a publish of the open site nobody heard the end of (#3178). */
+  readonly sendSettled: (sessionId: string, settled: SettledPublish) => void;
   /** The publishes this computer never heard the end of (#3178, #3233). */
   readonly unsettled: UnsettledPublishes;
   /** Whether closing now would leave a publish unfinished, for the question before closing. */
@@ -95,8 +96,6 @@ type Read = {
   readonly publishedTo: VersionPublish | undefined;
   /** Whether any saved version has been published: one to go back to (#3177). */
   readonly canGoBack: boolean;
-  /** Whether one has been published to this destination (#3233). */
-  readonly earlier: boolean;
 };
 
 /** How many publishes' addresses Open remembers. */
@@ -134,11 +133,11 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
   /** The publishes still running, by their keys in the record: nobody asks about those. */
   const running = new Set<UnsettledKey>();
   /** What stops asking about the others: the site closing, a publish, or asking again. */
-  let settling: AbortController | undefined;
+  const settling = createOneAtATime();
   /** The publishes being followed, whose last writes the app's exit waits for. */
   const following = new Set<FollowedPublish>();
   return {
-    site: { closed: () => settling?.abort() },
+    site: { closed: () => settling.end() },
     quit: async () => {
       await Promise.all([...following].map((followed) => followed.written()));
       await deps.unsettled.idle();
@@ -169,7 +168,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
           async (signal, abort): Promise<PublishResult> => {
             let release: (() => void) | undefined;
             let followed: FollowedPublish | undefined;
-            settling?.abort();
+            settling.end();
             try {
               // Not with main at start-up (#892).
               const { checkPublish, followPublish, namedRefused, readToPublish, recordLive } =
@@ -198,9 +197,6 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                         ? undefined
                         : versions.find(({ id }) => id === versionId)?.publishedTo,
                     canGoBack: versions.some(({ publishedTo }) => publishedTo !== undefined),
-                    earlier: versions.some(
-                      ({ publishedTo }) => publishedTo?.destinationId === destinationId,
-                    ),
                     destination: store
                       .readMeta("publishDestinations")
                       .find(({ id }) => id === destinationId),
@@ -266,7 +262,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               };
               const follow = followPublish(
                 { ...deps, site, running, now, signal },
-                { projectId, destination, manifest, versionId, restore, earlier: read.earlier },
+                { projectId, destination, manifest, versionId, restore },
               );
               followed = follow;
               following.add(follow);
@@ -366,10 +362,8 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
       };
 
       /** Finds out what became of the publishes nobody heard the end of (#3178). */
-      const settleOnce = async (sessionId: string, operationId: string, opening: boolean) => {
-        settling?.abort();
-        const asking = new AbortController();
-        settling = asking;
+      const settleOnce = async (sessionId: string, opening: boolean) => {
+        const signal = settling.begin();
         try {
           // With none, nothing more is read or loaded: the site has only just opened.
           if (await deps.unsettled.isEmpty()) return;
@@ -378,8 +372,8 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
             { ...deps, site: deps.site(sessionId), running, now },
             {
               opening,
-              signal: asking.signal,
-              tell: (settled) => deps.sendSettled(operationId, settled),
+              signal,
+              tell: (settled) => deps.sendSettled(sessionId, settled),
             },
           );
         } catch (error) {
@@ -453,8 +447,8 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
           cancel: (operationId) => {
             operations.cancel(operationId);
           },
-          settle: async (sessionId, operationId, { opening }) => {
-            await settleOnce(sessionId, operationId, opening);
+          settle: async (sessionId, { opening }) => {
+            await settleOnce(sessionId, opening);
           },
           openLive: async (operationId) => {
             const url = live.get(operationId);

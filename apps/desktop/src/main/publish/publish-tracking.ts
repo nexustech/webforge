@@ -1,6 +1,7 @@
 import type { PublishDestination, VersionPublish } from "@webforge/model";
 import type { VersionManifest } from "@webforge/storage";
 import type { PublishPoint } from "../../shared/export-worker-protocol.js";
+import { createTurns } from "../in-turn.js";
 import { logFailure } from "../log.js";
 import type { SessionSite } from "../session-site.js";
 import type { SiteStore } from "../site/site-store.js";
@@ -12,6 +13,7 @@ import {
   type UnsettledPublishes,
   unsettledKey,
   webHostKey,
+  websiteHash,
 } from "./unsettled-publishes.js";
 
 /** What following a publish needs. */
@@ -37,8 +39,6 @@ type Followed = {
   readonly versionId: string | undefined;
   /** That version's deploy, if Netlify is asked to make it live again. */
   readonly restore: string | undefined;
-  /** Whether a version has been published to this destination before. */
-  readonly earlier: boolean;
 };
 
 /**
@@ -64,12 +64,13 @@ export function followPublish(deps: PublishTrackingDeps, publish: Followed) {
   let record: UnsettledPublish | undefined;
   let saved: string | undefined;
   /** The writes, one after another: an ending waits for them. */
-  let writes: Promise<void> = Promise.resolve();
+  const turns = createTurns();
   const inTurn = (work: () => Promise<void>) => {
-    writes = writes.then(work).catch((error: unknown) => {
+    void turns(work).catch((error: unknown) => {
       logFailure("Webforge could not write down a publish", error);
     });
   };
+  const written = () => turns(async () => undefined);
   if (!toNetlify) running.add(hostKey);
 
   const stageOver = () => {
@@ -108,8 +109,8 @@ export function followPublish(deps: PublishTrackingDeps, publish: Followed) {
             to: "web-host",
             ...at,
             sentAt,
+            website: websiteHash(destination),
             ...(versionId === undefined ? {} : { republished: true }),
-            ...(publish.earlier ? { earlier: true } : {}),
           }),
         );
         return;
@@ -151,7 +152,7 @@ export function followPublish(deps: PublishTrackingDeps, publish: Followed) {
     async live(publishedTo: VersionPublish): Promise<boolean> {
       stageOver();
       if (!toNetlify) inTurn(() => unsettled.drop(hostKey));
-      await writes;
+      await written();
       const kept = deps.versionsKept();
       const recorded =
         versionId !== undefined
@@ -176,7 +177,7 @@ export function followPublish(deps: PublishTrackingDeps, publish: Followed) {
     /** It stopped: `unsure` when Netlify may make it live all the same. */
     async stopped(unsure: boolean): Promise<void> {
       stageOver();
-      await writes;
+      await written();
       // Nobody was told of one whose site has closed, and its version is out of reach.
       if (unsure || record === undefined || site.staleReason() !== undefined) return;
       if (saved !== undefined && !(await withdrawVersion(site, saved))) return;
@@ -184,13 +185,13 @@ export function followPublish(deps: PublishTrackingDeps, publish: Followed) {
     },
 
     /** Resolves once all it has to write so far is written. */
-    written: () => writes,
+    written,
 
     /** It has ended, however it did: resolves once all it writes is written. */
     async ended(): Promise<void> {
       stageOver();
       deps.signal.removeEventListener("abort", stageOver);
-      await writes;
+      await written();
       running.delete(hostKey);
       if (record !== undefined) running.delete(unsettledKey(record));
     },

@@ -198,15 +198,12 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   };
   // Listened to for as long as the window, not for each call: what main sends just before it answers
   // a call can come after the answer.
-  const settling = new Set<string>();
   const stopSettled = api.publish.onSettled((of, one) => {
-    if (settling.has(of)) settled(one);
+    if (of === sessionId()) settled(one);
   });
   const settle = async (opening: boolean) => {
-    const operationId = crypto.randomUUID();
-    settling.add(operationId);
     // silent: main keeps what it couldn't find out, and the next opening asks again.
-    await callMain(() => api.publish.settle(sessionId(), operationId, { opening }), {
+    await callMain(() => api.publish.settle(sessionId(), { opening }), {
       context: "publish.settle",
     });
   };

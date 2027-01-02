@@ -1,18 +1,18 @@
 // Finds out what became of the publishes nobody heard the end of (#3178, #3233). Loaded only when
 // there is one: opening a site without any reads no keychain and no network.
-import { setTimeout as wait } from "node:timers/promises";
 import type { PublishDestination } from "@webforge/model";
 import {
   type DeployStanding,
   deployStanding,
-  netlifyClient,
+  type netlifyClient,
   PublishError,
 } from "@webforge/publish/light";
 import type { SettledPublish } from "../../shared/ipc/publish.js";
-import { logFailure } from "../log.js";
+import { pause } from "../pause.js";
 import type { SessionSite } from "../session-site.js";
 import type { SiteStore } from "../site/site-store.js";
-import { CALL_LIMIT_MS } from "./netlify-auth.js";
+import { netlifyWith } from "./netlify-auth.js";
+import { inFile } from "./publish-record.js";
 import type { PublishSecrets } from "./publish-secrets.js";
 import {
   type UnsettledDeploy,
@@ -20,6 +20,7 @@ import {
   type UnsettledPublish,
   type UnsettledPublishes,
   unsettledKey,
+  websiteHash,
 } from "./unsettled-publishes.js";
 
 /** How long Netlify is asked, and how often. */
@@ -38,8 +39,8 @@ export type SettleDeps = {
   /** Netlify's API, when not Netlify's own (#70). */
   readonly netlifyApi: string | undefined;
   readonly fetch?: typeof fetch | undefined;
-  /** Waits between two askings; `ASK_EVERY_MS` unless a test says. Rejects once `signal` aborts. */
-  readonly pause?: ((signal: AbortSignal) => Promise<unknown>) | undefined;
+  /** Waits between two askings; `ASK_EVERY_MS`, or less if `signal` aborts, unless a test says. */
+  readonly pause?: ((signal: AbortSignal) => Promise<void>) | undefined;
 };
 
 /** One call to find out. */
@@ -67,7 +68,7 @@ export async function settlePublishes(deps: SettleDeps, call: Settling): Promise
       projectId: store.info.projectId,
       readOnly: store.info.readOnly,
       destinations: store.readMeta("publishDestinations"),
-      versions: new Set(store.listVersions().map(({ id }) => id)),
+      versions: store.listVersions(),
     }),
     () => undefined,
   );
@@ -82,15 +83,30 @@ export async function settlePublishes(deps: SettleDeps, call: Settling): Promise
     if (!stillThere(publish, destination)) {
       await unsettled.drop(unsettledKey(publish));
     } else if (publish.to === "web-host") {
-      if (call.opening) call.tell(cutOff(publish, destination));
+      if (call.opening) {
+        const earlier = read.versions.some(
+          ({ publishedTo }) => publishedTo?.destinationId === destination.id,
+        );
+        call.tell({
+          outcome: "cut-off",
+          destination,
+          sentAt: publish.sentAt,
+          ...(publish.republished === undefined ? {} : { republished: true }),
+          ...(earlier ? { earlier: true } : {}),
+        });
+      }
     } else if (
       // Nothing is asked that couldn't be recorded: a site only read, or a copy without the version.
       !read.readOnly &&
-      (publish.versionId === undefined || read.versions.has(publish.versionId))
+      (publish.versionId === undefined || read.versions.some(({ id }) => id === publish.versionId))
     ) {
       const signIn = (await deps.secrets.signInFor(read.projectId, destination))?.signIn;
       if (signIn !== undefined && "token" in signIn) {
-        asking.push({ publish, destination, client: clientFor(deps, signIn.token) });
+        asking.push({
+          publish,
+          destination,
+          client: netlifyWith(signIn.token, { apiBase: deps.netlifyApi, fetch: deps.fetch }),
+        });
       }
     }
   }
@@ -104,11 +120,7 @@ export async function settlePublishes(deps: SettleDeps, call: Settling): Promise
     }
     asking = left;
     if (asking.length === 0 || deps.now().getTime() >= until) return;
-    try {
-      await (deps.pause ?? ((ends) => wait(ASK_EVERY_MS, undefined, { signal: ends })))(signal);
-    } catch {
-      return;
-    }
+    await (deps.pause ?? ((ends) => pause(ASK_EVERY_MS, ends)))(signal);
   }
 }
 
@@ -120,29 +132,8 @@ function stillThere(
   if (destination === undefined) return false;
   return publish.to === "netlify"
     ? destination.kind === "netlify" && destination.siteId === publish.siteId
-    : destination.kind !== "netlify";
+    : destination.kind !== "netlify" && websiteHash(destination) === publish.website;
 }
-
-function cutOff(
-  { sentAt, republished, earlier }: Extract<UnsettledPublish, { to: "web-host" }>,
-  destination: PublishDestination,
-): SettledPublish {
-  return {
-    outcome: "cut-off",
-    destination,
-    sentAt,
-    ...(republished === undefined ? {} : { republished }),
-    ...(earlier === undefined ? {} : { earlier }),
-  };
-}
-
-const clientFor = (deps: SettleDeps, token: string) =>
-  netlifyClient({
-    token,
-    timeLimitMs: CALL_LIMIT_MS,
-    ...(deps.netlifyApi === undefined ? {} : { apiBase: deps.netlifyApi }),
-    ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
-  });
 
 /** Asks Netlify about one, and records and says what it answers; whether to ask again. */
 async function asksAgain(
@@ -197,39 +188,30 @@ async function recorded(
       other.versionId === versionId &&
       unsettledKey(other) !== unsettledKey(publish),
   );
-  try {
-    return await deps.site.withStore(
-      "shared",
-      (store) => {
-        const version = store.listVersions().find(({ id }) => id === versionId);
-        if (versionId !== undefined && version === undefined) return false;
-        if (answer.standing === "stopped") {
-          if (versionId !== undefined && how === "publish" && !shared) {
-            store.withdrawVersion(versionId);
-          }
-          return true;
-        }
-        if (answer.standing !== "live" && answer.standing !== "replaced") return true;
-        // Never the day it was found out, or it would pass for the newest publish.
-        const went = Math.max(sentAt.getTime(), Date.parse(answer.at ?? publish.sentAt));
-        const publishedAt = new Date(went).toISOString();
-        const live = answer.standing === "live";
-        const last = version?.publishedTo?.publishedAt;
-        if (versionId !== undefined && (last === undefined || Date.parse(last) < went)) {
-          const check = live ? "live" : "different";
-          store.recordPublish(versionId, { destinationId, publishedAt, check, deploy: deployId });
-          if (how === "publish") store.pruneAutoVersions(deps.versionsKept());
-        }
-        const lastLive = store.readMeta("lastPublishedAt");
-        if (live && (lastLive === undefined || Date.parse(lastLive) < went)) {
-          store.writeMeta("lastPublishedAt", publishedAt);
-        }
-        return true;
-      },
-      () => false,
-    );
-  } catch (error) {
-    logFailure("Webforge could not record what became of a publish", error);
-    return false;
-  }
+  return inFile(deps.site, "record what became of a publish", false, (store) => {
+    const version = store.listVersions().find(({ id }) => id === versionId);
+    if (versionId !== undefined && version === undefined) return false;
+    if (answer.standing === "stopped") {
+      if (versionId !== undefined && how === "publish" && !shared) {
+        store.withdrawVersion(versionId);
+      }
+      return true;
+    }
+    if (answer.standing !== "live" && answer.standing !== "replaced") return true;
+    // Never the day it was found out, or it would pass for the newest publish.
+    const went = Math.max(sentAt.getTime(), Date.parse(answer.at ?? publish.sentAt));
+    const publishedAt = new Date(went).toISOString();
+    const live = answer.standing === "live";
+    const last = version?.publishedTo?.publishedAt;
+    if (versionId !== undefined && (last === undefined || Date.parse(last) < went)) {
+      const check = live ? "live" : "different";
+      store.recordPublish(versionId, { destinationId, publishedAt, check, deploy: deployId });
+      if (how === "publish") store.pruneAutoVersions(deps.versionsKept());
+    }
+    const lastLive = store.readMeta("lastPublishedAt");
+    if (live && (lastLive === undefined || Date.parse(lastLive) < went)) {
+      store.writeMeta("lastPublishedAt", publishedAt);
+    }
+    return true;
+  });
 }

@@ -6,7 +6,7 @@ import { logFailure } from "../log.js";
 import type { SiteStore } from "../site/site-store.js";
 
 /** `work`, all of it or nothing said, on a site's file that can be written; `otherwise` when it can't, or it fails. */
-async function inFile<T>(
+export async function inFile<T>(
   site: Pick<SiteStore, "withStore">,
   what: string,
   otherwise: T,

@@ -188,8 +188,8 @@ export function siteOutput(deps: SiteOutputDeps) {
       runner: exported.runner,
       sendProgress: (operationId, progress) =>
         sendEvent(mainWindow(), publishEvents.progress, operationId, progress),
-      sendSettled: (operationId, settled) =>
-        sendEvent(mainWindow(), publishEvents.settled, operationId, settled),
+      sendSettled: (sessionId, settled) =>
+        sendEvent(mainWindow(), publishEvents.settled, sessionId, settled),
       unsettled: createUnsettledPublishes({ dir: deps.electron.app.getPath("userData") }),
       stage: deps.publishStage,
       versionsKept: deps.versionsKept,

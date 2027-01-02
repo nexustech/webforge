@@ -1,21 +1,11 @@
 import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { DEFAULT_PORTS, type PublishDestination } from "@webforge/model";
-import type { PublishResult, SettledPublish } from "../../shared/ipc/publish.js";
+import { type PublishDestination, websiteOf } from "@webforge/model";
+import type { PublishFailure, PublishResult, SettledPublish } from "../../shared/ipc/publish.js";
 import { dateTime } from "../editor/date-time.js";
 
 // What is said of a publish whose website may not be what the person last saw, where no dialog
 // shows it (#3144, #3177, #3178, #3233).
-
-/**
- * Where a publish to `destination` goes: another website once it's edited to go elsewhere. On a host
- * of many sites the user decides which one a folder is in, as main's `destinationFingerprint` has it.
- */
-function websiteOf(destination: PublishDestination): string {
-  if (destination.kind === "netlify") return destination.siteId ?? "";
-  const { protocol, user, host, port, folder } = destination.settings;
-  return `${protocol}://${user}@${host.toLowerCase()}:${port ?? DEFAULT_PORTS[protocol]}${folder}`;
-}
 
 /** The notice up for each website that may not be what the person last saw. */
 const mayHaveChanged = new Map<string, string | number>();
@@ -70,15 +60,13 @@ export function sayCancelled(
   }
 }
 
-type FailureReason = Extract<PublishResult, { status: "failed" }>["reason"];
-
 /**
  * Says why a publish to `destination` failed part-way, and that the website may have changed. A
  * refused `.htaccess` says by itself what the website has and hasn't got by then (#3197).
  */
 export function sayFailedPartWay(
   destination: PublishDestination,
-  reason: FailureReason,
+  reason: PublishFailure,
   why: string,
 ): void {
   const description = reason === "rules-refused" ? undefined : t("publish.run.partWay.detail");
@@ -89,7 +77,7 @@ export function sayFailedPartWay(
  * Says that a publish to `destination`, on Netlify, failed for `reason` once Netlify had all of it,
  * so it may be live, or go live yet (#3178).
  */
-export function sayFailedUnsure(destination: PublishDestination, reason: FailureReason): void {
+export function sayFailedUnsure(destination: PublishDestination, reason: PublishFailure): void {
   const values = { destination: destination.name };
   const message =
     reason === "network"

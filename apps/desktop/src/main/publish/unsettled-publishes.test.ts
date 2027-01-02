@@ -21,6 +21,7 @@ const host = (more: Partial<Extract<UnsettledPublish, { to: "web-host" }>> = {})
   projectId: SITE,
   destinationId: HERE,
   sentAt: at(0),
+  website: "a".repeat(64),
   ...more,
 });
 const deploy = (deployId: string) => ({

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { fileTransferDestinationSchema, siteAddressSchema } from "./file-transfer.js";
+import {
+  DEFAULT_PORTS,
+  fileTransferDestinationSchema,
+  siteAddressSchema,
+} from "./file-transfer.js";
 
 /** The most destinations a site may have (4.4a): a few hosts, never hundreds. */
 export const PUBLISH_DESTINATIONS_MAX = 20;
@@ -41,6 +45,16 @@ export const publishDestinationSchema = z.discriminatedUnion("kind", [
 
 /** See {@link publishDestinationSchema}. */
 export type PublishDestination = z.infer<typeof publishDestinationSchema>;
+
+/**
+ * The website a publish to `destination` changes: another once it's edited to go elsewhere. On a host
+ * of many sites the user decides which one a folder is in.
+ */
+export function websiteOf(destination: PublishDestination): string {
+  if (destination.kind === "netlify") return destination.siteId ?? "";
+  const { protocol, user, host, port, folder } = destination.settings;
+  return `${protocol}://${user}@${host.toLowerCase()}:${port ?? DEFAULT_PORTS[protocol]}${folder}`;
+}
 
 /** A site's destinations as written: each one valid, each id once, at most the maximum. */
 export const publishDestinationsSchema = z

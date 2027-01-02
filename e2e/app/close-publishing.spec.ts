@@ -8,12 +8,13 @@ import { timeForRun, UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
 import { launchSecondInstance, needsKeychain, userDataOf, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
+import { addNetlify, type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
 import { failSaves, saveStatus } from "./save-status.js";
 import { sessionEnder } from "./session-end.js";
-import { closeSite, closeWindow, type RendererWindow } from "./sites.js";
+import { askToClose, closeSite, closeWindow, currentFile, type RendererWindow } from "./sites.js";
 import { answerSystemBox, leaveSystemBoxUp } from "./system-box.js";
 import { expect } from "./test.js";
+import { fillTestHost } from "./web-host-form.js";
 
 // Closing while the site is being published (#3178, #3233): the system's box asks first, and what
 // became of a publish nobody heard the end of is said when the site is opened again. Netlify is the
@@ -73,22 +74,7 @@ async function expectLive(page: Page): Promise<void> {
 async function publishHeld(page: Page, netlify: MockNetlify): Promise<void> {
   const siteId = await netlify.addSite("rosas-bakery");
   await publishable(page);
-  await page.evaluate(
-    async ({ token, siteId }) => {
-      type Calls = {
-        signInWithToken(token: string): Promise<{ handle?: string }>;
-        saveDestination(session: string, draft: object, signIn: object): Promise<unknown>;
-      };
-      const { webforge } = window as unknown as RendererWindow & {
-        webforge: { netlify: Calls };
-      };
-      const sessionId = (await webforge.project.getCurrent())?.sessionId ?? "";
-      const { handle } = await webforge.netlify.signInWithToken(token);
-      const site = { id: siteId, name: "rosas-bakery" };
-      await webforge.netlify.saveDestination(sessionId, { name: "Netlify", site }, { handle });
-    },
-    { token: netlify.token, siteId },
-  );
+  await addNetlify(page, netlify, siteId);
   netlify.holdDeploy("too-late");
   await publishTo(page, "Netlify");
   // Asked how it's going: every file is there.
@@ -109,16 +95,7 @@ async function addHost(page: Page, host: FtpServer): Promise<void> {
   const publish = page.getByRole("dialog", { name: "Publish", exact: true });
   await publish.getByRole("button", { name: "Next", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Publish to your web host" });
-  await form.getByLabel("Host", { exact: true }).fill("127.0.0.1");
-  await form.getByLabel("User name", { exact: true }).fill("baker");
-  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await form.getByRole("button", { name: "More Options" }).click();
-  await form.getByLabel("Connection", { exact: true }).selectOption("ftp");
-  await page.getByRole("button", { name: "Use Plain FTP Anyway" }).click();
-  await form.getByLabel("Port (optional)", { exact: true }).fill(String(host.port));
-  await form.getByLabel("Folder", { exact: true }).fill("/site");
-  await form.getByLabel("Name (optional)", { exact: true }).fill("Test host");
-  await form.getByLabel("Web address (optional)", { exact: true }).fill("");
+  await fillTestHost(form, { connection: "ftp", port: host.port, password: PASSWORD });
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toBeHidden();
   await page.keyboard.press("Escape");
@@ -142,17 +119,6 @@ function hostAnswers(host: FtpServer): void {
   host.drop();
   host.hold();
 }
-
-const currentFile = (page: Page) =>
-  page.evaluate(
-    async () =>
-      (await (window as unknown as RendererWindow).webforge.project.getCurrent())?.fileName,
-  );
-
-const askToClose = (app: WebforgeApp) =>
-  app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.close();
-  });
 
 test("quitting as Netlify finishes asks; the site says it went live when it's next opened, once (#3178)", async ({
   app,
