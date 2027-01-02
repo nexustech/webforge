@@ -1432,7 +1432,7 @@ describe("renderNodesToHtml", () => {
     });
 
     it("shows a picture cropped in Media at the Images layout's shape on the canvas, not its own (#2811)", () => {
-      const cropped = { ...heroImage, aspectRatio: "1 / 1" };
+      const cropped = { ...heroImage, objectViewBox: "inset(0% 37.5% 0% 0%)" };
       const styleIn = (variant: string) => {
         const slides = [
           { type: "CarouselSlide", props: { id: "s1", text: "", image: { mediaId: "hero" } } },
@@ -1444,10 +1444,11 @@ describe("renderNodesToHtml", () => {
         );
         return /<img[^>]*?style="([^"]*)"/.exec(html)?.[1] ?? "";
       };
-      // An inline aspect-ratio would beat the layout's 16:9 class.
-      expect(styleIn("images")).not.toMatch(/(^|;)aspect-ratio:/);
-      // A logo keeps its own shape, so its crop's.
-      expect(styleIn("logos")).toMatch(/(^|;)aspect-ratio:1 \/ 1/);
+      // An inline shape or fit would beat the layout's own classes.
+      for (const variant of ["images", "logos"]) {
+        expect(styleIn(variant)).toContain("object-view-box:");
+        expect(styleIn(variant)).not.toMatch(/aspect-ratio|object-fit/);
+      }
     });
 
     it("keeps the attributes its script reads, and its name, over Advanced ones (#650)", () => {
@@ -1597,7 +1598,8 @@ describe("renderNodesToHtml", () => {
     it("cuts a cropped image to its shape on the canvas, not the crop's, but in columns (#1531)", () => {
       const cropped: RenderContext = {
         ...context,
-        image: (id) => (id === "hero" ? { ...heroImage, aspectRatio: "16 / 9" } : null),
+        image: (id) =>
+          id === "hero" ? { ...heroImage, objectViewBox: "inset(0% 37.5% 0% 0%)" } : null,
       };
       const canvas = (variant: string) =>
         renderNodesToHtml(
@@ -1614,14 +1616,12 @@ describe("renderNodesToHtml", () => {
           siteLibrary,
           cropped,
         );
-      // In a grid the Gallery's shape classes cut it: the crop is no inline shape to beat them.
-      for (const variant of ["grid", "featured"]) {
-        expect(canvas(variant)).toContain('style="object-position:30% 50%;--picture-ratio:16 / 9"');
+      // The Gallery's classes say its shape: the crop is no inline shape to beat them.
+      for (const variant of ["grid", "featured", "masonry"]) {
+        expect(canvas(variant)).toContain(
+          'style="object-position:30% 50%;object-view-box:inset(0% 37.5% 0% 0%)"',
+        );
       }
-      // Natural shapes keeps each image's own shape: the crop's.
-      expect(canvas("masonry")).toContain(
-        'style="object-position:30% 50%;aspect-ratio:16 / 9;object-fit:cover"',
-      );
     });
 
     /** `props`' Gallery with a picture `width` × `height`, and every `<img>` tag it draws. */

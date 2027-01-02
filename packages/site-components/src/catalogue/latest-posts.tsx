@@ -109,7 +109,6 @@ function PostCard({
             shape: 3 / 2,
             ratio: pictureRatio(image),
           })}
-          shaped
           className="aspect-[3/2] w-full rounded-box object-cover"
         />
       )}

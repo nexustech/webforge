@@ -13,12 +13,11 @@ import { mediaImageUrl } from "../../shared/ipc/media.js";
 
 type Unsubscribe = () => void;
 
-const percent = (fraction: number) => `${Math.round(fraction * 1000) / 10}%`;
-
 /**
  * Where a Media image shows on the canvas: its original through the `webforge-media:` scheme, at
- * its size, with its alt text. A crop shows as the crop's shape cut to fit around where the crop
- * sits (exact for the Media panel's presets, which keep a full side); without one, the focal point.
+ * its size, with its alt text and focal point. A cropped one is its crop alone (`object-view-box`),
+ * with the crop's size and the focal point inside it, as the export's file is, so each component
+ * cuts it as on the site (#3230).
  */
 export function canvasImage(
   item: ImageMeta,
@@ -33,21 +32,12 @@ export function canvasImage(
     height: item.height,
     alt: item.alt,
   };
-  const { crop, focal } = item;
-  if (crop === undefined) {
-    return focal === undefined
-      ? base
-      : { ...base, objectPosition: `${percent(focal.x)} ${percent(focal.y)}` };
-  }
-  // object-position p% lines the image's p% point up with the box's: for a crop starting at x of a
-  // free span 1 - width, that is x / (1 - width).
-  const along = (start: number, size: number, fallback: number) =>
-    size >= 1 ? fallback : start / (1 - size);
+  const objectPosition = focalPosition(item);
+  const focal = objectPosition === undefined ? {} : { objectPosition };
+  if (item.crop === undefined) return { ...base, ...focal };
   // As the export cuts it.
-  const { x, y, width, height } = croppedArea(item, crop);
-  // The crop alone, for a frame that cuts it again (#1636): the original's edges outside it, and
-  // the focal point inside it, as the export's file has them.
-  const viewBox = [
+  const { x, y, width, height } = croppedArea(item, item.crop);
+  const edges = [
     y / item.height,
     1 - (x + width) / item.width,
     1 - (y + height) / item.height,
@@ -55,16 +45,12 @@ export function canvasImage(
   ].map((edge) => `${edge * 100}%`);
   return {
     ...base,
+    ...focal,
+    // The crop's width, not the file's: the browser works out the picture's own size from it.
+    fallback: { type: item.mimeType, srcset: `${src} ${width}w` },
     width,
     height,
-    aspectRatio: `${width} / ${height}`,
-    objectPosition: `${percent(along(crop.x, crop.width, focal?.x ?? 0.5))} ${percent(
-      along(crop.y, crop.height, focal?.y ?? 0.5),
-    )}`,
-    cropped: {
-      objectViewBox: `inset(${viewBox.join(" ")})`,
-      objectPosition: focalPosition(item),
-    },
+    objectViewBox: `inset(${edges.join(" ")})`,
   };
 }
 

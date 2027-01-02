@@ -98,8 +98,6 @@ const ADDED = {
   pictures: {},
 } satisfies Record<string, Reasons>;
 
-const CROPPED = "a picture cropped in Media and cut again to another shape (#3230)";
-
 /** The same lists, once the drawings are filled in. */
 const FILLED = {
   meant: {
@@ -112,16 +110,7 @@ const FILLED = {
   },
   nothing: { Spacer: "only its space", PostTags: BLOG, ShareButtons: BLOG },
   faults: {},
-  pictures: {
-    "Image, portrait": CROPPED,
-    "Gallery, grid of portraits": CROPPED,
-    "Hero, its picture filling its half": CROPPED,
-    "Hero, background": CROPPED,
-    "Carousel, images": CROPPED,
-    "LatestPosts, cards": CROPPED,
-    "Pricing, cards": CROPPED,
-    "Pricing, cards taking turns": CROPPED,
-  },
+  pictures: {},
 } satisfies Record<string, Reasons>;
 
 let components: Awaited<ReturnType<typeof siteComponents>>;
@@ -303,6 +292,36 @@ test.describe("everything filled in, in each layout", () => {
       await expectTheSame(page, sides, FILLED, CROP);
     });
   });
+});
+
+test("sees a picture that shows another part, or is stretched", async ({ browser }) => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>';
+    const draw = async (style: string) => {
+      const picture = `<img src='data:image/svg+xml,${svg}' style="width:100px;height:100px;${style}">`;
+      await page.setContent(`<body><h2>${MARK}0</h2>${picture}<h2>${END}</h2></body>`);
+      return (await drawnBy(page.locator("body")))[0] ?? [];
+    };
+    const there = await draw("object-fit:cover;object-position:60% 30%");
+
+    expect(picturesApart(await draw("object-fit:cover;object-position:60% 80%"), there)).toEqual(
+      [],
+    );
+    for (const style of [
+      "object-fit:cover",
+      "object-fit:contain",
+      "object-view-box:inset(0 50% 0 0)",
+    ])
+      expect(picturesApart(await draw(style), there), style).toHaveLength(1);
+    // Both show all of it, one of them squashed.
+    const whole = await draw("object-fit:contain");
+    expect(picturesApart(await draw("object-fit:contain"), whole)).toEqual([]);
+    expect(picturesApart(await draw(""), whole)).toHaveLength(1);
+  } finally {
+    await context.close();
+  }
 });
 
 test("sees a part that's 2 px out, and lets half a pixel and an empty line be", async ({

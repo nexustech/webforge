@@ -339,8 +339,8 @@ describe("the Image element's shapes (3.19)", () => {
     );
   });
 
-  it("keeps the crop from Media on the devices it is Original on, on the canvas", () => {
-    const cropped: ResolvedImage = { ...shop, aspectRatio: "1 / 1" };
+  it("leaves a crop's shape to its classes on every device, on the canvas as on the site (#3230)", () => {
+    const cropped: ResolvedImage = { ...shop, objectViewBox: "inset(0% 37.5% 0% 0%)" };
     const html = render(
       "Image",
       { image: { mediaId: "it" }, shape: { $responsive: { desktop: "wide", mobile: "original" } } },
@@ -349,10 +349,9 @@ describe("the Image element's shapes (3.19)", () => {
     expect(html).toContain(
       'class="w-full object-cover h-auto aspect-[var(--picture-ratio,auto)] md:h-auto md:aspect-video"',
     );
-    expect(html).toContain('style="object-position:30% 50%;--picture-ratio:1 / 1"');
-    // Without a shape of its own, the crop is its inline shape, as before.
+    expect(html).toContain('style="object-position:30% 50%;object-view-box:inset(0% 37.5% 0% 0%)"');
     expect(render("Image", { image: { mediaId: "it" } }, of(cropped))).toContain(
-      'style="object-position:30% 50%;aspect-ratio:1 / 1;object-fit:cover"',
+      'style="object-position:30% 50%;object-view-box:inset(0% 37.5% 0% 0%)"',
     );
   });
 

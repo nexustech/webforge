@@ -5,7 +5,10 @@ import { MARK } from "./canvas-drawings.js";
 // Reads what a page draws, on the canvas or on the site, and says where the two differ, for
 // canvas-matches-site.spec.ts.
 
-/** The part of a picture that shows: left, top, right and bottom, or why it can't be told. */
+/**
+ * The part of a picture that shows: left, top, right and bottom, then how far it's stretched across,
+ * 1 for not at all; or why it can't be told.
+ */
 type Shown = readonly number[] | string;
 
 /** Something a page draws: a text, a picture or a control, or a box with a fill, border or shadow. */
@@ -82,6 +85,7 @@ function readParts(
     const covers = fit === "cover";
     const across = covers ? Math.min(1, width / height / ratio) : 1;
     const down = covers ? Math.min(1, (ratio * height) / width) : 1;
+    const stretched = fit === "fill" ? width / height / ratio : 1;
     const at = style.objectPosition.split(" ");
     if (!at.every((each) => each.endsWith("%"))) return `object-position: ${style.objectPosition}`;
     const [x = 0, y = 0] = at.map((each) => px(each) / 100);
@@ -96,12 +100,14 @@ function readParts(
       from[1] + down * view.height,
     ] as const;
     // The canvas draws the picture before its crop; the site's files are cut to it.
-    if (crop === undefined || !image.currentSrc.startsWith("webforge-media:")) return edges;
+    if (crop === undefined || !image.currentSrc.startsWith("webforge-media:"))
+      return [...edges, stretched];
     return [
       (edges[0] - crop.x) / crop.width,
       (edges[1] - crop.y) / crop.height,
       (edges[2] - crop.x) / crop.width,
       (edges[3] - crop.y) / crop.height,
+      stretched,
     ];
   };
   const readText = (nodes: Node[], style: CSSStyleDeclaration, fixed: boolean) => {
@@ -267,7 +273,7 @@ export function differencesOf(canvas: readonly Part[], site: readonly Part[]): s
   });
 }
 
-/** How near a picture's shown part is on the two sides: a hundredth of the picture. */
+/** How near a picture's shown part and its stretch are on the two sides: a hundredth. */
 const NEAR_SHARE = 0.01;
 
 /** The pictures of a drawing that show another part on the `canvas` than on the `site`. */

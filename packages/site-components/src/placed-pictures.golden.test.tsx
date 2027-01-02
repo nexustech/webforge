@@ -20,8 +20,13 @@ const EXPORTED: ResolvedImage = {
   alt: "Rosa at her counter",
 };
 
-/** The same photo on the canvas: the uncut original, shown at its crop around its focal point. */
-const ON_CANVAS: ResolvedImage = { ...EXPORTED, aspectRatio: "1 / 1", objectPosition: "30% 40%" };
+/** The same photo on the canvas: the uncut original, its crop alone shown, around its focal point. */
+const ON_CANVAS: ResolvedImage = {
+  ...EXPORTED,
+  width: 600,
+  objectViewBox: "inset(0% 25% 0% 0%)",
+  objectPosition: "30% 40%",
+};
 
 /** Media with Rosa's photo in it; any other picture has gone from it. */
 const withRosa = (image: ResolvedImage) => (id: string) => (id === "rosa" ? image : null);

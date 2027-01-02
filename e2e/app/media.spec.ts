@@ -320,7 +320,19 @@ test.describe(() => {
     await expect.poll(() => thumbnail.evaluate(shape)).toBe(160);
     await expect.poll(() => editor(page).canvas.locator("img").evaluate(shape)).toBe(160);
 
+    // Cropped while it shows, the canvas draws the crop alone, and the whole of it again once undone
+    // (#3230).
+    const shown = editor(page).canvas.locator("img");
+    const box = () => shown.evaluate((image) => image.clientHeight / image.clientWidth);
     await panel.getByRole("radio", { name: "Square" }).click();
+    await expect(shown).not.toHaveCSS("object-view-box", "none");
+    await expect.poll(box).toBeCloseTo(1, 1);
+    await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(shown).toHaveCSS("object-view-box", "none");
+    await expect.poll(box).toBeCloseTo(1.6, 1);
+    await panel.getByRole("radio", { name: "Square" }).click();
+    await expect.poll(box).toBeCloseTo(1, 1);
+
     const exported = join(folder, "exported");
     await stubFileDialogs(app, exported);
     expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
