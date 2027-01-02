@@ -2,7 +2,7 @@
  * What became of a file to remove (#3197): the host removed it, it was gone already, or the host
  * refused and it's still there, or may be.
  */
-export type Removal = "removed" | "gone" | "refused";
+type Removal = "removed" | "gone" | "refused";
 
 /** Whether a file is on the host; `unsure` when the host won't say. */
 export type Presence = "yes" | "no" | "unsure";
@@ -11,7 +11,7 @@ export type Presence = "yes" | "no" | "unsure";
  * What became of a file sent in place: it's there, or the host refused before it had touched what
  * was there (`refusal` is its answer).
  */
-export type Sent = { readonly sent: true } | { readonly sent: false; readonly refusal: unknown };
+type Sent = { readonly sent: true } | { readonly sent: false; readonly refusal: unknown };
 
 /**
  * The single steps a publish takes on the files of a host's folder, over one connection, whatever
