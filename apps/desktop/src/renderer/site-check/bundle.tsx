@@ -1,6 +1,6 @@
 import { ConfirmDialog, LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import type { Finding } from "@webforge/site-check";
+import { canKeepCopy, type Finding } from "@webforge/site-check";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { BundleResult } from "../../shared/ipc/site.js";
@@ -18,22 +18,17 @@ export type BundleActions = {
   readonly notify: (message: string) => void;
 };
 
-/** Kinds of file Download and bundle can keep: not a frame, a whole page from another website. */
-const KEEPABLE = new Set(["script", "style", "font", "image", "media"]);
-
-/**
- * Whether Download and bundle can fix `finding` (3.9): a file loaded from an `https://` address, in
- * Custom Code or the site's HTML or CSS, which the export can point at the copy. Not one a script
- * names (a script's addresses stay as written), and not a frame.
- */
+/** Whether Download and bundle can fix `finding` (3.9): a file a copy can be kept of. */
 export function canBundle(finding: Finding): boolean {
   const { place, values } = finding;
   const url = values?.url;
   return (
     typeof url === "string" &&
-    !/^http:\/\//i.test(url) &&
-    KEEPABLE.has(String(values?.kind)) &&
-    !(place.kind === "code" && place.part === "js")
+    canKeepCopy(
+      url,
+      String(values?.kind),
+      place.kind === "code" && place.part === "js" ? "javascript" : "html",
+    )
   );
 }
 

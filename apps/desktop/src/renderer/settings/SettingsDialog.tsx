@@ -1,11 +1,12 @@
-import { combineForms, FieldRenderersProvider, FormDialog } from "@webforge/editor-ui";
+import {
+  combineForms,
+  type FieldRenderers,
+  FieldRenderersProvider,
+  FormDialog,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { OpenSettings } from "../editor/settings-registry.js";
-import { codeField } from "../fields/index.js";
 import { HelpButton, settingsHelpTopic } from "../help/index.js";
-
-/** The fields Settings draws the app's way: the site's code (3.9). */
-const RENDERERS = { code: codeField() };
 
 /** Props of {@link SettingsDialog}. */
 export type SettingsDialogProps = {
@@ -32,8 +33,9 @@ export function SettingsDialog({
   onCancel,
 }: SettingsDialogProps) {
   const { spec, initial } = combineForms(parts.map((part) => part.form));
+  const renderers: FieldRenderers = Object.assign({}, ...parts.map((part) => part.renderers));
   return (
-    <FieldRenderersProvider renderers={RENDERERS}>
+    <FieldRenderersProvider renderers={renderers}>
       <FormDialog
         open={open}
         title={t("settings.title")}

@@ -14,8 +14,10 @@ export {
   unusedCssRules,
 } from "./css-rules.js";
 export {
+  type AllowedFiles,
   allowedFilesOf,
   type CodeLanguage,
+  canKeepCopy,
   refusedFiles,
   tagResources,
 } from "./external.js";

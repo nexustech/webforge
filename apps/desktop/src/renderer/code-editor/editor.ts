@@ -2,9 +2,10 @@ import {
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
+  closeCompletion,
   completionKeymap,
 } from "@codemirror/autocomplete";
-import { defaultKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import {
   bracketMatching,
   ensureSyntaxTree,
@@ -13,8 +14,15 @@ import {
   syntaxHighlighting,
   syntaxTree,
 } from "@codemirror/language";
-import { linter, lintGutter, lintKeymap, setDiagnostics } from "@codemirror/lint";
-import { Annotation, EditorState, StateEffect } from "@codemirror/state";
+import {
+  forEachDiagnostic,
+  linter,
+  lintGutter,
+  lintKeymap,
+  setDiagnostics,
+  setDiagnosticsEffect,
+} from "@codemirror/lint";
+import { Annotation, Compartment, EditorState, StateEffect, StateField } from "@codemirror/state";
 import {
   drawSelection,
   EditorView,
@@ -22,6 +30,8 @@ import {
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  tooltips,
+  type ViewUpdate,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import type { CodeLanguage } from "@webforge/site-check";
@@ -38,22 +48,44 @@ const LINT_PARSE_MS = 100;
 /**
  * What's wrong in `state`'s code, in order, once all of it is parsed: CodeMirror parses a while at a
  * time, and the part not yet parsed would read as invalid, a mark nothing took away again on a busy
- * machine (#1096). Nothing while it isn't; the editor checks again once it is.
+ * machine (#1096). Only the files from other websites while it isn't, which need no parse; the editor
+ * checks again once it is. With `focused`, what's on the line being written can wait
+ * ({@link LANGUAGES}' `marksWhenLeft`).
  */
 export function marksIn(
   state: EditorState,
   language: CodeLanguage,
   checks: CodeChecks | undefined,
+  focused = false,
 ): readonly CodeMark[] {
   if (checks === undefined) return [];
   const tree = ensureSyntaxTree(state, state.doc.length, LINT_PARSE_MS);
-  if (tree === null) return [];
   const code = state.doc.toString();
-  return [
-    ...(LANGUAGES[language].marks?.(code, tree, checks) ?? []),
-    ...refusedMarks(code, language, checks),
-  ].sort((a, b) => a.from - b.from);
+  const { marks, marksWhenLeft = false } = LANGUAGES[language];
+  const own = tree === null ? [] : (marks?.(code, tree, checks) ?? []);
+  const at = focused && marksWhenLeft ? (state.field(writing, false) ?? null) : null;
+  const line = at === null ? null : state.doc.lineAt(at);
+  const waiting = ({ from }: CodeMark) => line !== null && from >= line.from && from <= line.to;
+  return [...own.filter((mark) => !waiting(mark)), ...refusedMarks(code, language, checks)].sort(
+    (a, b) => a.from - b.from,
+  );
 }
+
+/**
+ * Where the person is writing: a place on the line they last typed on, or none once the caret has
+ * left it. Not merely the caret's line, as F8 puts that on a mark.
+ */
+const writing = StateField.define<number | null>({
+  create: () => null,
+  update(at, change) {
+    const { head } = change.state.selection.main;
+    if (change.docChanged && change.annotation(fromDocument) !== true) return head;
+    if (at === null) return null;
+    const now = change.changes.mapPos(at);
+    const { doc } = change.state;
+    return doc.lineAt(now).number === doc.lineAt(head).number ? now : null;
+  },
+});
 
 /** Asks for the code to be checked again, though it hasn't changed: what the checks read has. */
 const checkAgain = StateEffect.define();
@@ -105,20 +137,55 @@ const highlighting = HighlightStyle.define([
   { tag: [tags.keyword, tags.modifier, tags.atom], color: "var(--color-info)" },
 ]);
 
+/**
+ * Where suggestions are drawn for an editor in `parent`. In a dialog, beside the editor and within
+ * the part that scrolls: a dialog is moved into place, so what's fixed in it is cut off at its edge.
+ */
+function suggestionsIn(parent: HTMLElement) {
+  const beside = parent.parentElement;
+  const fields = parent.closest('[data-slot="form-section"], [data-slot="form-fields"]');
+  if (beside === null || fields === null) return [];
+  return tooltips({ parent: beside, tooltipSpace: () => fields.getBoundingClientRect() });
+}
+
+/** Tells `onProblem` the first thing marked, as the marks change or their lines move. */
+const problemListener = (onProblem: (problem: CodeProblem | undefined) => void) =>
+  EditorView.updateListener.of(({ state, docChanged, transactions }) => {
+    const marked = transactions.some((each) =>
+      each.effects.some((effect) => effect.is(setDiagnosticsEffect)),
+    );
+    if (!marked && !docChanged) return;
+    let first: { readonly from: number; readonly message: string } | undefined;
+    forEachDiagnostic(state, ({ message }, from) => {
+      if (first === undefined || from < first.from) first = { from, message };
+    });
+    onProblem(first && { line: state.doc.lineAt(first.from).number, message: first.message });
+  });
+
 /** What the code editor shows, and where it says what was typed. */
 export type EditorOptions = {
   /** The code as the site has it. */
   readonly code: string;
   readonly language: CodeLanguage;
-  /** What the editor is called, for a screen reader. */
-  readonly label: string;
+  /** The box's attributes: what it's called (`aria-label`), its id, what describes it. */
+  readonly attributes: Readonly<Record<string, string>>;
+  /**
+   * Whether Undo and Redo are the editor's own, letter by letter, as in a form that saves when asked
+   * (a dialog's, where the window's are off). Otherwise they're the window's.
+   */
+  readonly ownUndo?: boolean | undefined;
   /** Called with the whole code after each change the person types. */
   readonly onChange: (code: string) => void;
   /** The site's variables, classes and anchors, for completion. */
   readonly names: () => SiteNames;
   /** What its own checks read. Left out, it marks only what {@link Editor.setMarks} gives it. */
   readonly checks?: (() => CodeChecks | undefined) | undefined;
+  /** Called with the first thing marked each time the marks change, or none. */
+  readonly onProblem?: ((problem: CodeProblem | undefined) => void) | undefined;
 };
+
+/** The first thing marked in the code: the line it's on, from 1, and why. */
+export type CodeProblem = { readonly line: number; readonly message: string };
 
 /** The code editor in the page, and how to update it and take it away. */
 export type Editor = {
@@ -130,20 +197,35 @@ export type Editor = {
    * the text until the next.
    */
   setMarks(marks: readonly CodeMark[]): void;
+  /** The box's attributes, in place of those before. */
+  setAttributes(attributes: Readonly<Record<string, string>>): void;
   /** Runs its own checks again: what they read has changed. */
   checkAgain(): void;
-  /** Puts the caret at `pos`, or the end if the code is shorter, scrolled into view, with the focus. */
-  focusAt(pos: number): void;
+  /**
+   * Puts the caret at `pos`, or the end if the code is shorter, scrolled into view, with the focus.
+   * With `head`, selects from `pos` to there.
+   */
+  focusAt(pos: number, head?: number): void;
   destroy(): void;
 };
 
 /**
- * The code editor (CT-8, 6.8, #1223): CodeMirror 6 with the site's completion and checks. It has no
- * history of its own: Undo and Redo are the window's (each pause one step), and the editor shows
- * what the site has after them. It fills the height its parent has, and scrolls inside it.
+ * The code editor (CT-8, 6.8, #1223): CodeMirror 6 with the site's completion and checks. Unless
+ * it's told to keep its own (`ownUndo`), Undo and Redo are the window's (each pause one step), and the
+ * editor shows what the site has after them. It fills the height its parent has, and scrolls inside it.
  */
 export function createEditor(parent: HTMLElement, options: EditorOptions): Editor {
-  const { language, checks } = options;
+  const { language, checks, onProblem } = options;
+  const attributes = new Compartment();
+  const attributesOf = (given: EditorOptions["attributes"]) =>
+    EditorView.contentAttributes.of({ ...given });
+  /** What the checks read of the editor itself changed: how far it's parsed, or where they type. */
+  const checksChanged = (update: ViewUpdate) =>
+    syntaxTree(update.startState) !== syntaxTree(update.state) ||
+    update.transactions.some((each) => each.effects.some((effect) => effect.is(checkAgain))) ||
+    (LANGUAGES[language].marksWhenLeft === true &&
+      (update.focusChanged ||
+        (update.startState.field(writing) === null) !== (update.state.field(writing) === null)));
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -153,6 +235,9 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         highlightActiveLineGutter(),
         highlightActiveLine(),
         drawSelection(),
+        writing,
+        options.ownUndo === true ? [history(), keymap.of(historyKeymap)] : [],
+        suggestionsIn(parent),
         indentOnInput(),
         bracketMatching(),
         closeBrackets(),
@@ -161,19 +246,16 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         syntaxHighlighting(highlighting),
         checks === undefined
           ? []
-          : linter((current) => marksIn(current.state, language, checks()), {
+          : linter((current) => marksIn(current.state, language, checks(), current.hasFocus), {
               delay: LINT_DELAY_MS,
               // Checked again as the parse goes on, not only as the code changes.
-              needsRefresh: (update) =>
-                syntaxTree(update.startState) !== syntaxTree(update.state) ||
-                update.transactions.some((each) =>
-                  each.effects.some((effect) => effect.is(checkAgain)),
-                ),
+              needsRefresh: checksChanged,
             }),
         lintGutter(),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...completionKeymap, ...lintKeymap]),
         editorTheme,
-        EditorView.contentAttributes.of({ "aria-label": options.label }),
+        attributes.of(attributesOf(options.attributes)),
+        onProblem === undefined ? [] : problemListener(onProblem),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           if (update.transactions.some((each) => each.annotation(fromDocument) === true)) return;
@@ -181,6 +263,11 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         }),
       ],
     }),
+  });
+  // A dialog hears Esc first, and leaves it to open suggestions (`DialogContent`), having taken it.
+  // CodeMirror passes over a key that's been taken, so its box hears this one itself.
+  view.contentDOM.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && event.defaultPrevented) closeCompletion(view);
   });
   return {
     view,
@@ -217,10 +304,15 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
       });
       view.dispatch(setDiagnostics(view.state, shown));
     },
+    setAttributes: (given) =>
+      view.dispatch({ effects: attributes.reconfigure(attributesOf(given)) }),
     checkAgain: () => view.dispatch({ effects: checkAgain.of(null) }),
-    focusAt(pos) {
-      const anchor = Math.min(Math.max(pos, 0), view.state.doc.length);
-      view.dispatch({ selection: { anchor }, scrollIntoView: true });
+    focusAt(pos, head = pos) {
+      const inside = (at: number) => Math.min(Math.max(at, 0), view.state.doc.length);
+      view.dispatch({
+        selection: { anchor: inside(pos), head: inside(head) },
+        scrollIntoView: true,
+      });
       view.focus();
     },
     destroy: () => view.destroy(),

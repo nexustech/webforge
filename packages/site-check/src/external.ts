@@ -582,6 +582,18 @@ export const allowedFilesOf = (site: SiteDoc, allowListConfirmed: boolean): Allo
   kept: (site.code.bundled ?? []).map((file) => file.url),
 });
 
+/** Kinds of file a copy can be kept of: not a frame, a whole page from another website. */
+const KEEPABLE: ReadonlySet<string> = new Set(["script", "style", "font", "image", "media"]);
+
+/**
+ * Whether a copy of the file at `url` can be kept with the site (Download and bundle, 3.9): one from
+ * an `https://` address, in HTML or CSS, which the export can point at the copy. Not one a script
+ * names, whose addresses stay as written, and not a frame. Site Check offers it by this, and the
+ * code editor's mark says so by it.
+ */
+export const canKeepCopy = (url: string, kind: string, language: CodeLanguage): boolean =>
+  language !== "javascript" && !/^http:\/\//i.test(url) && KEEPABLE.has(kind);
+
 /**
  * The files from other websites in `code` that stop an export, each place one is written: what Site
  * Check reports and what the code editor marks, so the two can't disagree (#1223). One the site keeps

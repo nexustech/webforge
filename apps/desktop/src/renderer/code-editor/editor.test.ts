@@ -15,7 +15,7 @@ import { themeVariables } from "./site-names.js";
 const data: CodeChecks = {
   site: starterSite(),
   variables: themeVariables(DEFAULT_THEME),
-  allowListConfirmed: false,
+  allowed: { allowed: [], kept: [] },
   components: CATALOGUE,
 };
 
@@ -60,7 +60,7 @@ describe("createEditor (#1223)", () => {
     const editor = createEditor(document.body, {
       code,
       language: "css",
-      label: "Code",
+      attributes: { "aria-label": "Code" },
       onChange: (next) => typed.push(next),
       names: () => ({ variables: [], classes: [], ids: [] }),
       ...options,

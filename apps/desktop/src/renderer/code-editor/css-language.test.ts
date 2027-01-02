@@ -63,7 +63,7 @@ describe("cssMarks and refusedMarks (CT-8)", () => {
       site,
       variables: ["--color-primary"],
       used,
-      allowListConfirmed: false,
+      allowed: { allowed: [], kept: [] },
       components: CATALOGUE,
     }).map((each) => ({
       text: text.slice(each.from, each.to),
@@ -109,7 +109,7 @@ describe("cssMarks and refusedMarks (CT-8)", () => {
       site,
       variables: ["--color-primary", "--text-xl", "--text-xl--line-height"],
       used: { classes: new Set(["heading"]), ids: new Set<string>() },
-      allowListConfirmed: false,
+      allowed: { allowed: [], kept: [] },
       components: CATALOGUE,
     });
 

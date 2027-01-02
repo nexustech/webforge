@@ -316,8 +316,10 @@ export function DialogContent({
         {...props}
         {...returnFocus}
         // Escape on a notice is the notice's (Sonner folds them away), not the dialog's (#1528).
+        // With suggestions open under the field, they close first, and the next Escape is the
+        // dialog's (#1223): the field sees that this one is taken, and closes them.
         onEscapeKeyDown={(event) => {
-          if (inToasts(event.target)) {
+          if (inToasts(event.target) || suggestsNow(event.target)) {
             event.preventDefault();
             return;
           }
@@ -360,6 +362,22 @@ export function DialogContent({
         )}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
+  );
+}
+
+/**
+ * Whether `target`, where a key was pressed, has a list of suggestions open: it names the list it
+ * controls, as an open combobox does, and the list is there. One that says it's closed
+ * (`aria-expanded="false"`) hasn't.
+ */
+function suggestsNow(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement) || !target.isContentEditable) return false;
+  const list = target.getAttribute("aria-controls");
+  return (
+    target.getAttribute("aria-haspopup") === "listbox" &&
+    target.getAttribute("aria-expanded") !== "false" &&
+    list !== null &&
+    target.ownerDocument.getElementById(list) !== null
   );
 }
 

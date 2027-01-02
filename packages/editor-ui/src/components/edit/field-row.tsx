@@ -140,7 +140,7 @@ export function ChangedDot() {
 
 /**
  * Kinds whose control needs the panel's width (LF-7): their label sits above them, not beside.
- * Lists, spacing boxes, images, rich text and a paragraph of text.
+ * Lists, spacing boxes, images, rich text, code and a paragraph of text.
  */
 const isWide = (field: EditPanelField) =>
   // A colour's names, a link's buttons and a long text need the panel's width (#1007).
@@ -148,6 +148,7 @@ const isWide = (field: EditPanelField) =>
   field.kind === "link" ||
   (field.kind === "text" && field.wide === true) ||
   field.kind === "richtext" ||
+  field.kind === "code" ||
   field.kind === "list" ||
   field.kind === "box" ||
   field.kind === "image" ||

@@ -1,7 +1,8 @@
 import { cn } from "@webforge/editor-ui";
 import type { CodeLanguage } from "@webforge/site-check";
-import { useEffect, useEffectEvent, useRef } from "react";
-import type { Editor } from "./editor.js";
+import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
+import { reportFailure } from "../log.js";
+import type { CodeProblem, Editor } from "./editor.js";
 import type { CodeChecks, CodeMark } from "./marks.js";
 import type { SiteNames } from "./site-names.js";
 
@@ -14,8 +15,23 @@ export type CodeEditorProps = {
   readonly code: string;
   /** What it's written in, as long as it's drawn. */
   readonly language: CodeLanguage;
-  /** What it's called, for a screen reader. */
-  readonly label: string;
+  /** What it's called, for a screen reader, where no label on the page names it. */
+  readonly label?: string | undefined;
+  /** Its box's other attributes: its id, the label that names it and what describes it. */
+  readonly attributes?: Readonly<Record<string, string>> | undefined;
+  /**
+   * Whether Undo and Redo are its own, for code saved only when asked, as in a dialog. Otherwise
+   * they're the window's.
+   */
+  readonly ownUndo?: boolean | undefined;
+  /**
+   * A plain box with the same code, drawn by the caller until {@link CodeEditorProps.onReady}: the
+   * person can type while the editor loads, or if it can't. The editor takes over what was typed,
+   * the focus and the selection, once a word being composed (an Input Method Editor's) is finished.
+   */
+  readonly standIn?: RefObject<HTMLTextAreaElement | null> | undefined;
+  /** The editor is drawn. */
+  readonly onReady?: (() => void) | undefined;
   /**
    * Calls `show` with the code as it is now, then each time the site changes it (undo, *Target this
    * element*), at once, not on the next render: a render can come after more typing, and would put
@@ -32,6 +48,8 @@ export type CodeEditorProps = {
   readonly followChecks?: ((changed: () => void) => () => void) | undefined;
   /** What to mark in the code, found outside the editor: for one without checks of its own. */
   readonly marks?: readonly CodeMark[] | undefined;
+  /** Called with the first thing marked each time the marks change, or none. */
+  readonly onProblem?: ((problem: CodeProblem | undefined) => void) | undefined;
   /**
    * Where the caret should go, with the focus: a new object each time, once the code it is a position
    * in is shown.
@@ -43,19 +61,24 @@ export type CodeEditorProps = {
 };
 
 /**
- * A code editor for the site's own code (CT-8, #1223): the Stylesheet's. It fills the height it's
+ * A code editor for the site's own code (CT-8, #1223): the Stylesheet's, and the code fields'. It fills the height it's
  * given and scrolls inside it.
  */
 export function CodeEditor({
   code,
   language,
   label,
+  attributes,
+  ownUndo = false,
+  standIn,
+  onReady,
   follow,
   onChange,
   names,
   checks,
   followChecks,
   marks,
+  onProblem,
   caret,
   onCaretShown,
   className,
@@ -66,7 +89,16 @@ export function CodeEditor({
   const changed = useEffectEvent((next: string) => onChange(next));
   const readNames = useEffectEvent(() => names());
   const readChecks = useEffectEvent(() => checks?.());
-  const first = useEffectEvent(() => ({ code, label, checked: checks !== undefined }));
+  const named = { ...(label === undefined ? {} : { "aria-label": label }), ...attributes };
+  const first = useEffectEvent(() => ({
+    code,
+    attributes: named,
+    ownUndo,
+    checked: checks !== undefined,
+    tells: onProblem !== undefined,
+  }));
+  const problem = useEffectEvent((found: CodeProblem | undefined) => onProblem?.(found));
+  const ready = useEffectEvent(() => onReady?.());
   const followCode = useEffectEvent((show: (next: string) => void) => follow?.(show));
   const followChecked = useEffectEvent((again: () => void) => followChecks?.(again));
   const given = useEffectEvent(() => ({ caret, marks }));
@@ -78,17 +110,27 @@ export function CodeEditor({
     // CodeMirror loads with the editor, the first time one is drawn: never when the window opens.
     let gone = false;
     let stop: (() => void) | undefined;
-    void loadEditor().then(({ createEditor }) => {
+    const typed = standIn === undefined ? undefined : watchComposing(standIn.current);
+    const make = async () => {
+      const { createEditor } = await loadEditor();
+      await typed?.composed();
       if (gone) return;
-      const { checked, ...shown } = first();
+      const { checked, tells, ...shown } = first();
+      // What the person did in the plain box meanwhile: its text, its selection and the focus.
+      const box = standIn?.current ?? null;
       const made = createEditor(parent, {
         ...shown,
+        ...(box === null ? {} : { code: box.value }),
         language,
         onChange: changed,
         names: readNames,
         checks: checked ? readChecks : undefined,
+        onProblem: tells ? problem : undefined,
       });
       editor.current = made;
+      if (box !== null && box.ownerDocument.activeElement === box) {
+        made.focusAt(box.selectionStart, box.selectionEnd);
+      }
       const stopCode = followCode((next) => made.setCode(next));
       const stopChecks = followChecked(() => made.checkAgain());
       stop = () => {
@@ -103,13 +145,23 @@ export function CodeEditor({
         made.focusAt(pending.caret.at);
         caretShown();
       }
-    });
+      ready();
+    };
+    // silent: the plain box, where there is one, keeps working, and the log says what went wrong.
+    make().catch((error: unknown) => reportFailure("codeEditor.load", error));
     return () => {
       gone = true;
+      typed?.stop();
       stop?.();
       editor.current = null;
     };
-  }, [language]);
+  }, [language, standIn]);
+
+  // By what they are, not by the object given, which is new at each drawing.
+  const namedBy = JSON.stringify(named);
+  useEffect(() => {
+    editor.current?.setAttributes(JSON.parse(namedBy));
+  }, [namedBy]);
 
   useEffect(() => {
     if (marks !== undefined) editor.current?.setMarks(marks);
@@ -126,4 +178,31 @@ export function CodeEditor({
   // not in CodeMirror's theme: that applied a moment after the editor first measured its lines, and
   // the gutter kept the larger lines' spacing (#1096). The working text size, 13 px (#1015).
   return <div ref={host} className={cn("min-h-0 text-xs", className)} />;
+}
+
+/** Hears whether a word is being composed in `box`, and says when none is. */
+function watchComposing(box: HTMLTextAreaElement | null) {
+  let composing = false;
+  let waiting: (() => void) | undefined;
+  const start = () => {
+    composing = true;
+  };
+  const end = () => {
+    composing = false;
+    // Once the box has told of the word it ends with.
+    setTimeout(() => waiting?.());
+  };
+  box?.addEventListener("compositionstart", start);
+  box?.addEventListener("compositionend", end);
+  return {
+    composed: async () => {
+      while (composing) await new Promise<void>((resolve) => (waiting = resolve));
+    },
+    stop: () => {
+      composing = false;
+      waiting?.();
+      box?.removeEventListener("compositionstart", start);
+      box?.removeEventListener("compositionend", end);
+    },
+  };
 }

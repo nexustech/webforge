@@ -1,4 +1,10 @@
-import { anchorsIn, expandSharedCopies, type SiteDoc, type Theme } from "@webforge/model";
+import {
+  anchorsIn,
+  expandSharedCopies,
+  type PageId,
+  type SiteDoc,
+  type Theme,
+} from "@webforge/model";
 import type { UsedSelectors } from "@webforge/site-check";
 import { themeCss } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -55,6 +61,19 @@ type SiteFacts = {
    */
   readonly used?: UsedSelectors | undefined;
 };
+
+/**
+ * The anchors a link on page `pageId` can go to as `#hours`: its own, its shared sections' copies'
+ * (`hours-2`), the Header's and the Footer's. Another page's needs that page's address too.
+ */
+export function pageAnchors(site: SiteDoc, pageId: PageId): string[] {
+  const anchors = anchorsIn([...site.layout.header, ...site.layout.footer]);
+  const page = site.pages[pageId];
+  if (page !== undefined) {
+    anchorsIn(expandSharedCopies(page.doc.content, site.sharedSections), anchors);
+  }
+  return [...anchors].sort();
+}
 
 /**
  * What the editor suggests of `site`, with the classes and ids `used` on it, and `catalogue`'s

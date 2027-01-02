@@ -10,6 +10,7 @@ import type { EditorSession } from "../editor-session.js";
 import { breakpointOf, DEVICES } from "../responsive-value.js";
 import { useComponents, useDocument, useUi } from "../use-document.js";
 import type { ItemRequests } from "../window-services.js";
+import { type CodePlace, followCode } from "./code-edit.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import {
   anchorProblem,
@@ -61,6 +62,10 @@ export type EditPanelHostProps = {
   readonly notice?: (id: ComponentId) => ReactNode;
   /** The Advanced tab's read-only *CSS* of the item (3.14); none without it. */
   readonly itemCss?: ItemCssServices | undefined;
+  /** Opens an element's code in a larger editor (#1223), with its names; no button without it. */
+  readonly onOpenCode?:
+    | ((place: CodePlace, names: { readonly item: string; readonly field: string }) => void)
+    | undefined;
   /** Each group's heading kept in view while its fields are: a panel in a dialog (H3). */
   readonly stickyHeadings?: boolean | undefined;
   /**
@@ -91,6 +96,7 @@ export function EditPanelHost({
   headingAside,
   notice,
   itemCss,
+  onOpenCode,
   stickyHeadings = false,
   itemToShow = NO_ITEM,
 }: EditPanelHostProps) {
@@ -154,6 +160,9 @@ export function EditPanelHost({
     );
   }
   const { node, component, id } = target;
+  // A code field belongs to the element it was drawn for, whatever is selected by the time it says
+  // what was typed, or hears of a change (#1223).
+  const placeOf = (name: string): CodePlace => ({ pageId, nodeId: id, name });
   const own = fieldsFor(target, {
     library,
     theme,
@@ -166,6 +175,17 @@ export function EditPanelHost({
     dialogGroups,
     openStyle: styleAction?.onSelect,
     revealSource,
+    code: (name) => ({
+      follow: (show) => followCode(session, placeOf(name), show),
+      openLarger:
+        onOpenCode === undefined
+          ? undefined
+          : () =>
+              onOpenCode(placeOf(name), {
+                item: component.label,
+                field: component.fields[name]?.label ?? "",
+              }),
+    }),
   });
   // First on the Style tab, where the section's look is (HH-1).
   const fields =
@@ -182,7 +202,11 @@ export function EditPanelHost({
       headingHidden={appearanceOnly}
       fields={fields}
       device={t(`device.${breakpoint}`)}
-      onChange={(name, value) => controller.change(name, value)}
+      onChange={(name, value) => {
+        if (component.fields[name]?.kind === "code" && typeof value === "string") {
+          controller.writeCode(placeOf(name), value);
+        } else controller.change(name, value);
+      }}
       onChangeOn={(name, device, value) => {
         const at = DEVICES.find((each) => each === device);
         if (at !== undefined) controller.change(name, value, at);

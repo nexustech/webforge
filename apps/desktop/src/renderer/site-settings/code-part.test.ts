@@ -128,7 +128,11 @@ describe("registerSiteCode", () => {
   it("shows the section in Advanced mode (T2)", () => {
     const settings = createSettingsRegistry();
     const preferences = preferencesForTest();
-    registerSiteCode(settings, sessionWith(), { preferences, commands: createCommandRegistry() });
+    registerSiteCode(settings, sessionWith(), {
+      preferences,
+      commands: createCommandRegistry(),
+      renderers: {},
+    });
     const entry = settings.list().find((item) => item.id === "code");
 
     expect(entry?.heading).toBe("site");
@@ -143,6 +147,7 @@ describe("registerSiteCode", () => {
     registerSiteCode(settings, session, {
       preferences: preferencesForTest(),
       commands: createCommandRegistry(),
+      renderers: {},
     });
     const entry = settings.list().find((item) => item.id === "code");
 
@@ -160,7 +165,11 @@ describe("registerSiteCode", () => {
     const commands = createCommandRegistry();
     const preferences = preferencesForTest();
     preferences.change({ editorLevel: "advanced" });
-    const remove = registerSiteCode(settings, sessionWith(), { preferences, commands });
+    const remove = registerSiteCode(settings, sessionWith(), {
+      preferences,
+      commands,
+      renderers: {},
+    });
 
     expect(commands.run("site.customCode")).toBe(true);
     expect(show).toHaveBeenCalledWith("code", "code");
@@ -173,7 +182,7 @@ describe("registerSiteCode", () => {
     const commands = createCommandRegistry();
     const preferences = preferencesForTest();
     const session = sessionWith();
-    registerSiteCode(createSettingsRegistry(), session, { preferences, commands });
+    registerSiteCode(createSettingsRegistry(), session, { preferences, commands, renderers: {} });
     const enabled = () =>
       commands.list().find((command) => command.id === "site.customCode")?.enabled !== false;
 

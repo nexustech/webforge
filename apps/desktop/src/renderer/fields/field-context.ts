@@ -4,6 +4,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import type { ItemRequests } from "../editor/window-services.js";
 import type { ImagePickRequests } from "../media/index.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
+import type { CodeFactsSource } from "./code/use-code-facts.js";
 import type { OneOffToOwn } from "./color/ColourField.js";
 
 /** What the app's field renderers draw from (2.20, B5). */
@@ -22,6 +23,8 @@ export type FieldRendererContext = {
    * screen loads this area's code, for Settings, and must not load Puck's with it (#896).
    */
   readonly createTextEditor: (options: TextEditorOptions) => TextEditor;
+  /** What the code fields read of the site besides the session, for their marks (#1223). */
+  readonly code: Pick<CodeFactsSource, "allowListConfirmed" | "anchors">;
   /** How a colour field makes a one-off one of the person's colours (TC-3), where it can. */
   readonly toOwn?: OneOffToOwn | undefined;
 };
