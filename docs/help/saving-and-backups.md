@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Saving, copies and backups
@@ -31,6 +31,8 @@ If your latest changes can't be saved when you close {appName} or your site, or 
 - **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again. If you were making a new site, or opening one from a ZIP file or a version, it may already be saved: {appName} then says where, and you can open it later.
 - **Close Without Saving** closes the site. Your changes since it last said **Saved** are lost, and Undo can't bring them back.
 
+If your site is still being published too, the same question says so. If your changes are saved and only the publish is unfinished, {appName} [asks about that alone](publish.md#if-you-close-your-site-while-its-publishing).
+
 If Windows is shutting down, it says {appName} is stopping it, and waits for your answer. If you choose _Shut down anyway_ there, or the computer turns off, those changes are lost.
 
 Until your changes are saved, [publishing](publish.md), saving or restoring a [version](version-history.md), **Clean Up** and **Save a Copy as ZIP…** stop and say why, as they'd miss them. [Export](export.md) still works, and has your latest changes: it's a way to keep a copy of the website as you see it.
@@ -41,7 +43,7 @@ The [assistant](assistant.md) and [AI apps](ai-apps.md) can still change your si
 
 - **File › Open Site…** (Ctrl+O) opens a site's file.
 - **File › Open Recent** lists the last five sites you opened, by the name in Site Settings. Where two have the same name, each has its folder beside it, or its file's name when they're in the same folder. **Clear Recent…** empties the list but keeps pinned sites; it never deletes a site. If the list can't be read, {appName} says so and lists none: open your site with **Open Site…** instead.
-- Opening another site saves the one that's open first. If it can't be saved, {appName} [asks you](#closing-while-changes-arent-saved). The question is a window of its own, so if you can't see it, it may be behind this one.
+- Opening another site saves the one that's open first. If it can't be saved, or is still being published, {appName} [asks you](#closing-while-changes-arent-saved). The question is a window of its own, so if you can't see it, it may be behind this one.
 - **File › Close Site** closes your site and shows the start screen. If that takes more than a second, a message says it's closing. If it can't be closed, a message says so and it stays open.
 
 ## Versions

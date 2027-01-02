@@ -14,18 +14,26 @@ const REASON_NAMES = {
   "on-publish": "versionHistory.reason.onPublish",
 } as const satisfies Record<VersionSummary["reason"], MessageKey>;
 
+/** What is known of a version's name. */
+type Named = Pick<VersionSummary, "name" | "reason" | "published">;
+
 /**
  * What the panel calls a version without the person's own name: the name it was saved with, or
- * why {appName} saved it. What an empty name in Rename… puts back (#1484).
+ * why {appName} saved it. What an empty name in Rename… puts back (#1484). One saved as it was sent
+ * to Netlify isn't *Published* until it's known to have gone live (#3178).
  */
-export const savedName = (version: Pick<VersionSummary, "name" | "reason">): string =>
-  version.name === "" ? t(REASON_NAMES[version.reason]) : version.name;
+export function savedName({ name, reason, published }: Named): string {
+  if (name !== "") return name;
+  return reason === "on-publish" && published === undefined
+    ? t("versionHistory.reason.sent")
+    : t(REASON_NAMES[reason]);
+}
 
 /**
  * What the panel, and everything that names a version, calls it: the person's name from Rename…
  * (#1484), else {@link savedName}.
  */
-export const versionName = (version: Pick<VersionSummary, "name" | "reason" | "renamed">): string =>
+export const versionName = (version: Named & Pick<VersionSummary, "renamed">): string =>
   version.renamed ?? savedName(version);
 
 /**

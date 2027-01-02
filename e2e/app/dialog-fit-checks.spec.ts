@@ -369,6 +369,19 @@ test("each rule fails when broken on purpose, naming the dialog, the window and 
       );
       await button.evaluate((element) => element.style.removeProperty("transform"));
     }
+    // And one put on a line of its own, under the control beside it (PR 3064).
+    const redo = page
+      .locator('[data-slot="tool-row"]')
+      .getByRole("button", { name: "Redo", exact: true });
+    await redo.evaluate((element) => {
+      element.style.transform = `translate(${-element.getBoundingClientRect().width}px, 40px)`;
+    });
+    expectCaught(
+      titleBarFaults(await titleBarLayout(page, "99 to fix")),
+      6,
+      /rule 6: controls over each other: Undo × Redo/,
+    );
+    await redo.evaluate((element) => element.style.removeProperty("transform"));
     expect(titleBarFaults(await titleBarLayout(page, "99 to fix"))).toEqual([]);
 
     // 6: a title bar control reaching under the window's own buttons on the right, and one the

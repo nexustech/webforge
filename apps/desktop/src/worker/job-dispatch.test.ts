@@ -146,6 +146,7 @@ describe("createJobDispatch (A14)", () => {
     const first = context?.readMedia("a".repeat(64));
     const second = context?.readMedia("b".repeat(64));
     context?.onProgress({ stage: "writing" });
+    context?.onPoint({ point: "changing" });
     const photo = { data: new Uint8Array([0xff]), mime: "image/png" };
     dispatch({ message: "blob", id: 4, read: 1 });
     dispatch({ message: "blob", id: 4, read: 0, blob: photo });
@@ -156,6 +157,7 @@ describe("createJobDispatch (A14)", () => {
       { message: "read-blob", id: 4, read: 0, hash: "a".repeat(64) },
       { message: "read-blob", id: 4, read: 1, hash: "b".repeat(64) },
       { message: "progress", id: 4, progress: { stage: "writing" } },
+      { message: "point", id: 4, point: { point: "changing" } },
     ]);
   });
 

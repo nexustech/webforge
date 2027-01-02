@@ -15,6 +15,7 @@ type FakeDeploy = {
   required: string[];
   state: string;
   created_at: string;
+  published_at: string | null;
 };
 
 export const FAKE_TOKEN = "test-token";
@@ -55,6 +56,17 @@ export function fakeNetlify({
   const tickets = new Map<string, { id: string; authorized: boolean; polls: number }>();
   /** How many polls a ticket stays unapproved; `null` never approves. */
   let approveAfter: number | null = 1;
+  /** Whether nothing answers, as with no connection (#3178). */
+  let unreachable = false;
+
+  /** Ends `deploy` in `state`: when it's ready, its site serves it, unless it's told not to. */
+  const end = (deploy: FakeDeploy, state: string, served = true) => {
+    deploy.state = state;
+    const site = sites.get(deploy.site_id);
+    if (state !== "ready" || !served || site === undefined) return;
+    site.current = deploy.id;
+    deploy.published_at = new Date().toISOString();
+  };
 
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -86,6 +98,7 @@ export function fakeNetlify({
       ssl_url: site === undefined ? null : addressOf(site.name),
       deploy_ssl_url: `https://${d.id}--site.netlify.app`,
       created_at: d.created_at,
+      published_at: d.published_at,
     };
   };
 
@@ -115,6 +128,7 @@ export function fakeNetlify({
     const path = url.pathname.replace(/^\/api\/v1/, "");
     requests.push({ method, path });
     init?.signal?.throwIfAborted();
+    if (unreachable) throw new TypeError("fetch failed");
 
     const headers = new Headers(init?.headers);
     // Sign-in tickets are requested before there is a token.
@@ -203,6 +217,7 @@ export function fakeNetlify({
         required,
         state: required.length > 0 ? "uploading" : "processing",
         created_at: new Date(ids * 1000).toISOString(),
+        published_at: null,
       };
       deploys.set(deploy.id, deploy);
       return json(200, deployJson(deploy));
@@ -223,11 +238,7 @@ export function fakeNetlify({
       if (deploy === undefined) return json(404, {});
       if (deploy.state === "processing") {
         if (processingPolls > 0) processingPolls--;
-        else {
-          deploy.state = finalState;
-          const site = sites.get(deploy.site_id);
-          if (site !== undefined && finalState === "ready") site.current = deploy.id;
-        }
+        else end(deploy, finalState);
       }
       return json(200, deployJson(deploy));
     }
@@ -235,11 +246,7 @@ export function fakeNetlify({
     if (params) {
       const deploy = deploys.get(params[0] ?? "");
       if (deploy === undefined) return json(404, {});
-      const site = sites.get(deploy.site_id);
-      if (whenCancelled === "too-late" && site !== undefined) {
-        deploy.state = "ready";
-        site.current = deploy.id;
-      }
+      if (whenCancelled === "too-late") end(deploy, "ready");
       // Not in Netlify's documentation, which says only that a cancel answers 201 (#3144).
       if (deploy.state === "ready") return json(422, { message: "already live" });
       if (whenCancelled === "stops") deploy.state = "error";
@@ -309,6 +316,32 @@ export function fakeNetlify({
     processing(polls: number, state = "ready") {
       processingPolls = polls;
       finalState = state;
+    },
+    /**
+     * Ends every deploy Netlify is still at work on in `state`, with nobody asking (#3178): `served`
+     * by its site, when it's ready, unless it says not. With `only`, that deploy alone, whatever it was.
+     */
+    finishDeploys(
+      state = "ready",
+      { served = true, only }: { readonly served?: boolean; readonly only?: string } = {},
+    ) {
+      for (const deploy of deploys.values()) {
+        const ends = only === undefined ? deploy.state === "processing" : deploy.id === only;
+        if (ends) end(deploy, state, served);
+      }
+    },
+    /** Publishes `siteId` from somewhere else: a newer deploy of its own, live at once. */
+    publishElsewhere(siteId: string) {
+      const id = `deploy-${++ids}`;
+      const at = new Date().toISOString();
+      const made = { id, site_id: siteId, files: {}, required: [], created_at: at };
+      const deploy: FakeDeploy = { ...made, state: "processing", published_at: null };
+      deploys.set(id, deploy);
+      end(deploy, "ready");
+    },
+    /** Whether Netlify can't be reached, until it's said otherwise: every request then fails. */
+    unreachable(is: boolean) {
+      unreachable = is;
     },
   };
 }

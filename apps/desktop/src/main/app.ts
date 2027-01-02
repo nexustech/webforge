@@ -21,6 +21,7 @@ import { createNativeDialogs } from "./dialogs.js";
 import { createFlushOnClose } from "./flush-on-close.js";
 import { createHandOff, handOffWindow } from "./hand-off.js";
 import { editorWindows } from "./hidden-windows.js";
+import { leavingParts } from "./leaving.js";
 import { logFailure } from "./log.js";
 import { createMainWindows } from "./main-window.js";
 import { createPictures } from "./media/pictures.js";
@@ -38,7 +39,6 @@ import { createSitePicture } from "./site/site-picture.js";
 import { createSiteSwitch } from "./site/site-switch.js";
 import { logStartupTimes, markStartup } from "./startup-timing.js";
 import { createTemplatesFeature } from "./templates-ipc.js";
-import { createUnsavedQuestion } from "./unsaved-question.js";
 import { updatesSupported } from "./updates.js";
 import { createUpdates } from "./updates-ipc.js";
 import { createWriterThreads } from "./writer-threads.js";
@@ -125,18 +125,15 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     pictureOf: (sessionId, site, page, signal) => output.pictureOf(sessionId, site, page, signal),
     isCurrent: (sessionId) => projectSession.site(sessionId).staleReason() === undefined,
   });
-  // Asked before changes that can't be saved are lost, wherever that would happen (#3018).
-  const askUnsaved = createUnsavedQuestion({
-    lifecycle,
-    dialog,
-    siteName: () => projectSession.current()?.name,
-  });
+  // Asked before changes that can't be saved are lost (#3018), or a publish is cut off (#3178).
+  const siteName = () => projectSession.current()?.name;
+  const { publishStage, question } = leavingParts(electron, lifecycle, siteName);
   // Saves the renderer's last changes before its window closes (P2).
   const flushOnClose = createFlushOnClose({
     beforeSave: () => siteReaders.stopReadingVersions(),
     // The flush has just run; take the site's picture for the Recent list before the window goes.
     beforeClose: () => siteSwitch.takePicture(),
-    askUnsaved,
+    question,
     onKept: () => lifecycle.keepRunning(),
     onClosed: () => {
       if (lifecycle.quitting) app.quit();
@@ -149,7 +146,8 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     currentPath: () => projectSession.currentPath(),
     readers: siteReaders,
     requestFlush,
-    askUnsaved,
+    question,
+    publishing: () => publishStage.now() !== undefined,
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
@@ -237,6 +235,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     mainWindow: () => lifecycle.mainWindow(),
     versionsKept,
     flush: requestFlush,
+    publishStage,
     drawOwn: componentView.draw,
   });
   // The canvas compiles its site CSS, and lists the classes the site supports (#276), in one

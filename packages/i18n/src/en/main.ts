@@ -153,6 +153,15 @@ export const main = {
     "This version of {appName} can't open this site, and found no backup of it that it can open. The site's file hasn't been changed. Update {appName} if you can, or report it from Help › Report a Problem.",
   "site.openFailed.unknown":
     "{appName} couldn't open the site. Try again, or restart {appName} first.",
+  "site.publishing.close": "Close Anyway",
+  "site.publishing.detail":
+    "If you close now, your website may be left unfinished until you publish again.",
+  "site.publishing.netlify.detail":
+    "Netlify may put it live after “{site}” closes. {appName} checks the next time you open it, and says what happened.",
+  "site.publishing.netlify.question":
+    "Your site is still being published to Netlify. Close anyway?",
+  "site.publishing.question": "Your site is still being published. Close anyway?",
+  "site.publishing.wait": "Wait",
   "site.replaceFile.another": "Choose Another Name…",
   "site.replaceFile.detail":
     "{appName} adds “{ending}” to the name you typed. If you replace the file, you can't get it back.",
@@ -193,6 +202,12 @@ export const main = {
   "site.unsaved.detail":
     "“{site}” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
   "site.unsaved.keep": "Keep Working",
+  "site.unsaved.publishing.detail": "Your website may be left unfinished until you publish again.",
+  "site.unsaved.publishing.question":
+    "Your latest changes aren't saved, and your site is still being published. Close anyway?",
+  "site.unsaved.publishingNetlify.detail": "Netlify may still put your site live.",
+  "site.unsaved.publishingNetlify.question":
+    "Your latest changes aren't saved, and your site is still being published to Netlify. Close anyway?",
   "site.unsaved.question": "Your latest changes aren't saved. Close anyway?",
   "site.untitledName": "My site",
   "site.zip.fileType": "ZIP file",

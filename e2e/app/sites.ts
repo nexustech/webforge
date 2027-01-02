@@ -196,6 +196,19 @@ export async function saveVersion(page: Page, name: string): Promise<void> {
   await expectGone(naming, "The Save Version dialog");
 }
 
+/** The open site's file name, or none on the start screen. */
+export const currentFile = (page: Page) =>
+  page.evaluate(
+    async () =>
+      (await (window as unknown as RendererWindow).webforge.project.getCurrent())?.fileName,
+  );
+
+/** Asks `app`'s window to close, as its close button does: the system's box may ask first. */
+export const askToClose = (app: WebforgeApp) =>
+  app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.close();
+  });
+
 /**
  * Closes `app`'s window as the person does (the title bar's close button), which saves the site and
  * lists it in Recent, and waits until it has closed.
@@ -203,9 +216,7 @@ export async function saveVersion(page: Page, name: string): Promise<void> {
 export async function closeWindow(app: WebforgeApp): Promise<void> {
   // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
   const closed = app.untilClosed();
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.close();
-  });
+  await askToClose(app);
   await closed;
 }
 

@@ -372,7 +372,7 @@ export type NewSiteRequest = z.infer<typeof newSiteRequestSchema>;
  *   site's backups), so the window hides its notice until the next `chosen`; or the person kept the
  *   open site when asked `askingUnsaved`, so what they were at before is up again.
  * - `askingUnsaved`: the same, and what it asks is whether to close the open site without its
- *   latest changes (#3018), which a form held meanwhile names (#3162).
+ *   latest changes (#3018), or while it's still being published (#3178), which a form held meanwhile names (#3162).
  */
 export const projectEvents = {
   chosen: { channel: "project:chosen", args: z.tuple([]) },

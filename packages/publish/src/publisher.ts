@@ -17,8 +17,9 @@ export type BuildOutput = {
 export class PublishError extends WebforgeError<PublishErrorCode> {
   override readonly name = "PublishError";
   /**
-   * For `cancelled`: the host couldn't say whether it stopped in time, so what was being published
-   * may be live all the same (#3144).
+   * The host couldn't say what became of it, so what was being published may be live all the same:
+   * cancelled, and not known whether in time (#3144), or failed once the host may have had all of
+   * it (Netlify, #3178).
    */
   readonly unsure: boolean;
   /**
@@ -65,6 +66,16 @@ export type PublishEvent =
       readonly done: number;
       readonly total: number;
     }
+  /**
+   * The site's own files on the host are about to change, for the first time in this publish (FTP,
+   * SFTP, #3233): a file sent, one removed or its `.htaccess` written. It comes before the change.
+   */
+  | { readonly type: "changing" }
+  /**
+   * From here the host may make `version`, its own name for what's published, live by itself,
+   * whatever becomes of this publish (Netlify, #3178). It comes before the host could.
+   */
+  | { readonly type: "mayGoLive"; readonly version: string }
   /** Everything is sent, and the host is making it live (Netlify): a cancel may be too late. */
   | { readonly type: "finishing" }
   /** The new version of the site is live at `url`. */
@@ -127,7 +138,8 @@ export interface Publisher<D> {
    * Uploads what changed, assets first and `index.html` last (08), then removes files the site
    * no longer has; `published` names those a host refuses to remove (#3197). Throws {@link PublishError}; cancelling leaves the previous site usable.
    * On Netlify, a cancel that comes too late still ends in `published`, and one Netlify can't
-   * answer for is `cancelled` and `unsure` (#3144). On FTP and SFTP it stops at once until the last
+   * answer for is `cancelled` and `unsure` (#3144), as is a failure once Netlify may have every file
+   * (#3178). On FTP and SFTP it stops at once until the last
    * file has landed, `partWay` once the first has started, as the files already sent stay; after
    * that it's too late, and the publish finishes (#3177).
    * `movedOn` is called as a file's bytes go, as each old file is removed and, on FTP and SFTP, at
@@ -150,7 +162,13 @@ export interface Publisher<D> {
    * Makes `version`, the destination's own name for an earlier publish (a Netlify deploy's id),
    * live again without sending anything, where the host keeps its versions (Netlify, #70): what
    * went live, `restored`, or `undefined` when the host no longer has it, to be built and
-   * published again instead. Throws {@link PublishError}.
+   * published again instead. Throws {@link PublishError}, `unsure` when the host may have done it all
+   * the same. `mayGoLive` is called just before it's asked to (#3178).
    */
-  restore?(version: string, dest: D, signal: AbortSignal): Promise<PublishedEvent | undefined>;
+  restore?(
+    version: string,
+    dest: D,
+    signal: AbortSignal,
+    mayGoLive?: () => void,
+  ): Promise<PublishedEvent | undefined>;
 }

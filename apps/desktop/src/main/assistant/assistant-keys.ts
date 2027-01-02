@@ -5,6 +5,7 @@ import type { AssistantService } from "../assistant-ipc.js";
 import { ASSISTANT_KEYS, type FileCredentialStore } from "../credential-store.js";
 import { createTurns } from "../in-turn.js";
 import { logFailure, logFailures } from "../log.js";
+import { createOneAtATime } from "../one-at-a-time.js";
 import {
   COPILOT_KEY,
   OPENROUTER_KEY,
@@ -18,7 +19,6 @@ import {
   type GitHubAccountOptions,
 } from "./github-account.js";
 import { preselected } from "./models.js";
-import { createOneAtATime } from "./one-at-a-time.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /**

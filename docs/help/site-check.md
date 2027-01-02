@@ -11,7 +11,7 @@ updated: 2027-01-02
 
 **Site Check** looks over your whole site as you work and lists anything to fix before your website goes live. It's in the bottom panel; show or hide it with Ctrl+J (Cmd+J on a Mac).
 
-Its button in the title bar, beside **Preview**, shows what most needs doing: _5 to fix_ counts the Must fix and Should fix items together, _13 tips_ means only tips are left, and _No problems_ means it found nothing. Hover over it for the whole count, _5 to fix · 13 tips_. Click it to open Site Check, tall enough to show its findings; drag the line above the panel to make it taller or shorter.
+Its button in the title bar, beside **Preview**, shows what most needs doing: _5 to fix_ counts the Must fix and Should fix items together, _13 tips_ means only tips are left, and _No problems_ means it found nothing. Hover over it for the whole count, _5 to fix · 13 tips_. With large text on a small screen there may be no room for the words: then a number on the button is how many things there are to fix, and the icon alone means only tips, or no problems. Hover over it to see which. Click it to open Site Check, tall enough to show its findings; drag the line above the panel to make it taller or shorter.
 
 Findings come in three kinds:
 

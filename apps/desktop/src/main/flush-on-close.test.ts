@@ -9,7 +9,7 @@ import {
 } from "./flush-on-close.js";
 import { UNWATCHED_CLOSE_STEPS } from "./flush-on-close.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
-import type { UnsavedChoice } from "./unsaved-question.js";
+import type { LeavingChoice, LeavingQuestion } from "./unsaved-question.js";
 
 /** A fake `BrowserWindow` for the close flow: its listeners, by event, and what it was sent. */
 function fakeWindow(crashed = false) {
@@ -46,18 +46,25 @@ function fakeWindow(crashed = false) {
 function setUp(
   beforeClose: () => Promise<void> = async () => undefined,
   crashed = false,
-  askUnsaved: () => Promise<UnsavedChoice> = () => Promise.reject(new Error("nothing to ask")),
+  /** What the person answers, asked when the changes aren't saved; `publishing`, for a publish too. */
+  askUnsaved: () => Promise<LeavingChoice> = () => Promise.reject(new Error("nothing to ask")),
   timeoutMs = 5_000,
+  publishing = () => false,
 ) {
   const fake = fakeIpc();
   const onClosed = vi.fn();
   const onKept = vi.fn();
+  const systemEnding = vi.fn();
+  const question: LeavingQuestion = {
+    ask: async ({ unsaved }) => (unsaved || publishing() ? askUnsaved() : "nothing"),
+    systemEnding,
+  };
   const flushOnClose = createFlushOnClose({
     timeoutMs,
     beforeSave: () => undefined,
     onClosed,
     beforeClose,
-    askUnsaved,
+    question,
     onKept,
   });
   flushOnClose.register(fake.ipc, trustedSender);
@@ -93,6 +100,7 @@ function setUp(
     onKept,
     press,
     sessionEnds,
+    systemEnding,
     flushOnClose,
   };
 }
@@ -318,7 +326,7 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
 
   it("keeps the window when the person keeps working, and saves and asks afresh at the next close", async () => {
     const beforeClose = vi.fn(async () => undefined);
-    const ask = vi.fn(async (): Promise<UnsavedChoice> => "stay");
+    const ask = vi.fn(async (): Promise<LeavingChoice> => "stay");
     const { window, sent, userCloses, answer, onKept, onClosed } = setUp(beforeClose, false, ask);
 
     userCloses();
@@ -364,7 +372,7 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
   });
 
   it("asks once for a second close, or a session's end, that comes while it asks", async () => {
-    const choice = Promise.withResolvers<UnsavedChoice>();
+    const choice = Promise.withResolvers<LeavingChoice>();
     const ask = vi.fn(() => choice.promise);
     const { window, sent, userCloses, answer, sessionEnds } = setUp(undefined, false, ask);
 
@@ -384,7 +392,7 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
   });
 
   it("holds Windows' end back and asks, and asks afresh at the next end", async () => {
-    const choices: UnsavedChoice[] = ["stay", "leave"];
+    const choices: LeavingChoice[] = ["stay", "leave"];
     const ask = vi.fn(async () => choices.shift() ?? "stay");
     const { window, sent, sessionEnds, answer, onKept } = setUp(undefined, false, ask);
 
@@ -402,10 +410,60 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
     expect(window.close).toHaveBeenCalledOnce();
   });
 
+  it("asks about a publish once the changes are saved and the Recent picture is taken, or fails (#3178)", async () => {
+    const pictures = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    let taken = 0;
+    const beforeClose = vi.fn(async () => pictures[taken++]?.promise);
+    const choices: LeavingChoice[] = ["stay", "leave"];
+    const ask = vi.fn(async () => choices.shift() ?? "stay");
+    const { window, userCloses, answer, onKept } = setUp(
+      beforeClose,
+      false,
+      ask,
+      undefined,
+      () => true,
+    );
+
+    userCloses();
+    await settle();
+    expect(ask).not.toHaveBeenCalled();
+    await answer(1);
+    await settle();
+    // Nothing waits between the answer and the close: a publish would go on meanwhile.
+    expect(beforeClose).toHaveBeenCalledOnce();
+    expect(ask).not.toHaveBeenCalled();
+    pictures[0]?.resolve();
+    await settle();
+    expect(ask).toHaveBeenCalledOnce();
+    expect(onKept).toHaveBeenCalledOnce();
+    expect(window.close).not.toHaveBeenCalled();
+
+    userCloses();
+    await answer(2);
+    pictures[1]?.reject(new Error("no picture"));
+    await settle();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(window.close).toHaveBeenCalledOnce();
+  });
+
+  it("says the system is ending before it saves, also while it asks (#3178)", async () => {
+    const { sessionEnds, systemEnding, userCloses, sent } = setUp();
+    systemEnding.mockImplementation(() => expect(sent).toEqual([]));
+    sessionEnds();
+    expect(systemEnding).toHaveBeenCalledOnce();
+
+    const asking = setUp(undefined, false, () => new Promise(() => undefined));
+    asking.userCloses();
+    expect(asking.systemEnding).not.toHaveBeenCalled();
+    asking.sessionEnds();
+    expect(asking.systemEnding).toHaveBeenCalledOnce();
+    userCloses();
+  });
+
   it("asks when the save blocked main past the wait before it failed, as a locked file does", async () => {
     // Real timers: only they run late once main is free again.
     vi.useRealTimers();
-    const ask = vi.fn(async (): Promise<UnsavedChoice> => "stay");
+    const ask = vi.fn(async (): Promise<LeavingChoice> => "stay");
     const { window, userCloses, answer } = setUp(undefined, false, ask, 200);
 
     userCloses();
@@ -421,7 +479,7 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
   });
 
   it("doesn't ask when the renderer doesn't answer or has crashed, as nobody knows", async () => {
-    const ask = vi.fn(async (): Promise<UnsavedChoice> => "stay");
+    const ask = vi.fn(async (): Promise<LeavingChoice> => "stay");
     const hung = setUp(undefined, false, ask);
     hung.userCloses();
     await vi.advanceTimersByTimeAsync(5_000);

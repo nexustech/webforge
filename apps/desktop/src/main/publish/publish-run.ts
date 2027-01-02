@@ -10,7 +10,12 @@ import {
 import { codeHash } from "@webforge/pipeline/light";
 import type { VersionManifest } from "@webforge/storage";
 import type { PublishJob } from "../../shared/export-worker-protocol.js";
-import type { PublishDrawings, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
+import type {
+  PublishDrawings,
+  PublishProgress,
+  PublishResult,
+  SettledPublish,
+} from "../../shared/ipc/publish.js";
 import { publishChannels } from "../../shared/ipc/publish.js";
 import type { HOST_KINDS } from "../../shared/usage.js";
 import type { AppFeature } from "../app-feature.js";
@@ -20,13 +25,18 @@ import { failedRunResult, logMissingSizes } from "../failed-run.js";
 import { type RequestFlush, saveFirst } from "../flush-on-close.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
+import { createOneAtATime } from "../one-at-a-time.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
 import type { SessionSite } from "../session-site.js";
 import type { SiteFonts } from "../site/site-fonts.js";
 import type { SiteStore } from "../site/site-store.js";
 import { recordUsage } from "../usage/usage.js";
 import type { PublishSecrets } from "./publish-secrets.js";
+import type { PublishStage } from "./publish-stage.js";
 import type { PublishCheckDeps, Unread } from "./publish-steps.js";
+import type { FollowedPublish } from "./publish-tracking.js";
+import type { SettleDeps } from "./settle-publishes.js";
+import type { UnsettledKey, UnsettledPublishes } from "./unsettled-publishes.js";
 
 /** What the publish calls reach outside themselves; fakes in tests. */
 export type PublishRunDeps = Pick<PublishCheckDeps, "drawOwn"> & {
@@ -55,6 +65,16 @@ export type PublishRunDeps = Pick<PublishCheckDeps, "drawOwn"> & {
   /** Opens an address in the default browser: `shell.openExternal`. */
   readonly openExternal: (url: string) => Promise<void>;
   readonly sendProgress: (operationId: string, progress: PublishProgress) => void;
+  /** What became of a publish of the open site nobody heard the end of (#3178). */
+  readonly sendSettled: (sessionId: string, settled: SettledPublish) => void;
+  /** The publishes this computer never heard the end of (#3178, #3233). */
+  readonly unsettled: UnsettledPublishes;
+  /** Whether closing now would leave a publish unfinished, for the question before closing. */
+  readonly stage: PublishStage;
+  /** Waits between two askings of Netlify; five seconds unless a test says. */
+  readonly pause?: SettleDeps["pause"];
+  /** Netlify's answers, when not the network's own: a test's. */
+  readonly fetch?: typeof fetch;
   /** How many automatic versions the person keeps (Settings), pruned as one is saved. */
   readonly versionsKept: () => number;
   /** Now, for the publish record; the clock unless a test says. */
@@ -105,9 +125,23 @@ const LIVE_KEPT = 5;
  *    whose cancel came too late included (#3144), and names the pages the host refused to remove
  *    (#3197); a publish that fails or is cancelled saves and
  *    records nothing.
+ *
+ * From just before the website may change, it's followed (`publish-tracking.ts`, #3178, #3233): written
+ * down for the next opening, in case nobody hears how it ends, which `publish:settle` then finds out.
  */
 export function publishRunFeature(deps: PublishRunDeps): AppFeature {
+  /** The publishes still running, by their keys in the record: nobody asks about those. */
+  const running = new Set<UnsettledKey>();
+  /** What stops asking about the others: the site closing, a publish, or asking again. */
+  const settling = createOneAtATime();
+  /** The publishes being followed, whose last writes the app's exit waits for. */
+  const following = new Set<FollowedPublish>();
   return {
+    site: { closed: () => settling.end() },
+    quit: async () => {
+      await Promise.all([...following].map((followed) => followed.written()));
+      await deps.unsettled.idle();
+    },
     register(ipc, isTrustedSender) {
       // The publishes under way, by operation: a cancel stops its own.
       const operations = createOperations();
@@ -133,9 +167,11 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
           () => cancelled,
           async (signal, abort): Promise<PublishResult> => {
             let release: (() => void) | undefined;
+            let followed: FollowedPublish | undefined;
+            settling.end();
             try {
               // Not with main at start-up (#892).
-              const { checkPublish, namedRefused, readToPublish, recordLive, recordRepublish } =
+              const { checkPublish, followPublish, namedRefused, readToPublish, recordLive } =
                 await import("./publish-steps.js");
               // 1. What the person sees, saved (a saved version needs nothing saved); then all at
               // once: `work` is synchronous, so nothing commits in between.
@@ -224,11 +260,21 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                   : {}),
                 ...(restore === undefined ? {} : { restore }),
               };
+              const follow = followPublish(
+                { ...deps, site, running, now, signal },
+                { projectId, destination, manifest, versionId, restore },
+              );
+              followed = follow;
+              following.add(follow);
               const options = {
                 // A site replaced while it publishes cancels it, as Cancel would (#663).
                 readMedia: readMediaOrAbort(site, abort),
                 signal,
-                onProgress,
+                onProgress: (progress: PublishProgress) => {
+                  if (progress.stage === "verifying") follow.everythingSent();
+                  onProgress(progress);
+                },
+                onPoint: follow.passed,
               };
               let outcome = await deps.runner.publish(job, options);
               if (outcome.type === "drawings-needed") {
@@ -241,6 +287,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               if (outcome.type === "drawings-needed") {
                 throw new Error("a publish asked for drawings it was given");
               }
+              if (outcome.type !== "published") await follow.stopped(outcome.unsure === true);
               if (outcome.type === "cancelled") {
                 return {
                   ...cancelled,
@@ -253,6 +300,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               if (outcome.type === "failed") {
                 return {
                   ...failedRunResult(outcome),
+                  ...(outcome.unsure === true ? { unsure: true } : {}),
                   ...(outcome.partWay === true ? { partWay: true } : {}),
                 };
               }
@@ -276,18 +324,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 check: outcome.check,
                 ...(outcome.version === undefined ? {} : { deploy: outcome.version }),
               };
-              const versionSaved =
-                versionId === undefined
-                  ? (
-                      await site.saveVersion({
-                        name: "",
-                        reason: "on-publish",
-                        kept: deps.versionsKept(),
-                        documents: manifest,
-                        publishedTo,
-                      })
-                    ).status === "saved"
-                  : await recordRepublish(site, versionId, publishedTo);
+              const versionSaved = await follow.live(publishedTo);
               if (/^https?:\/\//.test(outcome.url)) {
                 live.set(operationId, outcome.url);
                 // The newest few only: an older publish's success screen has long closed.
@@ -314,10 +351,34 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               logFailure("Webforge could not publish the site", error);
               return { status: "failed", reason: "unknown" };
             } finally {
+              if (followed !== undefined) {
+                await followed.ended();
+                following.delete(followed);
+              }
               release?.();
             }
           },
         );
+      };
+
+      /** Finds out what became of the publishes nobody heard the end of (#3178). */
+      const settleOnce = async (sessionId: string, opening: boolean) => {
+        const signal = settling.begin();
+        try {
+          // With none, nothing more is read or loaded: the site has only just opened.
+          if (await deps.unsettled.isEmpty()) return;
+          const { settlePublishes } = await import("./settle-publishes.js");
+          await settlePublishes(
+            { ...deps, site: deps.site(sessionId), running, now },
+            {
+              opening,
+              signal,
+              tell: (settled) => deps.sendSettled(sessionId, settled),
+            },
+          );
+        } catch (error) {
+          logFailure("Webforge could not find out what became of a publish", error);
+        }
       };
 
       /** What the open site's own components would draw for a publish of it now (#2937). */
@@ -360,6 +421,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
           publish: publishChannels.publish,
           cancel: publishChannels.cancel,
           openLive: publishChannels.openLive,
+          settle: publishChannels.settle,
         },
         {
           drawings: drawOnce,
@@ -384,6 +446,9 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
           },
           cancel: (operationId) => {
             operations.cancel(operationId);
+          },
+          settle: async (sessionId, { opening }) => {
+            await settleOnce(sessionId, opening);
           },
           openLive: async (operationId) => {
             const url = live.get(operationId);

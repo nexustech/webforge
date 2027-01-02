@@ -214,7 +214,8 @@ export type PublishFailure = (typeof PUBLISH_FAILURE_REASONS)[number];
  * whether the version it went live with was saved, or a republished one's record of it written:
  * not to a read-only site); refused before anything was built, for `count` *Must fix* findings, or
  * a sign-in not saved for the destination as it is (S2); cancelled, `unsure` when the host couldn't
- * say whether that was in time (#3144); or why it failed, by its code. Cancelled or failed, it's
+ * say whether that was in time (#3144); or why it failed, by its code, `unsure` too when Netlify may have
+ * made it live all the same (#3178). Cancelled or failed, it's
  * `partWay` when the website may have some of the changes already (#3177).
  * A republish (4.6b) also fails for a version no longer in the site (`no-version`), or one this
  * Webforge can't read (`unreadable-version`). A publish of the site as it is also fails when its
@@ -263,10 +264,31 @@ const publishResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     reason: z.enum(PUBLISH_FAILURE_REASONS),
+    /** Netlify may have made it live all the same (#3178). */
+    unsure: z.literal(true).optional(),
     partWay: z.literal(true).optional(),
     ...whatToFixSchema.shape,
   }),
 ]);
+
+/**
+ * What became of a publish nobody heard the end of (#3178), sent at `sentAt` to `destination`: `live`
+ * now; `replaced`, live and then published over from elsewhere; `not-live`, as Netlify stopped it; or
+ * `cut-off`, a web host's, left part-way as the site or Webforge closed (#3233), `earlier` when a
+ * version had been published there before. `overtaken`: whatever became of it, a later publish there
+ * has gone live, so there's nothing to say, only the versions to list again. `republished`: it was a
+ * saved version.
+ */
+const settledPublishSchema = z.strictObject({
+  outcome: z.enum(["live", "replaced", "not-live", "cut-off", "overtaken"]),
+  destination: publishDestinationSchema,
+  sentAt: z.iso.datetime(),
+  republished: z.literal(true).optional(),
+  earlier: z.literal(true).optional(),
+});
+
+/** See {@link settledPublishSchema}. */
+export type SettledPublish = z.infer<typeof settledPublishSchema>;
 
 /** What became of a publish. */
 export type PublishResult = z.infer<typeof publishResultSchema>;
@@ -389,6 +411,17 @@ export const publishChannels = {
     response: z.null(),
   },
   /**
+   * Finds out what became of the open site's publishes nobody heard the end of (#3178), and says each
+   * with `settled`. Netlify is asked for up to two minutes, until the site closes,
+   * another publish starts or this is called again. `opening`: also those a web host was left part-way
+   * by, which is said each time the site is opened until a publish there goes live (#3233).
+   */
+  settle: {
+    channel: "publish:settle",
+    request: z.tuple([sessionIdSchema, z.strictObject({ opening: z.boolean() })]),
+    response: z.null(),
+  },
+  /**
    * Opens the address publish `operationId` went live at in the default browser: only an address
    * main published to itself, never one from the window. False if there is none, or it couldn't.
    */
@@ -406,6 +439,11 @@ export const publishEvents = {
     channel: "publish:progress",
     args: z.tuple([operationIdSchema, publishProgressSchema]),
   },
+  /** What became of a publish of the site open as `sessionId` nobody heard the end of. */
+  settled: {
+    channel: "publish:settled",
+    args: z.tuple([sessionIdSchema, settledPublishSchema]),
+  },
 } as const satisfies Record<string, IpcEvent>;
 
 /**
@@ -418,6 +456,10 @@ export type PublishApi = DomainApi<
     /** Calls `listener` with each publish's progress, by its operation. Returns a stop function. */
     readonly onProgress: (
       listener: (operationId: string, progress: PublishProgress) => void,
+    ) => () => void;
+    /** Calls `listener` with what `settle` finds, by its site's session. Returns a stop function. */
+    readonly onSettled: (
+      listener: (sessionId: string, settled: SettledPublish) => void,
     ) => () => void;
   }
 >;

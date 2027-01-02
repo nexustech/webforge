@@ -2,6 +2,7 @@ import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type PublishDestination, type SiteDoc, unpublishedRoots } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { SettledPublish } from "../../shared/ipc/publish.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { callMain } from "../call-main.js";
 import type { CodeTrust } from "../editor/code-trust.js";
@@ -16,6 +17,7 @@ import { reportFailure } from "../log.js";
 import { netlifyThrough } from "./netlify-api.js";
 import { createPublishOutcomes, type PublishOutcomes } from "./PublishOutcomeDialogs.js";
 import { type PublishFlow, publishTo, republishTo } from "./publish-flow.js";
+import { placeOf, saySettled } from "./publish-notices.js";
 
 /** How many elements of `site` aren't published, the outermost only (#1512). */
 export const unpublishedCount = (site: SiteDoc) => unpublishedRoots(site).length;
@@ -73,6 +75,11 @@ export type PublishController = {
   publish(destination: PublishDestination): void;
   /** Selects the open site's first element that isn't published (#1512). */
   showUnpublished(): void;
+  /**
+   * Finds out what became of the site's publishes nobody heard the end of (#3178, #3233), once the
+   * window can say so.
+   */
+  opened(): void;
   /** Stops answering Version History's Republish, and reading what's started. */
   dispose(): void;
 };
@@ -80,7 +87,8 @@ export type PublishController = {
 /**
  * What Publish does, apart from what draws it (#2007): its state, the one-publish-at-a-time guard,
  * the unpublished count of a version being republished, the check of whether a Netlify site asks
- * its visitors to log in, and Version History's Republish. Its shape, `(deps) => { state, actions,
+ * its visitors to log in, what became of the publishes nobody heard the end of (#3178), and Version
+ * History's Republish. Its shape, `(deps) => { state, actions,
  * dispose }`, is the one the destinations' controller follows (#2010).
  */
 export function createPublishController(deps: PublishControllerDeps): PublishController {
@@ -175,6 +183,36 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     else stopChecking();
   };
 
+  // When what each website last had go live was sent, as far as this window knows: what became of an
+  // earlier publish there is only Version History's then.
+  const wentLive = new Map<string, number>();
+  const settled = (one: SettledPublish) => {
+    const { outcome } = one;
+    const sentAt = Date.parse(one.sentAt);
+    // Main has recorded it on its version by now, or taken that back.
+    requests.published();
+    const place = placeOf(one.destination);
+    const last = wentLive.get(place) ?? Number.NEGATIVE_INFINITY;
+    // What the website shows now is always said, though a later publish went live before.
+    if (outcome === "overtaken" || (outcome !== "live" && sentAt <= last)) return;
+    if (outcome === "live") {
+      wentLive.set(place, Math.max(sentAt, last));
+      deps.publishedYear.setState(new Date(sentAt).getFullYear(), true);
+    }
+    saySettled({ ...one, outcome });
+  };
+  // Listened to for as long as the window, not for each call: what main sends just before it answers
+  // a call can come after the answer.
+  const stopSettled = api.publish.onSettled((of, one) => {
+    if (of === sessionId()) settled(one);
+  });
+  const settle = async (opening: boolean) => {
+    // silent: main keeps what it couldn't find out, and the next opening asks again.
+    await callMain(() => api.publish.settle(sessionId(), { opening }), {
+      context: "publish.settle",
+    });
+  };
+
   const outcomes = createPublishOutcomes();
   // The version the publish under way republishes, if it does.
   let running: VersionToRepublish | undefined;
@@ -190,11 +228,10 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     sessionId,
     askReplace: outcomes.askReplace,
     measured: (measured) => deps.pageSizes.setState(measured, true),
-    // Live now: the site shows this year where its text has `{year}` (F-CM-8), and Version
-    // History lists where its versions went.
+    // Live now: the site shows this year where its text has `{year}` (F-CM-8).
     showLive: (live, destination) => {
       deps.publishedYear.setState(new Date().getFullYear(), true);
-      requests.published();
+      wentLive.set(placeOf(destination), Date.now());
       outcomes.showLive(live, deps.toFix.getState());
       // A Netlify site whose visitors get its log-in page, as a new project kept private does:
       // said on Your site is live, since the API reports it live all the same (ADR 0006
@@ -250,13 +287,18 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
       void run.finally(() => {
         requests.running.setState(false, true);
         running = undefined;
+        // Live or not, the version it saved as it was sent may have changed.
+        requests.published();
+        void settle(false);
       });
     },
     showUnpublished() {
       const [first] = unpublishedRoots(session.history.document.getState());
       if (first !== undefined) showElement(session, first.on, first.node.props.id);
     },
+    opened: () => void settle(true),
     dispose() {
+      stopSettled();
       stopChecking();
       lifetime.end();
       counts.end();

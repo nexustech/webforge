@@ -13,7 +13,7 @@ import {
 } from "./launch.js";
 import { saveStatus } from "./save-status.js";
 import { CANVAS_FRAME } from "./selectors.js";
-import type { RendererWindow } from "./sites.js";
+import { currentFile, type RendererWindow } from "./sites.js";
 
 // One Webforge at a time (1.8, P1): a .wforge double-clicked while Webforge runs opens in the
 // running window, after the open site is saved; quitting saves the last edit, then closes the file.
@@ -70,13 +70,6 @@ function fileContains(path: string, text: string): boolean {
     store.close();
   }
 }
-
-/** The open site's file name, as the main process reports it to the renderer. */
-const currentFile = (page: Page) =>
-  page.evaluate(async () => {
-    const current = await (window as unknown as RendererWindow).webforge.project.getCurrent();
-    return current?.fileName;
-  });
 
 const windowCount = () =>
   app?.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
