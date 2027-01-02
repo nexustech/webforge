@@ -94,7 +94,7 @@ export function TitleBar({ siteName, tools, menuBar, searchHelp }: TitleBarProps
           className="grid min-w-0 flex-1 grid-cols-[auto_1fr_repeat(4,auto)] items-center"
         >
           {menuBar === undefined ? (
-            <div className={`row-start-1 mr-0.5 flex shrink-0 items-center ${NO_DRAG}`}>
+            <div className={`row-start-1 mr-0.5 flex items-center ${NO_DRAG}`}>
               <AppMenu />
             </div>
           ) : null}

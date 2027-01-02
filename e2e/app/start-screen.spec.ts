@@ -7,10 +7,16 @@ import { canvasAxe } from "./canvas-axe.js";
 import { placeCaret } from "./caret.js";
 import { cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
-import { sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
+import { fitFaults, fitOf, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { expectGone } from "./gone.js";
 import { APP_START_TIMEOUT_MS, userDataOf, waitForCanvas } from "./launch.js";
-import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu, submenuItems } from "./menus.js";
+import {
+  chooseFromMenu,
+  chooseFromSubmenu,
+  closeTitleBarMenus,
+  openTitleBarMenu,
+  submenuItems,
+} from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
 import { closeSite, closeWindow, type RendererWindow, stubFileDialogs } from "./sites.js";
@@ -569,23 +575,12 @@ test("keeps the command box whole, and Open Recent's long names in the window, a
     await page.getByRole("menuitem", { name: "Open Recent", exact: true }).click();
     const menu = page.getByRole("menu", { name: "Open Recent" });
     await expect(menu.getByRole("menuitem")).toHaveCount(5);
-    await expect
-      .poll(
-        () =>
-          menu.evaluate((element) => {
-            const { left, right } = element.getBoundingClientRect();
-            return left >= 0 && right <= window.innerWidth;
-          }),
-        `Open Recent inside the window, ${width} px wide`,
-      )
-      .toBe(true);
+    expect(fitFaults(await fitOf(menu), [2], 2), `${width} px wide`).toEqual([]);
     // Every name whole, on as many lines as it needs: only the one long word is split.
     const { checked, cut } = await cutText(menu, '[role="menuitem"]');
     expect(checked).toBe(5);
     expect(cut.filter((each) => !each.startsWith(`${word} (split`))).toEqual([]);
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0);
+    await closeTitleBarMenus(page);
   }
 });
 

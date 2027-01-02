@@ -38,9 +38,6 @@ export type CommandButtonProps = {
   readonly variant?: ButtonProps["variant"];
 };
 
-/** A button with words beside its icon, in place of the icon's square. */
-const WORDED = "w-auto px-2.5";
-
 /**
  * A title-bar button for a registered command. Its tooltip gives the command's full label and
  * shortcut, and while it's disabled why (#1010). Nothing while the command is missing (not
@@ -72,8 +69,8 @@ export function CommandButton({
   const button = (
     <Button
       variant={variant}
-      size="icon"
-      className={cn("[&_svg]:transition-colors", shown !== undefined && WORDED)}
+      size={shown === undefined ? "icon" : "default"}
+      className="[&_svg]:transition-colors"
       // Off, it says why, and keeps the keyboard's focus (#2187).
       tooltip={tip}
       unavailable={reasonOf(command) ?? false}
@@ -114,11 +111,7 @@ export function CommandButtonRoom({
     <span
       aria-hidden
       data-words={text}
-      className={cn(
-        buttonVariants({ variant: "ghost", size: "icon" }),
-        WORDED,
-        "after:content-[attr(data-words)]",
-      )}
+      className={cn(buttonVariants({ variant: "ghost" }), "after:content-[attr(data-words)]")}
     >
       {icon}
     </span>
@@ -155,7 +148,7 @@ function MoreMenu({
         {commands.map((command, index) => (
           <DropdownMenuItem
             key={command.id}
-            {...commandItemProps(command, shown[index] === true)}
+            {...commandItemProps(command)}
             onSelect={() => void registry.run(command.id)}
           >
             <CommandLabel command={command} reasonShown={shown[index] === true} />

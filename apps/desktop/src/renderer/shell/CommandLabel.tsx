@@ -1,4 +1,4 @@
-import { LabelWithReason, type MenuItemAvailability, reasonRow } from "@webforge/editor-ui";
+import { LabelWithReason, type MenuItemAvailability } from "@webforge/editor-ui";
 import type { DisabledReasonText } from "@webforge/i18n";
 import type { Command } from "./commands.js";
 
@@ -14,34 +14,18 @@ export const reasonOf = (command: Command): DisabledReasonText | undefined =>
 const wrapping = (text: string) => <span className="min-w-0 max-w-88 break-words">{text}</span>;
 
 /**
- * A menu or command box row's props for `command`: {@link reasonRow} for its reason, while it's
- * disabled and says why (#1010).
- */
-export function commandRowProps(
-  command: Command,
-  /** Whether its row shows its reason, or another of its run does (`reasonsShown`, #2187). */
-  reasonShown = true,
-): ReturnType<typeof reasonRow> {
-  return reasonRow(reasonOf(command), reasonShown);
-}
-
-/**
  * A menu item's props for `command` (#2251): off with its reason while it's disabled, which the
- * item turns into its row's description and height.
+ * item turns into its row's description.
  */
-export function commandItemProps(
-  command: Command,
-  /** Whether its row shows its reason, or another of its run does (`reasonsShown`, #2187). */
-  reasonShown = true,
-): MenuItemAvailability {
-  return { unavailable: reasonOf(command), reasonShown };
-}
+export const commandItemProps = (command: Command): MenuItemAvailability => ({
+  unavailable: reasonOf(command),
+});
 
 /**
  * A command's name in a menu or the command box, with why it's disabled under it while it is
  * (#1010): "Undo", then "Nothing to undo." Its full label where it has one: "Undo Edited Heading
  * text" (#1739). The row is described by the reason ({@link commandItemProps} in a menu,
- * {@link commandRowProps} in the command box), so it isn't part of the row's name.
+ * `reasonRow` in the command box), so it isn't part of the row's name.
  */
 export function CommandLabel({
   command,

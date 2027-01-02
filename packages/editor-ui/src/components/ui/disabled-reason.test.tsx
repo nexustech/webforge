@@ -70,15 +70,8 @@ describe("reasonRow", () => {
     expect(reasonRow(undefined)).toEqual({});
   });
 
-  it("makes a row two lines tall and describes it by its reason", () => {
-    expect(reasonRow(PASTE)).toEqual({
-      className: "h-auto min-h-6 py-0.5",
-      "aria-description": PASTE,
-    });
-  });
-
-  it("describes a row whose run shows the reason elsewhere, one line tall (#2187)", () => {
-    expect(reasonRow(PASTE, false)).toEqual({ "aria-description": PASTE });
+  it("describes a row by its reason", () => {
+    expect(reasonRow(PASTE)).toEqual({ "aria-description": PASTE });
   });
 });
 
@@ -119,24 +112,16 @@ describe("menuItemOff (#2251)", () => {
     expect(menuItemOff({ unavailable: false }, "row")).toEqual({ className: "row" });
   });
 
-  it("turns an item off with its reason: described by it, its row grown for the reason's line", () => {
+  it("turns an item off with its reason: described by it", () => {
     expect(menuItemOff({ unavailable: PASTE }, "row")).toEqual({
-      disabled: true,
-      "aria-description": PASTE,
-      className: `row ${reasonRow(PASTE).className}`,
-    });
-  });
-
-  it("lets the caller's classes win over the reason's row", () => {
-    expect(menuItemOff({ unavailable: PASTE }, "h-6", "h-8").className).toBe("min-h-6 py-0.5 h-8");
-  });
-
-  it("keeps the description, not the taller row, where another item of its run shows the reason", () => {
-    expect(menuItemOff({ unavailable: PASTE, reasonShown: false }, "row")).toEqual({
       disabled: true,
       "aria-description": PASTE,
       className: "row",
     });
+  });
+
+  it("lets the caller's classes win over the item's own", () => {
+    expect(menuItemOff({ unavailable: PASTE }, "h-6", "h-8").className).toBe("h-8");
   });
 });
 

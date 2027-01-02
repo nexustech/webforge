@@ -91,7 +91,6 @@ export function MenubarItem({
   inset,
   variant = "default",
   unavailable,
-  reasonShown,
   reasonAs,
   ...props
 }: ComponentProps<typeof MenubarPrimitive.Item> &
@@ -107,7 +106,7 @@ export function MenubarItem({
         data-variant={variant}
         {...props}
         {...plainMenuItemOff(
-          { unavailable, reasonShown, reasonAs },
+          { unavailable, reasonAs },
           cn(menuStyles.item, inset === true && menuStyles.inset),
           className,
         )}
@@ -121,18 +120,13 @@ export function MenubarCheckboxItem({
   className,
   children,
   unavailable,
-  reasonShown,
   ...props
 }: ComponentProps<typeof MenubarPrimitive.CheckboxItem> & NoDisabled & MenuItemAvailability) {
   return (
     <MenubarPrimitive.CheckboxItem
       data-slot="menubar-checkbox-item"
       {...props}
-      {...menuItemOff(
-        { unavailable, reasonShown },
-        cn(menuStyles.item, menuStyles.inset),
-        className,
-      )}
+      {...menuItemOff({ unavailable }, cn(menuStyles.item, menuStyles.inset), className)}
     >
       <span className={menuStyles.indicator}>
         <MenubarPrimitive.ItemIndicator>
@@ -175,18 +169,13 @@ export function MenubarSubTrigger({
   className,
   children,
   unavailable,
-  reasonShown,
   ...props
 }: ComponentProps<typeof MenubarPrimitive.SubTrigger> & NoDisabled & MenuItemAvailability) {
   return (
     <MenubarPrimitive.SubTrigger
       data-slot="menubar-sub-trigger"
       {...props}
-      {...menuItemOff(
-        { unavailable, reasonShown },
-        cn(menuStyles.item, menuStyles.subTrigger),
-        className,
-      )}
+      {...menuItemOff({ unavailable }, cn(menuStyles.item, menuStyles.subTrigger), className)}
     >
       {children}
       <ChevronRightIcon className="ml-auto" />

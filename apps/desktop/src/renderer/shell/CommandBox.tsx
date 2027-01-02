@@ -13,13 +13,14 @@ import {
   DialogTitle,
   filterForgiving,
   formatShortcut,
+  reasonRow,
   WithTooltip,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import { BookOpenIcon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CommandLabel, commandRowProps, reasonOf } from "./CommandLabel.js";
+import { CommandLabel, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { type Command as AppCommand, type PaletteGroup, submenuOpeners } from "./commands.js";
@@ -105,9 +106,9 @@ export function CommandBox({ siteName, searchHelp, compact = false }: CommandBox
         command.paletteLabel ?? command.fullLabel ?? command.label,
         ...(command.keywords ?? []),
       ]}
-      // biome-ignore lint/plugin/no-bare-disabled: its row shows the command's reason (`commandRowProps`); #2304 replaces it.
+      // biome-ignore lint/plugin/no-bare-disabled: its row shows the command's reason (`reasonRow`); #2304 replaces it.
       disabled={command.enabled === false}
-      {...commandRowProps(command)}
+      {...reasonRow(reasonOf(command))}
       onSelect={() => {
         setOpen(false);
         registry.run(command.id);
