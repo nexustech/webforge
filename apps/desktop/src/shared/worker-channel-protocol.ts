@@ -1,6 +1,6 @@
 import { sha256HexSchema } from "@webforge/model";
 import { z } from "zod";
-import { bytesSchema } from "./export-worker-protocol.js";
+import { bytesSchema, publishPointSchema } from "./export-worker-protocol.js";
 import { publishProgressSchema } from "./ipc/publish.js";
 import { exportProgressSchema } from "./ipc/site.js";
 
@@ -48,6 +48,8 @@ export const fromWorkerSchema = z.discriminatedUnion("message", [
   }),
   /** How far job `id` has come (an export, 3.1; a publish, 4.5; a preview's build, #2842). */
   z.strictObject({ message: z.literal("progress"), id: idSchema, progress: jobProgressSchema }),
+  /** Job `id`, a publish, is about to pass a point main has to know of first (#3178). */
+  z.strictObject({ message: z.literal("point"), id: idSchema, point: publishPointSchema }),
   /** Job `id` is still moving, with nothing new to show (#2850): a file's bytes going up, say. */
   z.strictObject({ message: z.literal("moving"), id: idSchema }),
   /** Job `id` asks, as `read`, for the bytes the site stores under `hash` (R15). */

@@ -139,12 +139,41 @@ describe("publishToFolder", () => {
     ]);
   });
 
+  it("says the site is about to change just before the first change, whichever it is (#3233)", async () => {
+    const rules = "Redirect 301 /old.html /about.html";
+    const host = memoryFolder();
+    /** What the host had been asked to do as each `changing` came, and by the end. */
+    const changes = async (files: Record<string, string>, htaccess?: string) => {
+      host.log.length = 0;
+      const at: string[][] = [];
+      const wanted = {
+        ...publishing(),
+        ...(htaccess === undefined ? {} : { redirectRules: true }),
+      };
+      const output = { ...build(files), ...(htaccess === undefined ? {} : { htaccess }) };
+      const signal = new AbortController().signal;
+      for await (const event of publishToFolder(host.folder, output, signal, wanted)) {
+        if (event.type === "changing") at.push([...host.log]);
+      }
+      return { at, next: host.log[at[0]?.length ?? 0] };
+    };
+    const manifest = `write ${MANIFEST_FILE}`;
+    const { "about.html": _gone, ...fewer } = site;
+
+    // A file sent, nothing at all, its .htaccess alone, then a file removed alone.
+    expect(await changes(site)).toEqual({ at: [[manifest]], next: "write assets/css/site.css" });
+    expect((await changes(site)).at).toEqual([]);
+    expect(await changes(site, rules)).toEqual({ at: [[]], next: "write .htaccess" });
+    expect(await changes(fewer, rules)).toEqual({ at: [[manifest]], next: "remove about.html" });
+  });
+
   it("reports each upload, then that it is published", async () => {
     const events = await run(memoryFolder().folder, { "index.html": "home", "a.css": "css" });
 
     expect(events).toEqual([
       { type: "preparing" },
       { type: "uploading", path: "a.css", done: 0, total: 2 },
+      { type: "changing" },
       { type: "uploading", path: "index.html", done: 1, total: 2 },
       expect.objectContaining({ type: "published", uploaded: 2 }),
     ]);

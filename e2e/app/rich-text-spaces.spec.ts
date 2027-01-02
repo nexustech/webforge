@@ -15,6 +15,9 @@ import { expect, test } from "./test.js";
 
 const CENTRED = '<p style="text-align: center">Fresh bread every morning, and cakes to order</p>';
 const LONG = "<p>We bake before dawn and sell until the last loaf has gone, every day.</p>";
+/** Three lines or more on the canvas at Desktop, the last of one word unless it's kept from that. */
+const SEVERAL_LINES =
+  "We bake slow sourdough and small cakes every morning in the old mill by the river, and carry them to your door before breakfast is on the table, whatever the weather. Come early for the cinnamon buns, as they go first, or ring us the day before and we'll keep some by the till for you, or for your friends and family too.";
 
 test.use({
   siteFile: {
@@ -43,6 +46,9 @@ test.use({
           items: ["p1", "p2", "p3"].map((id) =>
             testNode("PricingPlan", id, { name: "Basic", price: "£5", details: LONG }),
           ),
+        }),
+        testNode("Section", "last", {
+          content: [testNode("Text", "lines", { text: `<p>${SEVERAL_LINES}</p>` })],
         }),
       ];
     },
@@ -168,4 +174,16 @@ test("a click into a text moves none of its words, and isn't an edit", async () 
     text: "<p>Open daily&nbsp;</p>",
     examples: { text: true },
   });
+});
+
+test("no word of a text of several lines moves as it's clicked into and out of (#1923)", async () => {
+  const text = onCanvas("lines");
+  await text.scrollIntoViewIfNeeded();
+  const rest = await wordsAt(text);
+  expect(new Set(rest.map(({ top }) => top)).size).toBeGreaterThan(2);
+  await editRichText(text);
+  expect(await wordsAt(text)).toEqual(rest);
+  await editor(page).selectSection();
+  await expect(text).not.toBeFocused();
+  expect(await wordsAt(text)).toEqual(rest);
 });

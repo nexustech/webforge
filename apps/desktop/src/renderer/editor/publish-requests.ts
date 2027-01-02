@@ -6,17 +6,17 @@ export type VersionToRepublish = { readonly id: string; readonly name: string };
 
 /**
  * What passes between Version History and Publish (4.6b): Version History asks for a version to be
- * republished, which Publish answers by asking where; Publish says when a publish has gone live,
- * and Version History lists its versions again, with where each was published.
+ * republished, which Publish answers by asking where; Publish says when what's known of the site's
+ * publishes has changed, and Version History lists its versions again, with where each was published.
  */
 export type PublishRequests = {
   /** Asks for `version` to be republished; nothing happens while Publish isn't there to answer. */
   republish(version: VersionToRepublish): void;
   /** Answers each request to republish with `handler`, until the returned function is called. */
   onRepublish(handler: (version: VersionToRepublish) => void): () => void;
-  /** Says a publish or a republish has gone live. */
+  /** Says a publish or a republish has ended, or what became of an earlier one is known (#3178). */
   published(): void;
-  /** Calls `listener` each time a publish has gone live; returns a function that stops. */
+  /** Calls `listener` each time {@link published} says so; returns a function that stops. */
   onPublished(listener: () => void): () => void;
   /** Whether a publish or a republish is under way, which Publish says. */
   readonly running: StoreApi<boolean>;

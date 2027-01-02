@@ -163,14 +163,14 @@ type HowFar = {
 /**
  * Writes `rules` into the host's `.htaccess` in Webforge's block, or takes the block out without
  * them, changing nothing else ({@link withRedirectRules}) and writing only when that changes it,
- * `beforeChange` called first. A file that isn't text is left as it is. Throws `rules-refused` when
+ * `beforeChange`'s events first. A file that isn't text is left as it is. Throws `rules-refused` when
  * the host won't remove it: then it's known to be as it was, which no other failure says.
  */
-async function keepRedirectRules(
+async function* keepRedirectRules(
   folder: RemoteFolder,
   rules: string | undefined,
-  beforeChange: () => void,
-): Promise<void> {
+  beforeChange: () => Iterable<PublishEvent>,
+): AsyncGenerator<PublishEvent> {
   const data = await folder.read(HTACCESS_FILE);
   let existing: string | undefined;
   try {
@@ -181,7 +181,7 @@ async function keepRedirectRules(
   }
   const next = withRedirectRules(existing, rules);
   if (next === existing) return;
-  beforeChange();
+  yield* beforeChange();
   if (next === null || next === undefined) {
     if ((await folder.remove(HTACCESS_FILE)) === "refused") throw rulesRefused();
     return;
@@ -205,7 +205,7 @@ const rulesRefused = (cause?: unknown) =>
  *
  * Cancelling stops it before the next file. Once the last has landed the new site is live, so the
  * rest is finished: `signal` isn't looked at again. With nothing to change, it's never too late.
- * `howFar` is told both.
+ * `howFar` is told both, and a `changing` event comes just before the first change, whichever it is.
  *
  * A folder whose manifest names another project stops with `other-site` before anything is
  * written, unless the person agreed to replace it (A8). A version 1 manifest names no site, so
@@ -242,11 +242,17 @@ export async function* publishToFolder(
     const files = { ...previous?.files, ...unconfirmed(diff.upload) };
     await folder.write(MANIFEST_FILE, encodeManifest({ ...next, files }));
   }
+  /** Says the first change to the site's own files is about to be made; nothing after that. */
+  const aboutToChange = function* (): Generator<PublishEvent> {
+    if (howFar.changing) return;
+    yield { type: "changing" };
+    howFar.changing = true;
+  };
   for (const [done, path] of diff.upload.entries()) {
     yield { type: "uploading", path, done, total: diff.upload.length };
     // Looked for here too, so one that comes before the first file starts has changed nothing.
     throwIfCancelled(signal);
-    howFar.changing = true;
+    yield* aboutToChange();
     const data = build.files.get(path);
     if (data !== undefined) await folder.write(path, data);
   }
@@ -262,9 +268,9 @@ export async function* publishToFolder(
   const sent = diff.upload.length > 0;
   let changed = sent;
   try {
-    await keepRedirectRules(folder, wanted ? build.htaccess : undefined, () => {
+    yield* keepRedirectRules(folder, wanted ? build.htaccess : undefined, function* () {
       pastCancel();
-      howFar.changing = true;
+      yield* aboutToChange();
       changed = true;
     });
   } catch (error) {
@@ -284,7 +290,7 @@ export async function* publishToFolder(
     const files = { ...next.files, ...unconfirmed(diff.remove) };
     await folder.write(MANIFEST_FILE, encodeManifest({ ...next, files }));
     for (const path of diff.remove) {
-      howFar.changing = true;
+      yield* aboutToChange();
       const removal = await folder.remove(path);
       if (removal === "refused") refused.push(path);
       else if (removal === "removed") changed = true;

@@ -392,7 +392,7 @@ describe.each(samples)("a site made from %s for another business (#3062)", (_id,
         insertRecipePage(site, pageId(`suggested-${recipe.id}`), recipe);
       }
       const text = await wordsOf(site);
-      expect(text).toContain("Fixes · ");
+      expect(text).toContain("Fixes\u00a0· ");
       expect(sample.filter((words) => text.includes(words))).toEqual([]);
     },
     scaledTestTimeout(60_000),

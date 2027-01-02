@@ -10,7 +10,6 @@ import {
   type SiteDoc,
   SiteFormatError,
   siteToSnapshot,
-  type VersionPublish,
 } from "@webforge/model";
 import { publishGate } from "@webforge/site-check";
 import { catalogueWith, drawnForBuild } from "@webforge/site-components/catalogue-data";
@@ -20,48 +19,10 @@ import type { PublishProgress, PublishResult } from "../../shared/ipc/publish.js
 import type { DrawForBuild, DrawOptions, OwnSources } from "../component-view/site-drawings.js";
 import type { ExportRunner } from "../export/export-worker-client.js";
 import { failedRunResult } from "../failed-run.js";
-import { logFailure } from "../log.js";
-import type { SiteStore } from "../site/site-store.js";
 
+export { recordLive } from "./publish-record.js";
+export { followPublish } from "./publish-tracking.js";
 export { namedRefused } from "./refused-files.js";
-
-/**
- * Remembers in the site's file that it went live `at` (4.5). The publish has happened whatever
- * becomes of this, so a failure is logged, never reported as the publish's.
- */
-export async function recordLive(site: Pick<SiteStore, "withStore">, at: Date): Promise<void> {
-  try {
-    await site.withStore(
-      "shared",
-      (store) => store.writeMeta("lastPublishedAt", at.toISOString()),
-      () => undefined,
-    );
-  } catch (error) {
-    logFailure("Webforge could not record when the site was published", error);
-  }
-}
-
-/**
- * Records on version `versionId` that a republish of it went live (4.6b, ADR 0018 §3), and gives
- * whether it did: not in a read-only site, nor once the version is gone. The publish has happened
- * whatever becomes of this, so a failure is logged, never reported as the publish's.
- */
-export async function recordRepublish(
-  site: Pick<SiteStore, "withStore">,
-  versionId: string,
-  publishedTo: VersionPublish,
-): Promise<boolean> {
-  try {
-    return await site.withStore(
-      "shared",
-      (store) => !store.info.readOnly && store.recordPublish(versionId, publishedTo),
-      () => false,
-    );
-  } catch (error) {
-    logFailure("Webforge could not record where a version was republished", error);
-    return false;
-  }
-}
 
 /** Why a publish read nothing to publish. */
 export type Unread = {

@@ -496,6 +496,21 @@ export class ProjectStore {
   }
 
   /**
+   * Takes back version `id`, saved for a publish that then didn't go live (#3178): deleted, or, once
+   * the person has renamed or kept it, one of their own, so nothing says it was published. One with a
+   * publish recorded since is left as it is.
+   */
+  withdrawVersion(id: string): void {
+    const mine = "id = ? AND reason = 'on-publish' AND published_to IS NULL";
+    this.#write(() => {
+      this.#prepare(`DELETE FROM versions WHERE ${mine} AND renamed IS NULL AND kept = 0`).run(id);
+      this.#prepare(
+        `UPDATE versions SET kind = 'manual', reason = 'manual', kept = 0 WHERE ${mine}`,
+      ).run(id);
+    });
+  }
+
+  /**
    * Deletes all but the newest `keep` of the versions Webforge saved (P3), and gives how many it
    * deleted. The person's own versions are never deleted, nor those they keep (#1494), which don't
    * count towards `keep`, nor the versions the live site came from ({@link LIVE_SITE_VERSIONS}),

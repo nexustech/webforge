@@ -28,7 +28,8 @@ import type { SiteStore } from "./site-store.js";
 /**
  * A version as the renderer is told of it, with what it alone keeps, and when it was last
  * published and where: the destination's name, from `destinations` (by id), unless it's been
- * removed since (4.6b).
+ * removed since (4.6b). One sent that may not be live isn't called the live site's (#3178), though
+ * pruning leaves it alone: it goes if it never went live, so the person can keep it.
  */
 function summaryOf(
   version: VersionInfo,
@@ -50,7 +51,9 @@ function summaryOf(
     ...(version.renamed === undefined ? {} : { renamed: version.renamed }),
     ...(version.kept
       ? { keptBy: "person" as const }
-      : version.liveSite && version.kind === "auto"
+      : version.liveSite &&
+          version.kind === "auto" &&
+          (version.reason !== "on-publish" || published !== undefined)
         ? { keptBy: "live-site" as const }
         : {}),
   };
@@ -132,8 +135,11 @@ function reclaimableOf(store: ProjectStore, keep: ReadonlySet<string>) {
 export type VersionToSave = {
   readonly name: string;
   readonly reason: VersionReason;
-  /** How many automatic versions to keep: older ones are deleted once an automatic one is saved. */
-  readonly kept: number;
+  /**
+   * How many automatic versions to keep: older ones are deleted once an automatic one is saved.
+   * Without it none are, as for one whose publish may not go live (#3178).
+   */
+  readonly kept?: number;
   /**
    * The documents a publish read as it started (`ProjectStore.readManifest`), for the version it
    * went live with (`on-publish`, ADR 0018 §3); the site's file as it is by default.
@@ -161,7 +167,7 @@ export function saveVersionIn(store: ProjectStore, version: VersionToSave): Vers
     ...(version.documents === undefined ? {} : { documents: version.documents }),
     ...(version.publishedTo === undefined ? {} : { publishedTo: version.publishedTo }),
   });
-  if (saved.kind === "auto") store.pruneAutoVersions(version.kept);
+  if (saved.kind === "auto" && version.kept !== undefined) store.pruneAutoVersions(version.kept);
   return saved;
 }
 

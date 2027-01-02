@@ -14,7 +14,7 @@ import { projectFeature } from "./project-ipc.js";
 import { projectDepsForTest, sessionForTest } from "./project-session.test-helper.js";
 import { inlineSiteReaders } from "./site/site-readers.test-helper.js";
 import { createSiteSwitch } from "./site/site-switch.js";
-import type { UnsavedChoice } from "./unsaved-question.js";
+import type { LeavingChoice } from "./unsaved-question.js";
 import { versionsFeature } from "./versions-ipc.js";
 
 const tempDir = tempDirFactory();
@@ -52,15 +52,16 @@ function setUp(dir: string, open: string, recent?: string) {
       }),
   );
   const dialogUp = () => vi.waitFor(() => expect(choosePath).toHaveBeenCalled());
-  const askUnsaved = vi.fn(async (): Promise<UnsavedChoice> => "stay");
+  const askUnsaved = vi.fn(async (): Promise<LeavingChoice> => "stay");
   const requestFlush = vi.fn(async (): Promise<"saved" | "not-saved"> => "saved");
   const failed = vi.fn(async () => false);
   const readers = inlineSiteReaders();
   const siteSwitch = createSiteSwitch({
     currentPath: () => session.currentPath(),
+    publishing: () => false,
     readers,
     requestFlush,
-    askUnsaved,
+    question: { ask: async ({ unsaved }) => (unsaved ? askUnsaved() : "nothing") },
     capture: async () => undefined,
     recent: { saveThumbnail: async () => undefined },
     pageReplaced: (result) => handOff.answered(result),

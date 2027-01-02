@@ -1,6 +1,6 @@
 # Beta triage
 
-How the team handles what beta testers send (5.7). Testers read [the testers' guide](testers-guide.md). Each round also has three watched sessions and a short survey, which say why people stop: [Watched sessions and a survey](sessions-and-survey.md) (5.43).
+How the team handles what beta testers send (5.7). Testers read [the testers' guide](testers-guide.md). How they're added, removed and emailed is in [Adding, removing and emailing testers](testers.md). Each round also has three watched sessions and a short survey, which say why people stop: [Watched sessions and a survey](sessions-and-survey.md) (5.43).
 
 ## Where reports come from
 

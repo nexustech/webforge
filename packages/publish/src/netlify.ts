@@ -118,6 +118,8 @@ const deploySchema = z.object({
   url: z.string().nullish(),
   /** This deploy's own permanent address. */
   deploy_ssl_url: z.string().nullish(),
+  /** When it went live, if it has; Netlify doesn't document when exactly it's set (#3178). */
+  published_at: z.string().nullish(),
   created_at: z.string().nullish(),
   error_message: z.string().nullish(),
 });
@@ -225,6 +227,8 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
       await sleep(ms, init.signal);
     };
     const ends = init.sent ?? init.signal;
+    // Whether an earlier try got no answer: it may have done its work all the same.
+    let unanswered = false;
     let response: Response;
     for (let attempt = 0; ; attempt++) {
       // A stream is read once: each try sends the file from its start.
@@ -246,6 +250,7 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
           cause: error,
         });
         if (!repeatable || attempt >= MAX_RETRIES) throw unreachable;
+        unanswered = true;
         await waitToRetry(null, attempt, unreachable);
         continue;
       }
@@ -255,8 +260,10 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
       const refused = new PublishError(
         codeForStatus(response.status),
         `Netlify answered ${response.status} to ${what}`,
+        { unsure: unanswered && method !== "GET" },
       );
       if (!retry || attempt >= MAX_RETRIES) throw refused;
+      if (response.status >= 500) unanswered = true;
       await waitToRetry(response, attempt, refused);
     }
     const parsed = schema.safeParse(await response.json().catch(() => undefined));
@@ -358,7 +365,7 @@ export function netlifyClient(options: NetlifyOptions) {
     cancelDeploy: (deployId: string, signal?: AbortSignal) =>
       request("POST", `${deploy(deployId)}/cancel`, deploySchema, { signal }),
     getDeploy: (deployId: string, signal?: AbortSignal) =>
-      request("GET", deploy(deployId), deploySchema, { signal }),
+      limited(signal, (within) => request("GET", deploy(deployId), deploySchema, within)),
     /** Sends a file, calling `movedOn` as its pieces go (#2850). */
     uploadFile: (
       deployId: string,
@@ -464,13 +471,87 @@ function endsAfter(signal: AbortSignal, ms: number): AbortSignal {
   return late.signal;
 }
 
-/** What a request to change the site that failed after a cancel means: refused, it did nothing. */
+/**
+ * Whether a request to change the site that failed may have done its work all the same: refused, it
+ * did nothing, unless an earlier try of it got no answer.
+ */
+function mayHaveWorked(error: unknown): boolean {
+  if (!(error instanceof PublishError)) return true;
+  const { code, unsure } = error;
+  return unsure || code === "network" || code === "timeout" || code === "failed";
+}
+
+/** `error`, a publish's, saying whether what it was publishing may be live: `unsure`. */
+function endedBy(error: unknown, unsure: boolean): PublishError {
+  const known = error instanceof PublishError;
+  return new PublishError(
+    known ? error.code : "failed",
+    known ? error.message : "Publishing to Netlify stopped",
+    { cause: error, unsure },
+  );
+}
+
+/** What a request to change the site that failed after a cancel means. */
 function cancelledBy(error: unknown): PublishError {
-  const code = error instanceof PublishError ? error.code : "failed";
   return new PublishError("cancelled", "Publishing was cancelled", {
     cause: error,
-    unsure: code === "network" || code === "timeout" || code === "failed",
+    unsure: mayHaveWorked(error),
   });
+}
+
+/**
+ * How long after its publish a deploy that still waits for files has been given up on: nobody is
+ * sending them, as a publish under way isn't asked about (#3178).
+ */
+const ABANDONED_AFTER_MS = 10 * 60_000;
+
+/**
+ * What became of a deploy (#3178): `live`, the site serves it; `replaced`, it has been live and the
+ * site serves another now; `stopped`, it never will be, a file it lacks included; `working`, Netlify
+ * hasn't finished it; or `unknown`, as Netlify no longer has it, or doesn't say it was ever live.
+ */
+export type DeployStanding = {
+  readonly standing: "live" | "replaced" | "stopped" | "working" | "unknown";
+};
+
+/**
+ * Asks Netlify what became of deploy `deployId` of site `siteId`, sent at `sentAt`. One made live
+ * again (`restored`) was ready all along, and has been live before: only the site serving it says
+ * that the restore worked. Throws {@link PublishError} when Netlify can't be asked now.
+ */
+export async function deployStanding(
+  client: Pick<NetlifyClient, "getDeploy" | "getSite">,
+  {
+    siteId,
+    deployId,
+    sentAt,
+    restored = false,
+  }: {
+    readonly siteId: string;
+    readonly deployId: string;
+    readonly sentAt: Date;
+    readonly restored?: boolean;
+  },
+  { signal, now = Date.now() }: { readonly signal?: AbortSignal; readonly now?: number } = {},
+): Promise<DeployStanding> {
+  let deploy: Awaited<ReturnType<NetlifyClient["getDeploy"]>>;
+  try {
+    deploy = await client.getDeploy(deployId, signal);
+  } catch (error) {
+    if (error instanceof PublishError && error.code === "not-found") return { standing: "unknown" };
+    throw error;
+  }
+  if (deploy.site_id !== siteId) return { standing: "unknown" };
+  if (STOPPED_STATES.has(deploy.state)) return { standing: "stopped" };
+  if (deploy.state === "uploading") {
+    const abandoned = now - sentAt.getTime() > ABANDONED_AFTER_MS;
+    return { standing: abandoned ? "stopped" : "working" };
+  }
+  if (deploy.state !== "ready") return { standing: "working" };
+  const wasLive = z.iso.datetime({ offset: true }).safeParse(deploy.published_at).success;
+  const site = await client.getSite(siteId, signal);
+  if (site.published_deploy?.id === deployId) return { standing: "live" };
+  return { standing: wasLive && !restored ? "replaced" : "unknown" };
 }
 
 /**
@@ -480,7 +561,9 @@ function cancelledBy(error: unknown): PublishError {
  *
  * Netlify goes on with a deploy that has all its files, whether or not anyone waits for it. So a
  * cancel asks Netlify to stop it, and what the deploy then says decides how the publish ends
- * (#3144): `cancelled`, `published` as it was too late, or `cancelled` and `unsure`.
+ * (#3144): `cancelled`, `published` as it was too late, or `cancelled` and `unsure`. A failure is
+ * `unsure` too once Netlify may have every file, unless Netlify says it stopped or refused the last
+ * (#3178): `mayGoLive` comes just before.
  */
 export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDestination> {
   const client = netlifyClient(options);
@@ -550,19 +633,27 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
       let deploy = created;
       // Whether Netlify may have every file: only then can the deploy go live.
       let complete = toUpload.length === 0;
+      // Whether the last file's own upload is what failed, as Netlify may have refused it.
+      let sending = false;
       try {
+        if (complete) yield { type: "mayGoLive", version: created.id };
         for (const [done, path] of toUpload.entries()) {
           yield { type: "uploading", path, done, total: toUpload.length };
           throwIfCancelled(signal);
-          complete = done === toUpload.length - 1;
+          if (done === toUpload.length - 1) {
+            yield { type: "mayGoLive", version: created.id };
+            complete = true;
+          }
           const data = build.files.get(path);
+          sending = true;
           if (data !== undefined) await client.uploadFile(created.id, path, data, signal, movedOn);
+          sending = false;
         }
 
         if (deploy.state !== "ready") yield { type: "finishing" };
         const deadline = Date.now() + pollTimeoutMs;
         while (deploy.state !== "ready") {
-          if (deploy.state === "error") {
+          if (STOPPED_STATES.has(deploy.state)) {
             throw new PublishError("rejected", "Netlify could not process the deploy");
           }
           if (Date.now() > deadline) {
@@ -574,7 +665,12 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
           movedOn?.();
         }
       } catch (error) {
-        if (!signal.aborted) throw error;
+        if (!signal.aborted) {
+          const code = error instanceof PublishError ? error.code : undefined;
+          // Netlify said how it ended: the deploy stopped, or it's gone and can't go live.
+          const settled = code === "rejected" || code === "not-found";
+          throw endedBy(error, complete && (sending ? mayHaveWorked(error) : !settled));
+        }
         if (!complete) {
           // It can't go live, whatever Netlify answers, so nobody waits for that.
           void client.cancelDeploy(created.id, late).catch(() => undefined);
@@ -601,8 +697,9 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
      * its id, so however many have been made since, it's found (#3145). One this account may not
      * see is one of these too: the destination was given another account's site since. A cancel
      * counts until the restore is sent; Netlify can't undo one, so from then on it's left to finish.
+     * `mayGoLive` is called just before: one that then gets no answer may have worked (#3178).
      */
-    async restore(version, dest, signal): Promise<PublishedEvent | undefined> {
+    async restore(version, dest, signal, mayGoLive): Promise<PublishedEvent | undefined> {
       const deploy = await client.getDeploy(version, signal).catch(async (error: unknown) => {
         const code = error instanceof PublishError ? error.code : undefined;
         // Refused: the deploy only, or the sign-in, which the site's own answer tells by failing.
@@ -612,10 +709,12 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
       });
       if (deploy?.state !== "ready" || deploy.site_id !== dest.siteId) return undefined;
       const late = endsAfter(signal, cancelLimitMs);
+      throwIfCancelled(signal);
+      mayGoLive?.();
       const restored = await client
         .restoreDeploy(dest.siteId, version, signal, late)
         .catch((error: unknown) => {
-          throw signal.aborted ? cancelledBy(error) : error;
+          throw signal.aborted ? cancelledBy(error) : endedBy(error, mayHaveWorked(error));
         });
       // Live by now: only its address is asked for, which the restore's own answer has too.
       const site = await client.getSite(dest.siteId, late).catch(() => undefined);

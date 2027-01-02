@@ -434,7 +434,7 @@ export function runChosen(asked: Asked, io: Io): boolean {
     files,
     byHand?.repeat ?? 1,
     "first",
-    (byHand === undefined ? ROUNDS_MINUTES : SUITE_MINUTES[system]) * 60,
+    (byHand === undefined ? ROUNDS_MINUTES : SUITE_MINUTES) * 60,
   );
   const goesOn = repeating && !first.stopped && first.errors.length === 0;
   const more = goesOn ? roundsThatFit(spent()) - 1 : 0;
@@ -492,7 +492,7 @@ export function runChosen(asked: Asked, io: Io): boolean {
       say(
         "error",
         "Stopped at the time limit",
-        `The tests didn't finish in ${SUITE_MINUTES[system]} minutes: ${list(unfinished)}. Name fewer files, or repeat them less.`,
+        `The tests didn't finish in ${SUITE_MINUTES} minutes: ${list(unfinished)}. Name fewer files, or repeat them less.`,
       );
       return false;
     }

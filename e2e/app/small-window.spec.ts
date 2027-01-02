@@ -151,6 +151,132 @@ for (const [zoom, screen] of [
   });
 }
 
+// At 150% text on a small laptop, less room than any of those (#3080): Site Check's words go, then
+// the search box's shortcut and some of its width. macOS's menus aren't in the bar, so nothing does.
+const LEAST_BOX = 140;
+for (const [screen, step, least] of [
+  [1093, 1, LEAST_BOX],
+  [1024, 2, 91],
+] as const) {
+  test(`fits the title bar at 150% text on a ${screen} px screen, no button gone (#3080)`, async ({
+    app,
+  }) => {
+    const css = await atTextSize(app, 1.5, screen);
+    const banner = page.getByRole("banner");
+    for (const [count, short] of [
+      ["99 to fix", "99"],
+      ["99 tips", ""],
+      ["No problems", ""],
+    ] as const) {
+      await expectTitleBarFits(count, css, {
+        step: nativeMenus ? 0 : step,
+        words: nativeMenus ? count : short,
+        // Half a pixel for the zoom's rounding.
+        spare: least - LEAST_BOX - 0.5,
+      });
+      // Its name is the whole count still, and every other button has its words.
+      await expect(banner.getByRole("button", { name: `Site Check: ${count}` })).toBeVisible();
+      for (const name of ["Preview", "Export", "Publish"]) {
+        await expect(banner.getByRole("button", { name, exact: true })).toHaveText(name);
+      }
+    }
+  });
+}
+
+test("keeps the title bar's form, and Publish's place, as Site Check's count changes (#3080)", async ({
+  app,
+}) => {
+  test.skip(
+    nativeMenus,
+    "macOS's menus aren't in the title bar, so it has one form at these sizes",
+  );
+  test.slow();
+  // What the window's own buttons take of the 960 px window it opened in, the same at any width.
+  const taken = 960 - (await titleBarLayout(page)).room;
+  /** The step at `width`, once the bar's room is that width's: Linux tells of it late (#1341). */
+  const stepAt = async (width: number) => {
+    await sizeWindow(app, page, { width, height: 700, zoom: 1.5 });
+    let step = Number.NaN;
+    await expect(async () => {
+      const layout = await titleBarLayout(page);
+      const room = (width - taken) / 1.5;
+      expect(
+        Math.abs(room - layout.room),
+        `${width} px wide: room for ${room.toFixed(1)} px, the bar told ${layout.room}`,
+      ).toBeLessThanOrEqual(1);
+      // Fitted to it, near enough to search for an edge: 1 px is the fit's own leeway
+      // (`nextFitLevel`), which a width just at a change of form can use, and the half is the room's
+      // rounding to whole pixels. Each width checked below is held to no faults at all.
+      expect(layout.publishRight - layout.room).toBeLessThanOrEqual(1.5);
+      step = layout.step;
+    }).toPass({ timeout: OPEN_WAIT });
+    return step;
+  };
+  /** The narrowest screen, under `wide`, at 150% text whose bar has given up less than `step`. */
+  const widthOf = async (step: number, wide: number) => {
+    let narrow = 900;
+    while (wide - narrow > 1) {
+      const middle = Math.floor((narrow + wide) / 2);
+      if ((await stepAt(middle)) >= step) narrow = middle;
+      else wide = middle;
+    }
+    return wide;
+  };
+  const words = await widthOf(1, 1366);
+  const edges = [words, await widthOf(2, words)];
+  console.log(`[work] the title bar changes at ${edges.join(" and ")} px, at 150% text`);
+
+  // The sizes of the two small laptops, and just either side of each change of form: 3 px of the
+  // screen, 2 of the page's, as a pixel of those is the leeway a fit has.
+  for (const width of [1093, 1024, ...edges.flatMap((edge) => [edge - 3, edge + 3])]) {
+    const step = await stepAt(width);
+    // What each frame shows while the count changes, a change of form or place noted once.
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      const bar = document.querySelector('[data-slot="title-bar"]');
+      const buttons = [...(bar?.querySelectorAll("button") ?? [])];
+      const check = buttons.find((each) =>
+        each.getAttribute("aria-label")?.startsWith("Site Check:"),
+      );
+      const publish = buttons.find((each) => each.textContent === "Publish");
+      const look = () => {
+        const key = bar?.querySelector("kbd") === null ? "no shortcut" : "shortcut";
+        const words = /^\d*$/.test(check?.textContent ?? "") ? "no words" : "words";
+        // To half a pixel.
+        const left = Math.round((publish?.getBoundingClientRect().left ?? 0) * 2) / 2;
+        seen.add(`${key}, ${words}, Publish at ${left}`);
+        frame = requestAnimationFrame(look);
+      };
+      let frame = requestAnimationFrame(look);
+      Object.assign(window, {
+        framesSeen: () => {
+          cancelAnimationFrame(frame);
+          return [...seen];
+        },
+      });
+    });
+    for (const count of [
+      "9 to fix",
+      "10 to fix",
+      "999 to fix",
+      "13 tips",
+      "No problems",
+      "13 tips",
+      "9 to fix",
+      "No problems",
+      "99 to fix",
+    ]) {
+      const layout = await titleBarLayout(page, count);
+      expect(layout.step, `${width} px, “${count}”`).toBe(step);
+      expect(titleBarFaults(layout), `${width} px, “${count}”`).toEqual([]);
+    }
+    const seen = await page.evaluate(() =>
+      (window as unknown as { framesSeen(): string[] }).framesSeen(),
+    );
+    expect(seen, `${width} px: one form, and Publish in one place, at every frame`).toHaveLength(1);
+  }
+});
+
 // The window's least is 960 px times the text size (#1195): at 125%, 1200 px, or a 1024 px
 // screen's width, the smallest the title bar is drawn at.
 for (const [width, height, zoom] of [
@@ -218,9 +344,15 @@ test("has New, Open and the panels in the menus, not in the title bar (UR-16)", 
 
 /**
  * Checks the title bar with Site Check showing `count` ({@link titleBarLayout}): nothing over
- * anything else or cut off, nothing in the window controls' area, and {@link LEAST_SPARE} or more to spare.
+ * anything else or cut off, nothing in the window controls' area, and {@link LEAST_SPARE} or more to
+ * spare, with Site Check's words and the search box's shortcut both there. At 150% text on a small
+ * laptop, `step`, `words` and `spare` say otherwise (#3080).
  */
-async function expectTitleBarFits(count: string, width: number): Promise<void> {
+async function expectTitleBarFits(
+  count: string,
+  width: number,
+  { step = 0, words = count, spare = LEAST_SPARE } = {},
+): Promise<void> {
   // Measured again until it settles: on Linux, the window controls' overlay reports the title
   // bar's room for the window's size before a resize for a moment after it.
   await expect(async () => {
@@ -231,7 +363,9 @@ async function expectTitleBarFits(count: string, width: number): Promise<void> {
     expect(titleBarFaults(layout), count).toEqual([]);
     // Half a pixel for the zoom's rounding (#1195).
     expect(layout.publishRight, count).toBeLessThanOrEqual(layout.room + 0.5);
-    expect(layout.spare, count).toBeGreaterThanOrEqual(LEAST_SPARE);
+    expect(layout.spare, count).toBeGreaterThanOrEqual(spare);
+    expect(layout.siteCheck).toBe(words);
+    expect(layout.step, count).toBe(step);
   }).toPass({ timeout: OPEN_WAIT });
 }
 

@@ -13,6 +13,10 @@ export const publishRows: RowsOf<typeof ipcDomains.publish> = {
   testSavedDestination: { covered: publishEntries.testSavedDestination },
   publish: { covered: publishEntries.publish },
   drawings: { covered: publishEntries.drawings },
+  settle: {
+    nobodyWaits: "work behind the scenes",
+    why: "What became of earlier publishes, which nobody asked for: the next opening asks again",
+  },
   cancel: { covered: publishEntries.cancel },
   openLive: { covered: publishEntries.openLive },
 };

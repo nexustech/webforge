@@ -84,7 +84,7 @@ export {
   AlertDialogTitle,
 } from "./components/ui/alert-dialog.js";
 export { BusyButton } from "./components/ui/busy-button.js";
-export { Button, type ButtonProps } from "./components/ui/button.js";
+export { Button, type ButtonProps, buttonVariants } from "./components/ui/button.js";
 export { Checkbox } from "./components/ui/checkbox.js";
 export { ChoiceCard, submitOnEnter } from "./components/ui/choice-card.js";
 export { ColourPicker } from "./components/ui/colour-picker.js";

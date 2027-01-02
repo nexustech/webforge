@@ -7,6 +7,7 @@ import type {
   PageSizesOutcome,
   PublishJob,
   PublishOutcome,
+  PublishPoint,
 } from "../../shared/export-worker-protocol.js";
 import { type PublishProgress, publishProgressSchema } from "../../shared/ipc/publish.js";
 import { type ExportProgress, exportProgressSchema } from "../../shared/ipc/site.js";
@@ -41,18 +42,20 @@ const exportFailed = (detail: JobFailure) =>
   ({ type: "failed", code: "build-failed", detail }) as const;
 
 /**
- * A publish the worker gave no outcome for. While files were going to a web host, some of them may
- * be live (#3177); Netlify shows none until all of them are there.
+ * A publish the worker gave no outcome for. Once a web host's files had begun to change, until all of
+ * them are there, some of the changes may be live (#3177). Netlify shows none until it has every
+ * file, and may then make it live by itself (#3178).
  */
 const publishFailed = (
   detail: JobFailure,
-  job: PublishJob,
+  passed: PublishPoint["point"] | undefined,
   reached: PublishProgress["stage"] | undefined,
 ): PublishOutcome => ({
   type: "failed",
   code: "failed",
   detail,
-  ...(reached === "uploading" && job.destination.kind !== "netlify" ? { partWay: true } : {}),
+  ...(passed === "may-go-live" ? { unsure: true } : {}),
+  ...(passed === "changing" && reached !== "verifying" ? { partWay: true } : {}),
 });
 
 /** What came of checking a site's drawings: them, cancelled, or why the worker gave no answer. */
@@ -78,6 +81,8 @@ export type ExportRunner = {
     job: PublishJob,
     options: Omit<ExportOptions, "onProgress"> & {
       readonly onProgress?: ((progress: PublishProgress) => void) | undefined;
+      /** Told just before the website may change, or go live by itself (#3178). */
+      readonly onPoint?: ((point: PublishPoint) => void) | undefined;
     },
   ): Promise<PublishOutcome>;
   /**
@@ -170,7 +175,8 @@ export function createExportRunner(
         options.signal,
         exportFailed,
       ),
-    publish: (job, { readMedia, signal, onProgress }) => {
+    publish: (job, { readMedia, signal, onProgress, onPoint }) => {
+      let passed: PublishPoint["point"] | undefined;
       let reached: PublishProgress["stage"] | undefined;
       return queued(
         () =>
@@ -185,9 +191,13 @@ export function createExportRunner(
               reached = own.data.stage;
               onProgress?.(own.data);
             },
+            onPoint: (point) => {
+              passed = point.point;
+              onPoint?.(point);
+            },
           }),
         signal,
-        (detail) => publishFailed(detail, job, reached),
+        (detail) => publishFailed(detail, passed, reached),
       );
     },
     checkDrawings: (job, { signal }) =>

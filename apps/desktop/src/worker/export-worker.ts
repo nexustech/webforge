@@ -85,7 +85,7 @@ const dispatch = createJobDispatch<ExportWorkerJobType>(
         onProgress,
       }),
     // A publish (4.5, ADR 0018 §1): built here, where an export is, and sent from here.
-    publish: async (job, { readMedia, signal, onProgress, movedOn }) =>
+    publish: async (job, { readMedia, signal, onProgress, movedOn, onPoint }) =>
       runPublish(job, loadBundledResources, {
         readMedia,
         signal,
@@ -93,6 +93,7 @@ const dispatch = createJobDispatch<ExportWorkerJobType>(
         library: await libraryFor(job.site, job.drawings),
         onProgress,
         movedOn,
+        onPoint,
       }),
     // Before a publish, for its gate: the publish's own check then finds every class known.
     "check-drawings": async ({ drawings, theme }) => ({

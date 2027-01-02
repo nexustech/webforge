@@ -345,7 +345,7 @@
           "props": {
             "id": "footer",
             "contentWidth": "wide",
-            "text": "Alex Morgan · Designer and illustrator",
+            "text": "Alex Morgan · Designer and illustrator",
             "columns": []
           }
         }
@@ -638,7 +638,7 @@
                         "text": true
                       },
                       "icon": "briefcase",
-                      "title": "Freelance designer · 2019 to now",
+                      "title": "Freelance designer · 2019 to now",
                       "text": "<p>Branding, websites and illustration for more than 40 small businesses and charities.</p>"
                     }
                   },
@@ -651,7 +651,7 @@
                         "text": true
                       },
                       "icon": "building",
-                      "title": "Senior designer, Northgate Studio · 2015 to 2019",
+                      "title": "Senior designer, Northgate Studio · 2015 to 2019",
                       "text": "<p>Led the design of shop interiors, signs and packaging for local and national brands.</p>"
                     }
                   },
@@ -664,7 +664,7 @@
                         "text": true
                       },
                       "icon": "graduation-cap",
-                      "title": "BA in Graphic Design · 2011 to 2014",
+                      "title": "BA in Graphic Design · 2011 to 2014",
                       "text": "<p>Studied type, print and illustration, with a final project on hand-painted shop signs.</p>"
                     }
                   }
@@ -680,7 +680,7 @@
                 },
                 "colors": "inverse",
                 "title": "Skills and tools",
-                "text": "<p>Logo and brand design · Web design · Illustration, by hand and on screen · Print and packaging · Sign painting</p><p>Figma · Adobe Illustrator and Photoshop · Procreate</p>"
+                "text": "<p>Logo and brand design · Web design · Illustration, by hand and on screen · Print and packaging · Sign painting</p><p>Figma · Adobe Illustrator and Photoshop · Procreate</p>"
               }
             }
           ]

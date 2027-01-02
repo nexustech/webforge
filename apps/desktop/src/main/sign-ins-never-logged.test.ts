@@ -18,7 +18,7 @@ import { netlifyFeature } from "./publish/netlify-ipc.js";
 import { publishDestinationsFeature } from "./publish/publish-destinations-ipc.js";
 import { createKeyFiles, publishCallsFeature } from "./publish/publish-ipc.js";
 import { publishRunFeature } from "./publish/publish-run.js";
-import { LIVE, publishableSite } from "./publish/publish-run.test-helper.js";
+import { LIVE, publishableSite, unwatchedFollowing } from "./publish/publish-run.test-helper.js";
 import { createPublishSecrets } from "./publish/publish-secrets.js";
 import type { SiteStore } from "./site/site-store.js";
 import { saveVersion } from "./site/site-versions.js";
@@ -323,6 +323,7 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
     keys,
   }).register?.(fake.ipc, fake.trustedSender);
   publishRunFeature({
+    ...unwatchedFollowing(),
     netlifyApi: undefined,
     site: () => ({
       ...site,
