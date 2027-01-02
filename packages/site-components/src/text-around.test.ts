@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOGUE } from "./catalogue-data.js";
 import { siteNode as node } from "./component-test-kit.test-helper.js";
 import { countedSections, isEvenSection } from "./counted-sections.js";
-import { textDownTo } from "./text-around.js";
+import { isMainMark, takesTint, textDownTo } from "./text-around.js";
 
 // The one answer to what is behind a text and what colour it is there (#3026), as the Edit panel and
 // Site Check ask it. That it's what a page draws, for every kind, is e2e/export/text-there.spec.ts's.
@@ -162,6 +162,41 @@ describe("textDownTo", () => {
   it("leaves out the frame and Appearance of a section in a Footer column, which draws neither", () => {
     const inColumn = down([node("Footer"), node("FooterColumn"), node("Newsletter", BRAND)]);
     expect(inColumn.rest).toEqual({ ...PAGE, on: "base-200" });
+  });
+});
+
+describe("textDownTo in boxes that each have a colour for when they're hovered (#3078)", () => {
+  const hovers = (lookHoverColor: string) => node("Columns", { lookHoverColor });
+  const shop = section({ lookHoverColor: "primary" });
+  /** What's behind a text in `nodes` while the first is hovered, then the first two. */
+  const partly = (...nodes: NodeDoc[]) => down([...nodes, text()]).partly?.map(({ on }) => on.on);
+
+  it("is each box's own colour while those further in are at rest", () => {
+    expect(partly(shop)).toBeUndefined();
+    expect(partly(shop, hovers("accent"))).toEqual(["primary"]);
+    expect(partly(shop, hovers("accent"), hovers("neutral"))).toEqual(["primary", "accent"]);
+  });
+
+  it("counts what's hovered round something that covers it", () => {
+    // A question's box, whatever its section's colour: what's in it changes with the boxes there alone.
+    const nodes = [
+      shop,
+      node("Accordion"),
+      node("AccordionItem"),
+      hovers("accent"),
+      hovers("neutral"),
+    ];
+    expect(partly(...nodes)).toEqual(["base-100", "accent"]);
+  });
+
+  it("keeps a main mark and a List's tint off a colour that only such a state has", () => {
+    const around = down([shop, hovers("base-200")]);
+    expect([around.rest.on, around.hovered.on]).toEqual(["base-100", "base-200"]);
+    expect(isMainMark({}, around, "desktop")).toEqual({ rest: false, hovered: false });
+    expect(takesTint(around)).toBe(false);
+    const onPage = down([section({ lookHoverColor: "base-200" }), hovers("base-100")]);
+    expect(isMainMark({}, onPage, "desktop")).toEqual({ rest: true, hovered: true });
+    expect(takesTint(onPage)).toBe(true);
   });
 });
 
