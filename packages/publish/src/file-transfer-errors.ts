@@ -36,6 +36,8 @@ const MESSAGES: Record<PublishErrorCode, string> = {
   "other-site": "The folder has another site published there",
   "too-large": "The host's file is too large to read",
   "rules-refused": "The host refused the change to its .htaccess",
+  "rules-unfinished": "The host's .htaccess may be part-written",
+  "list-unreadable": "The host's list of published files can't be read",
   cancelled: "Publishing was cancelled",
   failed: "Publishing to the host failed",
 };

@@ -49,6 +49,16 @@ export const PUBLISH_ERROR_CODES = [
    * has been sent by then; the files the site dropped haven't been removed.
    */
   "rules-refused",
+  /**
+   * Writing the host's `.htaccess` stopped, and it may be part-written (#3249): a whole copy is
+   * beside it, which the next publish puts it right from. Every page has been sent by then.
+   */
+  "rules-unfinished",
+  /**
+   * The host has the list of what's published there, and won't let it be read (#3249). Nothing was
+   * sent.
+   */
+  "list-unreadable",
   /** The user cancelled. */
   "cancelled",
   /** Anything else, including a response we did not understand. */
@@ -57,3 +67,9 @@ export const PUBLISH_ERROR_CODES = [
 
 /** One of {@link PUBLISH_ERROR_CODES}. */
 export type PublishErrorCode = (typeof PUBLISH_ERROR_CODES)[number];
+
+/** The copy sent beside `.htaccess` before it changes. Apache's usual rule hides `.ht*` names. */
+export const RULES_COPY = ".htaccess.webforge-upload";
+
+/** What the copy was called up to 0.7.0, a name that rule doesn't hide. */
+export const OLD_RULES_COPY = "..htaccess.webforge-upload";

@@ -495,6 +495,8 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     removed: z.int().nonnegative(),
     /** The files the host refused to remove, if any (#3197). */
     refused: refusedPathsSchema.optional(),
+    /** The host's `.htaccess` was put back from the copy a stopped publish had left (#3249). */
+    rulesPutBack: z.literal(true).optional(),
     /** The publish sent nothing and removed nothing; left out when the host can't say (Netlify). */
     nothingChanged: z.literal(true).optional(),
     version: z.string().min(1).max(200).optional(),
@@ -519,6 +521,8 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     code: z.enum(PUBLISH_FAILURES),
     unsure: z.literal(true).optional(),
     partWay: z.literal(true).optional(),
+    /** With `rules-unfinished`: the host's whole copy has its old name (#3249). */
+    oldCopy: z.literal(true).optional(),
     /** A machine-readable detail such as a BuildError code; safe to log. */
     detail: z.string().max(200),
     ...whatToFixSchema.shape,

@@ -25,6 +25,16 @@ function memoryFolder(files: Record<string, string> = {}) {
   const log: string[] = [];
   const folder: RemoteFolder = {
     read: async (path) => stored.get(path),
+    isThere: async (path) => (stored.has(path) ? "yes" : "no"),
+    send: async (path, data) => {
+      stored.set(path, data);
+      return { sent: true };
+    },
+    rename: async (from, to) => {
+      log.push(`write ${to}`);
+      stored.set(to, stored.get(from) ?? new Uint8Array());
+      return stored.delete(from);
+    },
     write: async (path, data) => {
       log.push(`write ${path}`);
       stored.set(path, data);
@@ -84,7 +94,10 @@ describe("publishToFolder", () => {
       "write index.html",
       `write ${MANIFEST_FILE}`,
     ]);
-    expect(manifest()).toEqual(manifestOf(build(site).files, rosas, AT.toISOString()));
+    expect(manifest()).toEqual({
+      rulesSettled: true,
+      ...manifestOf(build(site).files, rosas, AT.toISOString()),
+    });
     expect(events.at(-1)).toEqual({
       type: "published",
       url: "https://example.com/",
@@ -163,7 +176,7 @@ describe("publishToFolder", () => {
     // A file sent, nothing at all, its .htaccess alone, then a file removed alone.
     expect(await changes(site)).toEqual({ at: [[manifest]], next: "write assets/css/site.css" });
     expect((await changes(site)).at).toEqual([]);
-    expect(await changes(site, rules)).toEqual({ at: [[]], next: "write .htaccess" });
+    expect(await changes(site, rules)).toEqual({ at: [[manifest]], next: "write .htaccess" });
     expect(await changes(fewer, rules)).toEqual({ at: [[manifest]], next: "remove about.html" });
   });
 
@@ -342,22 +355,30 @@ describe("publishToFolder: the host's .htaccess (5.15, CC-7)", () => {
     const { folder } = memoryFolder();
     const refusing: RemoteFolder = {
       ...folder,
-      read: async (path) => {
-        if (path === ".htaccess") throw DENIED;
-        return folder.read(path);
-      },
+      read: async (path) => (path === ".htaccess" ? undefined : folder.read(path)),
+      isThere: async () => "unsure",
     };
     await expect(publishRules(refusing, RULES, publishing())).resolves.toMatchObject({
       type: "published",
     });
     await expect(publishRules(refusing, RULES, withRules)).rejects.toMatchObject({
       code: "rules-refused",
-      cause: DENIED,
+    });
+    // With nothing to write in it, there's nothing it could lose (#3249).
+    await expect(publishRules(refusing, undefined, withRules)).resolves.toMatchObject({
+      type: "published",
     });
 
     // A lost connection says what it was, as no setting would put it right.
-    const dropped: RemoteFolder = { ...refusing, isRefusal: () => false };
-    await expect(publishRules(dropped, RULES, withRules)).rejects.toBe(DENIED);
+    const lost = new Error("The connection dropped");
+    const dropped: RemoteFolder = {
+      ...folder,
+      read: async (path) => {
+        if (path === ".htaccess") throw lost;
+        return folder.read(path);
+      },
+    };
+    await expect(publishRules(dropped, RULES, withRules)).rejects.toBe(lost);
   });
 
   it("never touches a host's file it can't read as text, or one it isn't asked to", async () => {

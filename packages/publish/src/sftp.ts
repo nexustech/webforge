@@ -5,7 +5,6 @@ import { posix } from "node:path";
 import ssh2, { type Client, type SFTPWrapper } from "ssh2";
 import { fileTransferError } from "./file-transfer-errors.js";
 import { gatherHostFile } from "./host-file.js";
-import { HTACCESS_FILE } from "./htaccess.js";
 import type { PublishedSite } from "./manifest.js";
 import { inPieces } from "./pieces.js";
 import {
@@ -19,7 +18,6 @@ import {
   type FolderConnection,
   publishOver,
   type RemoteFolder,
-  replaceRules,
   uploadPathFor,
 } from "./remote-folder.js";
 
@@ -269,7 +267,10 @@ function connect(
           untrusted = hostKeyFingerprint(key) !== dest.hostKey;
           return !untrusted;
         },
-      });
+      })
+      // ssh2 writes a request in parts, and the system may hold one back until the host acknowledges
+      // the part before (Nagle's algorithm): about 40 ms more a request, on Linux (#3249).
+      .setNoDelay(true);
   });
 }
 
@@ -300,12 +301,19 @@ async function withHandle(
 
 /**
  * Writes `data` to a new file at `path`, as `sftp.writeFile` does, the host answering each piece.
+ * `opened` is called once the host has opened it, which empties one that was there.
  */
-async function writeInPieces(session: Session, path: string, data: Uint8Array): Promise<void> {
+async function writeInPieces(
+  session: Session,
+  path: string,
+  data: Uint8Array,
+  opened: () => void = () => undefined,
+): Promise<void> {
   const { sftp, call } = session;
   // The mode `writeFile` asks for: the host's own rules (its umask) take from it.
   const open: Operation<Buffer> = (done) => sftp.open(path, "w", 0o666, done);
   await withHandle(session, open, async (handle) => {
+    opened();
     let position = 0;
     for (const piece of inPieces(data, PIECE_BYTES)) {
       const bytes = Buffer.from(piece.buffer, piece.byteOffset, piece.byteLength);
@@ -387,28 +395,43 @@ function remoteFolder(session: Session, root: string, maxReadBytes?: number): Re
       try {
         return await readInPieces(session, at(path), maxReadBytes);
       } catch (error) {
-        if (statusOf(error) === NO_SUCH_FILE) return undefined;
+        if (isRefusal(error)) return undefined;
+        throw error;
+      }
+    },
+    async isThere(path) {
+      try {
+        return (await exists(at(path))) ? "yes" : "no";
+      } catch (error) {
+        // SFTP has an answer of its own for a file that's missing, and the host gave another, twice.
+        if (isRefusal(error)) return "yes";
+        throw error;
+      }
+    },
+    async send(path, data) {
+      let opened = false;
+      try {
+        await writeInPieces(session, at(path), data, () => {
+          opened = true;
+        });
+        return { sent: true };
+      } catch (error) {
+        if (!opened && isRefusal(error)) return { sent: false, refusal: error };
+        throw error;
+      }
+    },
+    async rename(from, to) {
+      try {
+        await call((done) => sftp.ext_openssh_rename(at(from), at(to), done))
+          // A server without it: plain SFTP's rename does where there's no file yet.
+          .catch(() => call((done) => sftp.rename(at(from), at(to), done)));
+        return true;
+      } catch (error) {
+        if (isRefusal(error)) return false;
         throw error;
       }
     },
     async write(path, data) {
-      if (path === HTACCESS_FILE) {
-        return replaceRules({
-          send: (to) => writeInPieces(session, at(to), data),
-          rename: (from) =>
-            call((done) => sftp.ext_openssh_rename(at(from), at(path), done))
-              // A server without it: plain SFTP's rename does where there's no file yet.
-              .catch(() => call((done) => sftp.rename(at(from), at(path), done)))
-              .then(
-                () => true,
-                (error: unknown) => {
-                  if (isRefusal(error)) return false;
-                  throw error;
-                },
-              ),
-          remove: (old) => unlink(at(old)),
-        });
-      }
       const target = at(path);
       const upload = at(uploadPathFor(path));
       await makeFolders(posix.dirname(target));

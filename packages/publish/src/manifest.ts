@@ -32,6 +32,13 @@ export const manifestSchema = z.object({
   site: publishedSiteSchema,
   publishedAt: z.iso.datetime(),
   files: filesSchema,
+  /**
+   * Nothing is left beside the host's `.htaccess`: said by the last list a publish writes, when it
+   * knows (#3249). Versions up to 0.7.0 ignore both of these, and write neither.
+   */
+  rulesSettled: z.literal(true).optional(),
+  /** Its `.htaccess` was put back from the copy there, and nobody has been told yet (#3249). */
+  rulesPutBack: z.literal(true).optional(),
 });
 
 /** What was published. */
@@ -43,19 +50,18 @@ const storedManifestSchema = z.discriminatedUnion("version", [
   manifestSchema,
 ]);
 
-/** What a host's manifest says: the files, and the site that published them (version 2). */
-export type PublishedFiles = {
+/** What a host's manifest says: the files, and in version 2, all but when it was published. */
+export type PublishedFiles = Readonly<Pick<Manifest, "files" | "rulesSettled" | "rulesPutBack">> & {
   readonly site?: PublishedSite;
-  readonly files: Readonly<Record<string, string>>;
 };
 
 /** What a manifest read from a host says; `null` for anything that isn't one. */
 export function readManifest(value: unknown): PublishedFiles | null {
   const parsed = storedManifestSchema.safeParse(value);
   if (!parsed.success) return null;
-  return parsed.data.version === 1
-    ? { files: parsed.data.files }
-    : { site: parsed.data.site, files: parsed.data.files };
+  if (parsed.data.version === 1) return { files: parsed.data.files };
+  const { version: _version, publishedAt: _at, ...published } = parsed.data;
+  return published;
 }
 
 /** Every file's SHA-1 digest, by its path. */

@@ -148,6 +148,7 @@ async function outcomeOf(
     unchanged: published.unchanged,
     removed: published.removed,
     ...(published.refused === undefined ? {} : { refused: refusedPaths(published.refused) }),
+    ...(published.rulesPutBack === true ? { rulesPutBack: true } : {}),
     ...(published.nothingChanged === true ? { nothingChanged: true } : {}),
     ...(published.version === undefined ? {} : { version: published.version }),
     ...(published.restored === true ? { restored: true } : {}),
@@ -164,7 +165,8 @@ function failureOf(error: unknown): PublishOutcome {
       ...(error.unsure ? { unsure: true as const } : {}),
       ...(error.partWay ? { partWay: true as const } : {}),
     };
-    if (code !== "cancelled") return { type: "failed", code, detail: code, ...left };
+    const copy = error.oldCopy ? { oldCopy: true as const } : {};
+    if (code !== "cancelled") return { type: "failed", code, detail: code, ...left, ...copy };
     return { type: "cancelled", ...left };
   }
   return buildFailureOf(error) ?? { type: "failed", code: "failed", detail: "unexpected" };

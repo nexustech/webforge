@@ -7,19 +7,40 @@ import { dateTime } from "../editor/date-time.js";
 // What is said of a publish whose website may not be what the person last saw, where no dialog
 // shows it (#3144, #3177, #3178, #3233).
 
+/** Notices that are up, each by its website ({@link placeOf}). */
+type Notices = Map<string, string | number>;
+
 /** The notice up for each website that may not be what the person last saw. */
-const mayHaveChanged = new Map<string, string | number>();
+const mayHaveChanged: Notices = new Map();
+
+/** The notice up for each website whose host won't let its list be read (#3249). */
+const listUnreadable: Notices = new Map();
 
 /** What {@link mayHaveChanged} knows `destination`'s website by. */
 export const placeOf = (destination: PublishDestination) =>
   `${destination.id}.${websiteOf(destination)}`;
 
-/** Closes the notice that `destination`'s website may have changed, if it's up. */
-export function closeMayHaveChanged(destination: PublishDestination): void {
-  const notice = mayHaveChanged.get(placeOf(destination));
+function closeNotice(notices: Notices, destination: PublishDestination): void {
+  const notice = notices.get(placeOf(destination));
   if (notice === undefined) return;
-  mayHaveChanged.delete(placeOf(destination));
+  notices.delete(placeOf(destination));
   toast.dismiss(notice);
+}
+
+/** Closes the notices up about `destination`'s website: it may have changed, or its list. */
+export function closeNoticesOf(destination: PublishDestination): void {
+  closeNotice(mayHaveChanged, destination);
+  closeNotice(listUnreadable, destination);
+}
+
+/**
+ * Says `why`: the host won't let its list be read, so nothing was sent (#3249). It names a file to
+ * quote to the host, so it stays until it's closed, said again or a publish there is live. One that
+ * the website may have changed stays too, as that's still so.
+ */
+export function sayListUnreadable(destination: PublishDestination, why: string): void {
+  closeNotice(listUnreadable, destination);
+  listUnreadable.set(placeOf(destination), toast.error(why, UNTIL_CLOSED));
 }
 
 /**
@@ -33,7 +54,7 @@ function sayOfWebsite(
   message: string,
   { description, good = false }: { readonly description?: string; readonly good?: boolean } = {},
 ): void {
-  closeMayHaveChanged(destination);
+  closeNoticesOf(destination);
   const show = good ? toast.success : toast.error;
   const notice = show(message, { description: description ?? null, ...UNTIL_CLOSED });
   mayHaveChanged.set(placeOf(destination), notice);
@@ -60,16 +81,22 @@ export function sayCancelled(
   }
 }
 
+/** Failures that say by themselves what the website has by then (#3197, #3249). */
+const SAYS_ALL: readonly PublishFailure[] = ["rules-refused", "rules-unfinished"];
+
+/** Whether a publish that failed for `reason` says what the website has, until it's closed. */
+export const saysAll = (reason: PublishFailure): boolean => SAYS_ALL.includes(reason);
+
 /**
- * Says why a publish to `destination` failed part-way, and that the website may have changed. A
- * refused `.htaccess` says by itself what the website has and hasn't got by then (#3197).
+ * Says why a publish to `destination` failed part-way, and that the website may have changed, unless
+ * the failure says it all by itself.
  */
 export function sayFailedPartWay(
   destination: PublishDestination,
   reason: PublishFailure,
   why: string,
 ): void {
-  const description = reason === "rules-refused" ? undefined : t("publish.run.partWay.detail");
+  const description = saysAll(reason) ? undefined : t("publish.run.partWay.detail");
   sayOfWebsite(destination, why, description === undefined ? {} : { description });
 }
 

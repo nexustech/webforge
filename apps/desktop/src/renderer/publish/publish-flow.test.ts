@@ -1,3 +1,4 @@
+import { UNTIL_CLOSED } from "@webforge/editor-ui";
 import {
   createSite,
   type PublishDestination,
@@ -468,6 +469,59 @@ describe("publishTo (4.5, F-PB-2)", () => {
       ]);
     },
   );
+
+  it.each([{ partWay: true as const }, {}])(
+    "says that .htaccess may be incomplete, until it's closed (#3249)",
+    async (stopped) => {
+      const failed = { status: "failed", reason: "rules-unfinished", ...stopped } as const;
+      const { flow } = flowOf({ results: [failed] });
+      await publishTo(flow, destination);
+
+      expect(toast.error.mock.calls).toEqual([
+        [
+          "Publishing stopped while Webforge was changing .htaccess on your host, so that file may be incomplete. Your website may not open, or a password on it may not work. Publish again to put it right. If this comes back, ask your host to restore .htaccess from .htaccess.webforge-upload, beside it.",
+          { description: null, duration: Infinity, closeButton: true },
+        ],
+      ]);
+    },
+  );
+
+  it("names the copy an older version left, when that's the one there (#3249)", async () => {
+    const failed = { status: "failed", reason: "rules-unfinished", oldCopy: true } as const;
+    const { flow } = flowOf({ results: [failed] });
+    await publishTo(flow, destination);
+
+    const [said] = toast.error.mock.calls[0] ?? [];
+    expect(said).toContain("restore .htaccess from ..htaccess.webforge-upload, beside it.");
+  });
+
+  it("says nothing was sent when the host's list can't be read, until it's closed (#3249)", async () => {
+    const { flow } = flowOf({ results: [{ status: "failed", reason: "list-unreadable" }] });
+    await publishTo(flow, destination);
+
+    expect(toast.error.mock.calls).toEqual([
+      [
+        "Your host wouldn't let Webforge read .webforge-publish.json, its list of what's published there, so nothing was sent. Ask your host to let your account read that file, then publish again.",
+        UNTIL_CLOSED,
+      ],
+    ]);
+  });
+
+  it("replaces that notice when it's said again, and closes it once a publish is live (#3249)", async () => {
+    const unreadable: PublishResult = { status: "failed", reason: "list-unreadable" };
+    const partWay: PublishResult = { status: "failed", reason: "network", partWay: true };
+    const { flow } = flowOf({ results: [partWay, unreadable, unreadable, LIVE] });
+    for (let time = 0; time < 3; time += 1) await publishTo(flow, destination);
+
+    const [changed, first, second] = toast.error.mock.results.map(({ value }) => value);
+    expect(toast.dismiss).toHaveBeenCalledWith(first);
+    expect(toast.dismiss).not.toHaveBeenCalledWith(second);
+    // Nothing was sent since, so the website is still as that one says.
+    expect(toast.dismiss).not.toHaveBeenCalledWith(changed);
+    await publishTo(flow, destination);
+    expect(toast.dismiss).toHaveBeenCalledWith(second);
+    expect(toast.dismiss).toHaveBeenCalledWith(changed);
+  });
 
   it.each(["publish", "republish"])(
     "shows what the host refused to remove after a %s, its cancel too late or not (#3197)",

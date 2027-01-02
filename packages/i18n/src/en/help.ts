@@ -108,6 +108,8 @@ export const help = {
   "diagnostics.name.failure.bad-key": "A key that couldn't be read",
   "diagnostics.name.failure.other-site": "Another site was there",
   "diagnostics.name.failure.rules-refused": "The host kept its .htaccess as it was",
+  "diagnostics.name.failure.rules-unfinished": "The host's .htaccess may be incomplete",
+  "diagnostics.name.failure.list-unreadable": "The host's list of files couldn't be read",
   "diagnostics.name.failure.failed": "Failed",
   "diagnostics.name.failure.no-site": "No site was open",
   "diagnostics.name.failure.stale-session": "The site had changed",

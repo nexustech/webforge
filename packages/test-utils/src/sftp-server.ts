@@ -42,6 +42,12 @@ type HoldRequest = (name: string) => Promise<unknown> | undefined;
  */
 type RefuseRequest = (name: string, path: string) => number | boolean | undefined;
 
+/**
+ * How sending a file to `path` (`/site/.htaccess`) goes wrong, if it does: once the server has kept
+ * `after` bytes of it, it says the write failed, or drops the connection (`drop`).
+ */
+type CutWrite = (path: string) => { readonly after: number; readonly drop?: boolean } | undefined;
+
 /** OpenSSH's rename that replaces a file in one step, and SFTP's message that offers it. */
 const POSIX_RENAME = "posix-rename@openssh.com";
 const VERSION = 2;
@@ -86,9 +92,17 @@ function offerPosixRename(sftp: SFTPWrapper): void {
  * Serves SFTP requests on `sftp` from the folder `root`, just what Test Connection and a publish
  * use (4.3, 4.5): like a plain SFTP v3 server, a rename won't replace a file, and no extension
  * but {@link POSIX_RENAME} is served. Nothing above `root` is reached, and a request it can't answer fails, never throws.
- * Each waits for what `hold` gives for it, if anything, and is refused when `refuse` says.
+ * Each waits for what `hold` gives for it, if anything, and is refused when `refuse` says. A file
+ * sent is cut short as `cut` says, `drop` dropping the connections.
  */
-function serve(sftp: SFTPWrapper, root: string, hold: HoldRequest, refuse: RefuseRequest): void {
+function serve(
+  sftp: SFTPWrapper,
+  root: string,
+  hold: HoldRequest,
+  refuse: RefuseRequest,
+  cut: CutWrite,
+  drop: () => void,
+): void {
   // ssh2 tells of each request as an event named after it.
   const emitted = sftp.emit.bind(sftp);
   const emit = (name: string, ...request: unknown[]) => {
@@ -111,6 +125,8 @@ function serve(sftp: SFTPWrapper, root: string, hold: HoldRequest, refuse: Refus
     return join(root, relative);
   };
   const files = new Map<number, number>();
+  /** Where each file open to be written is, for `cut`. */
+  const written = new Map<number, string>();
   let next = 0;
   const fdOf = (handle: Buffer) => files.get(handle.readUInt32BE(0));
   const run = (reqId: number, action: () => void) => {
@@ -142,6 +158,7 @@ function serve(sftp: SFTPWrapper, root: string, hold: HoldRequest, refuse: Refus
         }
         const handle = Buffer.alloc(4);
         handle.writeUInt32BE(next);
+        if (flags & OPEN_MODE.WRITE) written.set(next, filename);
         files.set(next++, openSync(path, flags & OPEN_MODE.WRITE ? "w" : "r"));
         sftp.handle(reqId, handle);
       } catch {
@@ -158,6 +175,13 @@ function serve(sftp: SFTPWrapper, root: string, hold: HoldRequest, refuse: Refus
     })
     .on("WRITE", (reqId, handle, offset, data) => {
       const fd = fdOf(handle);
+      const cutting = cut(written.get(handle.readUInt32BE(0)) ?? "");
+      if (fd !== undefined && cutting !== undefined && offset + data.length > cutting.after) {
+        writeSync(fd, data, 0, Math.max(0, cutting.after - offset), offset);
+        if (cutting.drop === true) drop();
+        else sftp.status(reqId, STATUS_CODE.FAILURE);
+        return;
+      }
       run(reqId, () => {
         if (fd === undefined) throw new Error("No such handle");
         writeSync(fd, data, 0, data.length, offset);
@@ -256,6 +280,7 @@ export async function startSftpServer(options: {
   const keys = readableKeyPair();
   let hold: HoldRequest = () => undefined;
   let refuse: RefuseRequest = () => undefined;
+  let cut: CutWrite = () => undefined;
   const sessions = new Set<SFTPWrapper>();
   const ssh = new Server({ hostKeys: [keys.private] }, (client) => {
     client
@@ -290,6 +315,10 @@ export async function startSftpServer(options: {
               root,
               (name) => hold(name),
               (name, path) => refuse(name, path),
+              (path) => cut(path),
+              () => {
+                for (const socket of sockets) socket.destroy();
+              },
             );
           });
         });
@@ -298,7 +327,9 @@ export async function startSftpServer(options: {
   });
   // Its own sockets, for `drop` and `silence`: ssh2 doesn't give a connection's.
   const sockets = new Set<Socket>();
-  const server = createServer((socket) => {
+  // Each answer goes at once: ssh2 writes one in parts, and Linux holds the second back for about
+  // 40 ms (Nagle's algorithm), which made publish's SFTP tests outlast CI's limit (#3249).
+  const server = createServer({ noDelay: true }, (socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
     ssh.injectSocket(socket);
@@ -332,6 +363,10 @@ export async function startSftpServer(options: {
     /** Refuses each request that `next` gives a refusal for; none, without it. */
     refuse(next: RefuseRequest = () => undefined) {
       refuse = next;
+    },
+    /** Cuts short each file sent that `next` gives a cut for; none, without it. */
+    cut(next: CutWrite = () => undefined) {
+      cut = next;
     },
     async stop() {
       this.drop();
