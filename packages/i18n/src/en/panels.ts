@@ -372,10 +372,10 @@ export const panels = {
     "Add your site's web address in Site Settings, so shared links show its image and address.",
   "pageSettings.preview.noImage": "No share image",
   "pageSettings.save": "Save",
-  // Its page was removed while it was open (#3126).
-  "pageSettings.pageRemoved": "Page Settings closed, as “{page}” was removed.",
+  // Its page was deleted while it was open (#3126).
+  "pageSettings.pageRemoved": "Page Settings closed, as “{page}” was deleted.",
   "pageSettings.pageRemovedTyped":
-    "Page Settings closed, as “{page}” was removed. What you typed wasn't saved.",
+    "Page Settings closed, as “{page}” was deleted. What you typed wasn't saved.",
   // Undo steps; "Added {item}", "Moved {item}"… use pages.item.
   "pages.item": "page “{name}”",
   "pages.history.renamed": "Renamed page “{name}”",
