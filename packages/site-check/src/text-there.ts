@@ -117,14 +117,16 @@ export function textThereIn(input: CheckInput) {
 }
 
 /**
- * Finds the text that's hard to read by a colour someone chose (#2980). Give `look` each element,
- * then `found` has those in each place that holds elements.
+ * Finds the text that's hard to read by a colour someone chose (#2980). Ask `reaches` of each element in
+ * turn, those that hold it first, and give `look` the ones it says yes to: then `found` has those in each
+ * place that holds elements.
  */
 function hardToReadIn(
   { site: { theme }, catalogue }: CheckInput,
   { evens, ...facts }: Facts,
   devicesAt: DevicesAt,
 ): {
+  readonly reaches: (held: Held) => boolean;
   readonly look: (placed: PlacedElement) => void;
   readonly found: ReadonlyMap<ElementPlace, readonly HardToRead[]>;
 } {
@@ -139,11 +141,15 @@ function hardToReadIn(
   /** The elements that choose one, each found before those in it. */
   const chosen = new Set<NodeDoc>();
   return {
+    reaches: ({ node, ancestors }) => {
+      if (choosesColour(node.props) || types.has(node.type)) {
+        chosen.add(node);
+        return true;
+      }
+      // Most sites have few.
+      return chosen.size > 0 && ancestors.some((each) => chosen.has(each));
+    },
     look: ({ on, node, ancestors }) => {
-      if (choosesColour(node.props) || types.has(node.type)) chosen.add(node);
-      // Most sites have few, so it's asked before anything is worked out for a text.
-      if (chosen.size === 0) return;
-      if (!chosen.has(node) && !ancestors.some((each) => chosen.has(each))) return;
       const nodes = [...ancestors, node];
       const there = found.get(on) ?? [];
       const others = devicesAt({ ancestors, node });

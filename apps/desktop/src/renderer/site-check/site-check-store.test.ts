@@ -1,4 +1,5 @@
 import { type PageId, SITE_CHECK_IGNORED_MAX, type SiteDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { SITE_CHECK_RULES } from "@webforge/site-check";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,6 +53,18 @@ function withDeviceName(site: SiteDoc): SiteDoc {
   };
 }
 
+/** `site` with a section of ten texts on a Background someone chose, each measured on it. */
+function withTextsOnColour(site: SiteDoc): SiteDoc {
+  const copy = structuredClone(site);
+  const texts = Array.from({ length: 10 }, (_, at) =>
+    testNode("Text", `on-colour-${at}`, { text: "<p>Open late</p>" }),
+  );
+  copy.pages[copy.homePageId]?.doc.content.push(
+    testNode("Section", "coloured", { lookBackground: "neutral/80", content: texts }),
+  );
+  return copy;
+}
+
 const failing = (check: ReturnType<typeof createSiteCheck>) =>
   check.state.getState().report.results.find((result) => result.rule === "deviceNames")?.findings
     .length;
@@ -66,7 +79,7 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
     });
     expect(failing(check)).toBe(0);
 
-    document.setState(withDeviceName(document.getState()), true);
+    document.setState(withDeviceName(withTextsOnColour(document.getState())), true);
     vi.advanceTimersByTime(400);
     // Each piece takes the least of a period there is for one.
     eachPieceTakes(2);
@@ -79,7 +92,7 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
     expect(failing(check)).toBe(1);
     // Colour contrast takes a text at a time (#3072).
-    expect(periods).toBeGreaterThan(SITE_CHECK_RULES.length + 5);
+    expect(periods).toBeGreaterThan(SITE_CHECK_RULES.length + 10);
     expect(idle).toEqual([]);
     check.dispose();
   });

@@ -3,7 +3,6 @@ import {
   findUnderlinedText,
   hasLink,
   isResponsiveValue,
-  type NodeDoc,
   type Responsive,
   resolveResponsive,
   TEXT_COLOR_CLASSES,
@@ -137,24 +136,33 @@ export const contrastRule: CheckRule = {
       });
       own(placed, faults);
     };
-    // The walk alone first, which is quick, then a text at a time (#3072). The walk uses its list of
-    // what holds an element again, so each text keeps a copy.
+    // The walk alone first, which is quick, then a text at a time (#3072), and only those a chosen
+    // colour reaches: most sites have few. The walk uses its list of what holds an element again, so
+    // the first text in one to be measured keeps a copy for them all.
     const work: (() => void)[] = [];
-    let ancestors: readonly NodeDoc[] = [];
+    let held: Pick<PlacedValue, "node" | "ancestors"> | undefined;
+    const kept = <T extends Pick<PlacedValue, "node" | "ancestors">>(placed: T): T => {
+      if (held?.node !== placed.node)
+        held = { node: placed.node, ancestors: [...placed.ancestors] };
+      return { ...placed, ancestors: held.ancestors };
+    };
     eachFieldValue(
       input,
       ["richtext", "color"],
       (placed) => {
-        const each = { ...placed, ancestors };
-        if (Object.hasOwn(COLOUR_FIELDS, placed.field)) work.push(() => colours(each));
-        else {
-          const refs = marksIn(placed.value);
-          if (refs.size > 0) work.push(() => marks(each, refs));
+        if (Object.hasOwn(COLOUR_FIELDS, placed.field)) {
+          const each = kept(placed);
+          work.push(() => colours(each));
+          return;
         }
+        const refs = marksIn(placed.value);
+        if (refs.size === 0) return;
+        const each = kept(placed);
+        work.push(() => marks(each, refs));
       },
       (placed) => {
-        ancestors = [...placed.ancestors];
-        const each = { ...placed, ancestors };
+        if (!hard.reaches(placed)) return;
+        const each = kept(placed);
         work.push(() => hard.look(each));
       },
     );
