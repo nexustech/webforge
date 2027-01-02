@@ -3,9 +3,11 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
+import { CodeEditor } from "../code-editor/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
@@ -16,8 +18,19 @@ afterEach(cleanup);
 // CodeMirror loads with the panel. Loaded once here, so no test waits on the import, which a busy
 // run can take seconds over; the editor is still drawn after the panel, so each test waits for it.
 beforeAll(async () => {
-  await import("./css-editor.js");
-});
+  const nothing = { variables: [], classes: [], ids: [] };
+  render(
+    <CodeEditor
+      code=""
+      language="css"
+      label="First"
+      onChange={() => undefined}
+      names={() => nothing}
+    />,
+  );
+  await screen.findByRole("textbox", { name: "First" }, { timeout: 30_000 });
+  cleanup();
+}, scaledTestTimeout(60_000));
 
 /** The panel's editor, once CodeMirror has drawn it. */
 const findEditor = () => screen.findByRole("textbox", { name: "Stylesheet (custom.css)" });
@@ -104,6 +117,25 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
         "Nothing selected: select an element on the canvas first.",
       );
     }
+  });
+
+  it("marks a rule nothing matches once the site's pages are read, without a key pressed (#1223)", async () => {
+    const { panels, session } = setUp("advanced");
+    act(() =>
+      session.edit("props", "Edited site CSS", (draft) => {
+        draft.code.css = ".nowhere { color: red; }";
+      }),
+    );
+    const [panel] = panels.list();
+    if (panel === undefined) throw new Error("No panel");
+    const Panel = panel.component;
+    const { container } = render(<Panel />);
+    await findEditor();
+
+    await waitFor(
+      () => expect(container.querySelector(".cm-lintRange")?.textContent).toBe(".nowhere"),
+      { timeout: 10_000 },
+    );
   });
 
   it("turns both buttons off while a look is being moved, saying why, and on again after (#3213)", async () => {
