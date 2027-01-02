@@ -112,6 +112,30 @@ function readParts(
       stretched,
     ];
   };
+  /** Which word each line of a text starts with. React keeps the parts of one word apart at times. */
+  const lineStarts = (nodes: readonly Node[]): number[] => {
+    const range = body.ownerDocument.createRange();
+    const starts: number[] = [];
+    let line = Number.NEGATIVE_INFINITY;
+    let inWord = false;
+    let count = 1;
+    for (const node of nodes) {
+      const words = node.textContent ?? "";
+      for (const { 0: word, index } of words.matchAll(/\S+/g)) {
+        const goesOn = inWord && index === 0;
+        inWord = index + word.length === words.length;
+        if (goesOn) continue;
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const { top } = range.getBoundingClientRect();
+        if (top > line + 5) starts.push(count);
+        count += 1;
+        line = Math.max(line, top);
+      }
+      if (/\s$/.test(words)) inWord = false;
+    }
+    return starts;
+  };
   const readText = (nodes: Node[], style: CSSStyleDeclaration, fixed: boolean) => {
     const [first] = nodes;
     const last = nodes.at(-1);
@@ -138,6 +162,7 @@ function readParts(
       isText: true,
       ...edges(box, fixed),
       look: {
+        "lines from words": lineStarts(nodes).join(", "),
         font: style.fontFamily,
         size: style.fontSize,
         weight: style.fontWeight,

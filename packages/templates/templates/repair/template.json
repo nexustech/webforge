@@ -365,7 +365,7 @@
           "props": {
             "id": "footer",
             "contentWidth": "wide",
-            "text": "Circuit Lab Repairs · We fix phones, laptops and consoles",
+            "text": "Circuit Lab Repairs · We fix phones, laptops and consoles",
             "variant": "columns",
             "columns": [
               {

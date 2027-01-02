@@ -4,7 +4,7 @@ id: editing-on-the-page
 title: Editing on the page
 summary: Select, type, move, copy and delete sections and elements right on the page.
 related: [the-editor, edit-panel, layers, styling, links, keyboard-shortcuts]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Editing on the page
@@ -59,6 +59,8 @@ Keys while typing:
 - **Alt+Enter** splits the text into two elements.
 - **Shift+Space** types a space that never breaks across lines, for "10 am" or "£ 5".
 - Several spaces in a row stay, here and on your site. This works in the Edit panel too.
+
+A title breaks into lines of about the same length, and a paragraph avoids ending with one word on a line of its own. So a word can move to another line as you type. Each web browser breaks lines in its own way, so a visitor's can differ a little from what you see here.
 
 Right-click while typing to see spelling suggestions.
 

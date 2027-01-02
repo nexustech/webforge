@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { inputMethod } from "./input-method.js";
@@ -187,4 +187,114 @@ test("edits the selected layer's text with Enter in Layers", async () => {
   await expect.poll(canvasFocus).toBe("in the heading");
   await page.keyboard.type("!", { delay: 20 });
   await expect(heroHeading()).toHaveText("Fresh ideas, made by hand!");
+});
+
+test("a title's lines stay even as it's typed, and the caret stays after the last letter (#1923)", async () => {
+  const title = "Slow sourdough and small cakes baked every morning in the old mill by the river";
+  await heroHeading().dblclick();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(title);
+  await expect(heroHeading()).toHaveText(title);
+  const drawn = await heroHeading().evaluate((heading) => {
+    const words = heading.ownerDocument
+      .createTreeWalker(heading, NodeFilter.SHOW_TEXT)
+      .nextNode() as Text;
+    const caret = heading.ownerDocument.getSelection()?.focusOffset;
+    const range = heading.ownerDocument.createRange();
+    range.selectNodeContents(words);
+    /** The shortest line's share of the longest. */
+    const evenness = () => {
+      const widths: number[] = [];
+      let last = Number.NEGATIVE_INFINITY;
+      for (const { top, width } of range.getClientRects()) {
+        // A line's last space is a box of its own.
+        if (top > last + 5) widths.push(width);
+        last = Math.max(last, top);
+      }
+      return Math.min(...widths) / Math.max(...widths);
+    };
+    // At many widths, as the last line can be a long one by chance; and as it'd be without the rule.
+    // Not the narrowest, where it has more lines than a browser evens out.
+    const sizes = [];
+    for (let width = 400; width <= 800; width += 20) {
+      (heading as HTMLElement).style.width = `${width}px`;
+      (heading as HTMLElement).style.removeProperty("text-wrap-style");
+      const even = evenness();
+      (heading as HTMLElement).style.setProperty("text-wrap-style", "auto");
+      sizes.push({ even, before: evenness() });
+    }
+    return { sizes, caret, letters: words.data.length };
+  });
+  expect(drawn.caret).toBe(drawn.letters);
+  // All of them together: without the rule the two are the same.
+  const total = (of: "even" | "before") => drawn.sizes.reduce((sum, size) => sum + size[of], 0);
+  expect(total("even")).toBeGreaterThan(total("before") + 0.5);
+});
+
+/** Which letter each line of `text` starts with. */
+const lineStarts = (text: Locator) =>
+  text.evaluate((element) => {
+    const range = element.ownerDocument.createRange();
+    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const starts: number[] = [];
+    let line = Number.NEGATIVE_INFINITY;
+    let count = 0;
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      for (let at = 0; at < (node.textContent ?? "").length; at += 1, count += 1) {
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const { top, width } = range.getBoundingClientRect();
+        if (width === 0) continue;
+        if (top > line + 5) starts.push(count);
+        line = Math.max(line, top);
+      }
+    }
+    return starts;
+  });
+
+test("an input method's words stay at the caret as a title's lines move (#1923)", async () => {
+  const title = "Slow sourdough and small cakes baked every morning in the old mill";
+  await heroHeading().dblclick();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(title);
+  await expect(heroHeading()).toHaveText(title);
+  const before = await lineStarts(heroHeading());
+  expect(before.length).toBeGreaterThan(1);
+
+  const method = await inputMethod(page);
+  await method.key();
+  const words = "にほんのふるいすいしゃごや";
+  let moved = 0;
+  for (let length = 1; length <= words.length; length += 1) {
+    await method.compose(words.slice(0, length));
+    await expect(heroHeading()).toHaveText(title + words.slice(0, length));
+    const now = await lineStarts(heroHeading());
+    if (before.some((start, line) => now[line] !== start)) moved += 1;
+    // The list of suggestions opens at the caret, which is after the last letter composed.
+    const gap = await heroHeading().evaluate((heading) => {
+      const selection = heading.ownerDocument.getSelection();
+      const node = selection?.focusNode;
+      if (!(node instanceof Text || node?.nodeType === 3) || selection === null)
+        throw new Error("The caret isn't in the words");
+      const range = heading.ownerDocument.createRange();
+      const end = selection.focusOffset;
+      range.setStart(node, end - 1);
+      range.setEnd(node, end);
+      const letter = range.getBoundingClientRect();
+      range.setStart(node, end);
+      const caret = range.getBoundingClientRect();
+      return {
+        after: (node.textContent ?? "").length - end,
+        across: Math.abs(caret.left - letter.right),
+        down: Math.abs(caret.top - letter.top),
+      };
+    });
+    expect(gap.after).toBe(0);
+    expect(gap.across).toBeLessThan(2);
+    expect(gap.down).toBeLessThan(2);
+  }
+  // Or this has shown nothing: the lines above the words moved while they were composed.
+  expect(moved).toBeGreaterThan(0);
+  await method.commit("日本の古い水車小屋");
+  await expect(heroHeading()).toHaveText(`${title}日本の古い水車小屋`);
 });
