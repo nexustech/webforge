@@ -2,11 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { testNode } from "@webforge/model/testing";
-import { clickOnCanvas, editRichText, selectSection } from "./canvas-click.js";
+import { clickOnCanvas, editRichText } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { lineStarts } from "./line-starts.js";
 import { exportFromEditor, savedProps, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -41,13 +40,15 @@ test.use({
               text: "<p>Open daily&nbsp;</p>",
               examples: { text: true },
             }),
-            testNode("Text", "lines", { text: `<p>${SEVERAL_LINES}</p>` }),
           ],
         }),
         testNode("Pricing", "pricing", {
           items: ["p1", "p2", "p3"].map((id) =>
             testNode("PricingPlan", id, { name: "Basic", price: "£5", details: LONG }),
           ),
+        }),
+        testNode("Section", "last", {
+          content: [testNode("Text", "lines", { text: `<p>${SEVERAL_LINES}</p>` })],
         }),
       ];
     },
@@ -175,12 +176,14 @@ test("a click into a text moves none of its words, and isn't an edit", async () 
   });
 });
 
-test("no line of a text moves as it's clicked into and out of (#1923)", async () => {
-  const atRest = await lineStarts(onCanvas("lines"));
-  expect(atRest.length).toBeGreaterThan(2);
-  await editRichText(onCanvas("lines"));
-  expect(await lineStarts(onCanvas("lines"))).toEqual(atRest);
-  await selectSection(page);
-  await expect(onCanvas("lines")).not.toBeFocused();
-  expect(await lineStarts(onCanvas("lines"))).toEqual(atRest);
+test("no word of a text of several lines moves as it's clicked into and out of (#1923)", async () => {
+  const text = onCanvas("lines");
+  await text.scrollIntoViewIfNeeded();
+  const rest = await wordsAt(text);
+  expect(new Set(rest.map(({ top }) => top)).size).toBeGreaterThan(2);
+  await editRichText(text);
+  expect(await wordsAt(text)).toEqual(rest);
+  await editor(page).selectSection();
+  await expect(text).not.toBeFocused();
+  expect(await wordsAt(text)).toEqual(rest);
 });

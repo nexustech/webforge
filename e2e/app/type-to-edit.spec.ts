@@ -1,8 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { inputMethod } from "./input-method.js";
-import { lineStarts } from "./line-starts.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { expect, test } from "./test.js";
 
@@ -231,6 +230,27 @@ test("a title's lines stay even as it's typed, and the caret stays after the las
   const total = (of: "even" | "before") => drawn.sizes.reduce((sum, size) => sum + size[of], 0);
   expect(total("even")).toBeGreaterThan(total("before") + 0.5);
 });
+
+/** Which letter each line of `text` starts with. */
+const lineStarts = (text: Locator) =>
+  text.evaluate((element) => {
+    const range = element.ownerDocument.createRange();
+    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const starts: number[] = [];
+    let line = Number.NEGATIVE_INFINITY;
+    let count = 0;
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      for (let at = 0; at < (node.textContent ?? "").length; at += 1, count += 1) {
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const { top, width } = range.getBoundingClientRect();
+        if (width === 0) continue;
+        if (top > line + 5) starts.push(count);
+        line = Math.max(line, top);
+      }
+    }
+    return starts;
+  });
 
 test("an input method's words stay at the caret as a title's lines move (#1923)", async () => {
   const title = "Slow sourdough and small cakes baked every morning in the old mill";
