@@ -60,8 +60,10 @@ workflow is `.github/workflows/release.yml`; its header has the details.
 7. **Beta: publish the draft as a prerelease** once its installers have been checked ("Set as a
    pre-release"). Until then nobody gets the release: the app's updater doesn't see drafts, and nor
    does the testers' page. Then, once the testers' page is live (#2915):
-   - open the page, and check it shows this version, both downloads and the lines. It reads
-     GitHub's list each time it's opened, so nothing needs deploying;
+   - the product owner opens the page, as only an invited address can. It reads GitHub's list each
+     time it's opened, so nothing needs deploying, but GitHub's answer can be a minute old: if it
+     shows the version before, wait and open it again. Check the version, the Windows download and
+     the lines, then choose **It says Chip** to see the Mac's;
    - [email the testers](beta/testers.md#email-everyone). Those on a Mac get the version no other
      way, as the app doesn't update itself there yet.
 8. **Stable, a share at a time.** Once it has gone well on Beta, move it to Stable for some of the
@@ -107,8 +109,8 @@ the testers' site the new one beside the old one first (`sites/testers/client/re
 own, private repository). Otherwise the page misses the new version, or its lines.
 
 **To take a version off the page,** make it a draft again (`gh release edit v<version> --draft`).
-The page goes back to the one before, and no more apps update to it. An app that already has keeps
-the version it has.
+The page goes back to the one before, and an app that hasn't downloaded it yet won't. One that has
+still installs it when it closes, and one that's already updated keeps it.
 
 ## Channels
 
