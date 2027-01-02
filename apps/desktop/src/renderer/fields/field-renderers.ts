@@ -25,7 +25,11 @@ export function fieldRenderers(context: FieldRendererContext): FieldRenderers {
     link: linkField(context),
     icon: iconField(),
     color: colourField(context),
-    code: codeField(),
+    code: codeField({
+      ...context.code,
+      session: context.session,
+      canvas: () => context.api.canvas,
+    }),
     classes: classesField(context),
     pages: pagesField(context),
     richtext: richTextField(context),

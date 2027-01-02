@@ -2,7 +2,7 @@ import { hasBuiltInRenderer } from "@webforge/editor-ui";
 import { createTextEditor } from "@webforge/engine";
 import { describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
-import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { CODE_FOR_TEST, preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { FIELD_KINDS } from "./field-kinds.js";
 import { fieldRenderers } from "./field-renderers.js";
@@ -26,6 +26,7 @@ const storyTitles = new Set(
 
 describe("field kinds (2.20, B5)", () => {
   const appRenderers = fieldRenderers({
+    code: CODE_FOR_TEST,
     api: fakePreloadApi(),
     session: sessionWith(),
     preferences: preferencesForTest(),

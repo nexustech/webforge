@@ -29,19 +29,19 @@ export default defineConfig({
   // On CI, a part stops after 10 failed tests (#3099): each may now take its whole minute, and a
   // badly broken pull request would run out of the part's time with most of its report unwritten.
   maxFailures: process.env.CI ? 10 : 0,
-  // On CI, the whole run stops after 26 minutes (30 on macOS) with Playwright's report of the test
-  // it was in and the ones it didn't reach: a run held up past the job's limit was cancelled with
-  // no report at all (#1161). The E2E jobs allow 35 (40 on macOS, ci.yml), and the 9 minutes
-  // between (10 on macOS) cover what the job does besides Playwright: its setup (about 1.5), `pnpm e2e`'s build
-  // before the tests, uncached on a slow runner, and the report's upload after (2.3 minutes at the
-  // median on macOS, 6.7 at most). CI runs the tests in parts (#1286): the app's in groups balanced
-  // by each spec's time (#2133) and the exported site's in a job of their own, or in a full run two
-  // on macOS (#3067) and one a browser on Windows (#3175). On the times of 22 Dec 2026, a group's
-  // tests take about 16 minutes on Linux (3 groups), 13 on Windows (4,
-  // #2724) and 13 on macOS (5). Some macOS runners run a whole group up to 1.9 times slower
-  // (#2224), hence its fifth group and longer limit; SUITE_MINUTES in tools/src/e2e-groups.ts says the same, and
-  // `pnpm e2e-durations --check` says how close each part comes to it.
-  globalTimeout: process.env.CI ? (process.env.RUNNER_OS === "macOS" ? 30 : 26) * 60_000 : 0,
+  // On CI, the whole run stops after 35 minutes with Playwright's report of the test it was in and
+  // the ones it didn't reach: a run held up past the job's limit was cancelled with no report at all
+  // (#1161). It's meant to end only what has hung: at 26, a slow Windows runner met it with every
+  // test passing (#3271), and `stall-watch.reporter.ts` ends a run gone quiet long before. The E2E jobs allow 45
+  // (ci.yml), and the 10 minutes between cover what the job does besides Playwright: its setup
+  // (about 1.5), `pnpm e2e`'s build before the tests, uncached on a slow runner, and the report's
+  // upload after (2.3 minutes at the median on macOS, 6.7 at most). CI runs the tests in parts
+  // (#1286): the app's in groups balanced by each spec's time (#2133) and the exported site's in a
+  // job of their own, or in a full run two on macOS (#3067) and one a browser on Windows (#3175).
+  // Some macOS runners run a whole group up to 1.9 times slower (#2224), hence its fifth group;
+  // SUITE_MINUTES in tools/src/e2e-groups.ts says the same limit, and `pnpm e2e-durations --check`
+  // how close each part comes to it.
+  globalTimeout: process.env.CI ? 35 * 60_000 : 0,
   // In CI, a run gone quiet is ended in minutes, saying where and what was still running (#2043).
   reporter: process.env.CI
     ? [
@@ -90,7 +90,7 @@ export default defineConfig({
               channel: "msedge",
               reducedMotion: "reduce" as const,
               // A launch that hangs fails within 45 s, before the test's own 60 s, saying so, rather
-              // than running out the job's 26 minutes in silence, as once on a fresh runner (#2017).
+              // than running out the job's time in silence, as once on a fresh runner (#2017).
               launchOptions: { timeout: 45_000 },
             },
           },

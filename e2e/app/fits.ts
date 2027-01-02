@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
+import { OPEN_OVER_PAGE } from "@webforge/editor-ui/open-dialogs";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { editor } from "./editor.js";
 import { settled } from "./settled.js";
@@ -161,13 +162,13 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
 
 /**
  * What would keep View's keys from working in `page` (#2274), by the app's own rule
- * (`isInDialog` in the renderer's `shell/commands.ts`): a modal dialog, an alert dialog or a menu
+ * (`isInDialog` in the renderer's `shell/commands.ts`): a dialog, a question or a menu
  * open, not one closing, or the focus inside any dialog or menu. The focus in the canvas's frame
  * doesn't stop them: the app installs its command keys in the frame's window too. `dialog-fit`'s
  * `overlays` differs on purpose: it closes whatever shows, modal or not.
  */
 function keepingKeysFrom(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  return page.evaluate((openOverPage) => {
     const named = (element: Element) => {
       const labelledBy = (element.getAttribute("aria-labelledby") ?? "").split(/\s+/);
       const label =
@@ -175,12 +176,7 @@ function keepingKeysFrom(page: Page): Promise<string[]> {
         labelledBy.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
       return `the ${element.getAttribute("role")} "${label.trim()}"`;
     };
-    const open = [
-      '[role="dialog"][aria-modal="true"]',
-      '[role="alertdialog"]',
-      '[role="menu"]',
-    ].map((selector) => `${selector}:not([data-state="closed"])`);
-    const found = [...document.querySelectorAll(open.join(", "))].map(
+    const found = [...document.querySelectorAll(openOverPage)].map(
       (element) => `${named(element)} open`,
     );
     const focused = document.activeElement;
@@ -189,7 +185,7 @@ function keepingKeysFrom(page: Page): Promise<string[]> {
       found.push(`the focus in ${named(holding)}`);
     }
     return found;
-  });
+  }, OPEN_OVER_PAGE);
 }
 
 /**

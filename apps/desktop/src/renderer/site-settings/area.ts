@@ -1,5 +1,6 @@
 import type { Area, EditorContext, WindowContext } from "../editor/areas.js";
-import { OnNetlify } from "../editor/window-services.js";
+import { OnNetlify, TrustedCode } from "../editor/window-services.js";
+import { codeField } from "../fields/index.js";
 import { connectCanvasSettings } from "./canvas-settings.js";
 import { registerSiteCode } from "./code-part.js";
 import { registerSiteSettings } from "./site-part.js";
@@ -17,8 +18,19 @@ export const siteSettingsArea: Area<WindowContext> = {
 /** The site's own code under *This site*, in Advanced mode (F-ED-15, 3.9). */
 export const siteCodeArea: Area<WindowContext> = {
   id: "siteCode",
-  register: ({ settings, session, preferences, commands }) =>
-    registerSiteCode(settings, session, { preferences, commands }),
+  uses: [TrustedCode],
+  register: ({ api, settings, session, preferences, commands, use }) =>
+    registerSiteCode(settings, session, {
+      preferences,
+      commands,
+      renderers: {
+        code: codeField({
+          session,
+          canvas: () => api.canvas,
+          allowListConfirmed: use(TrustedCode).allowListConfirmed,
+        }),
+      },
+    }),
 };
 
 /** The Site Settings the canvas's elements show, such as the opening hours (2.20, B1). */

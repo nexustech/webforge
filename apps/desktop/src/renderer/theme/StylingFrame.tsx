@@ -163,8 +163,6 @@ export function StylingFrame({
         event.preventDefault();
         first.focus();
       }}
-      // Its own, over one given by a root it is the child of (Theme Studio's tabs).
-      data-slot="dialog-content"
     >
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>

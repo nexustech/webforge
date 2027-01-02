@@ -78,7 +78,13 @@ export async function closeTitleBarMenus(page: Page): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
-/** Chooses `item` (the start of its label, or a pattern) in the editor's menu `menu` ("File"…). */ export async function chooseFromMenu(
+/**
+ * Chooses `item` (the start of its label, or a pattern) in the editor's menu `menu` ("File"…), and
+ * waits for the menu to go: a shortcut pressed while it fades is the menu's, so nothing runs (#1223).
+ * The item's command runs just after that, as the focus goes back, so a test that goes on with a key
+ * waits first for what the command shows.
+ */
+export async function chooseFromMenu(
   app: ElectronApplication,
   page: Page,
   menu: string,
@@ -91,6 +97,7 @@ export async function closeTitleBarMenus(page: Page): Promise<void> {
   }
   await openTitleBarMenu(page, menu);
   await page.getByRole("menuitem", { name: patternOf(item) }).click();
+  await expect(page.getByRole("menu", { name: menu, exact: true })).toHaveCount(0);
 }
 
 /**
@@ -131,16 +138,22 @@ interface SubmenuItem {
   readonly reason?: string;
 }
 
-/** In the menu bar's menu `menu`, the items of the submenu `submenu` opens, separators left out. */
-function submenuInMenuBar(
+/**
+ * In the menu bar's menu `menu`, its items, or those of the submenu `submenu` opens, separators left
+ * out. macOS only, as the other systems have no menu bar.
+ */
+export function menuBarItems(
   app: ElectronApplication,
   menu: string,
-  submenu: string,
+  submenu?: string,
 ): Promise<SubmenuItem[]> {
   return app.evaluate(
     ({ Menu }, [menuLabel, submenuLabel]) => {
       const top = Menu.getApplicationMenu()?.items.find((each) => each.label === menuLabel);
-      const opener = top?.submenu?.items.find((each) => each.label === submenuLabel);
+      const opener =
+        submenuLabel === undefined
+          ? top
+          : top?.submenu?.items.find((each) => each.label === submenuLabel);
       return (opener?.submenu?.items ?? [])
         .filter((each) => each.type !== "separator")
         .map((each) => ({
@@ -163,7 +176,7 @@ export async function submenuItems(
   menu: string,
   submenu: string,
 ): Promise<SubmenuItem[]> {
-  if (nativeMenus) return submenuInMenuBar(app, menu, submenu);
+  if (nativeMenus) return menuBarItems(app, menu, submenu);
   await openTitleBarMenu(page, menu);
   await page.getByRole("menuitem", { name: submenu, exact: true }).click();
   const items = page.getByRole("menu", { name: submenu }).getByRole("menuitem");

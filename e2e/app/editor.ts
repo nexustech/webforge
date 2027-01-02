@@ -26,6 +26,13 @@ export function editor(page: Page) {
     toolbar: page.getByRole("toolbar", { name: "Canvas" }),
     /** The Undo History panel's steps, newest first. */
     undoSteps: page.locator(UNDO_STEP),
+    /** Where the history stands in the panel: 0 at the newest step, counting back to the first. */
+    undoPosition: () =>
+      page
+        .locator(UNDO_STEP)
+        .evaluateAll((all) =>
+          all.findIndex((step) => step.getAttribute("aria-current") === "step"),
+        ),
 
     /**
      * Selects a heading on the canvas, the page's first by default, as a person does: a click past

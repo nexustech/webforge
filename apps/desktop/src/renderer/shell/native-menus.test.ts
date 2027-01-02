@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { reason } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppApi, appChannels } from "../../shared/ipc/app.js";
@@ -20,6 +21,7 @@ describe("electronAccelerator (LF-13)", () => {
   });
 });
 
+// With nothing open over the page: `native-menus-dialogs.test.tsx` has the dialogs.
 describe("macOS's menu bar (LF-13)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -49,12 +51,7 @@ describe("macOS's menu bar (LF-13)", () => {
         return () => undefined;
       }),
     };
-    // The editor window, with or without a dialog open.
-    const doc = {
-      querySelector: vi.fn((): Element | null => null),
-      execCommand: vi.fn(() => true),
-    };
-    return { registry, settings, app, doc, choose: (id: string) => chosen(id) };
+    return { registry, settings, app, choose: (id: string) => chosen(id) };
   }
 
   it("lists each menu's commands with their keys, leaving out empty menus and others", () => {
@@ -220,11 +217,11 @@ describe("macOS's menu bar (LF-13)", () => {
   });
 
   it("reports menus main refuses, rather than leaving the menu bar stale in silence", async () => {
-    const { registry, app, doc } = setUp();
+    const { registry, app } = setUp();
     const refused = new Error("refused");
     app.setNativeMenus.mockRejectedValueOnce(refused);
 
-    const stop = syncNativeMenus(registry, app, doc);
+    const stop = syncNativeMenus(registry, app);
     await vi.waitFor(() => expect(reportFailure).toHaveBeenCalledWith("menus.native", refused));
     stop();
   });
@@ -247,10 +244,10 @@ describe("macOS's menu bar (LF-13)", () => {
   });
 
   it("leaves Reset Interface Zoom out at 100%, and sends it again once the zoom changes (#2187)", () => {
-    const { registry, app, doc } = setUp();
+    const { registry, app } = setUp();
     const preferences = preferencesForTest();
     registerInterfaceZoomCommands(registry, preferences);
-    const stop = syncNativeMenus(registry, app, doc);
+    const stop = syncNativeMenus(registry, app);
     const viewIds = () =>
       app.setNativeMenus.mock.lastCall?.[0]
         .find((menu) => menu.id === "view")
@@ -272,8 +269,8 @@ describe("macOS's menu bar (LF-13)", () => {
   });
 
   it("sends the menus at once, then once per burst of changes, and runs what's chosen there", () => {
-    const { registry, settings, app, doc, choose } = setUp();
-    const stop = syncNativeMenus(registry, app, doc);
+    const { registry, settings, app, choose } = setUp();
+    const stop = syncNativeMenus(registry, app);
     expect(app.setNativeMenus).toHaveBeenCalledTimes(1);
 
     registry.update("site.settings", {
@@ -303,9 +300,9 @@ describe("macOS's menu bar (LF-13)", () => {
   });
 
   it("names Undo's step, sending the menus again for a new step and not for the same (#1739)", () => {
-    const { registry, app, doc } = setUp();
+    const { registry, app } = setUp();
     registry.register({ id: COMMAND_IDS.undo, label: "Undo", menu: "edit", run: vi.fn() });
-    const stop = syncNativeMenus(registry, app, doc);
+    const stop = syncNativeMenus(registry, app);
     const undoLabel = () =>
       app.setNativeMenus.mock.lastCall?.[0]
         .find((menu) => menu.id === "edit")
@@ -351,26 +348,5 @@ describe("macOS's menu bar (LF-13)", () => {
     expect(appChannels.setNativeMenus.request.safeParse([nativeMenusOf(registry)]).success).toBe(
       true,
     );
-  });
-
-  it("leaves a dialog its keys: no command runs, and Undo and Redo are its text's", () => {
-    const { registry, settings, app, doc, choose } = setUp();
-    const undo = vi.fn();
-    registry.register({ id: "edit.undo", label: "Undo", menu: "edit", run: undo });
-    const stop = syncNativeMenus(registry, app, doc);
-    doc.querySelector.mockReturnValue({} as Element);
-
-    choose("site.settings");
-    choose("edit.undo");
-    choose("edit.redo");
-    expect(settings).not.toHaveBeenCalled();
-    expect(undo).not.toHaveBeenCalled();
-    expect(doc.execCommand.mock.calls).toEqual([["undo"], ["redo"]]);
-
-    // The dialog closed: the site's Undo again, while its closing animation still runs too.
-    doc.querySelector.mockReturnValue(null);
-    choose("edit.undo");
-    expect(undo).toHaveBeenCalledOnce();
-    stop();
   });
 });

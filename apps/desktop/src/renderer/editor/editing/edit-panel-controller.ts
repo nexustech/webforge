@@ -14,6 +14,7 @@ import {
   withAdvancedChange,
 } from "./advanced-fields.js";
 import { bindingLabel, boundFieldOf, isBindingField, withBinding } from "./binding-fields.js";
+import { type CodePlace, writeCode } from "./code-edit.js";
 import {
   acceptedListChange,
   applyListChange,
@@ -50,6 +51,11 @@ export type EditPanelController = {
    * rows (SP-5): that device's value, named in its step ("Changed Section padding on Mobile").
    */
   change(name: string, value: unknown, at?: Breakpoint): void;
+  /**
+   * The owner wrote `code` in the code field at `place` (#1223), which belongs to one element
+   * whatever is selected by now: one step for each pause, until they leave the field.
+   */
+  writeCode(place: CodePlace, code: string): void;
   /** The person has left field `name`: the run of edits in it ends. */
   commit(name: string): void;
   /** Field `name`'s own value for the device shown dropped, for its kind's look or its default. */
@@ -90,6 +96,8 @@ export function createEditPanelController(
   const { history } = session;
   let open: Run | null = null;
   let flush = initialFlush;
+  /** How many visits to a code field there have been: each has its own steps. */
+  let codeVisits = 0;
 
   const endRun = () => {
     const run = open;
@@ -240,6 +248,28 @@ export function createEditPanelController(
   };
 
   /**
+   * Code typed in an element's field: one step for each pause, as the Stylesheet's, and never merged
+   * across visits. So each visit has a key of its own, and its end merges nothing, as `endSession`
+   * would.
+   */
+  const changeCode = (place: CodePlace, code: string) => {
+    if (open?.name !== place.name || open.nodeId !== place.nodeId) {
+      endRun();
+      codeVisits += 1;
+      open = {
+        nodeId: place.nodeId,
+        name: place.name,
+        key: place.name,
+        breakpoint: breakpointOf(session.ui.getState().viewport),
+        active: () => true,
+        end: () => undefined,
+      };
+    }
+    flush();
+    writeCode(session, place, code, `code:${codeVisits}`);
+  };
+
+  /**
    * `recipe`, a change to field `name`, with the fields it sets besides (CT-10) on device `at`, in
    * the same step: a gradient's direction gives the colours it has none of there.
    */
@@ -302,6 +332,8 @@ export function createEditPanelController(
       changeLink(where, name, field, reported);
       return;
     }
+    // Code is the element's it was drawn for, and the owner's own: only `writeCode` takes it.
+    if (field.kind === "code") return;
     // Rich text can bring the anchor of a section it now links to, for the same step (#2853).
     const { text: value, anchor } =
       field.kind === "richtext" ? richTextChange(reported) : { text: reported };
@@ -370,10 +402,6 @@ export function createEditPanelController(
       },
       { selectionAfter, ...(typed ? { coalesceKey: textKey } : {}) },
     );
-    // Code the owner writes in a Custom Code element is theirs (#649).
-    if (field.kind === "code" && typeof value === "string") {
-      session.codeWritten(typeof stored === "string" ? stored : "", value);
-    }
     if (typed) {
       open = {
         nodeId: live.id,
@@ -511,6 +539,7 @@ export function createEditPanelController(
 
   return {
     change,
+    writeCode: changeCode,
     commit: (name) => {
       if (open?.name === name) endRun();
     },
