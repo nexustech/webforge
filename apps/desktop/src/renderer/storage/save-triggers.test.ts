@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { SaveAnswer } from "../../shared/ipc/project.js";
+import { siteWideForTest } from "../testing/fixtures.js";
 import type { Autosave, AutosaveState } from "./autosave.js";
 import { installSaveTriggers } from "./save-triggers.js";
+
+/** Sets what's typed in the window's fields: whether any changed. */
+const finishTyping = vi.hoisted(() => vi.fn((_: { readonly leaving: boolean }) => false));
+vi.mock("@webforge/editor-ui", async (original) => ({
+  ...(await original<object>()),
+  finishTyping,
+}));
 
 function setUp(
   beforeSave: () => Promise<void> = async () => undefined,
   leaves: AutosaveState["status"][] = [],
+  siteWide = siteWideForTest(),
 ) {
   const target = new EventTarget();
   // Saved, unless a test says how each save leaves it.
@@ -17,7 +26,7 @@ function setUp(
   });
   const autosave: Autosave = { flush, status, dispose: () => undefined };
   const ui = createStore<{ pageId: string }>()(() => ({ pageId: "home" }));
-  let flushRequest: (() => Promise<SaveAnswer>) | undefined;
+  let flushRequest: ((leaving: boolean) => Promise<SaveAnswer>) | undefined;
   const stopFlushRequests = vi.fn();
   const focus = { inApp: false };
   const uninstall = installSaveTriggers({
@@ -30,6 +39,7 @@ function setUp(
     },
     hasFocus: () => focus.inApp,
     beforeSave,
+    siteWide,
   });
   const blur = async () => {
     target.dispatchEvent(new Event("blur"));
@@ -51,6 +61,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  finishTyping.mockReset();
   vi.useRealTimers();
 });
 
@@ -84,7 +95,7 @@ describe("installSaveTriggers", () => {
   it("answers the main process's save requests (close, Ctrl/Cmd+S) with a save", async () => {
     const { flush, flushRequest } = setUp();
 
-    await flushRequest()?.();
+    await flushRequest()?.(false);
 
     expect(flush).toHaveBeenCalledTimes(1);
   });
@@ -99,7 +110,7 @@ describe("installSaveTriggers", () => {
     );
     const { flush, flushRequest } = setUp(beforeSave);
 
-    const saving = flushRequest()?.();
+    const saving = flushRequest()?.(false);
     await vi.advanceTimersByTimeAsync(0);
     expect(beforeSave).toHaveBeenCalledTimes(1);
     // However long it takes: the engine's own limit (RICH_TEXT_FLUSH_TIMEOUT_MS), or the canvas
@@ -115,22 +126,22 @@ describe("installSaveTriggers", () => {
     const { flush, flushRequest } = setUp(() => Promise.reject(new Error("no canvas")));
 
     // Held text that didn't come isn't in the file, whatever the save says (#3018).
-    expect(await flushRequest()?.()).toBe("not-saved");
+    expect(await flushRequest()?.(false)).toBe("not-saved");
 
     expect(flush).toHaveBeenCalledTimes(1);
   });
 
   it("tells main whether everything is saved, saving again what was typed meanwhile (#3018)", async () => {
     const saved = setUp();
-    expect(await saved.flushRequest()?.()).toBe("saved");
+    expect(await saved.flushRequest()?.(false)).toBe("saved");
 
     const refused = setUp(undefined, ["error"]);
-    expect(await refused.flushRequest()?.()).toBe("not-saved");
+    expect(await refused.flushRequest()?.(false)).toBe("not-saved");
     expect(refused.flush).toHaveBeenCalledOnce();
 
     const beforeSave = vi.fn(async () => undefined);
     const typing = setUp(beforeSave, ["unsaved", "unsaved", "saved"]);
-    expect(await typing.flushRequest()?.()).toBe("saved");
+    expect(await typing.flushRequest()?.(false)).toBe("saved");
     expect(typing.flush).toHaveBeenCalledTimes(3);
     expect(beforeSave).toHaveBeenCalledTimes(3);
   });
@@ -138,7 +149,7 @@ describe("installSaveTriggers", () => {
   it("waits for another flush that's saving what was typed meanwhile, before it answers (#3018)", async () => {
     // A page change's flush, say, waited for main's, and has started on the edit.
     const { flush, flushRequest } = setUp(undefined, ["saving", "saved"]);
-    expect(await flushRequest()?.()).toBe("saved");
+    expect(await flushRequest()?.(false)).toBe("saved");
     expect(flush).toHaveBeenCalledTimes(2);
   });
 
@@ -152,7 +163,7 @@ describe("installSaveTriggers", () => {
       () => held,
       ["unsaved", "unsaved", "unsaved", "saved"],
     );
-    const answer = flushRequest()?.();
+    const answer = flushRequest()?.(false);
     uninstall();
     sent();
     await expect(answer).resolves.toBe("not-saved");
@@ -181,5 +192,76 @@ describe("installSaveTriggers", () => {
 
     expect(flush).not.toHaveBeenCalled();
     expect(stopFlushRequests).toHaveBeenCalled();
+  });
+});
+
+describe("the fields still being typed in, as main asks for a save (#3261)", () => {
+  const SITE_WIDE = { action: "", confirm: "", destructive: false, affectedPages: 1 };
+
+  it("sets them before the canvas's held text and the save, saying whether the site is being left", async () => {
+    const order: string[] = [];
+    finishTyping.mockImplementation(() => {
+      order.push("fields");
+      return false;
+    });
+    const up = setUp(async () => void order.push("held text"));
+    up.flush.mockImplementation(async () => void order.push("save"));
+
+    await up.flushRequest()?.(true);
+    expect(order).toEqual(["fields", "held text", "save", "fields"]);
+    expect(finishTyping).toHaveBeenLastCalledWith({ leaving: true });
+    await up.flushRequest()?.(false);
+    expect(finishTyping).toHaveBeenLastCalledWith({ leaving: false });
+  });
+
+  it("saves again what was typed in one while it saved", async () => {
+    finishTyping.mockReturnValueOnce(true).mockReturnValueOnce(true).mockReturnValue(false);
+    const { flush, flushRequest } = setUp();
+    expect(await flushRequest()?.(true)).toBe("saved");
+    expect(flush).toHaveBeenCalledTimes(2);
+  });
+
+  it("sets none for the timer's save, a blur or a page change", async () => {
+    const { blur, ui } = setUp();
+    await blur();
+    ui.setState({ pageId: "about" });
+    expect(finishTyping).not.toHaveBeenCalled();
+  });
+
+  it("waits for a change to the theme to be made, whose version asks for a save of its own meanwhile", async () => {
+    const siteWide = siteWideForTest();
+    const order: string[] = [];
+    const up = setUp(undefined, undefined, siteWide);
+    up.flush.mockImplementation(async () => void order.push("save"));
+    // The version saved before the change: main asks the window to save first (`saveFirst`).
+    siteWide.setBeforeSiteWideAction(async () => {
+      await up.flushRequest()?.(false);
+      order.push("version");
+    });
+    finishTyping.mockImplementationOnce(() => {
+      void siteWide.beforeUnaskedChange(SITE_WIDE).then(() => order.push("change"));
+      return true;
+    });
+
+    const answer = up.flushRequest()?.(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await answer).toBe("saved");
+    expect(order).toEqual(["save", "version", "change", "save"]);
+  });
+
+  it("waits, when leaving, for a change made just before", async () => {
+    const siteWide = siteWideForTest();
+    const version = Promise.withResolvers<void>();
+    siteWide.setBeforeSiteWideAction(() => version.promise);
+    const { flush, flushRequest } = setUp(undefined, undefined, siteWide);
+    void siteWide.beforeUnaskedChange(SITE_WIDE);
+
+    const answer = flushRequest()?.(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(flush).not.toHaveBeenCalled();
+    version.resolve();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await answer).toBe("saved");
+    expect(flush).toHaveBeenCalledOnce();
   });
 });

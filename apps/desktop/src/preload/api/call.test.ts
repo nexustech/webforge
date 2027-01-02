@@ -60,9 +60,9 @@ describe("createListen (#1986)", () => {
     const listener = vi.fn();
 
     listen(appEvents.flushRequest, listener);
-    emit("app:flush", 7);
+    emit("app:flush", 7, false);
 
-    expect(listener).toHaveBeenCalledExactlyOnceWith(7);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(7, false);
     expect(dropped).not.toHaveBeenCalled();
   });
 
@@ -71,7 +71,7 @@ describe("createListen (#1986)", () => {
     const listener = vi.fn();
 
     listen(appEvents.flushRequest, listener);
-    emit("app:flush", 7, "/home/sam/secret");
+    emit("app:flush", 7, false, "/home/sam/secret");
 
     expect(listener).not.toHaveBeenCalled();
     expect(dropped.mock.calls).toEqual([["app:flush"]]);

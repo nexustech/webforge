@@ -288,13 +288,14 @@ describe("createWebforgeApi app events", () => {
 
   it("runs the save on a flush request and answers with its id and how it went (#3018)", async () => {
     const { api, invoke, listeners } = withEvents();
-    const save = vi.fn(async () => "saved" as const);
+    const save = vi.fn(async (_leaving: boolean) => "saved" as const);
     const stop = api.app.onFlushRequest(save);
 
-    listeners.get("app:flush")?.(7);
+    listeners.get("app:flush")?.(7, true);
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("project:flushed", 7, "saved"));
 
-    expect(save).toHaveBeenCalledTimes(1);
+    // Told that the site is being left (#3261).
+    expect(save).toHaveBeenCalledExactlyOnceWith(true);
     stop();
     expect(listeners.has("app:flush")).toBe(false);
   });
@@ -383,8 +384,8 @@ describe("createWebforgeApi app events", () => {
     });
     api.app.onFlushRequest(save);
 
-    listeners.get("app:flush")?.("seven");
-    listeners.get("app:flush")?.(3);
+    listeners.get("app:flush")?.("seven", true);
+    listeners.get("app:flush")?.(3, false);
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("project:flushed", 3, "not-saved"));
 
     expect(save).toHaveBeenCalledTimes(1);

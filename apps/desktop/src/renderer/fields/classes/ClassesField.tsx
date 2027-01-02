@@ -8,6 +8,7 @@ import {
   Loading,
   Picker,
   type PickerItem,
+  useDraft,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
@@ -129,8 +130,15 @@ export function ClassesField({
   const stored = typeof value === "string" ? value : "";
   const theme = useDocument(session, (site) => site.theme);
   const { catalogue, failed: unlisted, readAgain } = useClassCatalogue(canvas, theme);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Kept if it's acceptable, else it says why and is left to fix: one change.
+  const draft = useDraft(stored, (text) => {
+    const problem = text === stored ? undefined : field.validate(text);
+    if (problem !== undefined) return { refused: problem };
+    if (text !== stored) onChange(text);
+    onCommit();
+    return { holds: text };
+  });
+  const error = draft.problem;
   const [browsing, setBrowsing] = useState(false);
   const [unknown, setUnknown] = useState<{ readonly value: string; readonly names: string[] }>();
   const checkId = useId();
@@ -155,26 +163,6 @@ export function ClassesField({
   const warnings =
     unknown?.value === stored && stored !== "" ? warningsFor(unknown.names, catalogue) : [];
 
-  /** Keeps `text` if it's acceptable, else says why and leaves it to fix: one change. */
-  const keep = (text: string) => {
-    if (text === stored) {
-      setDraft(null);
-      setError(null);
-      onCommit();
-      return;
-    }
-    const problem = field.validate(text);
-    if (problem !== undefined) {
-      setDraft(text);
-      setError(problem);
-      return;
-    }
-    setDraft(null);
-    setError(null);
-    onChange(text);
-    onCommit();
-  };
-
   // Listed while the browser is open only: not again at every keystroke in the field.
   const items: (PickerItem & { readonly name: string })[] =
     catalogue === undefined || !browsing
@@ -198,7 +186,7 @@ export function ClassesField({
     <div className="flex min-w-0 flex-col gap-1">
       <ClassesInput
         id={id}
-        value={draft ?? stored}
+        value={draft.text}
         placeholder={field.placeholder}
         disabled={disabled}
         invalid={error !== null || errorId !== undefined}
@@ -210,17 +198,9 @@ export function ClassesField({
         )}
         listLabel={t("editPanel.classes.suggestions")}
         suggest={(word) => (catalogue === undefined ? [] : suggestClasses(catalogue, word))}
-        onValueChange={(text) => {
-          setDraft(text);
-          setError(null);
-        }}
-        onDone={() => {
-          if (draft !== null) keep(draft);
-        }}
-        onRevert={() => {
-          setDraft(null);
-          setError(null);
-        }}
+        onValueChange={draft.type}
+        onDone={() => draft.set()}
+        onRevert={draft.drop}
       />
       {error === null ? null : (
         <p id={checkId} className="m-0 text-2xs text-destructive-text">
@@ -264,9 +244,9 @@ export function ClassesField({
         renderPreview={(item) => <ClassPreview name={item.name} theme={theme} canvas={canvas} />}
         onChoose={(item) => {
           setBrowsing(false);
-          const now = draft ?? stored;
-          if (classesOf(now).includes(item.name)) return;
-          keep([...classesOf(now), item.name].join(" "));
+          const now = classesOf(draft.text);
+          if (now.includes(item.name)) return;
+          draft.set([...now, item.name].join(" "));
         }}
         emptyText={t("editPanel.classes.none")}
       />

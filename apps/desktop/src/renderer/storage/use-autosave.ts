@@ -5,7 +5,7 @@ import type { ProjectApi } from "../../shared/ipc/project.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createAutosave, type SaveStatus } from "./autosave.js";
 import type { LoadedSite } from "./load-site.js";
-import { installSaveTriggers } from "./save-triggers.js";
+import { installSaveTriggers, type SavingFirst } from "./save-triggers.js";
 import { siteSession } from "./site-session.js";
 
 /** The parts of `window.webforge` autosave uses; injectable for tests. */
@@ -17,12 +17,13 @@ export type AutosaveApi = {
 /**
  * Autosaves the session's site while a site file is open (`loaded?.kind === "file"`), with the save
  * triggers of P2. Returns the save status to show, or `undefined` for a site in memory only. `api`
- * defaults to the preload API.
+ * defaults to the preload API. `siteWide` says when a change waits for a version (4.6).
  */
 export function useAutosave(
   session: EditorSession,
   loaded: LoadedSite | undefined,
   api: AutosaveApi | undefined,
+  siteWide: SavingFirst,
 ): StoreApi<{ readonly status: SaveStatus }> | undefined {
   const [status, setStatus] = useState<StoreApi<{ readonly status: SaveStatus }>>();
 
@@ -44,13 +45,14 @@ export function useAutosave(
       ui: session.ui,
       onFlushRequest: (save) => app.onFlushRequest(save),
       beforeSave: () => session.sendHeldText(),
+      siteWide,
     });
     setStatus(autosave.status);
     return () => {
       removeTriggers();
       autosave.dispose();
     };
-  }, [session, loaded, api]);
+  }, [session, loaded, api, siteWide]);
 
   return status;
 }

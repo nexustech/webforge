@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { isMac, QUIET_CONTROL_CLASSES } from "@webforge/editor-ui";
+import { finishTyping, isMac, QUIET_CONTROL_CLASSES } from "@webforge/editor-ui";
 import { laidOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
 import { LucideIcon } from "@webforge/site-components";
@@ -362,6 +362,20 @@ describe("LayersPanel (F-ED-12)", () => {
     });
 
     expect(actions.rename.mock.calls).toEqual([["a", "Opening times"]]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("keeps a name still being typed as the site is saved, its box open still (#3261)", async () => {
+    const { actions } = setUp();
+    fireEvent.keyDown(screen.getAllByRole("treeitem")[1] as HTMLElement, { key: "F2" });
+    const field = screen.getByRole("textbox", { name: "Name for this Heading" });
+    await userEvent.type(field, "Opening ");
+    act(() => void finishTyping({ leaving: false }));
+
+    expect(actions.rename.mock.calls).toEqual([["a", "Opening "]]);
+    expect(document.activeElement).toBe(field);
+    await userEvent.type(field, "times{Enter}");
+    expect(actions.rename.mock.calls.at(-1)).toEqual(["a", "Opening times"]);
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 

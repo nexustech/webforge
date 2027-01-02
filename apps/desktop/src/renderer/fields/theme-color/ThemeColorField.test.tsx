@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type FieldRendererProps, fieldOff } from "@webforge/editor-ui";
+import { type FieldRendererProps, fieldOff, finishTyping } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
 import { reason } from "@webforge/i18n";
 import { hexToOklch } from "@webforge/themes";
@@ -165,5 +165,32 @@ describe("a theme colour's field (2.3a)", () => {
 
     expect(screen.queryByRole("button", { name: /shade/ })).toBeNull();
     expect(screen.getByText("Brand is hard to read on Surface")).toBeTruthy();
+  });
+});
+
+describe("a theme colour's code still being typed as the site is saved (#3261)", () => {
+  const finish = () => act(() => finishTyping({ leaving: false }));
+
+  it("is used, the box keeping its text and its focus", async () => {
+    const { onChange, onCommit, hex, user } = setUp();
+    await user.clear(hex());
+    await user.type(hex(), "AA3311");
+    finish();
+    finish();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(hexToOklch("#aa3311"));
+    expect(onCommit).toHaveBeenCalledOnce();
+    expect(hex().value).toBe("AA3311");
+    expect(document.activeElement).toBe(hex());
+  });
+
+  it("is left as it is when it isn't a code yet, and goes back to the colour's own once left", async () => {
+    const { onChange, hex, user } = setUp();
+    await user.clear(hex());
+    await user.type(hex(), "#12");
+    finish();
+    expect(hex().value).toBe("#12");
+    await user.tab();
+    expect(hex().value).toBe("#1f6feb");
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

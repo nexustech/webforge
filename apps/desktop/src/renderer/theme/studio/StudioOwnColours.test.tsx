@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { finishTyping } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,8 +30,10 @@ function shownProps(
 
 function shown(colors: readonly OwnColor[], uses: (id: string) => number = () => 0) {
   const props = shownProps(colors, uses);
-  render(<StudioOwnColours {...props} />);
-  return { props, user: userEvent.setup() };
+  const view = render(<StudioOwnColours {...props} />);
+  const rerender = (next: readonly OwnColor[]) =>
+    view.rerender(<StudioOwnColours {...props} colors={next} />);
+  return { props, rerender, user: userEvent.setup() };
 }
 
 describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
@@ -50,6 +53,38 @@ describe("Theme Studio's list of your colours (TC-1b, #1218)", () => {
     await user.clear(name);
     await user.type(name, "Morning sky{Enter}");
     expect(props.onRename).toHaveBeenCalledWith("csky", "Morning sky");
+  });
+
+  it("keeps a name still being typed as the site is saved, and goes on being typed in (#3261)", async () => {
+    const { props, user, rerender } = shown([SKY]);
+    const name = () => screen.getByRole("textbox", { name: /its name$/ }) as HTMLInputElement;
+    await user.type(name(), " at ");
+    act(() => void finishTyping({ leaving: false }));
+    expect(props.onRename).toHaveBeenCalledExactlyOnceWith("csky", "Sky at");
+
+    // Renamed, once a version has been saved: the box stays, with its focus and its space.
+    rerender([{ ...SKY, name: "Sky at" }]);
+    expect(name().value).toBe("Sky at ");
+    expect(document.activeElement).toBe(name());
+    await user.type(name(), "dawn");
+    await user.tab();
+    expect(props.onRename).toHaveBeenLastCalledWith("csky", "Sky at dawn");
+    // Shown until the colour has it, then as Undo leaves it.
+    expect(name().value).toBe("Sky at dawn");
+    rerender([{ ...SKY, name: "Sky at dawn" }]);
+    rerender([SKY]);
+    expect(name().value).toBe("Sky");
+  });
+
+  it("keeps no empty name: the box goes back to the colour's once it's left (#3261)", async () => {
+    const { props, user } = shown([SKY]);
+    const name = screen.getByRole("textbox", { name: "Sky: its name" }) as HTMLInputElement;
+    await user.clear(name);
+    act(() => void finishTyping({ leaving: true }));
+    expect(name.value).toBe("");
+    await user.tab();
+    expect(name.value).toBe("Sky");
+    expect(props.onRename).not.toHaveBeenCalled();
   });
 
   it("deletes a colour nobody uses at once, and asks about one in use", async () => {

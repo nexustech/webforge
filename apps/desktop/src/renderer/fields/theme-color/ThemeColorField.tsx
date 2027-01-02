@@ -1,9 +1,9 @@
-import { ColourPicker, type FieldRendererProps, Input } from "@webforge/editor-ui";
+import { ColourPicker, type FieldRendererProps, Input, useDraft } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import { type Oklch, oklchSchema } from "@webforge/model";
 import { hexOf, hexToOklch } from "@webforge/themes";
 import { TriangleAlertIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { ShadeButton } from "../ShadeButton.js";
 
 /**
@@ -40,17 +40,23 @@ export function ThemeColorField({
   const warningsId = useId();
   const parsed = oklchSchema.safeParse(value);
   const hex = parsed.success ? hexOf(parsed.data) : "#000000";
-  // What's typed in the hex box, until it's used; another colour starts it afresh.
-  const [typed, setTyped] = useState<{ readonly from: string; readonly text: string } | null>(null);
-  const text = typed?.from === hex ? typed.text : hex;
-
   /** Uses `next`, a hex code, if it's another colour: one change. */
   const choose = (next: string) => {
-    const digits = HEX.exec(next.trim())?.[1]?.toLowerCase();
-    setTyped(null);
-    if (digits === undefined || `#${digits}` === hex) return;
-    onChange(hexToOklch(`#${digits}`));
+    if (next === hex) return;
+    onChange(hexToOklch(next));
     onCommit();
+  };
+  // What's typed in the hex box, until it's used; another colour starts it afresh.
+  const draft = useDraft(hex, (typed) => {
+    const digits = HEX.exec(typed.trim())?.[1]?.toLowerCase();
+    if (digits === undefined) return { refused: null };
+    choose(`#${digits}`);
+    return { holds: `#${digits}` };
+  });
+  /** Uses the code typed; one that isn't a code goes back to the colour's own, saying nothing. */
+  const applyTyped = () => {
+    draft.set();
+    draft.drop();
   };
 
   const { warnings, code = true } = field;
@@ -81,23 +87,23 @@ export function ThemeColorField({
               aria-labelledby={`${labelId} ${hexLabelId}`}
               // Room for a whole code, "#405f39": under the swatch where the column is too narrow.
               className="w-0 min-w-[calc(7ch+1.25rem)] flex-1 font-mono text-xs"
-              value={text}
+              value={draft.text}
               spellCheck={false}
               disabled={disabled}
-              onChange={(event) => setTyped({ from: hex, text: event.currentTarget.value })}
+              onChange={(event) => draft.type(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   // Used up here: the key would go on to press the button of what opens next (D7's
                   // question, focused on Cancel).
                   event.preventDefault();
-                  choose(event.currentTarget.value);
+                  applyTyped();
                 }
-                if (event.key === "Escape" && typed !== null) {
+                if (event.key === "Escape" && draft.typed) {
                   event.stopPropagation();
-                  setTyped(null);
+                  draft.drop();
                 }
               }}
-              onBlur={(event) => choose(event.currentTarget.value)}
+              onBlur={applyTyped}
             />
           </>
         ) : null}
@@ -117,7 +123,7 @@ export function ThemeColorField({
           labelId={labelId}
           onClick={() => {
             // As it is: the colour whose contrast was checked, not one rebuilt from text.
-            setTyped(null);
+            draft.drop();
             onChange(suggested.data);
             onCommit();
           }}

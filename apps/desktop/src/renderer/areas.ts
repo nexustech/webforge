@@ -18,7 +18,7 @@ import {
 } from "./editor/area.js";
 import type { Area, EditorContext, WindowContext } from "./editor/areas.js";
 import { createServices, type ServiceNeeds, type Services } from "./editor/services.js";
-import { CanvasView, EDITOR_SERVICES, PanelControls } from "./editor/window-services.js";
+import { CanvasView, EDITOR_SERVICES, PanelControls, SiteWide } from "./editor/window-services.js";
 import { elementMenuArea } from "./element-menu/area.js";
 import { exportCommandArea } from "./export/area.js";
 import { findReplacePanelArea } from "./find/area.js";
@@ -156,11 +156,12 @@ export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
 
 /**
  * The services the window reads itself (#2006), listed as an area lists its own: the canvas
- * toolbar's readout, and the panel commands' controls, which the layout attaches to (#2007).
+ * toolbar's readout, the panel commands' controls, which the layout attaches to (#2007), and when a
+ * change waits for a version, which the last save before closing waits for too (#3261).
  */
 export const APP_SERVICES: ServiceNeeds<WindowContext> = {
   id: "app",
-  uses: [CanvasView, PanelControls],
+  uses: [CanvasView, PanelControls, SiteWide],
 };
 
 /**

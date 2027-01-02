@@ -14,20 +14,20 @@ describe("sendEvent (#1986)", () => {
   it("sends the event's channel with its arguments", () => {
     const { target, send } = window();
 
-    sendEvent(target, appEvents.flushRequest, 7);
+    sendEvent(target, appEvents.flushRequest, 7, true);
     sendEvent(target, projectEvents.chosen);
 
-    expect(send.mock.calls).toEqual([["app:flush", 7], ["project:chosen"]]);
+    expect(send.mock.calls).toEqual([["app:flush", 7, true], ["project:chosen"]]);
   });
 
   it("does nothing without a window, as one that has closed can't hear it", () => {
-    expect(() => sendEvent(undefined, appEvents.flushRequest, 1)).not.toThrow();
-    expect(() => sendEvent(null, appEvents.flushRequest, 1)).not.toThrow();
+    expect(() => sendEvent(undefined, appEvents.flushRequest, 1, true)).not.toThrow();
+    expect(() => sendEvent(null, appEvents.flushRequest, 1, true)).not.toThrow();
   });
 
   it("types the arguments by the event's schema: a wrong tuple fails to compile", () => {
     const { target } = window();
-    // @ts-expect-error: app:flush takes a request id only.
+    // @ts-expect-error: app:flush takes a request id and a yes or no.
     sendEvent(target, appEvents.flushRequest, 7, "draw");
     // @ts-expect-error: app:flush takes a request id.
     sendEvent(target, appEvents.flushRequest);

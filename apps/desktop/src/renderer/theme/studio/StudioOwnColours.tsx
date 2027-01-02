@@ -12,6 +12,7 @@ import {
   Input,
   LiveEmptyState,
   Select,
+  useDraft,
 } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
 import { plural, t } from "@webforge/i18n/components";
@@ -62,6 +63,39 @@ function newName(colors: readonly OwnColor[]): string {
     const name = t("theme.studio.own.newName", { n });
     if (!taken.has(name)) return name;
   }
+}
+
+/** A colour's name, to type over: set once the box is left, by Enter too. An empty one isn't kept. */
+function ColourName({
+  name,
+  onRename,
+}: {
+  readonly name: string;
+  readonly onRename: (name: string) => void;
+}) {
+  const draft = useDraft(name, (text) => {
+    const next = text.trim();
+    if (next === "") return { refused: null };
+    if (next !== name) onRename(next);
+    return { holds: next };
+  });
+  return (
+    <Input
+      aria-label={t("theme.studio.own.name", { name })}
+      value={draft.text}
+      maxLength={OWN_COLOR_NAME_MAX}
+      className="flex-1 text-xs"
+      onChange={(event) => draft.type(event.currentTarget.value)}
+      onBlur={() => {
+        // Shown until the colour has it: a version may be saved first (4.6).
+        if (draft.typed) draft.finish(draft.text.trim());
+        if (draft.text.trim() === "") draft.drop();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+    />
+  );
 }
 
 /** How many colours the list shows before it offers its search. */
@@ -151,21 +185,9 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
                       onPreview={(hex) => props.preview?.(colour.id).show(hexToOklch(hex))}
                       onPreviewEnd={(chosen) => props.preview?.(colour.id).end(chosen)}
                     />
-                    <Input
-                      // A new key once renamed elsewhere (undo): the field shows the name as it is.
-                      key={colour.name}
-                      aria-label={t("theme.studio.own.name", { name: colour.name })}
-                      defaultValue={colour.name}
-                      maxLength={OWN_COLOR_NAME_MAX}
-                      className="flex-1 text-xs"
-                      onBlur={(event) => {
-                        const name = event.currentTarget.value.trim();
-                        if (name !== "" && name !== colour.name) props.onRename(colour.id, name);
-                        else event.currentTarget.value = colour.name;
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") event.currentTarget.blur();
-                      }}
+                    <ColourName
+                      name={colour.name}
+                      onRename={(name) => props.onRename(colour.id, name)}
                     />
                     <Button
                       size="icon-sm"

@@ -135,9 +135,16 @@ export function createFlushOnClose(options: {
 
   /**
    * Sends `app:flush` and resolves with the renderer's answer, or once `waitMs` of main's own time passes
-   * without one ({@link WAIT_TICKS}).
+   * without one ({@link WAIT_TICKS}). `leaving` says that the open site is to go, which keeps what's
+   * typed in every field, a word still being composed too (#3261).
    */
-  const requestFlush = (window: ClosableWindow, waitMs = timeoutMs): Promise<FlushAnswer> =>
+  const request = (
+    window: ClosableWindow,
+    {
+      waitMs = timeoutMs,
+      leaving,
+    }: { readonly waitMs?: number | undefined; readonly leaving: boolean },
+  ): Promise<FlushAnswer> =>
     new Promise((resolve) => {
       if (window.webContents.isCrashed()) {
         resolve("no-answer");
@@ -156,12 +163,18 @@ export function createFlushOnClose(options: {
       }, waitMs / WAIT_TICKS);
       waiting.set(id, done);
       try {
-        sendEvent(window, appEvents.flushRequest, id);
+        sendEvent(window, appEvents.flushRequest, id, leaving);
       } catch {
         // The renderer has gone: nobody will answer.
         done("no-answer");
       }
     });
+
+  const requestFlush = (window: ClosableWindow, waitMs?: number): Promise<FlushAnswer> =>
+    request(window, { waitMs, leaving: false });
+  /** Asks `window` to save for the last time: the open site is to close, or the window. */
+  const requestLast = (window: ClosableWindow): Promise<FlushAnswer> =>
+    request(window, { leaving: true });
 
   /** `beforeClose`, whose failure stops neither the question nor the close. */
   const pictured = async (window: ClosableWindow): Promise<void> => {
@@ -197,6 +210,12 @@ export function createFlushOnClose(options: {
         const window = current();
         return window === undefined ? "no-answer" : requestFlush(window, waitMs);
       },
+    /** As `requestFrom`, before another site takes the open one's place ({@link requestLast}). */
+    requestLastFrom:
+      (current: () => ClosableWindow | undefined) => async (): Promise<FlushAnswer> => {
+        const window = current();
+        return window === undefined ? "no-answer" : requestLast(window);
+      },
     /**
      * Holds back the window's first close until its renderer has saved, handles Ctrl/Cmd+S, and
      * saves before Windows ends the session.
@@ -216,7 +235,7 @@ export function createFlushOnClose(options: {
         leaving = true;
         try {
           options.beforeSave();
-          const unsaved = (await requestFlush(window)) === "not-saved";
+          const unsaved = (await requestLast(window)) === "not-saved";
           if (!unsaved && !sessionEnding) await pictured(window);
           if ((await options.question.ask({ unsaved })) === "stay") {
             leaving = false;

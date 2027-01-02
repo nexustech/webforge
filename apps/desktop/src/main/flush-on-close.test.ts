@@ -119,7 +119,7 @@ describe("createFlushOnClose", () => {
 
     const event = userCloses();
     expect(event.preventDefault).toHaveBeenCalled();
-    expect(sent).toEqual([["app:flush", 1]]);
+    expect(sent).toEqual([["app:flush", 1, true]]);
     expect(window.close).not.toHaveBeenCalled();
 
     await answer(1);
@@ -195,8 +195,9 @@ describe("createFlushOnClose", () => {
     press({ key: "a", control: true });
 
     expect(sent).toEqual([
-      ["app:flush", 1],
-      ["app:flush", 2],
+      // The site stays open: not the last save (#3261).
+      ["app:flush", 1, false],
+      ["app:flush", 2, false],
     ]);
   });
 });
@@ -207,7 +208,7 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     const { window, sent, sessionEnds, answer, onClosed } = setUp(beforeClose);
 
     expect(sessionEnds().preventDefault).toHaveBeenCalled();
-    expect(sent).toEqual([["app:flush", 1]]);
+    expect(sent).toEqual([["app:flush", 1, true]]);
     expect(window.close).not.toHaveBeenCalled();
 
     await answer(1);
@@ -236,7 +237,7 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     const { sent, sessionEnds } = setUp();
 
     expect(sessionEnds(["critical", "shutdown"]).preventDefault).not.toHaveBeenCalled();
-    expect(sent).toEqual([["app:flush", 1]]);
+    expect(sent).toEqual([["app:flush", 1, true]]);
   });
 
   it("stops what the last save would wait behind before asking for it (#2751)", () => {
@@ -252,7 +253,7 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     emit("close", { preventDefault: vi.fn() });
 
     expect(sentFirst).toEqual([0]);
-    expect(sent).toEqual([["app:flush", 1]]);
+    expect(sent).toEqual([["app:flush", 1, true]]);
   });
 
   it("saves each open window before the end, every one asked once", async () => {
@@ -272,8 +273,8 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     // Windows asks every top-level window.
     first.sessionEnds();
     second.sessionEnds();
-    expect(first.sent).toEqual([["app:flush", 1]]);
-    expect(second.sent).toEqual([["app:flush", 2]]);
+    expect(first.sent).toEqual([["app:flush", 1, true]]);
+    expect(second.sent).toEqual([["app:flush", 2, true]]);
 
     await fake.invoke(projectInternalChannels.flushed, 1, "saved");
     await fake.invoke(projectInternalChannels.flushed, 2, "saved");

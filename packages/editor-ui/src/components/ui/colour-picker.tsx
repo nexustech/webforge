@@ -13,6 +13,7 @@ import {
   parseHex,
   shownHue,
 } from "../../lib/colour.js";
+import { useUnsetField } from "../../lib/typing.js";
 import { useEditorLevel } from "../edit/editor-level.js";
 import { Button } from "./button.js";
 import { fieldControlClass } from "./field-control.js";
@@ -56,7 +57,9 @@ export type ColourPickerProps = {
   readonly onAddToColours?: ((hex: string) => void) | undefined;
   /**
    * The colour chosen, once, when the picker closes on a colour other than the one it opened on:
-   * one change, so one undo step. Nothing while it is being chosen, nor when Escape closes it.
+   * one change, so one undo step. Nothing while it is being chosen, nor when Escape closes it, but
+   * for the site being saved meanwhile (the window closing, Ctrl+S; #3261): the colour shown is
+   * chosen then, the picker still open, and Escape chooses the one it opened on again.
    */
   onChoose(hex: string): void;
   /**
@@ -65,7 +68,7 @@ export type ColourPickerProps = {
    */
   readonly onPreview?: ((hex: string) => void) | undefined;
   /**
-   * The picker closed after {@link onPreview}: `chosen` if it was on another colour, given to
+   * The preview {@link onPreview} began is over: `chosen` if the colour shown was given to
    * {@link onChoose} just before; else (Escape, or back where it began) the page shows its own again.
    */
   readonly onPreviewEnd?: ((chosen: boolean) => void) | undefined;
@@ -114,6 +117,8 @@ export function ColourPicker({
   // Escape or Cancel.
   const [opened, setOpened] = useState(value);
   const cancelled = useRef(false);
+  // The colour last chosen: the one it opened on, unless the site was saved with it open (#3261).
+  const settled = useRef(value);
   // Whether a colour has been shown to `onPreview` since it opened.
   const previewed = useRef(false);
   // The latest `onPreviewEnd`, for a picker that goes away while it's open: its preview ends too.
@@ -145,9 +150,22 @@ export function ColourPicker({
     }
   };
 
+  /** Chooses `next`, if it isn't the colour last chosen, and ends the preview: whether it did. */
+  const settle = (next: string): boolean => {
+    const choosing = next !== settled.current;
+    settled.current = next;
+    if (choosing) onChoose(next);
+    if (previewed.current) {
+      previewed.current = false;
+      onPreviewEnd?.(choosing);
+    }
+    return choosing;
+  };
+
   const onOpenChange = (next: boolean) => {
     if (next) {
       setOpened(value);
+      settled.current = value;
       cancelled.current = false;
       previewed.current = false;
       setHeld(hsvFor(value, undefined));
@@ -158,19 +176,15 @@ export function ColourPicker({
       return;
     }
     setOpen(false);
-    const chosen = shown();
-    const choosing = !cancelled.current && chosen !== opened;
-    if (choosing) onChoose(chosen);
-    if (previewed.current) {
-      previewed.current = false;
-      onPreviewEnd?.(choosing);
-    }
+    settle(cancelled.current ? opened : shown());
     setHeld(undefined);
     setTyped(undefined);
   };
 
   /** The colour shown: a code still in its box counts, as a click away closes before it's left. */
   const shown = () => (typed === undefined ? undefined : parseHex(typed)) ?? hex;
+  // The window closing, or the site saved, with the picker open (#3261).
+  useUnsetField(open ? () => settle(shown()) : undefined);
 
   /**
    * Closes on the colour shown, choosing it as a click away does, and gives it to `then`: not on a

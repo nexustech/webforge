@@ -37,6 +37,7 @@ export {
   SwatchField,
   type SwatchOption,
 } from "./components/edit/swatch-field.js";
+export { useDraft } from "./components/edit/use-draft.js";
 export {
   combineForms,
   type FormPart,
@@ -234,3 +235,4 @@ export {
   parseShortcut,
   withKeys,
 } from "./lib/shortcuts.js";
+export { finishTyping } from "./lib/typing.js";

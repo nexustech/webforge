@@ -18,7 +18,7 @@ import { Editor, type EditorProps } from "./editor/Editor.js";
 import { createEditorSession, type EditorSession } from "./editor/editor-session.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { useDocument } from "./editor/use-document.js";
-import { CanvasView, PanelControls } from "./editor/window-services.js";
+import { CanvasView, PanelControls, SiteWide } from "./editor/window-services.js";
 import { HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
 import { AdvancedModeMark } from "./shell/AdvancedModeMark.js";
@@ -176,7 +176,12 @@ export function App({
                       tools={
                         <ToolRow
                           saveStatus={
-                            <AutosaveStatus session={session} loaded={loaded} api={api} />
+                            <AutosaveStatus
+                              session={session}
+                              loaded={loaded}
+                              api={api}
+                              siteWide={use(SiteWide)}
+                            />
                           }
                           modes={
                             <>

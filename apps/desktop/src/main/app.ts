@@ -145,7 +145,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const siteSwitch = createSiteSwitch({
     currentPath: () => projectSession.currentPath(),
     readers: siteReaders,
-    requestFlush,
+    requestFlush: flushOnClose.requestLastFrom(() => lifecycle.mainWindow()),
     question,
     publishing: () => publishStage.now() !== undefined,
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),

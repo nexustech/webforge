@@ -43,8 +43,15 @@ export function TextField({
   onCommit,
 }: FieldRendererProps<"text">) {
   const stored = typeof value === "string" ? value : "";
-  const draft = useDraft(stored);
   const { validate } = field;
+  const draft = useDraft(stored, (text) => {
+    // Typed back to what it was: nothing to check or change.
+    const problem = text === stored ? undefined : validate?.(text);
+    if (problem !== undefined) return { refused: problem };
+    if (text !== stored) onChange(text);
+    onCommit();
+    return { holds: text };
+  });
   if (validate === undefined) {
     // How much of its limit a counted field uses, once its text nears it (AS-1, 5.54). Only a
     // text area shows one, so nothing names a count that isn't there. It has no hard cap, so a
@@ -117,25 +124,6 @@ export function TextField({
       />
     );
   }
-  const commit = () => {
-    if (!draft.typed) {
-      return;
-    }
-    if (draft.text === stored) {
-      // Typed back to what it was: nothing to check or change.
-      draft.drop();
-      onCommit();
-      return;
-    }
-    const problem = validate(draft.text);
-    if (problem !== undefined) {
-      draft.refuse(problem);
-      return;
-    }
-    draft.drop();
-    onChange(draft.text);
-    onCommit();
-  };
   // Its own check's message, before the one the panel shows (`errorId`).
   const checkId = `${id}-check`;
   const Control = field.inputType === "password" ? PasswordInput : Input;
@@ -158,10 +146,10 @@ export function TextField({
           helpId,
         )}
         onChange={(event) => draft.type(event.target.value)}
-        onBlur={commit}
+        onBlur={() => draft.set()}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
-            commit();
+            draft.set();
           } else if (event.key === "Escape" && draft.typed) {
             draft.drop();
           }

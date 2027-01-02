@@ -44,26 +44,28 @@ export function BoxPxInput({
   readonly describedBy?: string;
   readonly className?: string;
 }) {
-  const draft = useDraft(px === undefined ? "" : String(px));
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   const labelId = `${id}-label`;
   const max = String(BOX_PX_MAX);
   const pxError = t("editPanel.box.pxError", { max });
 
-  const set = () => {
-    const next = boxPxOf(draft.text);
-    if (next === undefined) {
-      draft.refuse(pxError);
-    } else {
-      draft.drop();
+  const stored = px === undefined ? "" : String(px);
+  const draft = useDraft(
+    stored,
+    (text) => {
+      const next = boxPxOf(text);
+      if (next === undefined) return { refused: pxError };
       onSet(next);
-    }
-  };
+      return { holds: String(next) };
+    },
+    // Clicking away from the grip picker drops what it holds, so closing the window does too.
+    { onlyOnEnter: !setOnBlur },
+  );
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      set();
+      draft.set(draft.text);
     } else if (event.key === "Escape" && draft.typed) {
       draft.drop();
     }
@@ -89,7 +91,7 @@ export function BoxPxInput({
         onChange={(event) => draft.type(event.currentTarget.value)}
         onKeyDown={onKeyDown}
         onBlur={() => {
-          if (setOnBlur && draft.typed) set();
+          if (setOnBlur) draft.set();
         }}
       />
       {hint ? (

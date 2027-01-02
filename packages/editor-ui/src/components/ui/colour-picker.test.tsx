@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { finishTyping } from "../../lib/typing.js";
 import { atLevel, simpleModeCodesIn } from "../../simple-mode.js";
 import { ColourPicker } from "./colour-picker.js";
 
@@ -477,5 +478,76 @@ describe("Done, Cancel, and the colour before beside the colour now (#1408)", ()
     expect(onPreview).toHaveBeenLastCalledWith("#1f6feb");
     expect(screen.getByRole("dialog", { name: "Colour picker" })).toBeTruthy();
     expect(onChoose).not.toHaveBeenCalled();
+  });
+});
+
+describe("the site saved with the picker open (#3261)", () => {
+  const finish = () => {
+    let changed = false;
+    act(() => {
+      changed = finishTyping({ leaving: false });
+    });
+    return changed;
+  };
+  const moveHue = async (user: ReturnType<typeof setUp>["user"]) => {
+    screen.getByRole("slider", { name: "Hue" }).focus();
+    await user.keyboard("{PageUp}");
+  };
+
+  it("chooses the colour shown once, the picker open still, and nothing more as it closes", async () => {
+    const { onChoose, swatch, hex, user } = setUp();
+    await user.click(swatch());
+    expect(finish()).toBe(false);
+    await moveHue(user);
+    const shown = hex().value;
+
+    expect(finish()).toBe(true);
+    expect(finish()).toBe(false);
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith(shown);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(onChoose).toHaveBeenCalledOnce();
+  });
+
+  it("chooses a code still being typed, and the colour last shown for one that isn't a code", async () => {
+    const { onChoose, swatch, hex, user } = setUp();
+    await user.click(swatch());
+    await user.clear(hex());
+    await user.type(hex(), "#12345");
+    expect(finish()).toBe(false);
+    await user.type(hex(), "6");
+    expect(finish()).toBe(true);
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith("#123456");
+    expect(hex().value).toBe("#123456");
+    expect(document.activeElement).toBe(hex());
+  });
+
+  it.each(["Cancel", "Escape"])("goes back to the colour it opened on with %s", async (way) => {
+    const { onChoose, swatch, user } = setUp();
+    await user.click(swatch());
+    await moveHue(user);
+    finish();
+    if (way === "Cancel") await user.click(screen.getByRole("button", { name: way }));
+    else await user.keyboard("{Escape}");
+    expect(onChoose).toHaveBeenCalledTimes(2);
+    expect(onChoose).toHaveBeenLastCalledWith("#1f6feb");
+  });
+
+  it("ends the preview on the colour chosen, and shows the next one again", async () => {
+    const told: string[] = [];
+    const user = userEvent.setup({ delay: null });
+    render(
+      <ColourPicker
+        value="#1f6feb"
+        aria-label="Brand"
+        onChoose={() => told.push("chosen")}
+        onPreview={() => told.push("shown")}
+        onPreviewEnd={(chosen) => told.push(`over: ${String(chosen)}`)}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Brand" }));
+    await moveHue(user);
+    finish();
+    await moveHue(user);
+    expect(told).toEqual(["shown", "chosen", "over: true", "shown"]);
   });
 });

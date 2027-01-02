@@ -54,14 +54,16 @@ const gone: RecentSite = { ...florist, id: "c".repeat(32), name: "Old site", mis
 let container: HTMLDivElement;
 let root: Root;
 let flushRequests: ReturnType<
-  typeof vi.fn<(save: () => Promise<"saved" | "not-saved">) => () => void>
+  typeof vi.fn<(save: (leaving: boolean) => Promise<"saved" | "not-saved">) => () => void>
 >;
 
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  flushRequests = vi.fn((_save: () => Promise<"saved" | "not-saved">) => () => undefined);
+  flushRequests = vi.fn(
+    (_save: (leaving: boolean) => Promise<"saved" | "not-saved">) => () => undefined,
+  );
 });
 
 afterEach(async () => {
@@ -303,7 +305,7 @@ describe("StartScreen", () => {
     await render(api([]));
 
     const save = flushRequests.mock.calls[0]?.[0];
-    await expect(save?.()).resolves.toBe("saved");
+    await expect(save?.(true)).resolves.toBe("saved");
   });
 
   it("offers the quick start first, and says when there are no recent sites", async () => {

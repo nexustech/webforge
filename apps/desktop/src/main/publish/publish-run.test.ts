@@ -623,7 +623,7 @@ describe("Publish (4.5, ADR 0018)", () => {
     });
 
     expect(await publish()).toEqual({ status: "failed", reason: "no-answer" });
-    expect(silent.webContents.send).toHaveBeenCalledWith("app:flush", expect.any(Number));
+    expect(silent.webContents.send).toHaveBeenCalledWith("app:flush", expect.any(Number), false);
     expect(waits).toEqual([SAVE_FIRST_WAIT_MS]);
     expect(order).toEqual(["flush"]);
     expect(runner.publish).not.toHaveBeenCalled();

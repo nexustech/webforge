@@ -338,10 +338,11 @@ export const appChannels = {
  */
 export const appEvents = {
   /**
-   * The window is closing: save now. The argument is a request id; the renderer answers with
-   * `project:flushed` and that id once everything is saved.
+   * The window is closing: save now. The arguments are a request id, which the renderer answers
+   * with `project:flushed` once everything is saved, and whether the open site is being left, as
+   * when its window closes: not for Ctrl/Cmd+S, or a publish (#3261).
    */
-  flushRequest: { channel: "app:flush", args: z.tuple([z.int().positive()]) },
+  flushRequest: { channel: "app:flush", args: z.tuple([z.int().positive(), z.boolean()]) },
   /** An item of macOS's menu bar was chosen: run the renderer's command with this id (LF-13). */
   runCommand: { channel: "app:run-command", args: z.tuple([commandIdSchema]) },
   /**
@@ -361,9 +362,9 @@ export type AppApi = DomainApi<
     readonly onCopyKept: (kept: () => void) => () => void;
     /**
      * Runs `save` whenever main asks for the last changes to be saved, as before the window closes,
-     * and tells it whether they were (#3018): not when `save` fails. Returns a function that stops
-     * listening.
+     * and tells it whether they were (#3018): not when `save` fails. `save` is given whether the open
+     * site is being left (#3261). Returns a function that stops listening.
      */
-    readonly onFlushRequest: (save: () => Promise<SaveAnswer>) => () => void;
+    readonly onFlushRequest: (save: (leaving: boolean) => Promise<SaveAnswer>) => () => void;
   }
 >;

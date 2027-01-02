@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FieldRendererProps } from "@webforge/editor-ui";
+import { type FieldRendererProps, finishTyping } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
@@ -99,6 +99,26 @@ describe("the CSS classes field (#276)", () => {
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith("bg-primary ");
     expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the classes still being typed as the site is saved, their suggestions open (#3261)", async () => {
+    const { input, onChange, onCommit, user } = setUp("p-4");
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Browse Classes…" })).toHaveProperty(
+        "disabled",
+        false,
+      ),
+    );
+    await user.type(input(), " bg-pri");
+    act(() => void finishTyping({ leaving: false }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("p-4 bg-pri");
+    expect(onCommit).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(document.activeElement).toBe(input());
+
+    await user.clear(input());
+    act(() => void finishTyping({ leaving: false }));
+    expect(onChange).toHaveBeenLastCalledWith("");
   });
 
   it("warns about a class that makes no style, with the closest that does, and keeps it", async () => {

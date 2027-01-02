@@ -5,13 +5,14 @@ import {
   type MenuPoint,
   menuPointOf,
   tipWithReason,
+  useDraft,
   WithTooltip,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
 import { LucideIcon } from "@webforge/site-components";
 import { ChevronRightIcon, Link2Icon, LockIcon, StickyNoteIcon, WindIcon } from "lucide-react";
-import { type KeyboardEvent, type MouseEvent, memo, type ReactNode, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, memo, type ReactNode, useRef } from "react";
 import { type Layer, type LayerShown, layerItem } from "../editor/layers.js";
 import { DRAGGABLE_ROW_CLASS, type RowDrag } from "../shell/use-row-drag.js";
 import type { TreeRow } from "./layer-rows.js";
@@ -22,8 +23,10 @@ export type LayerRowEvents = {
   click(event: MouseEvent, row: TreeRow): void;
   keyDown(event: KeyboardEvent, row: TreeRow): void;
   startRename(id: string): void;
-  /** Renaming ended: with the name typed, or undefined when it was cancelled. */
-  renamed(id: string, name: string | undefined): void;
+  /** Names the layer, its box still open until {@link renamed}. */
+  rename(id: string, name: string): void;
+  /** Renaming ended, its name given or not: the box closes, and the row takes the focus back. */
+  renamed(id: string): void;
   /** Opens the element menu for `id` at `at`; undefined where the panel has none. */
   readonly openMenu: ((id: string, at: MenuPoint) => void) | undefined;
   setExpanded(id: string, expanded: boolean): void;
@@ -157,7 +160,11 @@ function LayerRowView({
         className="size-3.5 shrink-0 text-muted-foreground group-aria-selected:text-current group-data-[drop=not-allowed]:text-current"
       />
       {renaming ? (
-        <RenameField layer={layer} onDone={(name) => events.renamed(layer.id, name)} />
+        <RenameField
+          layer={layer}
+          onRename={(name) => events.rename(layer.id, name)}
+          onDone={() => events.renamed(layer.id)}
+        />
       ) : (
         <LayerName row={row} />
       )}
@@ -278,18 +285,23 @@ function LayerName({ row }: { readonly row: TreeRow }) {
 /** Renames a layer in place: Enter or leaving the field keeps the name, Escape cancels. */
 function RenameField({
   layer,
+  onRename,
   onDone,
 }: {
   readonly layer: Layer;
-  readonly onDone: (name: string | undefined) => void;
+  readonly onRename: (name: string) => void;
+  readonly onDone: () => void;
 }) {
-  const [value, setValue] = useState(layer.name ?? "");
+  const draft = useDraft(layer.name ?? "", (text) => {
+    onRename(text);
+    return { holds: text.trim() };
+  });
   const done = useRef(false);
-  const finish = (name: string | undefined) => {
-    if (!done.current) {
-      done.current = true;
-      onDone(name);
-    }
+  const end = (keep: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    if (keep) draft.set();
+    onDone();
   };
   return (
     <Input
@@ -298,17 +310,17 @@ function RenameField({
       // Renaming starts by typing the name.
       autoFocus
       maxLength={LAYER_NAME_MAX}
-      value={value}
+      value={draft.text}
       className="h-6 flex-1 px-1 text-xs"
       onFocus={(event) => event.currentTarget.select()}
-      onChange={(event) => setValue(event.currentTarget.value)}
+      onChange={(event) => draft.type(event.currentTarget.value)}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.key === "Enter") finish(value);
-        else if (event.key === "Escape") finish(undefined);
+        if (event.key === "Enter") end(true);
+        else if (event.key === "Escape") end(false);
       }}
-      onBlur={() => finish(value)}
+      onBlur={() => end(true)}
     />
   );
 }

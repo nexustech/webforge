@@ -12,7 +12,7 @@ import { closeSiteArea, keptCopyArea, saveSiteZipArea } from "../../start/area.j
 import { siteCommandsArea } from "../../start/register-site-commands.js";
 import { AutosaveStatus } from "../../storage/AutosaveStatus.js";
 import { createFakeAssistant } from "../fake-assistant.js";
-import { sessionWith } from "../fixtures.js";
+import { sessionWith, siteWideForTest } from "../fixtures.js";
 import { fakePreloadApi } from "../preload.js";
 import { drawArea } from "./area.test-helper.js";
 import {
@@ -121,7 +121,12 @@ const autosaving: Draw = (give) => {
       <button type="button" onClick={rename}>
         Edit
       </button>
-      <AutosaveStatus session={session} loaded={{ kind: "file", site, saved: site }} api={api} />
+      <AutosaveStatus
+        session={session}
+        loaded={{ kind: "file", site, saved: site }}
+        api={api}
+        siteWide={siteWideForTest()}
+      />
     </>,
   );
   // The person's own edit changes the site, whatever becomes of its save.

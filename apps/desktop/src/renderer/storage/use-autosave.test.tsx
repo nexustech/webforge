@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { EditorSession } from "../editor/editor-session.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest } from "../testing/fixtures.js";
 import { AutosaveStatus } from "./AutosaveStatus.js";
 import type { SaveStatus as Status } from "./autosave.js";
 import type { LoadedSite } from "./load-site.js";
@@ -15,17 +15,18 @@ let container: HTMLDivElement;
 let root: Root;
 let session: EditorSession;
 let api: AutosaveApi & { project: { commit: ReturnType<typeof vi.fn> } };
-let flushRequest: (() => Promise<"saved" | "not-saved">) | undefined;
+let flushRequest: ((leaving: boolean) => Promise<"saved" | "not-saved">) | undefined;
+const siteWide = siteWideForTest();
 let returned: StoreApi<{ readonly status: Status }> | undefined;
 
 function Harness({ loaded }: { loaded: LoadedSite | undefined }) {
-  returned = useAutosave(session, loaded, api);
+  returned = useAutosave(session, loaded, api, siteWide);
   return null;
 }
 
 /** The component the shell mounts, rendered with the test's API. */
 function MountedStatus({ loaded }: { loaded: LoadedSite | undefined }) {
-  return <AutosaveStatus session={session} loaded={loaded} api={api} />;
+  return <AutosaveStatus session={session} loaded={loaded} api={api} siteWide={siteWide} />;
 }
 
 beforeEach(() => {
@@ -72,7 +73,7 @@ describe("useAutosave", () => {
 
     expect(container.textContent).toBe("");
     // Main isn't kept waiting for an answer: there's nothing to save (#3018).
-    expect(await flushRequest?.()).toBe("saved");
+    expect(await flushRequest?.(true)).toBe("saved");
     expect(api.project.commit).not.toHaveBeenCalled();
   });
 
@@ -85,7 +86,7 @@ describe("useAutosave", () => {
     await act(async () => session.edit("props", "Changed site name", rename));
     expect(container.textContent).toBe("Saving…");
 
-    await act(async () => flushRequest?.());
+    await act(async () => flushRequest?.(true));
     expect(api.project.commit).toHaveBeenCalledTimes(1);
     expect(container.textContent).toBe("Saved");
   });
@@ -112,7 +113,7 @@ describe("SaveStatus", () => {
     );
     session.edit("props", "Changed site name", rename);
 
-    await act(async () => flushRequest?.());
+    await act(async () => flushRequest?.(true));
 
     const notSaved = container.querySelector('[data-status="error"] button');
     expect(notSaved?.textContent).toBe("Not saved");

@@ -136,9 +136,9 @@ export function LayersPanel({
     click,
     keyDown,
     startRename: setRenaming,
-    renamed: (id, name) => {
+    rename: actions.rename,
+    renamed: (id) => {
       setRenaming(null);
-      if (name !== undefined) actions.rename(id, name);
       focusRow(id);
     },
     // Selects the layer first, so the menu acts on it.
@@ -169,7 +169,8 @@ export function LayersPanel({
       click: (event, row) => latest.current.click(event, row),
       keyDown: (event, row) => latest.current.keyDown(event, row),
       startRename: (id) => latest.current.startRename(id),
-      renamed: (id, name) => latest.current.renamed(id, name),
+      rename: (id, name) => latest.current.rename(id, name),
+      renamed: (id) => latest.current.renamed(id),
       openMenu: hasMenu ? (id, at) => latest.current.openMenu?.(id, at) : undefined,
       setExpanded: (id, expanded) => latest.current.setExpanded(id, expanded),
       hover: (id) => latest.current.hover(id),
