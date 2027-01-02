@@ -629,21 +629,43 @@ describe("shortcuts", () => {
       const press = (on: EventTarget) =>
         on.dispatchEvent(key({ key: "d", ctrlKey: ctrl, metaKey: !ctrl, bubbles: true }));
       try {
+        // A popover, say: it has the keys only while the focus is in it.
         press(inDialog);
         expect(run).not.toHaveBeenCalled();
         press(document.body);
         expect(run).toHaveBeenCalledOnce();
-        // A modal dialog open, or a menu, with the key pressed elsewhere: still nothing.
-        dialog.setAttribute("aria-modal", "true");
-        press(document.body);
+        // A menu open, with the key pressed elsewhere: still nothing (a real dialog, a question and
+        // a popover: `native-menus-dialogs.test.tsx`).
         dialog.setAttribute("role", "menu");
-        dialog.removeAttribute("aria-modal");
         press(document.body);
         expect(run).toHaveBeenCalledOnce();
         // A menu closing, still in the page for its animation: the keys are the page's again.
         dialog.setAttribute("data-state", "closed");
         press(document.body);
         expect(run).toHaveBeenCalledTimes(2);
+        // Not with the focus still in the menu: the command chosen there may not have run yet.
+        press(inDialog);
+        expect(run).toHaveBeenCalledTimes(2);
+        // With it still in a dialog closing, they're the page's: but not for a key held down since.
+        for (const [times, role] of [
+          [3, "dialog"],
+          [4, "alertdialog"],
+        ] as const) {
+          dialog.setAttribute("role", role);
+          inDialog.dispatchEvent(
+            key({ key: "d", ctrlKey: ctrl, metaKey: !ctrl, bubbles: true, repeat: true }),
+          );
+          expect(run).toHaveBeenCalledTimes(times - 1);
+          press(inDialog);
+          expect(run).toHaveBeenCalledTimes(times);
+        }
+        // The press that closes it is its own, and the next one is the page's.
+        dialog.setAttribute("data-state", "open");
+        dialog.addEventListener("keydown", () => dialog.setAttribute("data-state", "closed"));
+        press(inDialog);
+        expect(run).toHaveBeenCalledTimes(4);
+        press(inDialog);
+        expect(run).toHaveBeenCalledTimes(5);
       } finally {
         dialog.remove();
       }

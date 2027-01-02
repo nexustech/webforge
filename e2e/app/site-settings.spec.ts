@@ -4,6 +4,7 @@ import { ProjectStore } from "@webforge/storage";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion, questionReady } from "./questions.js";
 import { saveStatus } from "./save-status.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -119,6 +120,51 @@ test.describe(() => {
     // The site kept its step: its name is still the saved one.
     await chooseFromMenu(app, page, "Site", "Site Settings…");
     await expect(name).toHaveValue("Rosa's");
+  });
+
+  test("Undo's and Redo's keys do nothing behind Settings or its question, and work as it closes (#3262)", async ({
+    app,
+  }) => {
+    const page = await app.firstWindow();
+    await expect(saveStatus(page)).toHaveText("Saved", { timeout: 30_000 });
+    await page.getByRole("tab", { name: "Undo History" }).click();
+    const { undoSteps: steps, undoPosition: at } = editor(page);
+    const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+    const name = dialog.getByLabel("Site name");
+    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    // Two steps, one of them undone: one to undo and one to redo, if the keys went to the site.
+    for (const each of ["Rosa's", "Rosa's Bakery"]) {
+      await chooseFromMenu(app, page, "Site", "Site Settings…");
+      await name.fill(each);
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await expect(steps).toHaveCount(3);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(at).toBe(1);
+
+    /** Presses every key of Undo and Redo; the history, read after, has not moved. */
+    const pressAll = async () => {
+      for (const keys of ["ControlOrMeta+z", "ControlOrMeta+Shift+z", "ControlOrMeta+y"]) {
+        await page.keyboard.press(keys);
+        expect(await at(), keys).toBe(1);
+      }
+    };
+    await chooseFromMenu(app, page, "Site", "Site Settings…");
+    await name.fill("Rosa");
+    await cancel.focus();
+    await pressAll();
+    await page.keyboard.press("Escape");
+    const question = page.getByRole("alertdialog");
+    await questionReady(question, "The question to discard changes");
+    await pressAll();
+    await answerQuestion(question, "Keep Editing", "The question to discard changes");
+    await expect(name).toHaveValue("Rosa");
+
+    // The same key straight after Cancel, while Settings fades: the site's, so it wasn't just late.
+    await cancel.click();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(at).toBe(2);
   });
 });
 

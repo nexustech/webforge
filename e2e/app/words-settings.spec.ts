@@ -9,8 +9,7 @@ import { editor, sideTab } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { APP_START_TIMEOUT_MS, MOTION_TAG, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { assistantStatus, draftedTexts, turnOnAssistant } from "./model-server.js";
-import { answerUnsaved } from "./save-status.js";
-import { closeSite, closeWindow, readSite, stubFileDialogs } from "./sites.js";
+import { closeWindow, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 import { wordsForOnePage } from "./words-dialog.js";
 
@@ -235,17 +234,6 @@ test("leaves nothing over the start screen, and no draft, when the site closes u
     await open.click();
     await expect(settings).toBeVisible();
 
-    if (process.platform === "darwin") {
-      // Only the system's menu bar can be reached over a dialog.
-      const { asked } = await answerUnsaved(app, "Close Without Saving");
-      await closeSite(app, page);
-      await expect(page.getByRole("dialog")).toHaveCount(0);
-      expect(await asked()).toEqual([]);
-      await page.getByRole("listitem").getByRole("button").first().click();
-      await waitForCanvas(page);
-      await expect(draft).toHaveCount(0);
-      return;
-    }
     // The site itself is saved, so nothing is asked, as with the draft alone: a box left unanswered
     // here would keep the app open.
     await closeWindow(app);

@@ -195,6 +195,37 @@ test("Theme Studio opens from the View menu, switches theme from a card, and und
     "true",
   );
   await expect.poll(async () => (await themeOf(page)).preset, UNTIL_SAVED).toBe("light");
+  // And its redo.
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(async () => (await themeOf(page)).preset, UNTIL_SAVED).toBe("atelier");
+});
+
+test("Undo with a slider held in Theme Studio takes back its change, not the step before (#3262)", async ({
+  app,
+  page,
+}) => {
+  const { addFromPanel, boxOf, canvas } = editor(page);
+  await addFromPanel("Sections", "Hero");
+  await expect(canvas.locator(".site-hero")).toHaveCount(1);
+  await chooseFromMenu(app, page, "Site", "Theme Studio…");
+  const studio = page.getByRole("dialog", { name: "Theme Studio" });
+  await studio.getByRole("tab", { name: "Sections and elements" }).click();
+  await studio
+    .getByRole("combobox", { name: "Section or element to style" })
+    .selectOption({ value: "Image" });
+  const slider = studio.locator('[data-field="hoverSpeed"]').getByRole("slider");
+  await slider.scrollIntoViewIfNeeded();
+  const before = await slider.inputValue();
+  const box = await boxOf(slider, "The slider");
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 4 });
+  await expect(slider).not.toHaveValue(before);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(slider).toHaveValue(before, UNTIL_SAVED);
+  await page.mouse.up();
+  // The Hero's step, the one before, stays.
+  await expect(canvas.locator(".site-hero")).toHaveCount(1);
 });
 
 test("Theme Studio's Text tab stays put as a font pairing with a longer line is chosen (#2434)", async ({

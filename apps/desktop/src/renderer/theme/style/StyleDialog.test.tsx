@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { NodeDoc } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
+import { undoReachesSite } from "../../editor/dialog-keys.js";
 import { preferencesForTest, sessionWith } from "../../testing/fixtures.js";
 import { followersOf } from "../../testing/followers.test-helper.js";
 import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
@@ -71,6 +72,8 @@ describe("StyleDialog (3.13a, CT-2)", () => {
     });
     const opened = session.history.entries().at(-1)?.id ?? null;
     act(() => state.setState({ open: true, since: opened, scope: "this" }));
+    // It edits the site as it goes, so Undo in it is the site's (#3262).
+    expect(undoReachesSite(document)).toBe(true);
 
     // A long session in it: past the history's 200 steps, its first step is dropped.
     const shadows = ["small", "medium", "large"] as const;
