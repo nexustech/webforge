@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import type { Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
@@ -6,6 +5,7 @@ import { editor, showUndoHistoryAtStart } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu, menuBarItems } from "./menus.js";
 import { answerQuestion } from "./questions.js";
+import { pressForReal } from "./real-keys.js";
 import { expect, test } from "./test.js";
 
 // On macOS the editor's menus are the menu bar's (LF-13), and Edit's Undo and Redo there register
@@ -99,16 +99,6 @@ async function typeInSettings(app: WebforgeApp) {
   await name.pressSequentially(" Bakery", { delay: 20 });
   await expect(name).toHaveValue(`${before} Bakery`);
   return { dialog, name, before };
-}
-
-/** Presses a key as a person does, through macOS, so the menu bar gets it: "z" with Cmd held. */
-async function pressForReal(app: WebforgeApp, key: string, held: string): Promise<void> {
-  await app.evaluate(({ app: self, BrowserWindow }) => {
-    self.focus({ steal: true });
-    BrowserWindow.getAllWindows()[0]?.focus();
-  });
-  const script = `tell application "System Events" to keystroke "${key}" using ${held}`;
-  execFileSync("osascript", ["-e", script], { timeout: 30_000 });
 }
 
 test("the menu bar's commands leave the site behind Settings alone (#3253)", async ({ app }) => {
