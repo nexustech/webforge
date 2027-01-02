@@ -57,19 +57,21 @@ export function useDraft(
     return result.holds !== stored;
   };
   /** Sets what's typed, or `text`: on Enter, and as the field is left. */
-  const set = (text = current?.text): boolean => saved(text, () => null);
+  const set = (text?: string): boolean => saved(text ?? current?.text, () => null);
   /**
    * As `set`, the field still in use: it goes on showing the text as it was typed, as a space at its
    * end may have a word to come, and until it holds the value, when that takes a moment.
    */
-  const finish = (text = current?.text): boolean =>
-    saved(text, (holds) => ({
+  const finish = (given?: string): boolean => {
+    const text = given ?? current?.text;
+    return saved(text, (holds) => ({
       text: text ?? holds,
       problem: null,
       for: stored,
       setTo: holds,
       done: true,
     }));
+  };
   useUnsetField(
     current === null || current.done === true || onlyOnEnter ? undefined : () => finish(),
   );

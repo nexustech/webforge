@@ -292,8 +292,8 @@ test.describe("an open dialog's changes (#3244)", () => {
     app,
     page,
   }) => {
-    const actions = page.getByRole("button", { name: "Actions for “Home”" });
-    await actions.click();
+    await editor(page).right.getByRole("tab", { name: "Site" }).click();
+    await page.getByRole("button", { name: "Actions for “Home”" }).click();
     await page.getByRole("menuitem", { name: "Page Settings…" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings for “Home”" });
     const name = dialog.getByRole("textbox", { name: "Page name" });
