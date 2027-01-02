@@ -416,7 +416,7 @@ export const itemsOf = (value: unknown): readonly ListItem[] =>
  * The names of the values that differ between `before` and `after` (#1439): a field typed in and
  * emptied again, or a list added to and emptied again, is the same as one never touched.
  */
-export function changedValues(before: FormValues, after: FormValues): ReadonlySet<string> {
+function changedValues(before: FormValues, after: FormValues): ReadonlySet<string> {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   return new Set(
     [...keys].filter((key) => {
