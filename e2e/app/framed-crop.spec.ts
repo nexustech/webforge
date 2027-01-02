@@ -287,8 +287,8 @@ test.describe("out of a frame", () => {
         "base64",
       );
     };
-    /** The share of `part`'s pixels that are another colour on the canvas than on the site. */
-    const apart = async (part: string, at = 0) =>
+    /** The share of a picture's pixels that are another colour in one shot than in the other. */
+    const apart = (ours: string, its: string) =>
       reader.evaluate(
         async (shots) => {
           const [here, there] = await Promise.all(
@@ -324,19 +324,29 @@ test.describe("out of a frame", () => {
           }
           return count / (across * down);
         },
-        [
-          await shotOf(page, canvas.locator(part).nth(at)),
-          await shotOf(site, site.locator(part).nth(at)),
-        ],
+        [ours, its],
       );
 
-    const found = {
-      logo: await apart(".site-logo"),
-      turned: await apart('.site-image:has(img[alt="turned"])'),
-      framed: await apart('.site-image:has(img[alt="logo"])'),
-      footer: await apart('.site-image:has(img[alt="logo"])', 1),
-    };
-    console.log(found);
-    for (const [name, share] of Object.entries(found)) expect.soft(share, name).toBeLessThan(0.02);
+    const logos = '.site-image:has(img[alt="logo"])';
+    for (const [name, part, at] of [
+      ["the logo", ".site-logo", 0],
+      ["the turned photo", '.site-image:has(img[alt="turned"])', 0],
+      ["the framed logo", logos, 0],
+      ["the footer's logo", logos, 1],
+    ] as const) {
+      const ours = await shotOf(page, canvas.locator(part).nth(at));
+      const its = await shotOf(site, site.locator(part).nth(at));
+      for (const [where, shot] of [
+        ["canvas", ours],
+        ["site", its],
+      ] as const)
+        await test.info().attach(`${name}, ${where}`, {
+          body: Buffer.from(shot, "base64"),
+          contentType: "image/png",
+        });
+      const share = await apart(ours, its);
+      console.log(name, share);
+      expect.soft(share, name).toBeLessThan(0.02);
+    }
   });
 });

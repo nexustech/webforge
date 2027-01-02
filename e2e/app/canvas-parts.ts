@@ -71,24 +71,8 @@ function readParts(
   const shownOf = (image: HTMLImageElement, style: CSSStyleDeclaration): Shown => {
     if (!image.complete || image.naturalWidth === 0) return "a picture that hasn't loaded";
     const px = (value: string) => Number.parseFloat(value);
-    // Not `clientWidth` and `clientHeight`, whole numbers: half a pixel is a hundredth of a low one.
-    const roomIn = (size: string, ...edges: string[]) =>
-      px(size) -
-      (style.boxSizing === "border-box" ? edges.reduce((sum, edge) => sum + px(edge), 0) : 0);
-    const width = roomIn(
-      style.width,
-      style.paddingLeft,
-      style.paddingRight,
-      style.borderLeftWidth,
-      style.borderRightWidth,
-    );
-    const height = roomIn(
-      style.height,
-      style.paddingTop,
-      style.paddingBottom,
-      style.borderTopWidth,
-      style.borderBottomWidth,
-    );
+    const width = image.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+    const height = image.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
     const inset = /^inset\(([^)]*)\)$/.exec(style.getPropertyValue("object-view-box"))?.[1];
     const [top = 0, right = top, bottom = top, left = right] = (inset ?? "0%")
       .split(" ")
@@ -101,7 +85,9 @@ function readParts(
     const covers = fit === "cover";
     const across = covers ? Math.min(1, width / height / ratio) : 1;
     const down = covers ? Math.min(1, (ratio * height) / width) : 1;
-    const stretched = fit === "fill" ? width / height / ratio : 1;
+    // Both heights are whole pixels here, so one within a pixel of its shape's isn't stretched.
+    const own = width / ratio;
+    const stretched = fit === "fill" && Math.abs(own - height) > 1 ? own / height : 1;
     const at = style.objectPosition.split(" ");
     if (!at.every((each) => each.endsWith("%"))) return `object-position: ${style.objectPosition}`;
     const [x = 0, y = 0] = at.map((each) => px(each) / 100);
