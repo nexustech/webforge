@@ -1,5 +1,5 @@
 /** The kinds of place a site is published to, as closing during a publish asks about them (#3178). */
-export type PublishHost = "netlify" | "web-host";
+type PublishHost = "netlify" | "web-host";
 
 /** A publish that closing now would leave unfinished, or unheard of. */
 export type PublishAtStake = {

@@ -7,7 +7,7 @@ import { messageBox } from "./message-box.js";
 import type { PublishAtStake } from "./publish/publish-stage.js";
 
 /** What closing the open site now would cost: each is a reason to ask first. */
-export type LeavingReason =
+type LeavingReason =
   /** Its latest changes, which can't be saved (#3018). */
   | "unsaved"
   /** A publish to a web host, which would be left part-way (#3233). */
