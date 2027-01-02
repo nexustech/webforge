@@ -206,6 +206,16 @@ describe("the rule's steps (#3072)", () => {
     expect(step.value.length).toBeGreaterThanOrEqual(texts.length);
     expect(step.value).toEqual(findIn(contrastRule, site));
   });
+
+  it("are none for what no chosen colour reaches, as on most sites", () => {
+    const pieces = (look: Look) => {
+      const site = testSite([section(look), section({}, {}, "<p>Shut on Mondays</p>")]);
+      return [...ruleSteps(contrastRule, { site, catalogue: CATALOGUE })].length;
+    };
+    expect(pieces({})).toBe(0);
+    // The colour's own field, its section and the text in it, and nothing of the other section.
+    expect(pieces({ lookBackground: "neutral/80" })).toBe(3);
+  });
 });
 
 describe("each device, against the site with that device's values alone", () => {
