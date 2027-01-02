@@ -26,7 +26,7 @@ How a beta session differs from 5.4a's:
 
 ## One survey, two weeks into each round
 
-Two weeks after a round's build goes out, email every tester in the round these six questions. Answers come back as a reply, so they stay in the team's mailbox; no survey service is used, and nothing is sent by Webforge.
+Two weeks after a round's build goes out, email every tester in the round these six questions, [all of them in Bcc](testers.md#email-everyone). Answers come back as a reply, so they stay in the team's mailbox; no survey service is used, and nothing is sent by Webforge.
 
 > Thanks for testing Webforge. Six quick questions; a line or two each is plenty, and you can skip any.
 >
