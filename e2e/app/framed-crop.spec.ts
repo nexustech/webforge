@@ -1,9 +1,10 @@
 import { deflateSync } from "node:zlib";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { ImageMeta, MediaId, NodeDoc, SiteDoc } from "@webforge/model";
 import { pngChunk, pngHeader, testNode, withPngOrientation } from "@webforge/model/testing";
 import type { ProjectStore } from "@webforge/storage";
 import { coloursOf, type Point } from "../screen-colour.js";
+import { chooseZoom, settledFit } from "./canvas-click.js";
 import { styled } from "./canvas-parts.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
@@ -255,6 +256,9 @@ test.describe("out of a frame", () => {
     await sizeWindow(app, page, { width: 1366, height: 768 });
     const { canvas } = editor(page);
     await expect(canvas.locator("img")).toHaveCount(4);
+    // As large as on the site.
+    await settledFit(page);
+    await chooseZoom(page, "100%");
     const site = await context.newPage();
     await openPreview(site, await previewAddress(app, page));
     const noScrollBar = "* { scrollbar-width: none !important; }";
@@ -265,15 +269,26 @@ test.describe("out of a frame", () => {
     await site.setViewportSize({ width, height: Math.max(height, 700) });
     const reader = await context.newPage();
 
-    const shotOf = async (part: Locator) => {
-      await part.scrollIntoViewIfNeeded();
-      for (const image of await part.locator("img").all())
-        await image.evaluate((img: HTMLImageElement) => img.decode());
-      const shot = await part.screenshot({ animations: "disabled", scale: "css" });
-      return shot.toString("base64");
+    /** `picture` and what's around it, its shadow and its turned corners, on `side`. */
+    const shotOf = async (side: Page, picture: Locator) => {
+      await picture.evaluate(async (element) => {
+        element.scrollIntoView({ block: "center", inline: "center" });
+        await element.querySelector("img")?.decode();
+      });
+      const box = await picture.boundingBox();
+      if (box === null) throw new Error("the picture isn't drawn");
+      const clip = {
+        x: Math.round(box.x) - 16,
+        y: Math.round(box.y) - 16,
+        width: Math.round(box.width) + 32,
+        height: Math.round(box.height) + 32,
+      };
+      return (await side.screenshot({ clip, animations: "disabled", scale: "css" })).toString(
+        "base64",
+      );
     };
     /** The share of `part`'s pixels that are another colour on the canvas than on the site. */
-    const apart = async (part: string) =>
+    const apart = async (part: string, at = 0) =>
       reader.evaluate(
         async (shots) => {
           const [here, there] = await Promise.all(
@@ -309,13 +324,17 @@ test.describe("out of a frame", () => {
           }
           return count / (across * down);
         },
-        [await shotOf(canvas.locator(part).first()), await shotOf(site.locator(part).first())],
+        [
+          await shotOf(page, canvas.locator(part).nth(at)),
+          await shotOf(site, site.locator(part).nth(at)),
+        ],
       );
 
     const found = {
       logo: await apart(".site-logo"),
-      photos: await apart('section:has(img[alt="turned"])'),
-      footer: await apart(".site-footer-column"),
+      turned: await apart('.site-image:has(img[alt="turned"])'),
+      framed: await apart('.site-image:has(img[alt="logo"])'),
+      footer: await apart('.site-image:has(img[alt="logo"])', 1),
     };
     console.log(found);
     for (const [name, share] of Object.entries(found)) expect.soft(share, name).toBeLessThan(0.02);

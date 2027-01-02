@@ -71,8 +71,24 @@ function readParts(
   const shownOf = (image: HTMLImageElement, style: CSSStyleDeclaration): Shown => {
     if (!image.complete || image.naturalWidth === 0) return "a picture that hasn't loaded";
     const px = (value: string) => Number.parseFloat(value);
-    const width = image.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
-    const height = image.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
+    // Not `clientWidth` and `clientHeight`, whole numbers: half a pixel is a hundredth of a low one.
+    const roomIn = (size: string, ...edges: string[]) =>
+      px(size) -
+      (style.boxSizing === "border-box" ? edges.reduce((sum, edge) => sum + px(edge), 0) : 0);
+    const width = roomIn(
+      style.width,
+      style.paddingLeft,
+      style.paddingRight,
+      style.borderLeftWidth,
+      style.borderRightWidth,
+    );
+    const height = roomIn(
+      style.height,
+      style.paddingTop,
+      style.paddingBottom,
+      style.borderTopWidth,
+      style.borderBottomWidth,
+    );
     const inset = /^inset\(([^)]*)\)$/.exec(style.getPropertyValue("object-view-box"))?.[1];
     const [top = 0, right = top, bottom = top, left = right] = (inset ?? "0%")
       .split(" ")
