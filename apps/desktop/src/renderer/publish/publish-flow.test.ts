@@ -507,6 +507,22 @@ describe("publishTo (4.5, F-PB-2)", () => {
     ]);
   });
 
+  it("replaces that notice when it's said again, and closes it once a publish is live (#3249)", async () => {
+    const unreadable: PublishResult = { status: "failed", reason: "list-unreadable" };
+    const partWay: PublishResult = { status: "failed", reason: "network", partWay: true };
+    const { flow } = flowOf({ results: [partWay, unreadable, unreadable, LIVE] });
+    for (let time = 0; time < 3; time += 1) await publishTo(flow, destination);
+
+    const [changed, first, second] = toast.error.mock.results.map(({ value }) => value);
+    expect(toast.dismiss).toHaveBeenCalledWith(first);
+    expect(toast.dismiss).not.toHaveBeenCalledWith(second);
+    // Nothing was sent since, so the website is still as that one says.
+    expect(toast.dismiss).not.toHaveBeenCalledWith(changed);
+    await publishTo(flow, destination);
+    expect(toast.dismiss).toHaveBeenCalledWith(second);
+    expect(toast.dismiss).toHaveBeenCalledWith(changed);
+  });
+
   it.each(["publish", "republish"])(
     "shows what the host refused to remove after a %s, its cancel too late or not (#3197)",
     async (how) => {

@@ -1,6 +1,6 @@
 import type { PublishDestination } from "@webforge/model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { closeMayHaveChanged, saySettled, type ToSay } from "./publish-notices.js";
+import { closeNoticesOf, saySettled, type ToSay } from "./publish-notices.js";
 
 const notices = vi.hoisted(() => ({ count: 0 }));
 const toast = vi.hoisted(() => ({
@@ -27,7 +27,7 @@ const settled = (of: Partial<ToSay>): ToSay => ({
 });
 
 beforeEach(() => {
-  closeMayHaveChanged(destination);
+  closeNoticesOf(destination);
   vi.clearAllMocks();
 });
 

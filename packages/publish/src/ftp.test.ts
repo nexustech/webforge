@@ -449,6 +449,29 @@ describe("asking an FTP host about a file it won't give (#3249)", () => {
     },
   );
 
+  it.each(
+    ["451 Local error", "426 Transfer aborted"].flatMap((reply) =>
+      withRules.map((on) => ({ on, reply })),
+    ),
+  )(
+    "passes over '$reply' to reading .htaccess only when its list says nothing was left, and redirects are off (on: $on)",
+    async ({ on, reply }) => {
+      const own = { ".htaccess": OWN };
+      await publishOverLeft(own, false, undefined);
+      const list = readFileSync(join(hides.site, MANIFEST_FILE), "utf8");
+      expect(JSON.parse(list).rulesSettled).toBe(true);
+      const fails = (command: string, path: string) =>
+        command === "RETR" && path === HTACCESS && reply;
+
+      const settled = await publishOverLeft({ ...own, [MANIFEST_FILE]: list }, on, fails);
+      expect(settled.ended).toMatchObject(on ? { code: "network" } : { type: "published" });
+      expect(settled.held).toEqual(own);
+      // Without that, there may be something to put right.
+      const unsettled = await publishOverLeft(own, on, fails);
+      expect(unsettled.ended).toMatchObject({ code: "network" });
+    },
+  );
+
   it.each(withRules.flatMap((on) => [RULES_COPY, OLD_RULES_COPY].map((path) => ({ on, path }))))(
     "says so of $path when the host won't say if .htaccess is there (redirects: $on)",
     async (each) => {

@@ -1,4 +1,4 @@
-import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
+import { toast } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
   type KeepsCode,
@@ -25,10 +25,11 @@ import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 import {
-  closeMayHaveChanged,
+  closeNoticesOf,
   sayCancelled,
   sayFailedPartWay,
   sayFailedUnsure,
+  sayListUnreadable,
   saysAll,
 } from "./publish-notices.js";
 
@@ -218,16 +219,15 @@ async function publishChecked(
     });
     // A notice of its own, not the progress's changed in place: it opens in front of any that came
     // since and stays, such as the links a delete left behind (#2873).
-    const fail = (message: string, options?: typeof UNTIL_CLOSED) => {
+    const fail = (message: string) => {
       toast.dismiss(progress);
-      if (options === undefined) toast.error(message);
-      else toast.error(message, options);
+      toast.error(message);
     };
     switch (result.status) {
       case "published": {
         toast.dismiss(progress);
         // What's live there is known now, whatever a stopped publish before it did.
-        closeMayHaveChanged(destination);
+        closeNoticesOf(destination);
         const { status: _published, leftOut, sizes, ...live } = result;
         // The open site's only: a saved version isn't what Site Check is about.
         if (sizes !== undefined && versionId === undefined) {
@@ -280,10 +280,12 @@ async function publishChecked(
         {
           const why = publishFailure(result, site, { reached, version: versionId !== undefined });
           // One about .htaccess may come before any file changed, but what it says is as lasting.
-          if (result.partWay !== true && !saysAll(result.reason)) {
-            // It names a file to quote to the host, so it's there until it's closed.
-            return void fail(why, result.reason === "list-unreadable" ? UNTIL_CLOSED : undefined);
+          if (result.reason === "list-unreadable") {
+            toast.dismiss(progress);
+            sayListUnreadable(destination, why);
+            return;
           }
+          if (result.partWay !== true && !saysAll(result.reason)) return void fail(why);
           toast.dismiss(progress);
           sayFailedPartWay(destination, result.reason, why);
         }

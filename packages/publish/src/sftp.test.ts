@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
@@ -283,6 +283,36 @@ describe("sftpPublisher (0.3)", () => {
       expect(ended.held).toBe(held);
     },
   );
+
+  it.each([
+    { found: "no .htaccess", own: undefined },
+    { found: "the owner's own", own: "AuthType Basic\n" },
+  ])("publishes to a host that refuses every .ht* name, with $found (#3249)", async ({ own }) => {
+    const htaccess = join(server.site, ".htaccess");
+    const clear = () => {
+      server.refuse();
+      for (const path of [htaccess, join(server.site, MANIFEST_FILE)])
+        rmSync(path, { force: true });
+    };
+    clear();
+    onTestFinished(clear);
+    if (own !== undefined) writeFileSync(htaccess, own);
+    // It says the same of one that isn't there.
+    server.refuse((_request, path) => /\/\.ht[^/]*$/.test(path));
+
+    // The second removes an old page.
+    for (const files of [{ "index.html": "home", "old.html": "old" }, { "index.html": "home" }]) {
+      const events = await publish(files);
+      expect(events.at(-1)).toMatchObject({ type: "published" });
+    }
+    expect(existsSync(join(server.site, "old.html"))).toBe(false);
+    // With rules to write, it says the host refused, not that the file was being changed.
+    const rules = { ...build({ "index.html": "home" }), htaccess: "RewriteEngine On" };
+    const dest = { ...destination(server), redirectRules: true };
+    const asked = sftpPublisher(options).publish(rules, dest, AbortSignal.timeout(30_000));
+    expect(await failure(asked)).toMatchObject({ code: "rules-refused" });
+    expect(existsSync(htaccess) ? readFileSync(htaccess, "utf8") : undefined).toBe(own);
+  });
 
   it("sends each request at once, none held back until the last is acknowledged (#3249)", async () => {
     const atOnce = vi.spyOn(ssh2.Client.prototype, "setNoDelay");

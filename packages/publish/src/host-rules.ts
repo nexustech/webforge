@@ -171,7 +171,7 @@ type Mended = {
  *
  * The copy is never written over before `.htaccess` is whole, so a stop at any step leaves it. Throws
  * `rules-unfinished` when it can't put the file back, or can't tell whether it has to: a copy that may
- * be the only whole one is there and can't be read, or stands beside a file that can't. The copy is
+ * be the only whole one can't be read, or one that can stands beside a file that can't. The copy is
  * only there when a publish was about to change the file. Whatever the destination asks for, nobody
  * else would say so.
  */
@@ -200,8 +200,9 @@ async function* mendRules(
       const there = await files.isThere(HTACCESS_FILE);
       if (there !== "no") {
         // Cut short as it was sent, the copy came before any change, and nobody should restore it.
+        // One that can't be read either may not be there: some hosts refuse every name in `.ht`.
         const untouched =
-          (old && there === "yes") || (copy !== undefined && copyKind(copy) === "cut");
+          copy === undefined || copyKind(copy) === "cut" || (old && there === "yes");
         if (!untouched)
           throw rulesUnfinished(new Error("The host's .htaccess can't be read"), path);
         settled = false;
@@ -256,6 +257,8 @@ export async function* keepRedirectRules(
   files: RemoteFiles,
   publish: RulesPublish,
 ): AsyncGenerator<PublishEvent, boolean> {
+  // Nothing was left to put right, so a failure to read the file isn't of that.
+  if (publish.settled) publish.mended();
   const { current, settled } = publish.settled
     ? { current: await files.read(HTACCESS_FILE), settled: true }
     : yield* mendRules(files, publish);

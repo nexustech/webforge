@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Toaster, toast, UNTIL_CLOSED } from "@webforge/editor-ui";
+import { Toaster } from "@webforge/editor-ui";
 import { noticeStory } from "@webforge/editor-ui/stories";
 import type { PublishDestination } from "@webforge/model";
 import { testSite } from "@webforge/model/testing";
@@ -8,6 +8,7 @@ import {
   sayCancelled,
   sayFailedPartWay,
   sayFailedUnsure,
+  sayListUnreadable,
   saySettled,
   type ToSay,
 } from "./publish-notices.js";
@@ -86,7 +87,7 @@ export const RulesUnfinished: Story = noticeStory(() => {
 /** A list on the host that can't be read: nothing was sent, and it stays until it's closed (#3249). */
 export const ListUnreadable: Story = noticeStory(() => {
   const why = publishFailure({ status: "failed", reason: "list-unreadable" }, testSite());
-  toast.error(why, UNTIL_CLOSED);
+  sayListUnreadable(HOST, why);
 }, /nothing was sent/);
 
 /** A file on the host far too large to read, met once files had been sent (#2949). */
