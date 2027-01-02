@@ -191,9 +191,19 @@ test("keeps the title bar's form, and Publish's place, as Site Check's count cha
     "macOS's menus aren't in the title bar, so it has one form at these sizes",
   );
   test.slow();
+  // What the window's own buttons take of the 960 px window it opened in, the same at any width.
+  const taken = 960 - (await titleBarLayout(page)).room;
+  /** The step at `width`, once the bar's room is that width's: Linux tells of it late (#1341). */
   const stepAt = async (width: number) => {
     await sizeWindow(app, page, { width, height: 700, zoom: 1.5 });
-    return (await titleBarLayout(page)).step;
+    let step = Number.NaN;
+    await expect(async () => {
+      const layout = await titleBarLayout(page);
+      expect(Math.abs((width - taken) / 1.5 - layout.room)).toBeLessThanOrEqual(1);
+      expect(titleBarFaults(layout)).toEqual([]);
+      step = layout.step;
+    }).toPass({ timeout: OPEN_WAIT });
+    return step;
   };
   /** The narrowest screen, under `wide`, at 150% text whose bar has given up less than `step`. */
   const widthOf = async (step: number, wide: number) => {

@@ -15,7 +15,8 @@ export type CutText = {
  * - wider than its own box, as `truncate` (an ellipsis) or a hidden overflow cuts it;
  * - a word of it split across two lines, as `overflow-wrap` breaks one too long for its line
  *   ("element / s"): the word's Range then has a box on each line. A line may break after "-",
- *   "/", "–", "—" or "…" ("Full-/width"), so those part words.
+ *   "/", "–", "—" or "…" ("Full-/width"), so those part words; an
+ *   ellipsis stays with the word before it, so one alone on the next line is a split.
  *
  * Give it a box (a block, a flex or grid item), not an inline element, whose width is 0: the
  * Edit panel's label cells are `[data-field-label]`. One not drawn (no box) isn't counted.
@@ -37,7 +38,7 @@ export function cutText(root: Locator, selector: string): Promise<CutText> {
       const split: string[] = [];
       for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
         const words = node.textContent ?? "";
-        for (const match of words.matchAll(/[^\s\-/–—…]+/g)) {
+        for (const match of words.matchAll(/[^\s\-/–—…]+…?/g)) {
           const range = document.createRange();
           range.setStart(node, match.index);
           range.setEnd(node, match.index + match[0].length);

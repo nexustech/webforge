@@ -528,9 +528,10 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
 
 /**
  * The least the title bar's first row has to spare, in CSS px, with every optional control on, at the
- * least room there is (`LEAST_ROOM`, dialog-fit/round.ts; UR-16). It has one form at every width but
- * a small laptop's at 150% text, where this isn't asked for (#3080), so this is all the room a new control could take: when one doesn't fit, it replaces a control or goes
- * in a menu. Never lower the floor.
+ * least room there is (`LEAST_ROOM`, dialog-fit/round.ts; UR-16). It has one form at every width, so
+ * this is all the room a new control could take: when one doesn't fit, it replaces a control or goes
+ * in a menu. Never lower the floor. The exception, 150% text on a small laptop (#3080), where the
+ * row does give way, isn't held to it.
  */
 export const LEAST_SPARE = 20;
 
