@@ -274,7 +274,7 @@ const HARD_TEXTS: Readonly<Record<string, HardText>> = {
   iconHovered: { how: "hovered", ratio: 1.9, needed: 3, graphic: true, gradient: false },
   iconInBox: { how: "inBox", ratio: 1.2, needed: 3, graphic: true, gradient: false },
   titleHovered: { ...HOVERED, part: "title" },
-  subtitleHovered: { ...HOVERED, part: "subtitle", only: "phones" },
+  subtitleHovered: { ...HOVERED, part: "subtitle", only: "tablets" },
   tabletsOnly: { ...HOVERED, how: "behind", only: "phonesAndTablets" },
   computersOnly: { ...HOVERED, how: "own", only: "computers" },
 };

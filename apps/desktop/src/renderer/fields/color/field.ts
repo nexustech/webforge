@@ -14,6 +14,7 @@ import {
   hardToRead,
   knownPlaces,
   measuredOnce,
+  onEveryDevice,
   ownColourHard,
   placesBehind,
   type Said,
@@ -30,7 +31,7 @@ import {
 } from "@webforge/site-components";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { fieldTarget } from "../../editor/field-target.js";
-import { breakpointOf, DEVICES } from "../../editor/responsive-value.js";
+import { breakpointOf } from "../../editor/responsive-value.js";
 import { placed, placeFacts } from "../../editor/where-placed.js";
 import type { FieldRendererContext } from "../field-context.js";
 import { colourFieldRenderer } from "./ColourField.js";
@@ -82,31 +83,27 @@ function hardTextsIn(
     ...facts.componentOf(node.type)?.defaults,
     ...facts.valuesOf(node),
   });
-  /** `find`'s on each device: a computer's for one where every colour of `held` is the same. */
+  /** `find`'s on each device, by the colours of `held`. */
   const onDevices = (
     held: readonly NodeDoc[],
     find: (device: Breakpoint) => readonly HardToRead[],
-  ): readonly HardToRead[] => {
-    const others = new Set(held.flatMap((node) => otherDevices(valuesIn(node))));
-    const onComputers = find("desktop");
-    return DEVICES.flatMap((device) =>
-      others.has(device) ? find(device) : onComputers.map((each) => ({ ...each, device })),
-    );
-  };
+  ): readonly HardToRead[] =>
+    onEveryDevice(new Set(held.flatMap((node) => otherDevices(valuesIn(node)))), find);
   const own = valuesIn(target);
   const component = session.catalogue()[target.type];
   const look = facts.valuesOf(target);
   const coloured = Object.entries(component?.fields ?? {}).flatMap(([field, { kind }]) => {
     const use = kind === "color" ? colourUseOf(component, field, look) : undefined;
-    return use === undefined || look[field] === undefined ? [] : [{ field, use }];
+    return use === undefined || look[field] === undefined ? [] : [field];
   });
   const byItself = onDevices(nodes, (device) => {
     if (coloured.length === 0) return [];
     const behind = placesBehind(theme, nodes, facts, evens, device);
     if (behind === undefined) return [];
-    return coloured.flatMap(({ field, use }) => {
+    return coloured.flatMap((field) => {
+      const use = colourUseOf(component, field, look, device);
       const ref = resolveResponsive(look[field] as Responsive<unknown>, device);
-      if (typeof ref !== "string") return [];
+      if (typeof ref !== "string" || use === undefined) return [];
       return ownColourHard(theme, { node: target, field }, use, ref, behind, device) ?? [];
     });
   });
@@ -187,12 +184,13 @@ export const colourField = ({
     // What this field colours on the selected element, as Site Check asks it (#2945), with its
     // kind's look (3.12): a look's size sets the large-text threshold too.
     use: (name) => {
-      const { pageId, nodeId } = session.ui.getState();
+      const { pageId, nodeId, viewport } = session.ui.getState();
       const site = session.history.document.getState();
       const target = fieldTarget(site, session.library, pageId, nodeId);
       if (target === undefined) return colourUseOf(undefined, name, {});
       const { type, props } = target.node;
-      return colourUseOf(session.catalogue()[type], name, withLook(props, type, site.theme.looks));
+      const values = withLook(props, type, site.theme.looks);
+      return colourUseOf(session.catalogue()[type], name, values, breakpointOf(viewport));
     },
     there: () => answers().there,
     hardText: (name) => answers().hard.get(name),

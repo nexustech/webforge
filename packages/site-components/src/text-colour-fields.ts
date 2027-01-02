@@ -1,4 +1,10 @@
-import { TEXT_STYLES, type TextStyle } from "@webforge/model";
+import {
+  type Breakpoint,
+  type Responsive,
+  resolveResponsive,
+  TEXT_STYLES,
+  type TextStyle,
+} from "@webforge/model";
 import { type Hiding, hiddenFieldsOf, onEachDevice } from "./hidden-fields.js";
 
 /**
@@ -48,31 +54,39 @@ type Coloured = Hiding & {
 export type ColourUse = {
   /** A drawing, not text: graphics need 3:1 (WCAG 1.4.11, #670). */
   readonly graphic: boolean;
-  /** The text styles the text in it is set in, one for each device they differ on; none unknown. */
+  /** The text styles the text in it is set in, one for each device asked of that they differ on; none unknown. */
   readonly styles: readonly TextStyle[];
 };
 
 type Values = Readonly<Record<string, unknown>>;
 
+/** A size as `device` has it, or as each device does. */
+const sizesOn = (size: unknown, device: Breakpoint | undefined): readonly unknown[] =>
+  device === undefined
+    ? onEachDevice(size)
+    : [resolveResponsive(size as Responsive<unknown>, device)];
+
 /**
- * The text styles `component`'s text is set in with `values` (#670): one, or one for each device
- * its field's value differs on; none for a component that declares none.
+ * The text styles `component`'s text is set in with `values` (#670), on `device` or on them all: one, or
+ * one for each device its field's value differs on; none for a component that declares none.
  */
-function textStylesIn(component: Pick<Coloured, "textStyle">, values: Values): TextStyle[] {
+function textStylesIn(
+  component: Pick<Coloured, "textStyle">,
+  values: Values,
+  device: Breakpoint | undefined,
+): TextStyle[] {
   const { textStyle } = component;
   if (textStyle === undefined) return [];
   if (typeof textStyle === "string") return [textStyle];
-  const styles = onEachDevice(values[textStyle.field]).flatMap((one) =>
+  const styles = sizesOn(values[textStyle.field], device).flatMap((one) =>
     typeof one === "string" && Object.hasOwn(textStyle.styles, one) ? [textStyle.styles[one]] : [],
   );
   return [...new Set(styles.filter((style) => style !== undefined))];
 }
 
 /** The text styles a size of the Appearance group's gives text, `own` where it leaves it. */
-function sizedAs(size: unknown, own: TextStyle): TextStyle[] {
-  return [
-    ...new Set(onEachDevice(size).map((one) => TEXT_STYLES.find((style) => style === one) ?? own)),
-  ];
+function sizedAs(sizes: readonly unknown[], own: TextStyle): TextStyle[] {
+  return [...new Set(sizes.map((one) => TEXT_STYLES.find((style) => style === one) ?? own))];
 }
 
 /**
@@ -85,11 +99,14 @@ function sizedAs(size: unknown, own: TextStyle): TextStyle[] {
  * A section's title is an H2, or an H1 where it writes the page's main heading (the Hero's), and
  * its subtitle is body text, each unless the section's own text size says otherwise. Latest posts
  * draws its title as an H1 on the Blog's own pages, which the export makes: it's held to an H2's.
+ *
+ * Sized as on `device`; on every device, the smallest deciding, while not given.
  */
 export function colourUseOf(
   component: Coloured | undefined,
   field: string,
   own: Values,
+  device?: Breakpoint,
 ): ColourUse | undefined {
   const use = colouredBy(field);
   if (use === undefined || use === "ground" || use === "border") return undefined;
@@ -98,17 +115,20 @@ export function colourUseOf(
     case "own":
       return {
         graphic: component?.graphic === true,
-        styles: component === undefined ? [] : textStylesIn(component, values),
+        styles: component === undefined ? [] : textStylesIn(component, values, device),
       };
     case "title":
       return {
         graphic: false,
-        styles: sizedAs(values.lookSize, component?.mainHeading?.field === "title" ? "h1" : "h2"),
+        styles: sizedAs(
+          sizesOn(values.lookSize, device),
+          component?.mainHeading?.field === "title" ? "h1" : "h2",
+        ),
       };
     case "subtitle":
       return component?.subtitleField === undefined ||
         hiddenFieldsOf(component, values).has(component.subtitleField)
         ? undefined
-        : { graphic: false, styles: sizedAs(values.lookSubtitleSize, "body") };
+        : { graphic: false, styles: sizedAs(sizesOn(values.lookSubtitleSize, device), "body") };
   }
 }

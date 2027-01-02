@@ -26,7 +26,13 @@ import {
   placeInItem,
   unusedThere,
 } from "../fields.js";
-import { type HardToRead, ownColourHard, rowsOf, type Said } from "../hard-to-read.js";
+import {
+  type HardToRead,
+  onEveryDevice,
+  ownColourHard,
+  type Row,
+  rowsOf,
+} from "../hard-to-read.js";
 import { inSteps } from "../steps.js";
 import { textThereIn } from "../text-there.js";
 import type { CheckRule, Finding, FindingPlace } from "../types.js";
@@ -106,7 +112,7 @@ export const contrastRule: CheckRule = {
     };
     const marks = (placed: PlacedValue, refs: ReadonlySet<string>) => {
       // The first in each text that's hard to read, on each device.
-      const faults = devicesAt(placed).flatMap((device) => {
+      const faults = onEveryDevice(devicesAt(placed), (device) => {
         const behind = behindOf(placed, device);
         if (behind === undefined) return [];
         for (const ref of refs) {
@@ -118,17 +124,16 @@ export const contrastRule: CheckRule = {
       own(placed, faults);
     };
     const colours = (placed: PlacedValue) => {
-      const use = colourUseOf(
-        input.catalogue[placed.node.type],
-        placed.field,
-        valuesWithLook(placed.node.props, theme.looks?.[placed.node.type]),
-      );
-      if (use === undefined) return;
-      const faults = devicesAt(placed).flatMap((device) => {
+      const component = input.catalogue[placed.node.type];
+      const values = valuesWithLook(placed.node.props, theme.looks?.[placed.node.type]);
+      if (colourUseOf(component, placed.field, values) === undefined) return;
+      const faults = onEveryDevice(devicesAt(placed), (device) => {
+        const use = colourUseOf(component, placed.field, values, device);
         const ref = resolveResponsive(placed.value as Responsive<unknown>, device);
         const behind = typeof ref === "string" ? behindOf(placed, device) : undefined;
-        if (typeof ref !== "string" || behind === undefined) return [];
-        return ownColourHard(theme, placed, use, ref, behind, device) ?? [];
+        if (typeof ref !== "string" || behind === undefined || use === undefined) return [];
+        const fault = ownColourHard(theme, placed, use, ref, behind, device);
+        return fault === undefined ? [] : [fault];
       });
       own(placed, faults);
     };
@@ -196,14 +201,17 @@ const MARK_USE: ColourUse = { graphic: false, styles: [] };
 function findingsOf(
   place: FindingPlace,
   { computer, small }: ReturnType<typeof rowsOf>[number],
-  said: (row: Said) => Required<Pick<Finding, "key" | "values">>,
+  said: (row: Row) => Required<Pick<Finding, "key" | "values">>,
 ): Finding[] {
-  const findingOf = (row: Said): Finding & { readonly key: string } => {
+  const findingOf = (row: Row): Finding & { readonly key: string } => {
     const { key, values } = said(row);
-    const { ratio, needed, graphic, gradient, suggested, only } = row;
+    const { ratio, needed, graphic, gradient, suggested, only, device, devices } = row;
+    // Where it isn't on them all, a device it's on, the one measured first.
+    const isAll = devices.length === 3;
+    const on = [device, ...devices.filter((each) => each !== device)] as const;
     return {
       key,
-      place,
+      place: place.kind === "element" && !isAll ? { ...place, devices: on } : place,
       values: {
         ...values,
         ratio: Math.floor(ratio * 100) / 100,
@@ -217,15 +225,13 @@ function findingsOf(
     };
   };
   const first = computer && findingOf(computer);
-  if (small === undefined || small.device === "desktop") return first === undefined ? [] : [first];
+  if (small === undefined) return first === undefined ? [] : [first];
   const other = findingOf(small);
-  const shown = place.kind === "element" ? { ...place, device: small.device } : place;
   return [
     ...(first === undefined ? [] : [first]),
     {
       ...other,
       key: `${other.key}/small`,
-      place: shown,
       ...(first === undefined ? {} : { waitsFor: first.key }),
     },
   ];

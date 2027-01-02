@@ -38,6 +38,12 @@ const IDLE_TIMEOUT_MS = 1000;
 /** How long each of those turns is: under a frame, so the window still answers between them (#3072). */
 const BUSY_TURN_MS = 12;
 
+/**
+ * The least of an idle period a recheck uses, however little is left: with something always moving on a
+ * fast screen every one is short, and a large site has thousands of pieces.
+ */
+const IDLE_TURN_MS = 2;
+
 /** Calls `work` once the renderer is idle; on the next turn where it has no idle callbacks. */
 export function whenIdle(work: (deadline?: IdleDeadline) => void): void {
   if (typeof requestIdleCallback === "function") {
@@ -207,7 +213,7 @@ export function createSiteCheck(
       if (!live()) return;
       // No idle period in IDLE_TIMEOUT_MS, or none to be had: a busy window still gets there.
       const idle = deadline?.didTimeout === false ? deadline : undefined;
-      const end = performance.now() + BUSY_TURN_MS;
+      const end = performance.now() + (idle ? IDLE_TURN_MS : BUSY_TURN_MS);
       do {
         const piece = pieces.next();
         if (piece.done === true) {
@@ -216,7 +222,7 @@ export function createSiteCheck(
           show();
           return;
         }
-      } while (idle ? idle.timeRemaining() > IDLE_MARGIN_MS : performance.now() < end);
+      } while (performance.now() < end || (idle && idle.timeRemaining() > IDLE_MARGIN_MS));
       if (idle) whenIdle(step);
       else setTimeout(step, 0);
     };

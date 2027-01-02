@@ -210,7 +210,7 @@ describe("the window's own AI tools (4.9)", () => {
         text: "",
         lookTitleColor: "[#ffffff]",
         lookBackground: "[#000000]",
-        lookHoverColor: { $responsive: { desktop: "[#111111]", mobile: "[#eeeeee]" } },
+        lookHoverColor: { $responsive: { desktop: "[#111111]", tablet: "[#eeeeee]" } },
       },
     });
     const answer = setUp(site).tools.runSiteCheck();
@@ -218,11 +218,11 @@ describe("the window's own AI tools (4.9)", () => {
     const { found } = data as { found: { rule: string; places: object[]; facts?: object[] }[] };
     const contrast = found.find((each) => each.rule === "contrast");
     const at = contrast?.places.findIndex((place) => "nodeId" in place && place.nodeId === "story");
-    expect(contrast?.places[at ?? -1]).toMatchObject({ device: "mobile" });
+    expect(contrast?.places[at ?? -1]).toMatchObject({ devices: ["tablet"] });
     expect(contrast?.facts?.[at ?? -1]).toMatchObject({
       how: "hovered",
       part: "title",
-      device: "phones",
+      device: "tablets",
     });
     expect(JSON.stringify(answer)).not.toContain(MARKER);
   });

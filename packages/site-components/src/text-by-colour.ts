@@ -184,7 +184,7 @@ function writtenBy(
   const component = node && facts.componentOf(node.type);
   if (node === undefined || component === undefined) return undefined;
   const values = { ...component.defaults, ...facts.valuesOf(node) };
-  const own = colourUseOf(component, "lookColor", values);
+  const own = colourUseOf(component, "lookColor", values, device);
   // An Icon that follows its Background is drawn in the text's colour, where it isn't in Brand (#3009).
   if (followsGround(component, values)) return own;
   if (NOT_WRITTEN.has(node.type)) return undefined;
@@ -208,7 +208,7 @@ function writtenBy(
     const as = Object.hasOwn(TEXT_FIELDS, name) ? TEXT_FIELDS[name] : "none";
     if (as === "none") return [];
     if (inSection && as === "title") {
-      const title = colourUseOf(component, "lookTitleColor", values);
+      const title = colourUseOf(component, "lookTitleColor", values, device);
       return isColour(values.lookTitleColor, device) || title === undefined ? [] : [title];
     }
     const isSubtitle = inSection && name === component.subtitleField;
@@ -250,12 +250,17 @@ const COLOURING: readonly string[] = [
   ...PART_FIELDS.map(([, field]) => field),
   "lookGradientFrom",
   "lookGradientTo",
+  // How large a text is decides how much contrast it needs; `size` is a Heading's.
+  "size",
+  "lookSize",
+  "lookSubtitleSize",
 ];
 const SMALLER = ["tablet", "mobile"] as const satisfies readonly Breakpoint[];
 
 /**
- * The smaller devices on which an element with `values` has another colour than on a computer (#3031):
- * a text in it is measured there too, and only there, as it looks the same on the others.
+ * The smaller devices on which an element with `values` has another colour, or another size of text, than
+ * on a computer (#3031): a text in it is measured there too, and only there, as it's the same on the
+ * others.
  */
 export function otherDevices(values: Readonly<Record<string, unknown>>): readonly Breakpoint[] {
   const set = COLOURING.flatMap((field) => {
@@ -267,6 +272,12 @@ export function otherDevices(values: Readonly<Record<string, unknown>>): readonl
   );
 }
 
+/**
+ * Whether `device` draws a colour for when something's hovered: a phone never does, as the site's CSS has
+ * those for a pointer alone. A tablet counts as one that does, as a computer's narrow window is that wide.
+ */
+export const showsHovered = (device: Breakpoint): boolean => device !== "mobile";
+
 /** The last colour field chosen of `nodes` that a text in them is by; see {@link textsByColour}. */
 type Chosen = { readonly at: number; readonly field: string };
 
@@ -275,7 +286,8 @@ type Chosen = { readonly at: number; readonly field: string };
  * read on `device`: one for the colours at rest and one for those when hovered, where someone chose
  * them; one for each colour that shows while only some of what's round it is hovered (#3078); and one
  * for a section's title and its subtitle on its colour when hovered, each in a colour of its own, which
- * its own field measures at rest (#3065). Nothing where:
+ * its own field measures at rest (#3065). On a phone, those at rest alone ({@link showsHovered}).
+ * Nothing where:
  *
  * - it writes no text, or draws in the theme's own colours, whose pairs the Theme tab checks, as an Icon
  *   that follows its Background does on the page's surfaces, whatever Text colour is round it;
@@ -327,7 +339,8 @@ export function textsByColour(
     else if (backgroundColourOn(own, device) !== undefined) {
       behind = { at, field: "lookBackground" };
     }
-    if (hoverColourOn(own, device) !== undefined) hover = { at, field: "lookHoverColor" };
+    if (showsHovered(device) && hoverColourOn(own, device) !== undefined)
+      hover = { at, field: "lookHoverColor" };
     if (typeof surface === "object" && "box" in surface) {
       [behind, hover, box] = [undefined, undefined, at];
     }
@@ -335,7 +348,8 @@ export function textsByColour(
   const inBox = text !== undefined && box > text.at;
   if (behind === undefined && hover === undefined && !inBox) return [];
 
-  const { rest, hovered, partly = [], palette } = textDownTo(nodes, facts, device);
+  const { rest, hovered, palette, ...there } = textDownTo(nodes, facts, device);
+  const partly = (showsHovered(device) && there.partly) || [];
   const found: (Omit<TextByColour, "use"> & { readonly partly?: true })[] = [];
   const add = (
     { at, field }: Chosen,
@@ -423,7 +437,7 @@ function partsHovered(
     const each = { node, field: "lookHoverColor", how: "hovered", part, there } as const;
     if (!matters(each) || !hasWords(values[name])) return [];
     if (hiddenFieldsOf(component, values).has(name)) return [];
-    const use = colourUseOf(component, colour, values);
+    const use = colourUseOf(component, colour, values, device);
     return use === undefined ? [] : [{ ...each, use }];
   });
 }

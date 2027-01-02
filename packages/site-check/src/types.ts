@@ -28,8 +28,8 @@ export type FindingPlace =
         readonly id?: string;
         readonly field: string;
       };
-      /** The device to show it on, where that isn't a computer (#3031). */
-      readonly device?: Exclude<Breakpoint, "desktop">;
+      /** The devices it's on, the one to show it on first, where it isn't on them all (#3031). */
+      readonly devices?: readonly [Breakpoint, ...Breakpoint[]];
     }
   /** An item of the navigation menu. */
   | { readonly kind: "menu"; readonly itemId: string }

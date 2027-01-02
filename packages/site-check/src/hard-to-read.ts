@@ -1,6 +1,7 @@
 import type { Breakpoint, NodeDoc, ThemeTokens } from "@webforge/model";
 import {
   type ColourUse,
+  showsHovered,
   type TextByColour,
   type TextFacts,
   textsByColour,
@@ -137,6 +138,25 @@ export function ownColourHard(
   return { ...where, ratio, needed, graphic, gradient, suggested };
 }
 
+/**
+ * What `find` has on each device (#3031): measured on a computer and on `others`, and a computer's again on
+ * the rest, where all it reads is the same, but for a colour that a phone never shows.
+ */
+export function onEveryDevice(
+  others: ReadonlySet<Breakpoint>,
+  find: (device: Breakpoint) => readonly HardToRead[],
+): HardToRead[] {
+  const onComputers = find("desktop");
+  const smaller = (["tablet", "mobile"] as const).flatMap((device) =>
+    others.has(device)
+      ? find(device)
+      : onComputers.flatMap((each) =>
+          each.how === "hovered" && !showsHovered(device) ? [] : [{ ...each, device }],
+        ),
+  );
+  return [...onComputers, ...smaller];
+}
+
 /** The one of `found` that falls furthest short: a title needs less contrast than the text under it. */
 const worst = (found: readonly HardToRead[]): HardToRead | undefined =>
   found.reduce<HardToRead | undefined>(
@@ -182,20 +202,29 @@ function onlyOn(found: readonly HardToRead[]): OnlyOn | undefined {
 /** The worst of a fault's texts, with the devices it's on where it has to say so. */
 export type Said = HardToRead & { readonly only?: OnlyOn | undefined };
 
+/** One of {@link rowsOf}'s, with every device its fault is on. */
+export type Row = Said & { readonly devices: readonly Breakpoint[] };
+
+/** The devices `found` are on, each once. */
+const devicesOf = (found: readonly HardToRead[]) => [...new Set(found.map(({ device }) => device))];
+
 /**
- * What Site Check says of `found`, the faults of one field or more, on each device they were measured on
- * (#3031): the worst for each field, however many texts have it, on a computer; and the worst on a
+ * What Site Check says of `found`, the faults of one field or more ({@link onEveryDevice}'s, #3031): the worst for each field, however many texts have it, on a computer; and the worst on a
  * smaller device, where that isn't by the same colours as one on a computer.
  */
 export function rowsOf(
   found: Iterable<HardToRead>,
-): { readonly computer: Said | undefined; readonly small: Said | undefined }[] {
+): { readonly computer: Row | undefined; readonly small: Row | undefined }[] {
   return byField(found).map((faults) => {
     const computers = faults.filter(({ device }) => device === "desktop");
     const known = new Set(computers.map(({ by }) => by));
     const others = faults.filter(({ device, by }) => device !== "desktop" && !known.has(by));
-    const small = worst(others);
-    return { computer: worst(computers), small: small && { ...small, only: onlyOn(others) } };
+    const [computer, small] = [worst(computers), worst(others)];
+    const same = faults.filter(({ by }) => by === computer?.by);
+    return {
+      computer: computer && { ...computer, devices: devicesOf(same) },
+      small: small && { ...small, only: onlyOn(others), devices: devicesOf(others) },
+    };
   });
 }
 

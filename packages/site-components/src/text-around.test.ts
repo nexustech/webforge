@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOGUE } from "./catalogue-data.js";
 import { siteNode as node } from "./component-test-kit.test-helper.js";
 import { countedSections, isEvenSection } from "./counted-sections.js";
-import { isMainMark, takesTint, textDownTo } from "./text-around.js";
+import { drawnOn, isMainMark, takesTint, textDownTo } from "./text-around.js";
 
 // The one answer to what is behind a text and what colour it is there (#3026), as the Edit panel and
 // Site Check ask it. That it's what a page draws, for every kind, is e2e/export/text-there.spec.ts's.
@@ -175,6 +175,19 @@ describe("textDownTo in boxes that each have a colour for when they're hovered (
     expect(partly(shop)).toBeUndefined();
     expect(partly(shop, hovers("accent"))).toEqual(["primary"]);
     expect(partly(shop, hovers("accent"), hovers("neutral"))).toEqual(["primary", "accent"]);
+  });
+
+  it("counts one hovered on another device alone, as the stylesheet does (#3031)", () => {
+    const onPhones = (mobile: string) => ({ $responsive: { desktop: "theme", mobile } });
+    const box = node("Columns", { lookHoverColor: onPhones("accent/20") });
+    expect(partly(shop, box)).toEqual(["primary"]);
+    expect(partly(shop, box, hovers("neutral"))).toEqual(["primary", "primary"]);
+    expect(partly(section({ lookHoverColor: onPhones("primary") }), hovers("accent"))).toEqual([
+      "base-100",
+    ]);
+    // So a text on a see-through Background in it has the class for the section alone hovered.
+    const { rest } = drawnOn({ lookBackground: "secondary/20" }, down([shop, box]), "desktop");
+    expect(rest).toContain("wf-partly-hovered-1:");
   });
 
   it("counts what's hovered round something that covers it", () => {

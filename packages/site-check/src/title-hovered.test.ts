@@ -10,7 +10,7 @@ import { findIn, presetNamed } from "./test-site.test-helper.js";
 
 const studio = presetNamed("studio");
 const [WHITE, BLACK, PALE, GREY] = ["[#ffffff]", "[#000000]", "[#eeeeee]", "[#888888]"] as const;
-const phones = (desktop: string, mobile: string) => ({ $responsive: { desktop, mobile } });
+const tablets = (desktop: string, tablet: string) => ({ $responsive: { desktop, tablet } });
 type Look = Readonly<Record<string, unknown>>;
 
 const section = (look: Look, type = "TextSection", id = "s") =>
@@ -66,14 +66,16 @@ describe("a title and a subtitle with a colour of their own, hovered", () => {
     expect(rows({ ...off, lookHoverColor: PALE }, "Faq")).toEqual([]);
   });
 
-  it("say so where it's on phones only", () => {
-    expect(rows({ ...TITLE, lookHoverColor: phones("[#222222]", PALE) })).toEqual([
-      "s/lookHoverColor/hovered/small title phones",
+  it("say so where it's on tablets only, and nothing on a phone, which has no pointer", () => {
+    expect(rows({ ...TITLE, lookHoverColor: tablets("[#222222]", PALE) })).toEqual([
+      "s/lookHoverColor/hovered/small title tablets",
     ]);
-    const title = { lookTitleColor: phones("[#111111]", WHITE), lookHoverColor: PALE };
-    expect(rows({ ...title, lookBackground: phones(WHITE, BLACK) })).toEqual([
-      "s/lookHoverColor/hovered/small title phones",
+    const title = { lookTitleColor: tablets("[#111111]", WHITE), lookHoverColor: PALE };
+    expect(rows({ ...title, lookBackground: tablets(WHITE, BLACK) })).toEqual([
+      "s/lookHoverColor/hovered/small title tablets",
     ]);
+    const onPhones = { $responsive: { desktop: "[#222222]", mobile: PALE } };
+    expect(rows({ ...TITLE, lookHoverColor: onPhones })).toEqual([]);
   });
 
   it("are measured on what shows through a Hero's overlay", () => {

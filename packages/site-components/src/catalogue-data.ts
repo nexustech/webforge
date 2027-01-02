@@ -100,6 +100,7 @@ export { textDownTo } from "./text-around.js";
 export {
   choosesColour,
   otherDevices,
+  showsHovered,
   type TextByColour,
   type TextFacts,
   textsByColour,

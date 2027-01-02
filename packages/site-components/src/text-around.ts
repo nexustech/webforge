@@ -382,7 +382,8 @@ export function drawnOn(
   const own = textColourOn(values, device);
   const hoverOn = hoverColourOn(values, device);
   const covers = backgroundColourOn(values, device) !== undefined;
-  // Most items have no colour of their own.
+  // Most items have no colour of their own here. One hovered on another device still counts, as the
+  // site's stylesheet counts it on every device (#3078).
   if (
     own === undefined &&
     hoverOn === undefined &&
@@ -393,7 +394,15 @@ export function drawnOn(
       rest: "",
       hovered: "",
       links: NO_LINKS,
-      inside: around,
+      inside: hasHoverColour(values)
+        ? {
+            ...around,
+            ...insideOne(values, around, around.partly ?? [], {
+              on: around.hovered,
+              under: around.under.hovered,
+            }),
+          }
+        : around,
       beside: around.hovered,
       partly: around.partly ?? [],
     };

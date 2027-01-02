@@ -441,7 +441,7 @@ const HARD_TO_READ = testSite([
     text: "",
     lookTitleColor: "base-100",
     lookBackground: "neutral",
-    lookHoverColor: onSmaller("base-200", "neutral"),
+    lookHoverColor: onSmaller("neutral", "base-200"),
   }),
 ]);
 const hardToRead = (advanced: boolean) =>

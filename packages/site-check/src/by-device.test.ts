@@ -35,15 +35,15 @@ const PALE = "[#eeeeee]";
 describe("a colour for phones or tablets alone", () => {
   it("has a row that says which, and opens on that device", () => {
     const own = { lookColor: DARK };
-    for (const [background, device, only] of [
-      [perDevice("theme", DARK), "mobile", "phones"],
-      [perDevice("theme", "theme", DARK), "tablet", "tablets"],
-      [perDevice("theme", undefined, DARK), "tablet", "phonesAndTablets"],
+    for (const [background, devices, only] of [
+      [perDevice("theme", DARK), ["mobile"], "phones"],
+      [perDevice("theme", "theme", DARK), ["tablet"], "tablets"],
+      [perDevice("theme", undefined, DARK), ["tablet", "mobile"], "phonesAndTablets"],
     ] as const) {
       const [found, ...others] = findings(section({ lookBackground: background, ...own }));
       expect(others).toEqual([]);
       expect(found?.key).toMatch(/\/small$/);
-      expect(found?.place).toMatchObject({ kind: "element", device });
+      expect(found?.place).toMatchObject({ kind: "element", devices });
       expect(found?.values).toMatchObject({ device: only });
     }
   });
@@ -56,13 +56,13 @@ describe("a colour for phones or tablets alone", () => {
       findings(
         section({ lookBackground: perDevice("theme", "primary") }, { lookColor: DARK }, mark),
       ),
-      findings(section({ lookColor: DARK, lookHoverColor: perDevice("theme", DARK) })),
+      findings(section({ lookColor: DARK, lookHoverColor: perDevice("theme", "theme", DARK) })),
     ].map((all) =>
       all.map(({ key, values }) => [key.split("/").slice(2).join("/"), values?.device]),
     );
     expect(found[0]).toEqual([["lookColor/small", "phones"]]);
     expect(found[1]).toContainEqual(["text/primary/small", "phones"]);
-    expect(found[2]).toEqual([["lookHoverColor/hovered/small", "phones"]]);
+    expect(found[2]).toEqual([["lookHoverColor/hovered/small", "tablets"]]);
   });
 
   it("has no row of its own where the fault is the computer's", () => {
@@ -84,6 +84,107 @@ describe("a colour for phones or tablets alone", () => {
     expect(listed(found, [computer])).toEqual({ keys: [phone], ignored: 1 });
     expect(listed(found, [phone])).toEqual({ keys: [computer], ignored: 1 });
     expect(listed(found, [computer, phone])).toEqual({ keys: [], ignored: 2 });
+  });
+});
+
+describe("a colour for when hovered", () => {
+  const own = { lookColor: DARK };
+  const boxed = (id: string, look: Look, ...content: NodeDoc[]) =>
+    testNode("Columns", id, { ...look, columns: [testNode("Column", `${id}1`, { content })] });
+  const text = testNode("Text", "t", { text: "<p>Open late</p>" });
+
+  it("is never a phone's, which has no pointer", () => {
+    expect(findings(section({ ...own, lookHoverColor: perDevice("theme", DARK) }))).toEqual([]);
+    // Dark when hovered on all, and its text pale on a phone at rest: a computer's fault alone.
+    const pale = { lookColor: perDevice(PALE, DARK), lookBackground: perDevice(DARK, PALE) };
+    expect(findings(section({ ...pale, lookHoverColor: DARK }))).toEqual([]);
+    // Nor is the state between, with the section hovered and not the box in it.
+    const between = (lookHoverColor: unknown) =>
+      findings(
+        testNode("Section", "s", {
+          ...{ lookColor: PALE, lookBackground: DARK, lookHoverColor },
+          content: [boxed("c", { lookHoverColor: DARK }, text)],
+        }),
+      ).map(({ values }) => values?.device);
+    expect(between(perDevice("theme", PALE))).toEqual([]);
+    expect(between(perDevice("theme", "theme", PALE))).toEqual(["tablets"]);
+    const [found] = findings(section({ ...own, lookHoverColor: DARK }));
+    expect(found?.place).toMatchObject({ devices: ["desktop", "tablet"] });
+  });
+
+  it("names the box it's chosen on, where one round it has one for phones alone", () => {
+    const inner = boxed("d", { lookHoverColor: DARK }, text);
+    const look = { lookColor: PALE, lookBackground: DARK, lookHoverColor: PALE };
+    const node = testNode("Section", "s", {
+      lookHoverColor: perDevice("theme", "accent"),
+      content: [boxed("c", look, inner)],
+    });
+    expect(findings(node).map(({ key }) => key.split("/").slice(1).join("/"))).toEqual([
+      "c/lookHoverColor/hovered",
+    ]);
+  });
+});
+
+describe("a text of another size on a phone", () => {
+  const GREY = "[#888888]";
+  const title = (look: Look) =>
+    findings(testNode("TextSection", "s", { title: "Our story", text: "", ...look })).map(
+      ({ key, values }) => [key.split("/").slice(2).join("/"), values?.required, values?.device],
+    );
+  const white = { lookTitleColor: "[#ffffff]" };
+
+  it("needs the contrast of its size there, at rest and hovered", () => {
+    const larger = { lookSize: perDevice("body", "h1") };
+    const smaller = { lookSize: perDevice("h1", "body") };
+    const onGrey = { ...white, lookBackground: perDevice("[#000000]", GREY) };
+    expect(title({ ...onGrey, ...larger })).toEqual([]);
+    expect(title({ ...onGrey, ...smaller })).toEqual([["lookTitleColor/small", 4.5, "phones"]]);
+    // The same colours on them all: only its size differs.
+    expect(title({ ...white, lookBackground: GREY, ...smaller })).toEqual([
+      ["lookTitleColor/small", 4.5, "phones"],
+    ]);
+    const hovered = { ...white, lookBackground: "[#000000]", lookHoverColor: GREY };
+    expect(title({ ...hovered, ...smaller })).toEqual([]);
+    expect(title({ ...hovered, ...larger })).toEqual([["lookHoverColor/hovered", 4.5, undefined]]);
+  });
+
+  it("needs it in the section's Text colour too, and a subtitle in its own", () => {
+    const small = perDevice("h1", "body", "body");
+    const hovered = { lookBackground: "[#000000]", lookHoverColor: GREY };
+    expect(title({ ...hovered, lookColor: "[#ffffff]", lookSize: small })).toEqual([
+      ["lookHoverColor/hovered/small", 4.5, "tablets"],
+    ]);
+    const subtitle = { title: "", text: "<p>Since 1990</p>", lookSubtitleColor: "[#ffffff]" };
+    expect(title({ ...subtitle, lookBackground: GREY, lookSubtitleSize: small })).toEqual([
+      ["lookSubtitleColor/small", 4.5, "phonesAndTablets"],
+    ]);
+  });
+
+  it("is a Heading's own size too", () => {
+    // A small one there is under the size of large text.
+    const theme = presetNamed("harbour");
+    const heading = (size: unknown) =>
+      findings(
+        testNode("Section", "s", {
+          lookBackground: GREY,
+          content: [testNode("Heading", "h", { text: "Hours", size, lookColor: "[#ffffff]" })],
+        }),
+        theme,
+      ).map(({ values }) => values?.device);
+    const styles = CATALOGUE.Heading?.textStyle;
+    expect(styles).toMatchObject({ field: "size" });
+    expect(heading("large")).toEqual([]);
+    expect(heading("small")).toEqual([undefined]);
+    expect(heading(perDevice("large", "small"))).toEqual(["phones"]);
+    expect(heading(perDevice("small", "large", "large"))).toEqual([undefined]);
+    // In the colour it takes from its section, hovered.
+    const held = testNode("Heading", "h", {
+      text: "Hours",
+      size: perDevice("large", "small", "small"),
+    });
+    const look = { lookColor: "[#ffffff]", lookBackground: "[#000000]", lookHoverColor: GREY };
+    const found = findings(testNode("Section", "s", { ...look, content: [held] }), theme);
+    expect(found.map(({ values }) => values?.device)).toEqual(["tablets"]);
   });
 });
 
@@ -117,6 +218,7 @@ describe("each device, against the site with that device's values alone", () => 
     { lookBackground: perDevice("base-200", "neutral/80", "accent") },
     { ...gradient, lookGradientDirection: perDevice("none", "toRight") },
     { lookHoverColor: perDevice("theme", "neutral") },
+    { lookHoverColor: perDevice("theme", "neutral", "accent") },
     { lookBackground: perDevice("theme", "neutral"), colors: "inverse" },
   ];
   const COLOURS: readonly Look[] = [
@@ -151,6 +253,7 @@ describe("each device, against the site with that device's values alone", () => 
         .replace(/\/small$/, "")
         .replace(/\/(behind|hovered|inBox)$/, ""),
       isSmall: key.endsWith("/small"),
+      isHovered: values?.how === "hovered",
       waits: waitsFor !== undefined,
       colours: `${values?.foreground ?? ""} ${values?.ratio}`,
     }));
@@ -178,7 +281,10 @@ describe("each device, against the site with that device's values alone", () => 
               where,
             ).toEqual(desktop);
             const others = (["tablet", "mobile"] as const).flatMap((device) =>
-              faults(onlyOn(node, device), theme),
+              // A phone has no pointer, so it never shows a colour for when hovered.
+              faults(onlyOn(node, device), theme).filter(
+                ({ isHovered }) => device !== "mobile" || !isHovered,
+              ),
             );
             // By other colours than the computer's: in the same ones it's the computer's row.
             const expected = others.filter(

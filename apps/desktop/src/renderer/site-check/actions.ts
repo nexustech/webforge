@@ -21,6 +21,7 @@ import type { Finding, FindingPlace, SearchGuide } from "@webforge/site-check";
 import { type Catalogue, kindIn } from "@webforge/site-components/catalogue-data";
 import type { EditorSession } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
+import { breakpointOf } from "../editor/responsive-value.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { showElement } from "../editor/show-element.js";
 import { showSettings } from "../editor/show-settings.js";
@@ -82,8 +83,8 @@ function showCode(settings: SiteCheckActions["settings"]): void {
 /**
  * Shows where `place` is (F-CHK-1, click to jump): an element selected on its page (the Header's
  * and Footer's on the page shown, a shared section's in a copy of it, a Blog design's on a post,
- * and for one in a list's item its row in the Edit panel, brought to the front; for one on phones or
- * tablets only, in that view), a page in the
+ * and for one in a list's item its row in the Edit panel, brought to the front; for one that isn't on the
+ * device shown, in the view of one it's on), a page in the
  * Pages panel, Media, a setting in the Theme panel, Site Settings at the web address, Contact or
  * Search engines, or Settings' Custom Code. A guide opens its page in the browser.
  */
@@ -105,8 +106,11 @@ export function jumpTo(
         if (designAt(site, on) !== undefined) panels.show(SITE_PANEL_ID);
         return;
       }
-      // For a fault on a phone alone, the canvas and the Edit panel as they are there (#3031).
-      if (place.device !== undefined) session.setViewport(place.device);
+      // The canvas and the Edit panel as they are on a device it's on, a computer included (#3031).
+      const { devices } = place;
+      if (devices?.includes(breakpointOf(session.ui.getState().viewport)) === false) {
+        session.setViewport(devices[0]);
+      }
       // The element shown may be a copy of a shared section's, with an id of its own.
       const shown = session.ui.getState().nodeId;
       if (item?.id !== undefined && shown !== null) {

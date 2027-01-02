@@ -21,7 +21,8 @@ type Look = Readonly<Record<string, unknown>>;
 const FIELD: FieldSpec<"color"> = { kind: "color", label: "Colour", options: [] };
 const FIELDS = ["lookColor", "lookTitleColor", "lookSubtitleColor", "lookBackground"];
 const ALL = [...FIELDS, "lookHoverColor"];
-const [WHITE, BLACK, PALE, DARK] = ["[#ffffff]", "[#000000]", "[#eeeeee]", "[#222222]"];
+const [WHITE, BLACK, PALE] = ["[#ffffff]", "[#000000]", "[#eeeeee]"];
+const [DARK, GREY] = ["[#222222]", "[#888888]"];
 const story = (look: Look) =>
   testNode("TextSection", "s", { title: "Our story", text: "<p>Since 1990</p>", ...look });
 const holding = (look: Look, ...content: NodeDoc[]) =>
@@ -83,7 +84,7 @@ function rows(node: NodeDoc, id = "s") {
     .map((each) => ({
       field: ALL.find((name) => each.key.split("/").includes(name)) ?? each.key,
       says: describeDetail(each, site, siteLibrary, true) ?? "",
-      device: each.place.kind === "element" ? each.place.device : undefined,
+      device: each.place.kind === "element" ? each.place.devices?.[0] : undefined,
     }));
 }
 
@@ -122,24 +123,54 @@ const CASES: readonly (readonly [
     { lookTitleColor: [], lookHoverColor: ["title"] },
   ],
   [
-    "a title for phones only, lost when hovered",
+    "a title for tablets only, lost when hovered",
     story({
-      lookTitleColor: perDevice(DARK, WHITE),
-      lookBackground: perDevice(WHITE, BLACK),
+      lookTitleColor: perDevice(DARK, DARK, WHITE),
+      lookBackground: perDevice(WHITE, WHITE, BLACK),
       lookHoverColor: PALE,
       text: "",
     }),
-    { lookHoverColor: ["title", "On phones only."] },
+    { lookHoverColor: ["title", "On tablets only."] },
   ],
   [
-    "a hover colour for phones only",
+    "a hover colour for tablets only",
+    story({
+      lookTitleColor: WHITE,
+      lookBackground: BLACK,
+      lookHoverColor: perDevice(DARK, DARK, PALE),
+      text: "",
+    }),
+    { lookHoverColor: ["title", "On tablets only."] },
+  ],
+  [
+    "a hover colour for phones only, which never show one",
     story({
       lookTitleColor: WHITE,
       lookBackground: BLACK,
       lookHoverColor: perDevice(DARK, PALE),
       text: "",
     }),
-    { lookHoverColor: ["title", "On phones only."] },
+    {},
+  ],
+  [
+    "a title larger on phones, where its colours are nearer",
+    story({
+      lookTitleColor: WHITE,
+      lookBackground: perDevice(BLACK, GREY),
+      lookSize: perDevice("body", "h1"),
+      text: "",
+    }),
+    {},
+  ],
+  [
+    "a title smaller on phones, in the same colours",
+    story({
+      lookTitleColor: WHITE,
+      lookBackground: GREY,
+      lookSize: perDevice("h1", "body"),
+      text: "",
+    }),
+    { lookTitleColor: [undefined, "On phones only."] },
   ],
   [
     "a section in Reversed colours",
@@ -218,6 +249,16 @@ describe("the panel, with the site shown on another device than the fault's", ()
     expect(said()).toMatch(ONLY);
     act(() => session.setViewport("mobile"));
     expect(said()).not.toMatch(ONLY);
+  });
+
+  it("says of a colour when hovered, on a phone, that it's on the others", () => {
+    const look = { lookTitleColor: WHITE, lookBackground: BLACK, lookHoverColor: PALE, text: "" };
+    for (const each of [look, { ...look, lookBackground: perDevice(BLACK, DARK) }]) {
+      expect(panel(story(each), "mobile").lookHoverColor).toMatch(
+        /^On computers and tablets only\./,
+      );
+      expect(panel(story(each), "tablet").lookHoverColor).not.toMatch(ONLY);
+    }
   });
 
   it("names every other set of devices", () => {

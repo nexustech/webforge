@@ -16,7 +16,7 @@ import {
 } from "@webforge/site-components/catalogue-data";
 import { isStriped, type SeenBehind, seenBehind } from "@webforge/themes";
 import type { PlacedElement } from "./fields.js";
-import { type HardToRead, hardToRead, measuredOnce } from "./hard-to-read.js";
+import { type HardToRead, hardToRead, measuredOnce, onEveryDevice } from "./hard-to-read.js";
 import type { CheckInput } from "./types.js";
 
 /**
@@ -86,10 +86,8 @@ type Facts = ReturnType<typeof factsOf>;
 /** An element and those that hold it, outermost first. */
 type Held = Pick<PlacedElement, "ancestors" | "node">;
 
-/** The devices a text is measured on: a computer, then each where a colour round it is another. */
-type DevicesAt = (held: Held) => readonly Breakpoint[];
-
-const ON_COMPUTERS: readonly Breakpoint[] = ["desktop"];
+/** The devices a text is measured on beside a computer: each where a colour round it is another. */
+type DevicesAt = (held: Held) => ReadonlySet<Breakpoint>;
 
 /** Finds {@link DevicesAt} (#3031): most sites have no colours for one device alone. */
 function devicesIn({ componentOf, valuesOf }: Facts): DevicesAt {
@@ -103,7 +101,7 @@ function devicesIn({ componentOf, valuesOf }: Facts): DevicesAt {
   return ({ ancestors, node }) => {
     const others = new Set(devicesOf(node));
     for (const each of ancestors) for (const device of devicesOf(each)) others.add(device);
-    return others.size === 0 ? ON_COMPUTERS : ["desktop", ...others];
+    return others;
   };
 }
 
@@ -148,10 +146,13 @@ function hardToReadIn(
       if (!chosen.has(node) && !ancestors.some((each) => chosen.has(each))) return;
       const nodes = [...ancestors, node];
       const there = found.get(on) ?? [];
+      const others = devicesAt({ ancestors, node });
       for (const even of evens(nodes[0])) {
-        for (const device of devicesAt({ ancestors, node })) {
-          there.push(...hardToRead(theme, nodes, { ...facts, even }, measured, device));
-        }
+        there.push(
+          ...onEveryDevice(others, (device) =>
+            hardToRead(theme, nodes, { ...facts, even }, measured, device),
+          ),
+        );
       }
       if (there.length > 0) found.set(on, there);
     },

@@ -20,6 +20,7 @@ export {
   hardToRead,
   measuredOnce,
   type OnlyOn,
+  onEveryDevice,
   ownColourHard,
   type Said,
   saidOn,
