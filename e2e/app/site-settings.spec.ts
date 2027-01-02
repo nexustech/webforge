@@ -128,12 +128,7 @@ test.describe(() => {
     const page = await app.firstWindow();
     await expect(saveStatus(page)).toHaveText("Saved", { timeout: 30_000 });
     await page.getByRole("tab", { name: "Undo History" }).click();
-    const steps = editor(page).undoSteps;
-    /** Where the history stands: 0 at the newest step, counting back to "Opened page". */
-    const at = () =>
-      steps.evaluateAll((all) =>
-        all.findIndex((step) => step.getAttribute("aria-current") === "step"),
-      );
+    const { undoSteps: steps, undoPosition: at } = editor(page);
     const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
     const name = dialog.getByLabel("Site name");
     const cancel = dialog.getByRole("button", { name: "Cancel" });

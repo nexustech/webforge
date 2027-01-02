@@ -1,11 +1,5 @@
 // @vitest-environment happy-dom
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  EditorLevelProvider,
-} from "@webforge/editor-ui";
+import { EditorLevelProvider } from "@webforge/editor-ui";
 import { copiedNodeId, newSharedCopy, type SharedSectionId } from "@webforge/model";
 import { siteLibrary, starterPage } from "@webforge/site-components";
 import { extraLibrary } from "@webforge/site-components/testing";
@@ -27,6 +21,7 @@ import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { DialogForTest } from "../testing/open-dialogs.test-helper.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { windowServicesForTest } from "../testing/window-services.js";
 import type { WindowContext } from "./areas.js";
@@ -767,18 +762,7 @@ describe("Editor", () => {
 
     /** A dialog over the editor with a button and a field, its button focused. */
     const openDialog = async (editsSite = false) => {
-      await act(async () =>
-        overRoot.render(
-          <Dialog open>
-            <DialogContent editsSite={editsSite}>
-              <DialogTitle>Settings</DialogTitle>
-              <DialogDescription>Your settings.</DialogDescription>
-              <button type="button">Card</button>
-              <input aria-label="Name" />
-            </DialogContent>
-          </Dialog>,
-        ),
-      );
+      await act(async () => overRoot.render(<DialogForTest editsSite={editsSite} />));
       await act(async () => document.querySelector<HTMLElement>("[role=dialog] button")?.focus());
     };
     const closeDialog = () => act(async () => overRoot.render(null));
@@ -886,12 +870,7 @@ describe("Editor", () => {
         await act(async () =>
           overRoot.render(
             <>
-              <Dialog open={studio}>
-                <DialogContent editsSite>
-                  <DialogTitle>Theme Studio</DialogTitle>
-                  <DialogDescription>Your theme.</DialogDescription>
-                </DialogContent>
-              </Dialog>
+              <DialogForTest title="Theme Studio" open={studio} editsSite />
               <SiteWideConfirmDialog
                 confirm={siteWide}
                 dontAskAgain={{ label: "Don't ask me again", onConfirmed: () => undefined }}
@@ -899,6 +878,8 @@ describe("Editor", () => {
             </>,
           ),
         );
+        // Where the focus goes back to once the question is answered: a button, not its text.
+        await act(async () => document.querySelector<HTMLElement>("[role=dialog] button")?.focus());
         let change: Promise<void> = Promise.resolve();
         await act(async () => {
           change = siteWide

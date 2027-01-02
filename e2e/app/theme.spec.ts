@@ -204,9 +204,8 @@ test("Undo with a slider held in Theme Studio takes back its change, not the ste
   app,
   page,
 }) => {
-  const { left, canvas } = editor(page);
-  await left.getByRole("tab", { name: "Add" }).click();
-  await left.getByRole("button", { name: "Hero", exact: true }).click();
+  const { addFromPanel, boxOf, canvas } = editor(page);
+  await addFromPanel("Sections", "Hero");
   await expect(canvas.locator(".site-hero")).toHaveCount(1);
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
@@ -217,8 +216,7 @@ test("Undo with a slider held in Theme Studio takes back its change, not the ste
   const slider = studio.locator('[data-field="hoverSpeed"]').getByRole("slider");
   await slider.scrollIntoViewIfNeeded();
   const before = await slider.inputValue();
-  const box = await slider.boundingBox();
-  if (box === null) throw new Error("The slider isn't on the page.");
+  const box = await boxOf(slider, "The slider");
   await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 4 });

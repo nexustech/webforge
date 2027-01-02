@@ -1,15 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
 import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -21,6 +12,7 @@ import {
 } from "@webforge/editor-ui";
 import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { afterEach, describe, expect, it } from "vitest";
+import { DialogForTest, QuestionForTest } from "../testing/open-dialogs.test-helper.js";
 import { undoReachesSite } from "./dialog-keys.js";
 
 // What Undo and Redo reach outside a dialog's text (#3262), with the editor's real dialogs in the
@@ -29,16 +21,6 @@ import { undoReachesSite } from "./dialog-keys.js";
 afterEach(cleanup);
 
 type Over = "another" | "question" | "menu" | "popover";
-
-/** A dialog's content with its title, Theme Studio's if it edits the site. */
-function Content({ name, editsSite = false }: { name: string; editsSite?: boolean }) {
-  return (
-    <DialogContent editsSite={editsSite}>
-      <DialogTitle>{name}</DialogTitle>
-      <DialogDescription>{name}</DialogDescription>
-    </DialogContent>
-  );
-}
 
 /** A dialog, and what's open over it. */
 function Stack({
@@ -52,19 +34,9 @@ function Stack({
 }) {
   return (
     <>
-      <Dialog open={open}>
-        <Content name="Under" editsSite={editsSite} />
-      </Dialog>
-      <Dialog open={over === "another"}>
-        <Content name="New theme" />
-      </Dialog>
-      <AlertDialog open={over === "question"}>
-        <AlertDialogContent>
-          <AlertDialogTitle>Switch?</AlertDialogTitle>
-          <AlertDialogDescription>Every page.</AlertDialogDescription>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DialogForTest title="Under" open={open} editsSite={editsSite} />
+      <DialogForTest title="New theme" open={over === "another"} />
+      <QuestionForTest open={over === "question"} />
       <DropdownMenu open={over === "menu"}>
         <DropdownMenuTrigger>More</DropdownMenuTrigger>
         <DropdownMenuContent>

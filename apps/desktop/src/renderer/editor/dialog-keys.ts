@@ -1,12 +1,8 @@
-import { EDITS_SITE_ATTRIBUTE, OPEN_OVER_PAGE } from "@webforge/editor-ui/open-dialogs";
-
-/**
- * What can hold text of its own: a dialog, a question or a popover, which Radix gives a dialog's
- * role too. Broader than editor-ui's `OPEN_DIALOG`, which leaves popovers out, as this asks whose
- * text has the focus, not what is over the page (#3253). Not one closing, which keeps the focus a
- * moment after its answer.
- */
-const HOLDS_TEXT = ':is([role="dialog"], [role="alertdialog"]):not([data-state="closed"])';
+import {
+  EDITS_SITE_ATTRIBUTE,
+  OPEN_HOLDS_TEXT,
+  OPEN_OVER_PAGE,
+} from "@webforge/editor-ui/open-dialogs";
 
 /**
  * The `<input>` types that hold no text: a dialog's undo there is the site's. Every other type is
@@ -39,7 +35,7 @@ export function isDialogText(target: EventTarget | null): boolean {
     tagName?: string;
     type?: string;
   } | null;
-  if (element?.closest?.(HOLDS_TEXT) == null) return false;
+  if (element?.closest?.(OPEN_HOLDS_TEXT) == null) return false;
   switch (element.tagName) {
     case "INPUT":
       return !NOT_TEXT.has((element.type ?? "text").toLowerCase());

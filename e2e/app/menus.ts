@@ -131,16 +131,22 @@ interface SubmenuItem {
   readonly reason?: string;
 }
 
-/** In the menu bar's menu `menu`, the items of the submenu `submenu` opens, separators left out. */
-function submenuInMenuBar(
+/**
+ * In the menu bar's menu `menu`, its items, or those of the submenu `submenu` opens, separators left
+ * out. macOS only, as the other systems have no menu bar.
+ */
+export function menuBarItems(
   app: ElectronApplication,
   menu: string,
-  submenu: string,
+  submenu?: string,
 ): Promise<SubmenuItem[]> {
   return app.evaluate(
     ({ Menu }, [menuLabel, submenuLabel]) => {
       const top = Menu.getApplicationMenu()?.items.find((each) => each.label === menuLabel);
-      const opener = top?.submenu?.items.find((each) => each.label === submenuLabel);
+      const opener =
+        submenuLabel === undefined
+          ? top
+          : top?.submenu?.items.find((each) => each.label === submenuLabel);
       return (opener?.submenu?.items ?? [])
         .filter((each) => each.type !== "separator")
         .map((each) => ({
@@ -163,7 +169,7 @@ export async function submenuItems(
   menu: string,
   submenu: string,
 ): Promise<SubmenuItem[]> {
-  if (nativeMenus) return submenuInMenuBar(app, menu, submenu);
+  if (nativeMenus) return menuBarItems(app, menu, submenu);
   await openTitleBarMenu(page, menu);
   await page.getByRole("menuitem", { name: submenu, exact: true }).click();
   const items = page.getByRole("menu", { name: submenu }).getByRole("menuitem");

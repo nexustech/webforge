@@ -4,7 +4,7 @@ import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor, showUndoHistoryAtStart } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
-import { chooseFromMenu } from "./menus.js";
+import { chooseFromMenu, menuBarItems } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { expect, test } from "./test.js";
 
@@ -30,17 +30,15 @@ test.beforeEach(({ page: window }) => {
 const canvas = () => editor(page).canvas;
 const steps = () => editor(page).undoSteps;
 
-/** Where the history stands: 0 at the newest step, counting back to "Opened page". */
-const current = () =>
-  steps().evaluateAll((all) =>
-    all.findIndex((step) => step.getAttribute("aria-current") === "step"),
-  );
+/** Waits long enough for what was pressed or chosen to have run, if it was going to. */
+const settle = (ms = 500) =>
+  page.evaluate((wait) => new Promise((settled) => setTimeout(settled, wait)), ms);
 
 /** Waits for the history to stand at `at`, then a moment more: a second fire comes late too. */
 async function expectAt(at: number): Promise<void> {
-  await expect.poll(current).toBe(at);
-  await page.evaluate(() => new Promise((settled) => setTimeout(settled, 300)));
-  expect(await current()).toBe(at);
+  await expect.poll(editor(page).undoPosition).toBe(at);
+  await settle(300);
+  expect(await editor(page).undoPosition()).toBe(at);
 }
 
 /** Puts the focus on the canvas, in its frame, with the heading selected. */
@@ -85,9 +83,7 @@ test("Cmd+Z and Cmd+Shift+Z undo and redo one step, on the canvas and in the Edi
 
 /** A Hero added, as a step of the site's own behind whatever is opened next. */
 async function addHero(): Promise<void> {
-  const { left } = editor(page);
-  await left.getByRole("tab", { name: "Add" }).click();
-  await left.getByRole("button", { name: "Hero", exact: true }).click();
+  await editor(page).addFromPanel("Sections", "Hero");
   await expect(heroes()).toHaveCount(1);
 }
 const heroes = () => canvas().locator(".site-hero");
@@ -104,9 +100,6 @@ async function typeInSettings(app: WebforgeApp) {
   await expect(name).toHaveValue(`${before} Bakery`);
   return { dialog, name, before };
 }
-
-/** Waits long enough for a command sent from the menu bar to have run, if it was going to. */
-const settle = () => page.evaluate(() => new Promise((settled) => setTimeout(settled, 500)));
 
 /** Presses a key as a person does, through macOS, so the menu bar gets it: "z" with Cmd held. */
 async function pressForReal(app: WebforgeApp, key: string, held: string): Promise<void> {
@@ -128,8 +121,8 @@ test("the menu bar's commands leave the site behind Settings alone (#3253)", asy
     ["Edit", /^Duplicate/],
   ] as const) {
     await chooseFromMenu(app, page, menu, item);
-    await settle();
   }
+  await settle();
   // No question, no other dialog, and Settings as it was.
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(1);
@@ -198,29 +191,24 @@ test("a real Cmd+Z in a dialog's text, and in the colour picker's, takes back th
   await expect(heroes()).toHaveCount(1);
 });
 
-/** Edit's first two items, Undo and Redo: their names, and whether they're on or else why not. */
-const undoAndRedo = (app: WebforgeApp) =>
-  app.evaluate(({ Menu }) =>
-    (Menu.getApplicationMenu()?.items.find((each) => each.label === "Edit")?.submenu?.items ?? [])
-      .slice(0, 2)
-      .map((each) => [each.label, each.enabled, each.sublabel ?? ""]),
-  );
+/** Edit's first two items, Undo and Redo: their names, whether they're on, and why not. */
+const undoAndRedo = async (app: WebforgeApp) => (await menuBarItems(app, "Edit")).slice(0, 2);
 
 test("a real Cmd+Z and Cmd+Shift+Z work in a dialog's text on a site just opened (#3263)", async ({
   app,
 }) => {
   test.skip(process.env.CI === undefined, "macOS asks a person to allow the key presses");
   const off = [
-    ["Undo", false, "Nothing to undo."],
-    ["Redo", false, "Nothing to redo."],
+    { label: "Undo", enabled: false, reason: "Nothing to undo." },
+    { label: "Redo", enabled: false, reason: "Nothing to redo." },
   ];
   await expect.poll(() => undoAndRedo(app)).toEqual(off);
   const { dialog, name, before } = await typeInSettings(app);
   await expect
     .poll(() => undoAndRedo(app))
     .toEqual([
-      ["Undo", true, ""],
-      ["Redo", true, ""],
+      { label: "Undo", enabled: true },
+      { label: "Redo", enabled: true },
     ]);
   await pressForReal(app, "z", "command down");
   await expect(name).not.toHaveValue(`${before} Bakery`);
@@ -232,13 +220,17 @@ test("a real Cmd+Z and Cmd+Shift+Z work in a dialog's text on a site just opened
   await dialog.getByRole("button", { name: "Cancel" }).focus();
   await expect.poll(() => undoAndRedo(app)).toEqual(off);
   await name.fill(before);
-  await expect.poll(async () => (await undoAndRedo(app))[0]).toEqual(["Undo", true, ""]);
+  await expect
+    .poll(async () => (await undoAndRedo(app))[0])
+    .toEqual({ label: "Undo", enabled: true });
   await name.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => undoAndRedo(app)).toEqual(off);
 
   await addHero();
-  await expect.poll(async () => (await undoAndRedo(app))[0]).toEqual(["Undo Added Hero", true, ""]);
+  await expect
+    .poll(async () => (await undoAndRedo(app))[0])
+    .toEqual({ label: "Undo Added Hero", enabled: true });
 });
 
 test("Edit's Undo does nothing behind Settings with a button focused (#3262)", async ({ app }) => {

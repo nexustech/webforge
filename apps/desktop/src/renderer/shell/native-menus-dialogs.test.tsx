@@ -1,15 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -22,6 +13,7 @@ import { reason } from "@webforge/i18n";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { AppApi } from "../../shared/ipc/app.js";
+import { DialogForTest, QuestionForTest } from "../testing/open-dialogs.test-helper.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import {
   availability,
@@ -93,40 +85,6 @@ const NOTHING = { undo: [], redo: [], duplicate: 0 };
 
 const focus = (element: HTMLElement) => act(() => element.focus());
 
-function Settings({
-  open = true,
-  editsSite = false,
-  children,
-}: {
-  readonly open?: boolean;
-  readonly editsSite?: boolean;
-  readonly children?: ReactNode;
-}) {
-  return (
-    <Dialog open={open}>
-      <DialogContent editsSite={editsSite}>
-        <DialogTitle>Settings</DialogTitle>
-        <DialogDescription>Your settings.</DialogDescription>
-        <input aria-label="Name" />
-        <button type="button">Cancel</button>
-        {children}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Question({ open = true }: { readonly open?: boolean }) {
-  return (
-    <AlertDialog open={open}>
-      <AlertDialogContent>
-        <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
-        <AlertDialogDescription>They’ll be lost.</AlertDialogDescription>
-        <AlertDialogCancel>Keep Editing</AlertDialogCancel>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
 function Colour({ children }: { readonly children?: ReactNode }) {
   return (
     <PointPopover at={{ x: 10, y: 10 }} open onOpenChange={() => undefined} label="Colour">
@@ -158,7 +116,7 @@ describe("the menu bar's commands with something open over the page (#3253)", ()
   });
 
   it("leaves Undo and Redo to a dialog's text, and runs nothing else", () => {
-    render(<Settings />);
+    render(<DialogForTest />);
     focus(field("Name"));
     expect(chosen()).toEqual(TEXT);
     // On a button of it: nothing, as Undo's keys there (#3262).
@@ -167,7 +125,7 @@ describe("the menu bar's commands with something open over the page (#3253)", ()
   });
 
   it("undoes the site over a dialog that edits it as it goes, and runs nothing else (#3262)", () => {
-    render(<Settings editsSite />);
+    render(<DialogForTest editsSite />);
     focus(button("Cancel"));
     expect(chosen()).toEqual({ ...SITE, duplicate: 0 });
     focus(field("Name"));
@@ -176,9 +134,9 @@ describe("the menu bar's commands with something open over the page (#3253)", ()
 
   it.each(["date", "time", "number"])("never reaches the site from a %s field", (type) => {
     render(
-      <Settings>
+      <DialogForTest>
         <input aria-label="When" type={type} />
-      </Settings>,
+      </DialogForTest>,
     );
     focus(field("When"));
     expect(chosen()).toEqual(TEXT);
@@ -186,10 +144,10 @@ describe("the menu bar's commands with something open over the page (#3253)", ()
 
   it("asks text that keeps its own history first, and then leaves the browser's undo alone", () => {
     render(
-      <Settings>
+      <DialogForTest>
         {/* biome-ignore lint/a11y/useSemanticElements: editable text, as the code editor's is. */}
         <div role="textbox" tabIndex={0} aria-label="Code" contentEditable />
-      </Settings>,
+      </DialogForTest>,
     );
     const code = field("Code");
     const taken: string[] = [];
@@ -205,16 +163,16 @@ describe("the menu bar's commands with something open over the page (#3253)", ()
   it("runs nothing over a question or a menu, over a dialog too", () => {
     const { rerender } = render(
       <>
-        <Settings />
-        <Question open={false} />
+        <DialogForTest />
+        <QuestionForTest open={false} />
       </>,
     );
     // Asked from a field of the dialog, whose text Undo no longer reaches.
     focus(field("Name"));
     rerender(
       <>
-        <Settings />
-        <Question />
+        <DialogForTest />
+        <QuestionForTest />
       </>,
     );
     expect(screen.queryByRole("alertdialog")?.contains(document.activeElement)).toBe(true);
@@ -240,7 +198,7 @@ describe("the menu bar's commands with something open over the page (#3253)", ()
   });
 
   it("stops a command's keys with a dialog open and the focus outside it, on a notice", () => {
-    render(<Settings />);
+    render(<DialogForTest />);
     const press = () =>
       document.body.dispatchEvent(
         new KeyboardEvent("keydown", {
@@ -263,10 +221,10 @@ describe("a dialog fading out", () => {
   menusFadeOut("dialog-content");
 
   it("has the keys no more, though the focus is still in it", () => {
-    const { rerender } = render(<Settings />);
+    const { rerender } = render(<DialogForTest />);
     focus(field("Name"));
     expect(chosen()).toEqual(TEXT);
-    rerender(<Settings open={false} />);
+    rerender(<DialogForTest open={false} />);
     expect(document.querySelector('[data-state="closed"]')).not.toBeNull();
     expect(chosen()).toEqual(SITE);
   });
@@ -312,10 +270,10 @@ describe("Edit's Undo and Redo while a dialog's text has the focus (#3263)", () 
   it("are on and name no step, and main is told only as that changes", () => {
     oneStep();
     render(
-      <Settings>
+      <DialogForTest>
         <input aria-label="Tagline" />
         <input aria-label="When" type="date" />
-      </Settings>,
+      </DialogForTest>,
     );
     focus(field("Name"));
     expect(sends()).toEqual({ times: 1, last: OF_THE_TEXT });
@@ -337,10 +295,10 @@ describe("Edit's Undo and Redo while a dialog's text has the focus (#3263)", () 
 
   it("are the site's again as the dialog closes with the focus in its text", () => {
     oneStep();
-    const { rerender } = render(<Settings />);
+    const { rerender } = render(<DialogForTest />);
     focus(field("Name"));
     expect(sends().last).toEqual(OF_THE_TEXT);
-    rerender(<Settings open={false} />);
+    rerender(<DialogForTest open={false} />);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(sends()).toEqual({ times: 1, last: OF_THE_SITE });
   });

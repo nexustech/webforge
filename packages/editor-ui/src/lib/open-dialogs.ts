@@ -22,5 +22,12 @@ export const OPEN_OVER_PAGE = [
   open('[role="menu"]'),
 ].join(", ");
 
+/**
+ * What can hold text of its own: a dialog, a question or a popover, which Radix gives a dialog's
+ * role too. Broader than {@link OPEN_DIALOG}, as it asks whose text has the focus, not what is over
+ * the page (#3253).
+ */
+export const OPEN_HOLDS_TEXT = open(':is([role="dialog"], [role="alertdialog"])');
+
 /** The mark of a dialog that edits the site as it goes: `DialogContent`'s `editsSite`. */
 export const EDITS_SITE_ATTRIBUTE = "data-edits-site";
