@@ -392,7 +392,7 @@ describe("files named by hand", () => {
     const { passed, began } = run({ byHand, names: [FIT] }, [{ report: good(FIT, 5) }]);
     expect(passed).toBe(true);
     expect(option(began[0], "repeat-each")).toBe("5");
-    expect(option(began[0], "global-timeout")).toBe(String(26 * 60_000));
+    expect(option(began[0], "global-timeout")).toBe(String(35 * 60_000));
     expect(began[0]?.env.WEBFORGE_E2E_CPU_SLOWDOWN).toBe("2");
   });
 
@@ -413,7 +413,7 @@ describe("files named by hand", () => {
     const stopped = report([{ file: ADD, went: ["passed", "unreached"] }], { timedOut: true });
     const { passed, said } = run({ byHand }, [{ report: stopped, code: 1 }]);
     expect(passed).toBe(false);
-    expect(said).toContain("The tests didn't finish in 26 minutes");
+    expect(said).toContain("The tests didn't finish in 35 minutes");
   });
 
   it("fail when nothing in a file was tried", () => {
