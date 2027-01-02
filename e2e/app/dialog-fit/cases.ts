@@ -575,6 +575,7 @@ function largerCode(): FitCase {
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "View", "Use Advanced Mode");
       const add = await sideTab(page, "Left", "Add");
+      await add.getByRole("tab", { name: "Elements" }).click();
       await add.getByRole("button", { name: "Custom Code", exact: true }).click();
       await editor(page).right.getByRole("button", { name: "Open in a Larger Editor…" }).click();
       const dialog = await shown(page.getByRole("dialog", { name: "Custom Code: HTML" }));
@@ -596,6 +597,7 @@ function largerCode(): FitCase {
       await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
       await expect(editor(page).right.getByRole("textbox", { name: "HTML" })).toHaveCount(0);
       await chooseFromMenu(app, page, "View", "Use Simple Mode");
+      await (await sideTab(page, "Left", "Add")).getByRole("tab", { name: "Sections" }).click();
     },
   };
 }

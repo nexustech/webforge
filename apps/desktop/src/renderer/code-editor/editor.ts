@@ -101,7 +101,7 @@ const editorTheme = EditorView.theme({
   "&": {
     height: "100%",
     color: "var(--color-foreground)",
-    backgroundColor: "var(--color-background)",
+    backgroundColor: "var(--color-code)",
   },
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5" },
   ".cm-content": { caretColor: "var(--color-foreground)" },
@@ -111,7 +111,7 @@ const editorTheme = EditorView.theme({
     color: "var(--color-muted-foreground)",
     borderRight: "1px solid var(--color-border)",
   },
-  ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "var(--color-hover)" },
+  ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "var(--color-code-line)" },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
     backgroundColor: "var(--color-accent)",
   },
@@ -218,7 +218,8 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
   const { language, checks, onProblem } = options;
   const attributes = new Compartment();
   const attributesOf = (given: EditorOptions["attributes"]) =>
-    EditorView.contentAttributes.of({ ...given });
+    // In the Tab order by itself, as editable text; said too, for what reads only the attribute.
+    EditorView.contentAttributes.of({ tabindex: "0", ...given });
   /** What the checks read of the editor itself changed: how far it's parsed, or where they type. */
   const checksChanged = (update: ViewUpdate) =>
     syntaxTree(update.startState) !== syntaxTree(update.state) ||

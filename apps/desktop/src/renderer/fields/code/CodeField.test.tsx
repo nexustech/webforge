@@ -49,11 +49,13 @@ function Field(
 }
 
 describe("CodeField (#1223)", () => {
-  it("is a plain box in Simple mode, which reports what is typed and that the person is done", () => {
+  it("is a plain box in Simple mode, which reports what is typed and that the person is done", async () => {
     const onChange = vi.fn();
     const onCommit = vi.fn();
     render(<Field level="simple" onChange={onChange} onCommit={onCommit} />);
 
+    // Long enough for the editor, which has loaded already, to have taken its place.
+    await act(() => new Promise((done) => setTimeout(done, 200)));
     const box = screen.getByRole("textbox", { name: "HTML" });
     expect(box.tagName).toBe("TEXTAREA");
     fireEvent.change(box, { target: { value: "new" } });
@@ -156,6 +158,8 @@ describe("CodeField (#1223)", () => {
         timeout: 10_000,
       });
     await marked(true);
+    // Past any check still to come by itself.
+    await act(() => new Promise((done) => setTimeout(done, 1_500)));
     rerender(<Field value={code} field={allow} source={source} />);
     await marked(false);
     unmount();
