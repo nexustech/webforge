@@ -3,6 +3,9 @@ import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { SiteDoc } from "./site-doc.js";
 import { type ElementPlace, eachElement } from "./site-elements.js";
 
+/** The languages a site's own code is written in. */
+export type CodeLanguage = "html" | "css" | "javascript";
+
 /**
  * The kinds of element with HTML, CSS and script of their own, exported as they are, by type, with
  * the field it's in: Custom Code's `code` (2.11). Named here, as `model` can't read the catalogue,

@@ -12,7 +12,7 @@ import { starterSite } from "../../../shared/starter-site.js";
 import { fieldRenderers } from "../../fields/index.js";
 import { addMedia, imageFieldRenderer } from "../../media/index.js";
 import { chooserForTest } from "../../testing/chooser.test-helper.js";
-import { preferencesForTest, sessionWith } from "../../testing/fixtures.js";
+import { CODE_FOR_TEST, preferencesForTest, sessionWith } from "../../testing/fixtures.js";
 import { storyPreloadApi } from "../../testing/story-preload.js";
 import { currentPage } from "../editor-session.js";
 import { createImagePickRequests } from "../image-picks.js";
@@ -42,6 +42,7 @@ function setUp(members: readonly object[]) {
   const itemToShow: ItemRequests = createStore(() => ({}));
   const renderers = {
     ...fieldRenderers({
+      code: CODE_FOR_TEST,
       api: storyPreloadApi(),
       session,
       preferences: preferencesForTest(),

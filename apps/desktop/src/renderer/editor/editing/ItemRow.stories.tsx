@@ -9,7 +9,7 @@ import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { fieldRenderers } from "../../fields/index.js";
 import { imageFieldRenderer } from "../../media/index.js";
-import { preferencesForTest } from "../../testing/fixtures.js";
+import { CODE_FOR_TEST, preferencesForTest } from "../../testing/fixtures.js";
 import { dialogStory } from "../../testing/stories.js";
 import { storyPreloadApi } from "../../testing/story-preload.js";
 import type { EditorSession } from "../editor-session.js";
@@ -62,7 +62,15 @@ function Panel({
     }));
     const preferences = preferencesForTest();
     return {
-      ...fieldRenderers({ api, session, preferences, imagePicks, itemToShow, createTextEditor }),
+      ...fieldRenderers({
+        code: CODE_FOR_TEST,
+        api,
+        session,
+        preferences,
+        imagePicks,
+        itemToShow,
+        createTextEditor,
+      }),
       image: imageFieldRenderer({
         session,
         media: api.media,

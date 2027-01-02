@@ -1,5 +1,6 @@
 import { CompletionContext } from "@codemirror/autocomplete";
 import { css, cssLanguage } from "@codemirror/lang-css";
+import { htmlLanguage } from "@codemirror/lang-html";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import type { SiteDoc } from "@webforge/model";
@@ -47,6 +48,25 @@ describe("cssSiteCompletion (CT-8, 6.8)", () => {
     expect(complete("#ho|")?.labels).toEqual(["hours"]);
     expect(complete(".a { color: #ff| }")).toBeNull();
   });
+
+  it.each([
+    ['<div style="color:#f|">', null],
+    ['<div style="opacity:.5|">', null],
+    ["<div style='color: red; background:#h|'>", null],
+    // Still being written.
+    ['<div style="color:#f|', null],
+    ["<style>#ho|</style>", ["hours"]],
+    ["<style>.a { color: #f| }</style>", null],
+  ])("in HTML, %s (#1223)", (code, expected) => {
+    const at = code.indexOf("|");
+    const doc = code.replace("|", "");
+    const source = cssSiteCompletion(
+      () => data,
+      () => htmlLanguage.parser.parse(doc),
+    );
+    const found = source(new CompletionContext(EditorState.create({ doc }), at, true));
+    expect(found?.options.map((each) => each.label) ?? null).toEqual(expected);
+  });
 });
 
 /** What the editor marks in the stylesheet `css`, in order. */
@@ -63,7 +83,7 @@ describe("cssMarks and refusedMarks (CT-8)", () => {
       site,
       variables: ["--color-primary"],
       used,
-      allowListConfirmed: false,
+      allowed: { allowed: [], kept: [] },
       components: CATALOGUE,
     }).map((each) => ({
       text: text.slice(each.from, each.to),
@@ -96,6 +116,22 @@ describe("cssMarks and refusedMarks (CT-8)", () => {
     ]);
   });
 
+  it.each([
+    ["https://cdn.example.com/a.js", "html", /Site Check can keep a copy/],
+    ["https://cdn.example.com/a.js", "javascript", /allow its address in Settings/],
+    // Settings take only https:// addresses, so allowing it is no way out.
+    ["http://cdn.example.com/a.js", "html", /Change http:\/\/ to https:\/\/, or remove it\.$/],
+    [
+      "HTTP://cdn.example.com/a.js",
+      "javascript",
+      /Change http:\/\/ to https:\/\/, or remove it\.$/,
+    ],
+  ] as const)("says what to do about %s in %s (#1223)", (url, language, advice) => {
+    const code = language === "html" ? `<script src="${url}"></script>` : `load("${url}");`;
+    const marks = refusedMarks(code, language, { allowed: { allowed: [], kept: [] } });
+    expect(marks.map((each) => each.message)).toEqual([expect.stringMatching(advice)]);
+  });
+
   it("knows Tailwind's variables, --tw-*, and a variable read with a fallback", () => {
     // A look moved to CSS reads them (`text-xl`'s rule); `--text-xl` is Tailwind's, in the list.
     const moved = [
@@ -109,7 +145,7 @@ describe("cssMarks and refusedMarks (CT-8)", () => {
       site,
       variables: ["--color-primary", "--text-xl", "--text-xl--line-height"],
       used: { classes: new Set(["heading"]), ids: new Set<string>() },
-      allowListConfirmed: false,
+      allowed: { allowed: [], kept: [] },
       components: CATALOGUE,
     });
 

@@ -1,20 +1,32 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { EditorLevelProvider } from "@webforge/editor-ui";
 import type { PageId, SiteDoc } from "@webforge/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
+import { codeField } from "../fields/index.js";
 import { registerAppSettings, registerSettingsHost } from "../settings/index.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { appSettingsDepsForTest, preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { editorOf, readyCodeEditor, typeCode } from "../testing/code-editor.test-helper.js";
+import {
+  appSettingsDepsForTest,
+  CODE_FOR_TEST,
+  preferencesForTest,
+  sessionWith,
+} from "../testing/fixtures.js";
+import { fakePreloadApi } from "../testing/preload.js";
 import { registerSiteCode } from "./code-part.js";
 import { registerSiteSettings } from "./site-part.js";
 
 // Settings open while the site changes, as when an AI app works on it (#3126).
 
 afterEach(cleanup);
+readyCodeEditor();
+
+const api = fakePreloadApi();
 
 const user = userEvent.setup({ delay: null });
 
@@ -33,11 +45,17 @@ async function opened(prepare: (draft: SiteDoc) => void = () => undefined) {
   preferences.change({ editorLevel: "advanced" });
   registerAppSettings(settings, appSettingsDepsForTest({ preferences }));
   registerSiteSettings(settings, session, () => false);
-  registerSiteCode(settings, session, { preferences, commands });
+  registerSiteCode(settings, session, {
+    preferences,
+    commands,
+    renderers: { code: codeField({ ...CODE_FOR_TEST, session, canvas: () => api.canvas }) },
+  });
   registerSettingsHost({ commands, windowDialogs, settings, siteOpen: true });
   render(
     <CommandRegistryProvider registry={commands}>
-      <WindowDialogs registry={windowDialogs} />
+      <EditorLevelProvider level="advanced">
+        <WindowDialogs registry={windowDialogs} />
+      </EditorLevelProvider>
     </CommandRegistryProvider>,
   );
   act(() => void settings.show("site", "general"));
@@ -101,13 +119,13 @@ describe("Settings saved over a site that changed meanwhile (#3126)", () => {
   });
 
   it("doesn't mark code the person never saw as theirs, while they change another part (#649)", async () => {
-    const { site, edit, written, section, type, save } = await opened();
+    const { site, edit, written, section, save } = await opened();
     edit((draft) => {
       draft.code.js = "sent();";
       draft.settings.allowedExternalUrls = ["https://cdn.example.com"];
     });
     await section("Custom Code");
-    type(/^Stylesheet/, "a{}");
+    typeCode(await editorOf("Stylesheet (custom.css) (optional)"), "a{}");
     await save();
 
     expect(site().code).toMatchObject({ css: "a{}", js: "sent();" });
@@ -116,12 +134,12 @@ describe("Settings saved over a site that changed meanwhile (#3126)", () => {
   });
 
   it("judges code the person changed by what they wrote it in, though it was undone since (#649)", async () => {
-    const { session, site, written, section, type, save } = await opened((draft) => {
+    const { session, site, written, section, save } = await opened((draft) => {
       draft.code.js = "sent();";
     });
     act(() => void session.history.undo());
     await section("Custom Code");
-    type(/^Script/, "sent(); mine();");
+    typeCode(await editorOf("Script (custom.js) (optional)"), " mine();");
     await save();
 
     expect(site().code.js).toBe("sent(); mine();");

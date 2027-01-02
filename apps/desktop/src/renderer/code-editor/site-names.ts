@@ -149,3 +149,13 @@ export function createSiteFacts(
     },
   };
 }
+
+/** The reader of each open site, shared by its code editors: Settings draws four at once. */
+const readers = new WeakMap<object, SiteFactsReader>();
+
+/** `session`'s {@link createSiteFacts}, the same one each time. */
+export function siteFactsOf(session: Parameters<typeof createSiteFacts>[0]): SiteFactsReader {
+  const reader = readers.get(session) ?? createSiteFacts(session);
+  readers.set(session, reader);
+  return reader;
+}

@@ -12,6 +12,7 @@ import { unusedCssRules, withCodeWords } from "@webforge/site-check";
 import { textOnGround } from "@webforge/themes";
 import type { CodeChecks, CodeMark } from "./marks.js";
 import { type SiteNames, variablesIn } from "./site-names.js";
+import { suggestNames } from "./suggest.js";
 
 /**
  * The variables `css` reads for its text's colour on a Background (#2974), as *Move This Look to
@@ -25,10 +26,10 @@ const textOnVariables = (css: string, theme: Theme) =>
     })
     .map(textOnVariable);
 
-/** Whether the position the tree resolves `pos` to is inside a block of declarations. */
+/** Whether the position the tree resolves `pos` to is inside declarations: a rule's, or a `style="…"`'s. */
 function inDeclarations(tree: Tree, pos: number): boolean {
   for (let node: ReturnType<Tree["resolveInner"]> | null = tree.resolveInner(pos, -1); node; ) {
-    if (node.name === "Block") return true;
+    if (node.name === "Block" || node.name === "Attribute") return true;
     node = node.parent;
   }
   return false;
@@ -55,20 +56,8 @@ export function cssSiteCompletion(
     }
     const selector = context.matchBefore(/[.#][\w-]*$/);
     if (selector === null || inDeclarations(tree(context), context.pos)) return null;
-    const site = names();
-    const isClass = selector.text.startsWith(".");
-    const found = isClass ? site.classes : site.ids;
-    return {
-      from: selector.from + 1,
-      options: found.map(
-        (name): Completion => ({
-          label: name,
-          type: isClass ? "class" : "constant",
-          ...(isClass ? {} : { detail: t("codeEditor.complete.anchor") }),
-        }),
-      ),
-      validFor: /^[\w-]*$/,
-    };
+    const kind = selector.text.startsWith(".") ? "class" : "anchor";
+    return suggestNames(names(), kind, selector.from + 1);
   };
 }
 

@@ -1,16 +1,13 @@
 // @vitest-environment happy-dom
 import { forEachDiagnostic } from "@codemirror/lint";
-import { EditorView } from "@codemirror/view";
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { editorOf, readyCodeEditor } from "../testing/code-editor.test-helper.js";
 import { CodeEditor, type CodeEditorProps } from "./CodeEditor.js";
 
 afterEach(cleanup);
 
-// Loaded once here, so no test waits on the import, which a busy run can take seconds over.
-beforeAll(async () => {
-  await import("./editor.js");
-});
+readyCodeEditor();
 
 const props: CodeEditorProps = {
   code: "one",
@@ -20,13 +17,7 @@ const props: CodeEditorProps = {
   names: () => ({ variables: [], classes: [], ids: [] }),
 };
 
-/** The editor's view, once CodeMirror has drawn it. */
-async function viewOf(): Promise<EditorView> {
-  const box = await screen.findByRole("textbox", { name: "Script" });
-  const view = EditorView.findFromDOM(box);
-  if (view === null) throw new Error("No editor");
-  return view;
-}
+const viewOf = () => editorOf("Script");
 
 describe("CodeEditor (#1223)", () => {
   it("hears the site's changes from when it's drawn until it's gone", async () => {

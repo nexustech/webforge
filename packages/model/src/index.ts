@@ -501,6 +501,7 @@ export {
   allowListText,
   CODE_PARTS,
   type CodeKind,
+  type CodeLanguage,
   codeKindOf,
   cssNeedsTrust,
   type KeepsCode,

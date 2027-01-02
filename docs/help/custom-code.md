@@ -18,11 +18,31 @@ Your code goes into your website exactly as you write it. {appName} can't check 
 
 The **Custom Code** element, in the Add panel's **Advanced** group, places your own HTML on a page, wherever you put it. The editor shows the HTML without its scripts, styles or anything from the web; your website runs them. Use [Preview](preview.md) to see it working.
 
+Select it and write its code in the Edit panel. The page shows it as you type, and each pause in your typing is one step for **Undo**. For more room, drag the box's bottom corner, or choose **Open in a Larger Editor…**: there, nothing changes until you choose **Save**.
+
+## Writing code
+
+In Advanced mode, each box for code numbers its lines and colours its parts, and helps as you type. It suggests:
+
+- HTML tags and what they take, CSS properties, and JavaScript's own words;
+- your site's classes in a `class`, and your sections' anchors after `#` in a link;
+- the same classes and anchors in a script, in text that starts with `.` or `#`, and in the stylesheet, with your theme's variables too.
+
+Choose a suggestion with the arrow keys and Enter, or press Esc to close them. Ctrl+Space shows them when you want them.
+
+It underlines what may be wrong, and writes the most serious one under the box with its line:
+
+- a tag that isn't closed, or is closed in the wrong place, such as a `<div>` without its `</div>`. It waits until you leave the line;
+- a file from another website: [Site Check](site-check.md) would stop your site being exported with it. The mark goes once you allow its address in Settings. Only `https://` addresses can be allowed, so change one that starts with `http://` first;
+- in the stylesheet, what [the Stylesheet panel](stylesheet.md#writing-css) underlines.
+
+F8 goes to the next one. None of them stops you saving. Tab moves on to the next control, as in any other box.
+
 ## Code for every page
 
 **File › Settings…**, then **Custom Code** under _This site_ (or **Custom Code…** in Search Commands), holds code for the whole site. It's there in Advanced mode, or once the site has code:
 
-- **Stylesheet (custom.css):** CSS of your own. The [Stylesheet panel](stylesheet.md) edits it with suggestions, and shows it on the page as you type.
+- **Stylesheet (custom.css):** CSS of your own. The [Stylesheet panel](stylesheet.md) shows it on the page as you type.
 - **Script (custom.js):** JavaScript of your own. It never runs in the editor.
 - **HTML in every page's head**, and **HTML at the end of every page**.
 - **Allowed outside addresses:** your website loads nothing from other websites, so it works from any folder or host. If your code must load a file from another website, add that website's `https://` address here. Otherwise [Site Check](site-check.md) lists the file as a Must fix, and can keep a copy of it with your site instead. An address that isn't a web address starting with `https://` is marked, with what to change, as you move on from it or when you save.

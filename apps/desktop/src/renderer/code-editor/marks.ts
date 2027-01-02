@@ -1,8 +1,9 @@
 import { t } from "@webforge/i18n";
-import type { SiteDoc } from "@webforge/model";
+import type { CodeLanguage, SiteDoc } from "@webforge/model";
 import {
-  allowedFilesOf,
-  type CodeLanguage,
+  type AllowedFiles,
+  canKeepCopy,
+  isInsecure,
   refusedFiles,
   type UsedSelectors,
 } from "@webforge/site-check";
@@ -24,8 +25,8 @@ export type CodeChecks = {
   readonly variables: readonly string[];
   /** The classes and ids the pages have; left out, rules aren't checked for matching nothing. */
   readonly used?: UsedSelectors | undefined;
-  /** Whether the owner has confirmed the addresses Settings allow (#649). */
-  readonly allowListConfirmed: boolean;
+  /** The files from other websites that don't stop the export: allowed, or kept with the site. */
+  readonly allowed: AllowedFiles;
   /** The site's components as data, its own included (#2158): what writes the code they hold. */
   readonly components: Catalogue;
 };
@@ -37,13 +38,18 @@ export type CodeChecks = {
 export function refusedMarks(
   code: string,
   language: CodeLanguage,
-  { site, allowListConfirmed }: Pick<CodeChecks, "site" | "allowListConfirmed">,
+  { allowed }: Pick<CodeChecks, "allowed">,
 ): CodeMark[] {
-  // A copy of it can be kept with the site, but not for a script, whose addresses stay as they are.
-  const message = t(
-    language === "javascript" ? "codeEditor.lint.externalScript" : "codeEditor.lint.external",
-  );
-  return refusedFiles(code, language, allowedFilesOf(site, allowListConfirmed)).map(
-    ({ from, to }) => ({ from, to, severity: "error", message }),
-  );
+  return refusedFiles(code, language, allowed).map(({ from, to, url, kind }) => ({
+    from,
+    to,
+    severity: "error",
+    message: t(
+      isInsecure(url)
+        ? "codeEditor.lint.externalInsecure"
+        : canKeepCopy(url, kind, language)
+          ? "codeEditor.lint.external"
+          : "codeEditor.lint.externalOnly",
+    ),
+  }));
 }

@@ -15,7 +15,7 @@ import { themeVariables } from "./site-names.js";
 const data: CodeChecks = {
   site: starterSite(),
   variables: themeVariables(DEFAULT_THEME),
-  allowListConfirmed: false,
+  allowed: { allowed: [], kept: [] },
   components: CATALOGUE,
 };
 
@@ -60,7 +60,7 @@ describe("createEditor (#1223)", () => {
     const editor = createEditor(document.body, {
       code,
       language: "css",
-      label: "Code",
+      attributes: { "aria-label": "Code" },
       onChange: (next) => typed.push(next),
       names: () => ({ variables: [], classes: [], ids: [] }),
       ...options,
@@ -96,6 +96,25 @@ describe("createEditor (#1223)", () => {
     expect(editor.view.state.sliceDoc(0, editor.view.state.selection.main.head)).toBe(
       "/* more */\n.a {x",
     );
+  });
+
+  it("shows code with Windows line ends as it is, with no line added", () => {
+    const code = "<p>\r\none\r\ntwo\r\n</p>";
+    const { editor, typed } = open(code, { language: "html" });
+    editor.view.dispatch({ selection: { anchor: 5 } });
+
+    // As the site says it again each time anything on it changes.
+    editor.setCode(code);
+
+    expect(editor.view.state.doc.toString()).toBe("<p>\none\ntwo\n</p>");
+    expect(editor.view.state.selection.main.head).toBe(5);
+    expect(typed).toEqual([]);
+  });
+
+  it("says it's in the Tab order, so its scrolling box has something to focus", () => {
+    const { editor } = open(".a {}");
+
+    expect(editor.view.contentDOM.getAttribute("tabindex")).toBe("0");
   });
 
   it("fills the height its parent has, and scrolls inside it", () => {

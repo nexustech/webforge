@@ -100,7 +100,7 @@ export function specOf(field: FieldDef): FieldSpec | undefined {
     case "icon":
       return { kind: "icon", label };
     case "code":
-      return { kind: "code", label };
+      return { kind: "code", label, language: "html" };
     // Some of the site's pages (HF-8): see PagesField.
     case "pages":
       return { kind: "pages", label, from: field.from };
@@ -322,6 +322,10 @@ export type FieldsOptions = {
   readonly openStyle?: (() => void) | undefined;
   /** Shows where an Appearance field's value comes from (CT-3). */
   readonly revealSource?: ((target: string) => void) | undefined;
+  /** How a code field follows the site, and opens larger (#1223). */
+  readonly code?:
+    | ((name: string) => Pick<FieldSpec<"code">, "anchors" | "follow" | "openLarger">)
+    | undefined;
 };
 
 /**
@@ -448,6 +452,7 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
       [
         {
           ...spec,
+          ...(spec.kind === "code" ? options.code?.(name) : {}),
           name,
           group: fieldGroupOf(field),
           // A gradient's end without a colour shows the one it draws with (CT-10).
