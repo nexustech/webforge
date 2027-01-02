@@ -13,45 +13,28 @@ export const reasonOf = (command: Command): DisabledReasonText | undefined =>
  */
 const wrapping = (text: string) => <span className="min-w-0 max-w-88 break-words">{text}</span>;
 
-/** A row as tall as its name's lines (#1739), still a 24 px target on one line. */
-const GROWS = "h-auto min-h-7 py-0.5";
-
-/**
- * Whether `command`'s row needs room for a full label that wraps to a second line (#1739): a reason
- * line under it grows the row already, unless another row of its run shows the reason.
- */
-const grows = (command: Command, reasonShown: boolean) =>
-  command.fullLabel !== undefined && (reasonOf(command) === undefined || !reasonShown);
-
 /**
  * A menu or command box row's props for `command`: {@link reasonRow} for its reason, while it's
- * disabled and says why (#1010), and a row that grows to a second line for a full label that wraps
- * there (#1739), never cut (UI rules §1).
+ * disabled and says why (#1010).
  */
 export function commandRowProps(
   command: Command,
   /** Whether its row shows its reason, or another of its run does (`reasonsShown`, #2187). */
   reasonShown = true,
 ): ReturnType<typeof reasonRow> {
-  const props = reasonRow(reasonOf(command), reasonShown);
-  return grows(command, reasonShown) ? { ...props, className: GROWS } : props;
+  return reasonRow(reasonOf(command), reasonShown);
 }
 
 /**
  * A menu item's props for `command` (#2251): off with its reason while it's disabled, which the
- * item turns into its row's description and height, and a row that grows to a second line for a
- * full label that wraps there (#1739), where no reason line already grows it.
+ * item turns into its row's description and height.
  */
 export function commandItemProps(
   command: Command,
   /** Whether its row shows its reason, or another of its run does (`reasonsShown`, #2187). */
   reasonShown = true,
-): MenuItemAvailability & { readonly className?: string } {
-  return {
-    unavailable: reasonOf(command),
-    reasonShown,
-    ...(grows(command, reasonShown) ? { className: GROWS } : {}),
-  };
+): MenuItemAvailability {
+  return { unavailable: reasonOf(command), reasonShown };
 }
 
 /**

@@ -42,7 +42,7 @@ export function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         collisionPadding={collision}
-        className={cn(menuStyles.content, menuStyles.height.dropdownMenu, className)}
+        className={cn(menuStyles.content, menuStyles.room.dropdownMenu, className)}
         {...props}
         onAnimationStart={closing.onAnimationStart}
         onPointerDownOutside={closing.onPointerDownOutside}
@@ -231,7 +231,7 @@ export function DropdownMenuSubContent({
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
         collisionPadding={collision}
-        className={cn(menuStyles.content, menuStyles.height.dropdownMenu, className)}
+        className={cn(menuStyles.content, menuStyles.room.dropdownMenu, className)}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>

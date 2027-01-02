@@ -8,6 +8,7 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { openRecent } from "../testing/open-recent.js";
 import { createRecentList } from "./recent-list.js";
 import { registerOpenRecent } from "./register-open-recent.js";
@@ -43,6 +44,19 @@ const NAMESAKES: RecentSite[] = [
     fileName: "Bloom Bakery (Before Easter).wforge",
   },
   { ...recent("c", "Bloom Bakery", 7, false), folder: "Old websites" },
+  recent("d", "Rosa's Florist", 6, false),
+];
+
+/** Two sites with the longest names, told apart by file and by folder, and a name of one long word. */
+const LONG: RecentSite[] = [
+  { ...recent("a", LONG_NAMES.site, 9, false), fileName: LONG_NAMES.fileName },
+  { ...recent("b", LONG_NAMES.site, 8, false), folder: "Customer websites 2026 and after" },
+  recent(
+    "c",
+    "HightownPlumbingHeatingAndBathroomRenovationsLimitedOfHightownAndDistrict",
+    7,
+    false,
+  ),
   recent("d", "Rosa's Florist", 6, false),
 ];
 
@@ -132,5 +146,18 @@ export const SameNames: Story = {
   play: async (context) => {
     await openRecent(context);
     await screen.findByRole("menuitem", { name: /Old websites/ });
+  },
+};
+
+/**
+ * Long names in a small window (#3080): the menu ends at the window's edge, and a name that doesn't
+ * fit on one line goes onto a second, a long word broken.
+ */
+export const LongNames: Story = {
+  tags: ["large-text-window"],
+  args: { sites: LONG, menus: true },
+  play: async (context) => {
+    await openRecent(context);
+    await screen.findByRole("menuitem", { name: /Customer websites/ });
   },
 };

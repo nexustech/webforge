@@ -5,11 +5,12 @@ import { coloursOf, type Point } from "../screen-colour.js";
 import { expectWorkWithin, measureWork, OPEN_WAIT, openBudget, UNTIL_SAVED } from "./budget.js";
 import { canvasAxe } from "./canvas-axe.js";
 import { placeCaret } from "./caret.js";
+import { cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
-import { sizeWindow } from "./fits.js";
+import { sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { expectGone } from "./gone.js";
-import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
-import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
+import { APP_START_TIMEOUT_MS, userDataOf, waitForCanvas } from "./launch.js";
+import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu, submenuItems } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
 import { closeSite, closeWindow, type RendererWindow, stubFileDialogs } from "./sites.js";
@@ -509,6 +510,77 @@ test("opens a site from File › Open Recent, and Clear Recent keeps the pinned 
   page = await startScreen((await relaunch()).page);
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("listitem")).toContainText("Newer");
+});
+
+test("keeps the command box whole, and Open Recent's long names in the window, at 150% text on a small laptop (#3080)", async ({
+  app: first,
+  page: start,
+  relaunch,
+}) => {
+  await startScreen(start);
+  // Three sites of one long name, two of them in one folder, and a name that's one long word.
+  const list = join(await userDataOf(first), "recent.json");
+  await closeWindow(first);
+  const long = "Hightown Plumbing, Heating, and Bathroom Renovations Limited";
+  const word = "W".repeat(50);
+  const folder = process.platform === "win32" ? String.raw`C:\Sites` : "/sites";
+  const recent = (id: string, name: string, path: string) => ({
+    id: id.repeat(32),
+    path: join(folder, path),
+    name,
+    lastOpened: `2026-12-27T0${id.charCodeAt(0) - 96}:00:00.000Z`,
+    lastEdited: null,
+    pinned: false,
+  });
+  writeFileSync(
+    list,
+    JSON.stringify({
+      version: 1,
+      sites: [
+        recent("a", long, "Hightown Plumbing Heating & Bathroom Renovations 2026.wforge"),
+        recent("b", long, "Plumbing.wforge"),
+        recent("c", long, join("Customer websites 2026 and after", "Plumbing.wforge")),
+        recent("d", word, "W.wforge"),
+      ],
+    }),
+  );
+  const { app, page: again } = await relaunch();
+  const page = await startScreen(again);
+
+  for (const width of [1093, 1024]) {
+    await sizeWindow(app, page, { width, height: 700, zoom: 1.5 });
+    // The bar has the menus and the command box alone here, so the box gives nothing up.
+    await expect(async () => {
+      const layout = await titleBarLayout(page);
+      expect(titleBarFaults(layout)).toEqual([]);
+      expect(layout.step).toBe(0);
+      expect(layout.searchWidth).toBeGreaterThanOrEqual(140);
+    }).toPass({ timeout: OPEN_WAIT });
+
+    // macOS's menus are in the system's menu bar.
+    if (process.platform === "darwin") continue;
+    await openTitleBarMenu(page, "File");
+    await page.getByRole("menuitem", { name: "Open Recent", exact: true }).click();
+    const menu = page.getByRole("menu", { name: "Open Recent" });
+    await expect(menu.getByRole("menuitem")).toHaveCount(5);
+    await expect
+      .poll(
+        () =>
+          menu.evaluate((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            return left >= 0 && right <= window.innerWidth;
+          }),
+        `Open Recent inside the window, ${width} px wide`,
+      )
+      .toBe(true);
+    // Every name whole, on as many lines as it needs: only the one long word is split.
+    const { checked, cut } = await cutText(menu, '[role="menuitem"]');
+    expect(checked).toBe(5);
+    expect(cut.filter((each) => !each.startsWith(`${word} (split`))).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
 });
 
 test("calls a renamed site by its new name in Open Recent, its ZIP and the start screen (#3147)", async ({

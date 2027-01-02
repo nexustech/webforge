@@ -93,6 +93,11 @@ type CommandFields = {
    */
   readonly shortStatus?: string | undefined;
   /**
+   * The least of {@link status}, for the title bar at its narrowest (#3080): Site Check's "5", of
+   * "5 to fix". Without one its button is the icon alone there.
+   */
+  readonly leastStatus?: string | undefined;
+  /**
    * Left out of the menus and the command box while there's nothing it could do, its keys still
    * running it: Reset Interface Zoom at 100% (#2187; product owner, 9 Dec 2026, "Hide Reset at
    * 100%"). For a command that only puts something back; anything else is off with a reason.
@@ -175,7 +180,7 @@ export type CommandSpec = Omit<
 
 /** What a registered command's owner may change later, such as Undo becoming available. */
 type CommandChanges = Partial<
-  Pick<CommandFields, "label" | "fullLabel" | "status" | "shortStatus" | "hidden">
+  Pick<CommandFields, "label" | "fullLabel" | "status" | "shortStatus" | "leastStatus" | "hidden">
 > &
   Availability;
 
@@ -325,6 +330,7 @@ export function createCommandRegistry({
         next.fullLabel === command.fullLabel &&
         next.status === command.status &&
         next.shortStatus === command.shortStatus &&
+        next.leastStatus === command.leastStatus &&
         next.hidden === command.hidden
       ) {
         return;

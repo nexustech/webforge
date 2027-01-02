@@ -41,6 +41,8 @@ export type CommandBoxProps = {
    * (UI rules §9.5, #1938). Not offered without it.
    */
   readonly searchHelp?: ((query: string) => void) | undefined;
+  /** Leaves its shortcut out, for want of room (#3080): View's Search Commands still shows it. */
+  readonly compact?: boolean;
 };
 
 /** The most characters of what was typed that *Search Help for “…”* shows, before "…". */
@@ -52,7 +54,7 @@ const SHOWN_QUERY_MOST = 40;
  * and elements to add (those with nowhere to go shown off), found by fuzzy search. Choosing one
  * closes the palette and runs it. A disabled command that says why is shown off, with why (#1010).
  */
-export function CommandBox({ siteName, searchHelp }: CommandBoxProps) {
+export function CommandBox({ siteName, searchHelp, compact = false }: CommandBoxProps) {
   const registry = useCommandRegistry();
   const commands = useCommands();
   const [open, setOpen] = useState(false);
@@ -120,13 +122,12 @@ export function CommandBox({ siteName, searchHelp }: CommandBoxProps) {
 
   return (
     <>
-      {/* At least 10 rem (140 px), room for the icon, a short site name and the shortcut: at 960
-          px it fits beside the folded menu, Site Check's count and Publish (#1166). A name cut
-          short shows whole in a tooltip, on pointing and on the keyboard's focus (#1731). */}
+      {/* As wide as its place, whose least width the title bar sets (#1166). A name cut short shows
+          whole in a tooltip, on pointing and on the keyboard's focus (#1731). */}
       <WithTooltip tooltip={siteName} whenCut>
         <button
           type="button"
-          className="flex h-7 w-full max-w-md min-w-40 items-center gap-2 rounded-md bg-input px-2 text-sm outline-none hover:bg-input/80 focus-visible:focus-ring"
+          className="flex h-7 w-full max-w-md min-w-0 items-center gap-2 rounded-md bg-input px-2 text-sm outline-none hover:bg-input/80 focus-visible:focus-ring"
           aria-haspopup="dialog"
           onClick={() => openBox(true)}
         >
@@ -134,7 +135,7 @@ export function CommandBox({ siteName, searchHelp }: CommandBoxProps) {
           <span className="sr-only">{t("shell.commandBox.open")}</span>
           <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate text-left">{siteName}</span>
-          {ownKey !== undefined && (
+          {ownKey !== undefined && !compact && (
             <kbd className="font-sans text-xs text-muted-foreground">{formatShortcut(ownKey)}</kbd>
           )}
         </button>

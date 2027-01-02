@@ -50,6 +50,13 @@ describe("siteCheckStatus", () => {
     expect(short(reportOf({ must: 0, should: 0, tip: 13 }))).toBe("13 tips");
     expect(short(reportOf({ must: 0, should: 0, tip: 0 }))).toBe("No problems");
   });
+
+  it("says only the number to fix where there's least room, and nothing for the rest (#3080)", () => {
+    const least = (report: CheckReport) => siteCheckStatus(report).leastStatus;
+    expect(least(reportOf({ must: 2, should: 10, tip: 23 }))).toBe("12");
+    expect(least(reportOf({ must: 0, should: 0, tip: 13 }))).toBeUndefined();
+    expect(least(reportOf({ must: 0, should: 0, tip: 0 }))).toBeUndefined();
+  });
 });
 
 describe("registerSiteCheckCommand", () => {
@@ -81,6 +88,7 @@ describe("registerSiteCheckCommand", () => {
     expect(commands.get(COMMAND_IDS.siteCheck)).toMatchObject({
       status: "1 to fix · 2 tips",
       shortStatus: "1 to fix",
+      leastStatus: "1",
     });
     expect(listener).toHaveBeenCalledTimes(1);
 

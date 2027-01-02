@@ -71,7 +71,7 @@ export function MenubarContent({
         alignOffset={alignOffset}
         sideOffset={sideOffset}
         collisionPadding={collision}
-        className={cn(menuStyles.content, menuStyles.height.menubar, "min-w-48", className)}
+        className={cn(menuStyles.content, menuStyles.room.menubar, "min-w-48", className)}
         {...props}
         onAnimationStart={closing.onAnimationStart}
         onPointerDownOutside={closing.onPointerDownOutside}
@@ -206,7 +206,7 @@ export function MenubarSubContent({
       <MenubarPrimitive.SubContent
         data-slot="menubar-sub-content"
         collisionPadding={collision}
-        className={cn(menuStyles.content, menuStyles.height.menubar, className)}
+        className={cn(menuStyles.content, menuStyles.room.menubar, className)}
         {...props}
       />
     </MenubarPrimitive.Portal>
