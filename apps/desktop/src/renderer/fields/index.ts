@@ -16,7 +16,7 @@ export {
   type OneOffToOwn,
   shownRatio,
 } from "./color/ColourField.js";
-export { type ShortfallWords, shortfallWords } from "./color/contrast-words.js";
+export { ONLY_WORDS, type ShortfallWords, shortfallWords } from "./color/contrast-words.js";
 export { colourField, textThereIn } from "./color/field.js";
 export { FIELD_KINDS } from "./field-kinds.js";
 export { fieldRenderers, themeFieldRenderers } from "./field-renderers.js";

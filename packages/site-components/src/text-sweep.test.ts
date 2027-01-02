@@ -1,5 +1,6 @@
 import { type Ground, type Oklch, parseTextOn, sameJson, type ThemeTokens } from "@webforge/model";
 import {
+  AA_LARGE,
   AA_TEXT,
   contrastOn,
   drawnColor,
@@ -11,7 +12,14 @@ import {
 } from "@webforge/themes";
 import { beforeAll, describe, expect, it } from "vitest";
 import BEFORE from "./text-sweep.before.json" with { type: "json" };
-import { notAsChosen, STATES, sameTexts, sweep } from "./text-sweep.test-helper.js";
+import {
+  nestedHovers,
+  nestedIn,
+  notAsChosen,
+  STATES,
+  sameTexts,
+  sweep,
+} from "./text-sweep.test-helper.js";
 
 // Text on every combination of a section's colours, an element's in it and where the pointer is, in
 // every theme (#3017). Each colour alone was tested when the merge review of the first version found
@@ -92,4 +100,52 @@ describe("text on each combination of colours, as its classes give it", () => {
       expect(worse).toEqual([]);
     },
   );
+});
+
+describe("in boxes that each have a colour for when they're hovered (#3078)", () => {
+  let all: ReturnType<typeof nestedHovers> = [];
+  beforeAll(() => {
+    all = nestedHovers();
+  });
+  const between = () => all.filter(({ hovered, of }) => hovered > 0 && hovered < of);
+
+  it("looks at text and icons with one of them hovered, and two", () => {
+    for (const kind of ["Text", "Icon", "Button"]) {
+      for (const hovered of [1, 2]) {
+        const some = between().filter((each) => each.kind === kind && each.hovered === hovered);
+        expect(some.length, `${kind}, ${hovered}`).toBeGreaterThan(300);
+      }
+    }
+  });
+
+  it.each(THEME_PRESETS.map((theme) => [theme.preset, theme] as const))(
+    "reads in %s however many of them are hovered",
+    (_, theme) => {
+      const read = { colors: reading(theme, "colors"), inverse: reading(theme, "inverse") };
+      const hard = all.flatMap(({ name, kind, palette, text, ground, hovered, of }) => {
+        if (kind === "Button") return [];
+        const { ratio } = read[palette](text, ground);
+        const needed = kind === "Icon" ? AA_LARGE : AA_TEXT;
+        return ratio < needed ? [`${name}, ${hovered} of ${of}: ${ratio.toFixed(2)}`] : [];
+      });
+      expect(hard).toEqual([]);
+    },
+  );
+
+  it("gives a filled button the edge it has where those colours aren't only for when hovered", () => {
+    // The outermost hovered is a section with that Background, so the edge is known without hovering.
+    const [primary, faint] = [{ lookHoverColor: "primary" }, { lookHoverColor: "accent/20" }];
+    for (const box of [faint, { lookBackground: "accent/20", ...primary }]) {
+      for (const palette of ["colors", "inverse"] as const) {
+        const colors = palette === "inverse" ? "inverse" : "default";
+        const edges = (section: Readonly<Record<string, string>>, hovered: number) =>
+          nestedIn(palette, colors, [section, box])
+            .filter((each) => each.kind === "Button" && each.hovered === hovered)
+            .map(({ edge }) => edge);
+        const expected = edges({ lookBackground: "primary", ...primary }, 0);
+        expect(expected.filter((edge) => edge !== "").length).toBeGreaterThan(3);
+        expect(edges(primary, 1)).toEqual(expected);
+      }
+    }
+  });
 });
