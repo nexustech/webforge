@@ -247,12 +247,13 @@ const COUNTS = [
  * Rule 6: `context`'s title bar fits as it is now, in the editor with each of {@link COUNTS} (the
  * start screen has no Site Check), or as {@link KNOWN_FAULTS} has it for `name`. Returns the least
  * its search box has over its own least, in px, and the steps it's at (`titleBarLayout`): read again
- * until it's at `expected`, where given, as Linux tells of the window's room late (#1341).
+ * until it has the `expected` step and room, where given, as Linux tells of the window's room late
+ * (#1341).
  */
 async function expectTitleBarFits(
   name: string,
   context: Context,
-  expected?: number,
+  expected?: { readonly step: number; readonly room: number },
 ): Promise<{ readonly spare: number; readonly steps: readonly number[] }> {
   const { page, round } = context;
   const found: FitFault[] = [];
@@ -263,6 +264,7 @@ async function expectTitleBarFits(
     let faults: FitFault[] = [{ rule: 6, says: "the title bar wasn't measured in time" }];
     let spare = Number.NaN;
     let step = Number.NaN;
+    let room = Number.NaN;
     await expect
       .poll(
         async () => {
@@ -270,13 +272,17 @@ async function expectTitleBarFits(
             const layout = await titleBarLayout(page, short, whole);
             spare = layout.spare;
             step = layout.step;
+            room = layout.room;
             faults = titleBarFaults(layout);
           } catch (error) {
             spare = Number.NaN;
             step = Number.NaN;
             faults = [{ rule: 6, says: `the title bar wasn't measured: ${String(error)}` }];
           }
-          return faults.length === 0 && (expected === undefined || step === expected);
+          const asExpected =
+            expected === undefined ||
+            (step === expected.step && Math.abs(room - expected.room) <= 1);
+          return faults.length === 0 && asExpected;
         },
         { timeout: timeForRun(shortLimit(10_000, "a fault waits this out at each width")) },
       )
@@ -414,6 +420,8 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
     return Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
   });
   const least = Math.ceil(LEAST_ROOM + beside);
+  // What the window's own buttons take, the same at any width.
+  const taken = round.width - (await titleBarLayout(page)).room;
   const sweep = async (status: string) => {
     for (const level of LEVELS) {
       await sizeWindow(app, page, round);
@@ -422,7 +430,10 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
       for (const width of [round.width, least, ...WIDTHS]) {
         await sizeWindow(app, page, { ...round, width });
         const name = `the title bar in ${level} mode, “${status}”, ${width} px wide`;
-        const { spare, steps } = await expectTitleBarFits(name, context, 0);
+        const { spare, steps } = await expectTitleBarFits(name, context, {
+          step: 0,
+          room: width - taken,
+        });
         expect.soft(spare, `${name}: px to spare`).toBeGreaterThanOrEqual(LEAST_SPARE);
         // Its one form: nothing given up (UR-16).
         expect.soft(steps, `${name}: nothing folded`).toEqual([0, 0]);
@@ -444,11 +455,15 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   for (const level of LEVELS.toReversed()) {
     await sizeWindow(app, page, round);
     await switchTo(context, level);
-    await sizeWindow(app, page, { ...round, width: Math.ceil(ROOM_AT_150 + beside) });
+    const width = Math.ceil(ROOM_AT_150 + beside);
+    await sizeWindow(app, page, { ...round, width });
     const name = `the title bar in ${level} mode, 1093 px at 150% text`;
     // macOS's menus aren't in the bar, so it has room for the words.
     const step = process.platform === "darwin" ? 0 : 1;
-    const { spare, steps } = await expectTitleBarFits(name, context, step);
+    const { spare, steps } = await expectTitleBarFits(name, context, {
+      step,
+      room: width - taken,
+    });
     expect.soft(spare, `${name}: px to spare`).toBeGreaterThanOrEqual(0);
     expect.soft(steps, name).toEqual([step, step]);
     console.log(`[dialog-fit] ${name}: ${spare.toFixed(1)} px to spare`);

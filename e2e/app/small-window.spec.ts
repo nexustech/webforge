@@ -199,8 +199,15 @@ test("keeps the title bar's form, and Publish's place, as Site Check's count cha
     let step = Number.NaN;
     await expect(async () => {
       const layout = await titleBarLayout(page);
-      expect(Math.abs((width - taken) / 1.5 - layout.room)).toBeLessThanOrEqual(1);
-      expect(titleBarFaults(layout)).toEqual([]);
+      const room = (width - taken) / 1.5;
+      expect(
+        Math.abs(room - layout.room),
+        `${width} px wide: room for ${room.toFixed(1)} px, the bar told ${layout.room}`,
+      ).toBeLessThanOrEqual(1);
+      // Fitted to it, near enough to search for an edge: 1 px is the fit's own leeway
+      // (`nextFitLevel`), which a width just at a change of form can use, and the half is the room's
+      // rounding to whole pixels. Each width checked below is held to no faults at all.
+      expect(layout.publishRight - layout.room).toBeLessThanOrEqual(1.5);
       step = layout.step;
     }).toPass({ timeout: OPEN_WAIT });
     return step;
