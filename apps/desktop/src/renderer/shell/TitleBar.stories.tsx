@@ -3,7 +3,7 @@ import { Button, type EditorLevel, EditorLevelProvider, MenuClearance } from "@w
 import { reason } from "@webforge/i18n";
 import { BotIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import type { AutosaveState } from "../storage/autosave.js";
@@ -54,6 +54,7 @@ const COMMANDS: readonly CommandSpec[] = [
     label: "Site Check",
     status: "5 to fix · 13 tips",
     shortStatus: "5 to fix",
+    leastStatus: "5",
     run: noop,
   },
   { id: COMMAND_IDS.preview, label: "Preview", menu: "file", run: noop },
@@ -239,17 +240,64 @@ export const AdvancedMenu: Story = {
   },
 };
 
+/** One in each of the menus the rest leave empty, so all five have a title, as in the app. */
+const OTHER_MENUS: readonly CommandSpec[] = [
+  { id: COMMAND_IDS.theme, label: "Show Theme Tab", menu: "site", run: noop },
+  { id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: noop },
+];
+
+/** What the window's own buttons and the bar's edge take on Linux at 100%, in place of its 4 px. */
+const LINUX_CONTROLS_PX = 109;
+
+/** Every area's commands, with Site Check's `status` in full, its words and its number. */
+const withCount = (status: string, leastStatus?: string) =>
+  [...COMMANDS, ...OTHER_MENUS].map((command) =>
+    command.id === COMMAND_IDS.siteCheck
+      ? { ...command, status, shortStatus: status, leastStatus }
+      : command,
+  );
+
+/**
+ * 150% text on the two small laptops, 1093 px (1366 px at 125% scaling) and 1024 px wide, each with
+ * things to fix and with no problems (#3080): Site Check's words go at the first, its number or its
+ * icon left, and the command box's shortcut too at the second. No button goes. Each bar is drawn as
+ * wide as the room Linux's window buttons leave, as the pictures are drawn in its type.
+ */
+export const SmallLaptopAt150: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <div className="flex flex-col gap-2">
+      {[1093, 1024].flatMap((width) =>
+        [withCount("99 to fix", "99"), withCount("No problems")].map((commands, index) => (
+          <WithCommands
+            key={`${width} ${index === 0 ? "to fix" : "clear"}`}
+            commands={commands}
+            width={width - LINUX_CONTROLS_PX}
+            textZoom={1.5}
+          />
+        )),
+      )}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const story = within(canvasElement);
+    const words = () =>
+      story.getAllByRole("button", { name: /^Site Check/ }).map((button) => button.textContent);
+    await waitFor(() => expect(words()).toEqual(["99", "", "99", ""]));
+    // The shortcut in the two wider bars only.
+    await expect(canvasElement.querySelectorAll("kbd")).toHaveLength(2);
+  },
+};
+
 /** Every optional control's commands, with Site Check's longest count. */
 const EVERYTHING: readonly CommandSpec[] = [
   ...PHONE_ON.map((command) =>
     command.id === COMMAND_IDS.siteCheck
-      ? { ...command, status: "99 to fix · 99 tips", shortStatus: "99 to fix" }
+      ? { ...command, status: "99 to fix · 99 tips", shortStatus: "99 to fix", leastStatus: "99" }
       : command,
   ),
   USE_SIMPLE,
-  // One in each of the menus the rest leave empty, so all five have a title.
-  { id: COMMAND_IDS.theme, label: "Show Theme Tab", menu: "site", run: noop },
-  { id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: noop },
+  ...OTHER_MENUS,
 ];
 
 /** An AI app's sign, as AiAppsStatus draws it while one is connected. */

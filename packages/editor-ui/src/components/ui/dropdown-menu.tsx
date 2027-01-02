@@ -42,7 +42,7 @@ export function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         collisionPadding={collision}
-        className={cn(menuStyles.content, menuStyles.height.dropdownMenu, className)}
+        className={cn(menuStyles.content, menuStyles.room.dropdownMenu, className)}
         {...props}
         onAnimationStart={closing.onAnimationStart}
         onPointerDownOutside={closing.onPointerDownOutside}
@@ -63,7 +63,6 @@ export function DropdownMenuItem({
   inset,
   variant = "default",
   unavailable,
-  reasonShown,
   reasonAs,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Item> &
@@ -79,7 +78,7 @@ export function DropdownMenuItem({
         data-variant={variant}
         {...props}
         {...plainMenuItemOff(
-          { unavailable, reasonShown, reasonAs },
+          { unavailable, reasonAs },
           cn(menuStyles.item, inset === true && menuStyles.inset),
           className,
         )}
@@ -93,18 +92,13 @@ export function DropdownMenuCheckboxItem({
   className,
   children,
   unavailable,
-  reasonShown,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & NoDisabled & MenuItemAvailability) {
   return (
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       {...props}
-      {...menuItemOff(
-        { unavailable, reasonShown },
-        cn(menuStyles.item, menuStyles.inset),
-        className,
-      )}
+      {...menuItemOff({ unavailable }, cn(menuStyles.item, menuStyles.inset), className)}
     >
       <span className={menuStyles.indicator}>
         <DropdownMenuPrimitive.ItemIndicator>
@@ -128,18 +122,13 @@ export function DropdownMenuRadioItem({
   className,
   children,
   unavailable,
-  reasonShown,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & NoDisabled & MenuItemAvailability) {
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       {...props}
-      {...menuItemOff(
-        { unavailable, reasonShown },
-        cn(menuStyles.item, menuStyles.inset),
-        className,
-      )}
+      {...menuItemOff({ unavailable }, cn(menuStyles.item, menuStyles.inset), className)}
     >
       <span className={menuStyles.indicator}>
         <DropdownMenuPrimitive.ItemIndicator>
@@ -200,18 +189,13 @@ export function DropdownMenuSubTrigger({
   className,
   children,
   unavailable,
-  reasonShown,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & NoDisabled & MenuItemAvailability) {
   return (
     <DropdownMenuPrimitive.SubTrigger
       data-slot="dropdown-menu-sub-trigger"
       {...props}
-      {...menuItemOff(
-        { unavailable, reasonShown },
-        cn(menuStyles.item, menuStyles.subTrigger),
-        className,
-      )}
+      {...menuItemOff({ unavailable }, cn(menuStyles.item, menuStyles.subTrigger), className)}
     >
       {children}
       <ChevronRightIcon className="ml-auto" />
@@ -231,7 +215,7 @@ export function DropdownMenuSubContent({
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
         collisionPadding={collision}
-        className={cn(menuStyles.content, menuStyles.height.dropdownMenu, className)}
+        className={cn(menuStyles.content, menuStyles.room.dropdownMenu, className)}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>
