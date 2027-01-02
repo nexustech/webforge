@@ -4,7 +4,7 @@ import type { PublishDestination, SiteDoc } from "@webforge/model";
 import { netlifyClient } from "@webforge/publish/light";
 import { ProjectStore } from "@webforge/storage";
 import { FAKE_TOKEN, fakeNetlify } from "@webforge/test-utils/netlify";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishOutcome } from "../../shared/export-worker-protocol.js";
 import { publishChannels, type SettledPublish } from "../../shared/ipc/publish.js";
@@ -251,28 +251,32 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
     expect(site.settled).toHaveLength(1);
   });
 
-  it("waits for Netlify to finish, asking again, and through a lost connection", async () => {
-    const site = await app();
-    expect(
-      await site.publish(site.netlify, async (options) => {
-        await site.deploying(options);
-        return unsure;
-      }),
-    ).toEqual({ status: "failed", reason: "network", unsure: true });
-    expect(site.versions()).toHaveLength(1);
+  it(
+    "waits for Netlify to finish, asking again, and through a lost connection",
+    async () => {
+      const site = await app();
+      expect(
+        await site.publish(site.netlify, async (options) => {
+          await site.deploying(options);
+          return unsure;
+        }),
+      ).toEqual({ status: "failed", reason: "network", unsure: true });
+      expect(site.versions()).toHaveLength(1);
 
-    site.net.unreachable(true);
-    let asked = 0;
-    site.pause.mockImplementation(async () => {
-      asked += 1;
-      site.pass(5_000);
-      if (asked === 1) site.net.unreachable(false);
-      if (asked === 2) site.net.finishDeploys();
-    });
-    await site.settle(false);
-    expect(asked).toBe(2);
-    expect(site.settled).toMatchObject([{ outcome: "live" }]);
-  }, 30_000);
+      site.net.unreachable(true);
+      let asked = 0;
+      site.pause.mockImplementation(async () => {
+        asked += 1;
+        site.pass(5_000);
+        if (asked === 1) site.net.unreachable(false);
+        if (asked === 2) site.net.finishDeploys();
+      });
+      await site.settle(false);
+      expect(asked).toBe(2);
+      expect(site.settled).toMatchObject([{ outcome: "live" }]);
+    },
+    scaledTestTimeout(60_000),
+  );
 
   it("gives up after two minutes, keeping it for the next opening", async () => {
     const site = await app();

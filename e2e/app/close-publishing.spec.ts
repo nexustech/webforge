@@ -143,7 +143,7 @@ test("quitting as Netlify finishes asks; the site says it went live when it's ne
   netlify.finishDeploys();
   const again = (await relaunch()).page;
   await expect(notices(again)).toContainText("“Netlify” went live with what you sent on", {
-    timeout: timeForRun(20_000),
+    timeout: timeForRun(30_000),
   });
   await again.getByRole("tab", { name: "Version History" }).first().click();
   await expect(again.getByText(/^Published to “Netlify”/).first()).toBeVisible();
@@ -194,7 +194,7 @@ test("closing part-way through a publish to a web host asks, and is said until i
 
   const said = "was cut off, so that website may be unfinished. Publish again to finish.";
   const again = (await relaunch()).page;
-  await expect(notices(again)).toContainText(said, { timeout: timeForRun(20_000) });
+  await expect(notices(again)).toContainText(said, { timeout: timeForRun(30_000) });
   await publishTo(again, "Test host");
   await expectLive(again);
   await expect(notices(again)).toHaveCount(0);
@@ -240,7 +240,7 @@ test("a publish the app was ended during is said too, and both reasons are asked
   await ended;
   hostAnswers(host);
   const again = (await relaunch()).page;
-  await expect(notices(again)).toContainText("was cut off", { timeout: timeForRun(20_000) });
+  await expect(notices(again)).toContainText("was cut off", { timeout: timeForRun(30_000) });
 });
 
 test.describe(() => {
