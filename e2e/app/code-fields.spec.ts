@@ -117,6 +117,8 @@ test("marks a file from another website in Settings until its address is allowed
   page,
 }) => {
   await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  // Settings opened before the mode has changed has no Custom Code.
+  await expect(page.getByRole("status", { name: "Editor mode" })).toHaveText("Advanced mode on");
   // Its shortcut: on a Mac, Settings… is in the app's menu, not File.
   await page.keyboard.press("ControlOrMeta+,");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });

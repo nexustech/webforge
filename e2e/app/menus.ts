@@ -81,6 +81,8 @@ export async function closeTitleBarMenus(page: Page): Promise<void> {
 /**
  * Chooses `item` (the start of its label, or a pattern) in the editor's menu `menu` ("File"…), and
  * waits for the menu to go: a shortcut pressed while it fades is the menu's, so nothing runs (#1223).
+ * The item's command runs just after that, as the focus goes back, so a test that goes on with a key
+ * waits first for what the command shows.
  */
 export async function chooseFromMenu(
   app: ElectronApplication,
