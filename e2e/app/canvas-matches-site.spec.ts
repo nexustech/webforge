@@ -348,13 +348,17 @@ test("sees a part that's 2 px out, and lets half a pixel and an empty line be", 
     expect(differencesOf(await draw(canvas, 0, line("")), there)).toEqual([]);
     expect(differencesOf(await draw(canvas, 0, line("More")), there)).toHaveLength(1);
     // A text as tall on both, whose lines break in other places (#1923).
-    const title = (wraps: string) =>
-      `<p style="margin:0;width:400px;font:32px/40px sans-serif;text-wrap-style:${wraps}">Clear advice for growing businesses</p>`;
-    const even = await draw(site, 0, title("balance"));
-    expect(differencesOf(await draw(canvas, 0, title("balance")), even)).toEqual([]);
-    expect(differencesOf(await draw(canvas, 0, title("auto")), even)).toEqual([
-      expect.stringContaining("lines from words"),
-    ]);
+    // At several widths, as where a line breaks depends on the system's letters.
+    const title = (wraps: string, width: number) =>
+      `<p style="margin:0;width:${width}px;font:32px/40px sans-serif;text-wrap-style:${wraps}">Clear advice for growing businesses</p>`;
+    const found: string[] = [];
+    for (let width = 300; width <= 500; width += 20) {
+      const even = await draw(site, 0, title("balance", width));
+      expect(differencesOf(await draw(canvas, 0, title("balance", width)), even)).toEqual([]);
+      found.push(...differencesOf(await draw(canvas, 0, title("auto", width)), even));
+    }
+    expect(found).not.toEqual([]);
+    for (const each of found) expect(each).toContain("lines from words");
   } finally {
     await context.close();
   }

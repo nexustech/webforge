@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { testNode } from "@webforge/model/testing";
-import { clickOnCanvas, editRichText } from "./canvas-click.js";
+import { clickOnCanvas, editRichText, selectSection } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
+import { lineStarts } from "./line-starts.js";
 import { exportFromEditor, savedProps, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -15,6 +16,9 @@ import { expect, test } from "./test.js";
 
 const CENTRED = '<p style="text-align: center">Fresh bread every morning, and cakes to order</p>';
 const LONG = "<p>We bake before dawn and sell until the last loaf has gone, every day.</p>";
+/** Three lines or more on the canvas at Desktop, the last of one word unless it's kept from that. */
+const SEVERAL_LINES =
+  "We bake slow sourdough and small cakes every morning in the old mill by the river, and carry them to your door before breakfast is on the table, whatever the weather. Come early for the cinnamon buns, as they go first, or ring us the day before and we'll keep some by the till for you, or for your friends and family too.";
 
 test.use({
   siteFile: {
@@ -37,6 +41,7 @@ test.use({
               text: "<p>Open daily&nbsp;</p>",
               examples: { text: true },
             }),
+            testNode("Text", "lines", { text: `<p>${SEVERAL_LINES}</p>` }),
           ],
         }),
         testNode("Pricing", "pricing", {
@@ -168,4 +173,14 @@ test("a click into a text moves none of its words, and isn't an edit", async () 
     text: "<p>Open daily&nbsp;</p>",
     examples: { text: true },
   });
+});
+
+test("no line of a text moves as it's clicked into and out of (#1923)", async () => {
+  const atRest = await lineStarts(onCanvas("lines"));
+  expect(atRest.length).toBeGreaterThan(2);
+  await editRichText(onCanvas("lines"));
+  expect(await lineStarts(onCanvas("lines"))).toEqual(atRest);
+  await selectSection(page);
+  await expect(onCanvas("lines")).not.toBeFocused();
+  expect(await lineStarts(onCanvas("lines"))).toEqual(atRest);
 });

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { inputMethod } from "./input-method.js";
+import { lineStarts } from "./line-starts.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { expect, test } from "./test.js";
 
@@ -229,4 +230,51 @@ test("a title's lines stay even as it's typed, and the caret stays after the las
   // All of them together: without the rule the two are the same.
   const total = (of: "even" | "before") => drawn.sizes.reduce((sum, size) => sum + size[of], 0);
   expect(total("even")).toBeGreaterThan(total("before") + 0.5);
+});
+
+test("an input method's words stay at the caret as a title's lines move (#1923)", async () => {
+  const title = "Slow sourdough and small cakes baked every morning in the old mill";
+  await heroHeading().dblclick();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(title);
+  await expect(heroHeading()).toHaveText(title);
+  const before = await lineStarts(heroHeading());
+  expect(before.length).toBeGreaterThan(1);
+
+  const method = await inputMethod(page);
+  await method.key();
+  const words = "にほんのふるいすいしゃごや";
+  let moved = 0;
+  for (let length = 1; length <= words.length; length += 1) {
+    await method.compose(words.slice(0, length));
+    await expect(heroHeading()).toHaveText(title + words.slice(0, length));
+    const now = await lineStarts(heroHeading());
+    if (before.some((start, line) => now[line] !== start)) moved += 1;
+    // The list of suggestions opens at the caret, which is after the last letter composed.
+    const gap = await heroHeading().evaluate((heading) => {
+      const selection = heading.ownerDocument.getSelection();
+      const node = selection?.focusNode;
+      if (!(node instanceof Text || node?.nodeType === 3) || selection === null)
+        throw new Error("The caret isn't in the words");
+      const range = heading.ownerDocument.createRange();
+      const end = selection.focusOffset;
+      range.setStart(node, end - 1);
+      range.setEnd(node, end);
+      const letter = range.getBoundingClientRect();
+      range.setStart(node, end);
+      const caret = range.getBoundingClientRect();
+      return {
+        after: (node.textContent ?? "").length - end,
+        across: Math.abs(caret.left - letter.right),
+        down: Math.abs(caret.top - letter.top),
+      };
+    });
+    expect(gap.after).toBe(0);
+    expect(gap.across).toBeLessThan(2);
+    expect(gap.down).toBeLessThan(2);
+  }
+  // Or this has shown nothing: the lines above the words moved while they were composed.
+  expect(moved).toBeGreaterThan(0);
+  await method.commit("日本の古い水車小屋");
+  await expect(heroHeading()).toHaveText(`${title}日本の古い水車小屋`);
 });

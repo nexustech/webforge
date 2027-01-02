@@ -1,4 +1,4 @@
-import type { NodeDoc } from "@webforge/model";
+import type { NodeDoc, SiteCollection } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
 import { themeCss } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
@@ -58,8 +58,26 @@ function drawings(type: string, held = true): NodeDoc[] {
   );
 }
 
+/** A Blog with one post, for Latest posts to draw. */
+const BLOG: SiteCollection = {
+  id: "blog",
+  name: "Blog",
+  folder: "blog",
+  items: [
+    {
+      pageId: "post",
+      path: "blog/post",
+      values: {
+        title: { kind: "text", text: "Our new ovens" },
+        date: { kind: "date", date: "2026-11-10" },
+        summary: { kind: "text", text: "Bread an hour earlier." },
+      },
+    },
+  ],
+};
+const drawn = (nodes: readonly NodeDoc[]) => drawnPage(nodes, { posts: () => BLOG });
 const everything = () =>
-  drawnPage(Object.keys(siteLibrary.components).flatMap((type) => drawings(type)));
+  drawn(Object.keys(siteLibrary.components).flatMap((type) => drawings(type)));
 
 /** Each of `page`'s elements with words of its own that `selector` finds, or has round it. */
 const wordsIn = (page: Page, selector: string): Drawn[] =>
@@ -75,6 +93,14 @@ const valuesOf = (elements: readonly Drawn[]) => [...new Set(elements.map(breaks
 describe("where lines break in titles and body text (#1923)", () => {
   it("evens out the lines of every title", () => {
     const page = everything();
+    // By element as well as by size, so a title in a look of its own is seen.
+    const headings = [...page.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter(
+      (title) => title.querySelector(".badge") === null,
+    );
+    expect(
+      headings.filter((title) => breaksOf(title) !== "balance").map((title) => title.outerHTML),
+    ).toEqual([]);
+    expect(headings.map((title) => title.textContent)).toContain("Our new ovens");
     for (const size of ["h1", "h2", "h3"]) {
       const titles = [...page.querySelectorAll(`.text-${size}`)].filter(
         (title) => title.querySelector(".badge") === null,
@@ -85,6 +111,22 @@ describe("where lines break in titles and body text (#1923)", () => {
   });
 
   it.each([
+    ["an FAQ's questions, all of them open", siteNode("Faq", { variant: "open" }), "h3"],
+    ["a post on a card", siteNode("LatestPosts", { title: "" }), "h3"],
+    ["a post in a list", siteNode("LatestPosts", { title: "", variant: "list" }), "h3"],
+    ["a post on the Blog's own page", siteNode("LatestPosts", { page: 1 }), "li h2"],
+    [
+      "a post in a list on the Blog's own page",
+      siteNode("LatestPosts", { page: 1, variant: "list" }),
+      "li h2",
+    ],
+  ])("evens out the lines of %s", (_, node, selector) => {
+    const titles = [...drawn([node]).querySelectorAll(selector)];
+    expect(titles.length).toBeGreaterThan(0);
+    expect(valuesOf(titles)).toEqual(["balance"]);
+  });
+
+  it.each([
     ["a Text", siteNode("Text"), ".site-text p"],
     ["a section's intro", siteNode("Features"), "section > div p"],
     ["a Hero's lead", siteNode("Hero", { text: "Words" }), "p.text-body"],
@@ -92,6 +134,12 @@ describe("where lines break in titles and body text (#1923)", () => {
     ["a List", siteNode("List"), "li"],
     ["an FAQ's answer", siteNode("FaqItem"), ".collapse-content p"],
     ["an Accordion's text", siteNode("AccordionItem"), ".collapse-content p"],
+    ["a post's summary on a card", siteNode("LatestPosts"), ".site-post-card p"],
+    [
+      "a post's summary in a list",
+      siteNode("LatestPosts", { variant: "list" }),
+      ".site-post-row p",
+    ],
     ["a Quote beside a line", siteNode("Quote", { style: "line" }), "blockquote p"],
     ["a Quote under a mark", siteNode("Quote", { style: "mark" }), "blockquote p"],
     ...["cards", "large", "photos", "single", "wall"].map(
@@ -103,7 +151,7 @@ describe("where lines break in titles and body text (#1923)", () => {
         ] as const,
     ),
   ] as const)("keeps a word from ending %s alone", (_, node, selector) => {
-    const texts = [...drawnPage([node]).querySelectorAll(selector)];
+    const texts = [...drawn([node]).querySelectorAll(selector)];
     expect(texts.length).toBeGreaterThan(0);
     expect(valuesOf(texts)).toEqual(["pretty"]);
   });
@@ -116,7 +164,7 @@ describe("where lines break in titles and body text (#1923)", () => {
     ["a plan's name beside its badge, and the badge", "h3:has(.badge)"],
     ["tags", ".site-list-item.rounded-selector, .badge"],
     ["captions", "figcaption"],
-    ["an FAQ's questions", "summary"],
+    ["an FAQ's questions that open and close", "summary"],
   ])("leaves %s as they were", (_, selector) => {
     const words = wordsIn(everything(), selector);
     expect(words.length).toBeGreaterThan(0);

@@ -165,7 +165,7 @@ describe("makeNewSite (2.14a)", () => {
       businessName: "Rosa's Bakery",
       phone: "+44 1234 567890",
     });
-    expect(JSON.stringify(site.layout.footer)).toContain("Rosa's Bakery ·");
+    expect(JSON.stringify(site.layout.footer)).toContain("Rosa's Bakery\u00a0·");
   });
 
   it("keeps the quick start's paragraph as the style brief, sent only with the assistant on (AS-1)", async () => {

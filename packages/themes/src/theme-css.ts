@@ -902,6 +902,9 @@ const QUOTATION_RULE: readonly string[] = [
  * always has. Components, not classes on every text: no page's HTML changes, and a class the person
  * adds still wins, where Tailwind would put its own `text-pretty` over their `text-nowrap`.
  *
+ * A post's title and summary in Latest posts are named by where they are: its title's size is
+ * Scrolling text's too.
+ *
  * `text-wrap-style` and not `text-wrap`, which would also let a line wrap again inside something
  * that keeps it on one. Both pass down to what's inside, so what isn't a title or running text there
  * is put back: a List's tags and who said a Quote. So is a plan's name with a badge after it, which
@@ -909,8 +912,8 @@ const QUOTATION_RULE: readonly string[] = [
  */
 const LINE_BREAK_RULES: readonly string[] = [
   "@layer components {",
-  "  .text-h1, .text-h2, .text-h3 { text-wrap-style: balance; }",
-  "  .text-body:not(table), .collapse-content, .site-testimonial blockquote, .site-quote { text-wrap-style: pretty; }",
+  "  .text-h1, .text-h2, .text-h3, .site-post-card > h2, .site-post-card > h3, .site-post-row > h2, .site-post-row > h3 { text-wrap-style: balance; }",
+  "  .text-body:not(table), .collapse-content, .site-testimonial blockquote, .site-quote, .site-post-card > p, .site-post-row > p { text-wrap-style: pretty; }",
   "  .text-h3:has(.badge), .site-list-item.rounded-selector, .site-quote figcaption { text-wrap-style: auto; }",
   "}",
 ];
