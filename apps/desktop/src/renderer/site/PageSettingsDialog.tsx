@@ -407,8 +407,9 @@ function useClosedWithPage(open: boolean, page: PageEntry | undefined, close: ()
 /**
  * Page Settings (F-SET-2): the title and description search engines and browser tabs show, the
  * file name, the image shown when the page is shared, and whether the page shows the Header and
- * Footer and is in navigation. Saved as one undo step, of what the person changed. The Home page is always `index.html` and
- * "Page not found" always `404.html`, so their file names can't be changed here.
+ * Footer and is in navigation. Saved as one undo step, of what the person changed. The Home page is
+ * always `index.html` and "Page not found" always `404.html`, so their file names can't be changed
+ * here.
  */
 export function PageSettingsDialog({
   open,
