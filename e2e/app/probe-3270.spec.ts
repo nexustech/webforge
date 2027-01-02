@@ -130,29 +130,30 @@ const state = async (page: Page, id: string, field: Locator) => ({
 });
 
 for (const [place, { id, open }] of Object.entries(PLACES)) {
-  for (const caret of ["end", "start", "empty"] as const) {
-    test(`L: Cmd+Delete for real, ${place}, ${caret}`, async ({ app, page }) => {
+  for (const name of ["Cmd+/", "Cmd+Option+Down", "Cmd+Shift+V", "Cmd+U"] as const) {
+    test(`P: ${name} for real, ${place}`, async ({ app, page }) => {
       const field = await open(page);
-      if (caret === "empty") {
-        await page.keyboard.press("Meta+a");
-        await page.keyboard.press("Backspace");
-      } else await placeCaret(field, caret);
+      await placeCaret(field, "end");
+      await app.evaluate(({ clipboard }) => clipboard.writeText("pasted"));
       await front(app, false);
       await settle(page);
       const before = await state(page, id, field);
-      const said = key(KEYS["Cmd+Delete"]);
+      key(KEYS[name]);
       await settle(page, 1_500);
-      say(`L ${place}, ${caret}`, { before, after: await state(page, id, field), said });
+      const dialogs = await page.getByRole("dialog").allInnerTexts();
+      say(`P ${place}, ${name}`, {
+        before,
+        after: await state(page, id, field),
+        dialogs: dialogs.map((each) => each.slice(0, 80)),
+      });
     });
   }
 
-  test(`M: which keys choose a menu item, ${place}`, async ({ app, page }) => {
-    test.setTimeout(150_000);
+  test(`Q: arrows with text in it, ${place}`, async ({ app, page }) => {
     const field = await open(page);
     await front(app, false);
     await settle(page);
-    await app.evaluate(({ Menu, clipboard }) => {
-      clipboard.writeText("pasted");
+    await app.evaluate(({ Menu }) => {
       const kept = globalThis as unknown as { hits: string[] };
       kept.hits = [];
       Menu.setApplicationMenu = () => undefined;
@@ -160,28 +161,23 @@ for (const [place, { id, open }] of Object.entries(PLACES)) {
         for (const each of items) {
           if (each.submenu) walk(each.submenu.items);
           else if (!each.role && each.type !== "separator") {
-            const { label, enabled } = each;
-            each.click = (() => kept.hits.push(`${label}${enabled ? "" : " (off)"}`)) as never;
+            const { label } = each;
+            each.click = (() => kept.hits.push(label)) as never;
           }
         }
       };
       walk(Menu.getApplicationMenu()?.items ?? []);
     });
-    for (const caret of ["end", "start", "empty"] as const) {
-      for (const [name, script] of Object.entries(KEYS)) {
-        await field.focus({ timeout: 3_000 }).catch(() => undefined);
-        if (caret === "empty") {
-          await page.keyboard.press("Meta+a");
-          await page.keyboard.press("Backspace");
-        } else await placeCaret(field, caret).catch(() => undefined);
-        const before = await textIn(field);
-        key(script);
-        await settle(page, 300);
-        const chosen = await app.evaluate(() => {
-          const kept = globalThis as unknown as { hits: string[] };
-          return kept.hits.splice(0);
-        });
-        say(`M ${place}, ${caret}, ${name}`, [chosen, before, await textIn(field)]);
+    for (const caret of ["end", "start"] as const) {
+      // Cmd+/ last, as the control: the menu bar takes it.
+      for (const name of ["Cmd+Up", "Cmd+Down", "Cmd+Left", "Cmd+Right", "Cmd+/"] as const) {
+        await placeCaret(field, caret);
+        key(KEYS[name]);
+        await settle(page, 400);
+        const chosen = await app.evaluate(() =>
+          (globalThis as unknown as { hits: string[] }).hits.splice(0),
+        );
+        say(`Q ${place}, ${caret}, ${name}`, [chosen, await textIn(field)]);
       }
     }
   });
@@ -191,41 +187,50 @@ const windows = (app: WebforgeApp) =>
   Promise.race([
     app
       .evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows().map((each) => [each.getTitle(), each.isVisible()]),
+        BrowserWindow.getAllWindows().map((each) => [
+          each.getTitle(),
+          each.isVisible(),
+          each.isMinimized(),
+          each.isFocused(),
+        ]),
       )
       .catch((error: unknown) => `no app: ${String(error).slice(0, 120)}`),
     new Promise<string>((done) => setTimeout(() => done("no answer"), 5_000)),
   ]);
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-test("N: Cmd+W with Help in front", async ({ app, page }) => {
+test("R: what Close is in the menu bar, and Cmd+W in the editor alone", async ({ app, page }) => {
+  const menus = await app.evaluate(({ Menu }) =>
+    (Menu.getApplicationMenu()?.items ?? []).map((top) => [
+      top.label,
+      (top.submenu?.items ?? []).map((each) => [each.label, each.role, each.accelerator]),
+    ]),
+  );
+  say(
+    "R menus",
+    menus.filter(([label]) => /^(File|Window)$/.test(String(label))),
+  );
+  await front(app, false);
+  key('keystroke "w" using command down');
+  await wait(2_500);
+  say("R after Cmd+W", await windows(app));
+  key('keystroke "m" using command down');
+  await wait(2_500);
+  say("R after Cmd+M, the control", await windows(app));
+  await settle(page, 1).catch(() => undefined);
+});
+
+test("S: Help in front, Cmd+W then Cmd+M as the control", async ({ app, page }) => {
   const opened = app.waitForEvent("window");
   await page.keyboard.press("F1");
   const help = await opened;
   await help.waitForLoadState("domcontentloaded");
   await settle(help);
   await front(app, true);
-  const before = await windows(app);
   key('keystroke "w" using command down');
   await wait(2_000);
-  say("N", { before, after: await windows(app) });
-});
-
-test("O: Cmd+W over Settings, a choice changed", async ({ app, page }) => {
-  await page.keyboard.press("Meta+,");
-  const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
-  await dialog.waitFor();
-  await dialog
-    .getByRole("combobox")
-    .first()
-    .selectOption({ index: 1 })
-    .catch(() => undefined);
-  await front(app, false);
-  const before = await windows(app);
-  key('keystroke "w" using command down');
+  say("S after Cmd+W", await windows(app));
+  key('keystroke "m" using command down');
   await wait(2_500);
-  const dialogs = page.isClosed()
-    ? "the window is closed"
-    : await page.getByRole("dialog").or(page.getByRole("alertdialog")).allInnerTexts();
-  say("O", { before, after: await windows(app), dialogs });
+  say("S after Cmd+M", await windows(app));
 });
