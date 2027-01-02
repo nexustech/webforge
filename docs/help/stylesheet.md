@@ -4,7 +4,7 @@ id: stylesheet
 title: The Stylesheet panel
 summary: Write CSS of your own for your site, with suggestions, warnings and a live view on the page.
 related: [custom-code, edit-panel, styling, site-check]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # The Stylesheet panel
@@ -47,6 +47,6 @@ Both are one step for Undo.
 
 ## The same stylesheet elsewhere
 
-**File › Settings…**, then **Custom Code**, shows the stylesheet too, as **Stylesheet (custom.css)**, with your site's other code. See [Custom Code](custom-code.md).
+**File › Settings…**, then **Custom Code**, shows the stylesheet too, as **Stylesheet (custom.css)**, with your site's other code, in the same kind of editor. Changes you make there wait for **Save**. See [Custom Code](custom-code.md).
 
 [Site Check](site-check.md) lists a rule that styles nothing on your site as a Tip, and a file from another website as a Must fix.

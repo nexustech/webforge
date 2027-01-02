@@ -106,9 +106,9 @@ export const siteCheck = {
   "siteCheck.rule.externalResources": "Files from other websites",
   "siteCheck.rule.externalResources.pass": "Your site loads nothing from other websites",
   "siteCheck.rule.externalResources.fail.one":
-    "1 file comes from another website, so your site won't work offline. Remove it, or allow its address in Settings › Custom Code",
+    "1 file comes from another website, so your site won't work offline. Remove it, or allow its address in Settings › Custom Code, which takes only https:// addresses",
   "siteCheck.rule.externalResources.fail.other":
-    "{count} files come from other websites, so your site won't work offline. Remove them, or allow their addresses in Settings › Custom Code",
+    "{count} files come from other websites, so your site won't work offline. Remove them, or allow their addresses in Settings › Custom Code, which takes only https:// addresses",
   "siteCheck.rule.unusedCssRules": "Stylesheet rules",
   "siteCheck.rule.unusedCssRules.pass": "Every rule in your stylesheet styles something",
   "siteCheck.rule.unusedCssRules.fail.one":

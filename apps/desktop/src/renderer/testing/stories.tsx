@@ -162,6 +162,13 @@ export async function scrollToTop(element: HTMLElement): Promise<void> {
   }
 }
 
+/** Waits until the `count` code editors in `root` are drawn: CodeMirror loads with the first (#1223). */
+export async function codeEditorsDrawn(root: HTMLElement, count = 1): Promise<void> {
+  await waitFor(() => expect(root.querySelectorAll(".cm-content")).toHaveLength(count), {
+    timeout: 20_000,
+  });
+}
+
 /** A line of a long style brief, for {@link longStyleBrief}. */
 const STYLE_BRIEF_LINE = "Warm and calm, for families; cream and soft browns, nothing loud. ";
 

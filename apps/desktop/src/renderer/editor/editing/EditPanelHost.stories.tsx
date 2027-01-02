@@ -7,7 +7,7 @@ import { userEvent, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { fieldRenderers } from "../../fields/index.js";
-import { preferencesForTest } from "../../testing/fixtures.js";
+import { CODE_FOR_TEST, preferencesForTest } from "../../testing/fixtures.js";
 import { dialogStory } from "../../testing/stories.js";
 import { storyPreloadApi } from "../../testing/story-preload.js";
 import { EditPanelHost } from "./EditPanelHost.js";
@@ -32,6 +32,7 @@ function Panel({ session }: { readonly session: Parameters<typeof fieldRenderers
   const [renderers] = useState(() => {
     session.select("heading-1");
     return fieldRenderers({
+      code: CODE_FOR_TEST,
       api: storyPreloadApi(),
       session,
       preferences: preferencesForTest(),

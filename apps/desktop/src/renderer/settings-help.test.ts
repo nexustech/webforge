@@ -20,7 +20,11 @@ describe("Settings' ? links (5.4b)", () => {
     registerAppSettings(settings, appSettingsDepsForTest({ preferences }));
     registerVersionSettings(settings, preferences);
     registerSiteSettings(settings, session, () => false);
-    registerSiteCode(settings, session, { preferences, commands: createCommandRegistry() });
+    registerSiteCode(settings, session, {
+      preferences,
+      commands: createCommandRegistry(),
+      renderers: {},
+    });
     const parts = settings.list().flatMap((entry) => entry.open() ?? []);
     const groups = (combineForms(parts.map((part) => part.form)).spec.groups ?? []).map(
       (group) => group.id,

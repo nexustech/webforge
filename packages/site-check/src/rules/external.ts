@@ -1,6 +1,6 @@
-import { eachElement } from "@webforge/model";
+import { type CodeLanguage, eachElement } from "@webforge/model";
 import { kindIn, ownCodeOf } from "@webforge/site-components/catalogue-data";
-import { allowedFilesOf, type CodeLanguage, eachAddress, refusedFiles } from "../external.js";
+import { allowedFilesOf, eachAddress, refusedFiles } from "../external.js";
 import { elementPlace, exportedPlaces } from "../fields.js";
 import type { CheckRule, Finding, FindingPlace, SiteCodePart } from "../types.js";
 

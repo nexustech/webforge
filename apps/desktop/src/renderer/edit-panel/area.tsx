@@ -6,6 +6,7 @@ import { createStore } from "zustand/vanilla";
 import type { EditPanelPreferences } from "../../shared/ipc/prefs.js";
 import { APPEARANCE_GROUP_ID, LOOK_COMMANDS } from "../clipboard/index.js";
 import type { Area, EditorContext } from "../editor/areas.js";
+import { disposers } from "../editor/disposers.js";
 import { EditPanelHost, type EditPanelHostProps } from "../editor/editing/EditPanelHost.js";
 import { type ItemCssServices, itemCssThrough } from "../editor/editing/ItemCssView.js";
 import { itemCssApi } from "../editor/item-css.js";
@@ -22,9 +23,11 @@ import { HelpButton } from "../help/index.js";
 import { reasonOf } from "../shell/CommandLabel.js";
 import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import { type PreferencesStore, usePreferences } from "../shell/preferences-store.js";
 import { oneOffToOwn, THEME_PANEL_ID } from "../theme/index.js";
 import { KeepCodeNotice } from "./KeepCodeNotice.js";
+import { type LargerCode, largerCodeDialog, openLargerCode } from "./LargerCodeDialog.js";
 import { UnstyledNotice } from "./UnstyledNotice.js";
 
 /** `preferences` with `closed` as the option groups closed for component `type` (UX-13). */
@@ -129,7 +132,7 @@ export const editPanelArea: Area<EditorContext> = {
   id: "editPanel",
   provides: [provide(ItemToShow, () => createStore(() => ({})))],
   uses: [SiteWide, OwnThemes, OwnDrawings, TrustedCode],
-  register: ({ api, session, panels, preferences, engine, imagePicks, use }) => {
+  register: ({ api, session, panels, overlays, preferences, engine, imagePicks, use }) => {
     // Images, links, icons, and colours with the theme's own colours and a contrast warning (1.37,
     // UX-25); a one-off colour offered as one of the person's colours, through the theme's edits,
     // asking as the Theme tab does (TC-3).
@@ -141,6 +144,7 @@ export const editPanelArea: Area<EditorContext> = {
       imagePicks,
       itemToShow,
       createTextEditor,
+      code: { allowListConfirmed: use(TrustedCode).allowListConfirmed },
       toOwn: oneOffToOwn(session, {
         siteWide: use(SiteWide),
         names: use(OwnThemes),
@@ -155,6 +159,13 @@ export const editPanelArea: Area<EditorContext> = {
       api: itemCssApi(css.api, session, drawings),
       drawings: drawings.count,
     };
+    const larger = createDialogRequest<LargerCode>();
+    const LargerCodeOverlay = largerCodeDialog({
+      request: larger,
+      session,
+      renderers,
+      flush: () => engine.flush(),
+    });
     function Edit() {
       return (
         <FieldRenderersProvider renderers={renderers}>
@@ -170,6 +181,7 @@ export const editPanelArea: Area<EditorContext> = {
               </>
             )}
             flush={() => engine.flush()}
+            onOpenCode={(place, about) => openLargerCode(larger, session, place, about)}
             // An Appearance field's source shows in the Theme tab, or a kind's look in Theme
             // Studio, which the Theme tab's registration opens (3.12, CT-3).
             revealSource={(target) => panels.show(THEME_PANEL_ID, target)}
@@ -177,12 +189,15 @@ export const editPanelArea: Area<EditorContext> = {
         </FieldRenderersProvider>
       );
     }
-    return panels.register({
-      id: "edit",
-      slot: "right.top",
-      title: t("editPanel.title"),
-      icon: SlidersHorizontalIcon,
-      component: Edit,
-    });
+    return disposers(
+      panels.register({
+        id: "edit",
+        slot: "right.top",
+        title: t("editPanel.title"),
+        icon: SlidersHorizontalIcon,
+        component: Edit,
+      }),
+      overlays.register({ id: "largerCode", component: LargerCodeOverlay, close: larger.close }),
+    ).dispose;
   },
 };

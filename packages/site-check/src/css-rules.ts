@@ -53,7 +53,7 @@ export function cssRules(css: string): CssRule[] {
         blocks.push(holdsRules && GROUPING.test(prelude));
       } else {
         if (holdsRules && prelude !== "") {
-          const from = start + (raw.length - raw.trimStart().length);
+          const from = start + selectorStart(raw);
           const to = start + raw.trimEnd().length;
           rules.push({ selector: prelude, selectors: splitSelectors(prelude), from, to });
         }
@@ -80,6 +80,17 @@ function stringEnd(css: string, start: number): number {
     index += css[index] === "\\" ? 2 : 1;
   }
   return index + 1;
+}
+
+/** Where the first selector starts in `raw`, past the spaces and the comments above it. */
+function selectorStart(raw: string): number {
+  let at = 0;
+  for (;;) {
+    while (/\s/.test(raw[at] ?? "")) at += 1;
+    const end = raw.startsWith("/*", at) ? raw.indexOf("*/", at + 2) : -1;
+    if (end === -1) return at;
+    at = end + 2;
+  }
 }
 
 /** `css` with a space for each comment, in one pass (#3232). One that never closes is left in. */

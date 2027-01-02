@@ -1,4 +1,10 @@
-import { type FormPart, type FormSpec, type FormValues, formPart } from "@webforge/editor-ui";
+import {
+  type FieldRenderers,
+  type FormPart,
+  type FormSpec,
+  type FormValues,
+  formPart,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 
@@ -10,6 +16,8 @@ export type OpenSettings = {
   readonly form: FormPart;
   /** Keeps the part's checked output: preferences saved, a site's settings one undo step. */
   readonly save: (output: unknown) => void;
+  /** How it draws the kinds of field only the app draws: the site's code (3.9). */
+  readonly renderers?: FieldRenderers | undefined;
 };
 
 /** A part of Settings, as an area registers it (LF-12, the registry deferred from 2.21). */
@@ -110,6 +118,7 @@ export function settingsPart<V extends FormValues, Out>({
   spec,
   initial,
   save,
+  renderers,
 }: {
   readonly id: string;
   readonly heading: SettingsHeading;
@@ -117,10 +126,12 @@ export function settingsPart<V extends FormValues, Out>({
   readonly spec: FormSpec<V, Out>;
   readonly initial: V;
   readonly save: (output: Out) => void;
+  readonly renderers?: FieldRenderers | undefined;
 }): OpenSettings {
   return {
     form: formPart({ id, heading: t(`settings.heading.${heading}`), label, spec, initial }),
     // The output is what this part's own schema passed: its `Out`.
     save: (output) => save(output as Out),
+    renderers,
   };
 }

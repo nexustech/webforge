@@ -327,6 +327,9 @@ export function codeTrustForTest(session: EditorSession): CodeTrust {
   });
 }
 
+/** What the code fields read besides the session (#1223): the addresses Settings allow are the owner's. */
+export const CODE_FOR_TEST = { allowListConfirmed: createStore<boolean>()(() => true) };
+
 /** What Site Check's *Page size on a phone* works with (#2286): never checked, unless `given`. */
 export const pageSizesForTest = (given: Partial<PageSizesOptions> = {}): PageSizesOptions => ({
   measured: createStore<MeasuredSite | undefined>()(() => undefined),
