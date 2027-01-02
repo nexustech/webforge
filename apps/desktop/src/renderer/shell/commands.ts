@@ -1,5 +1,5 @@
 import { isMac, parseShortcut, toast, withKeys } from "@webforge/editor-ui";
-import { OPEN_OVER_PAGE } from "@webforge/editor-ui/open-dialogs";
+import { OPEN_HAS_KEYS, OPEN_OVER_PAGE } from "@webforge/editor-ui/open-dialogs";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { usageCommandOf } from "../../shared/usage.js";
@@ -472,15 +472,13 @@ const CONTROL_ROLES: ReadonlySet<string> = new Set([
 
 /**
  * Whether a dialog or a menu has the keys: `target` is inside one, or the editor window `doc` has
- * a modal dialog or a menu open (a key pressed in the canvas while one is open counts too).
+ * a dialog or a menu open (a key pressed in the canvas while one is open counts too). Not one
+ * closing, though the focus is still in it: a chosen menu fades for a moment.
  * Duck-typed, as in {@link isFocusedControl}.
  */
 function isInDialog(target: EventTarget | null, doc: Pick<Document, "querySelector">): boolean {
   const element = target as { closest?: (selector: string) => unknown } | null;
-  return (
-    element?.closest?.('[role="dialog"], [role="alertdialog"], [role="menu"]') != null ||
-    hasModalOpen(doc)
-  );
+  return element?.closest?.(OPEN_HAS_KEYS) != null || hasModalOpen(doc);
 }
 
 /** Whether the editor window `doc` has a dialog, a question or a menu open, which has the keys. */
@@ -575,12 +573,14 @@ function typedWithAltGr(
  * keeps its key from it: the page's text stops the keys it gets from going further (5.5).
  */
 export function installCommandShortcuts(target: Window, registry: CommandRegistry): () => void {
+  // Whether the key was a dialog's or a menu's as it was pressed, before anything heard it: the
+  // press that closes one is its own, never also a command on the page behind it.
+  let pressedInDialog = false;
   const onKeyDown = (event: KeyboardEvent, everywhere: boolean) => {
     // While a dialog (the sheet, Link, Rename) or a menu is open, no command runs: the page behind
     // it must not change, and Mod keys such as Mod+D would change it.
-    if (event.defaultPrevented || event.repeat || isInDialog(event.target, document)) {
-      return;
-    }
+    if (event.defaultPrevented || event.repeat) return;
+    if (pressedInDialog || isInDialog(event.target, document)) return;
     // A character typed with AltGr (Hungarian AltGr+V is @, Polish AltGr+S is ś) is the text's,
     // never a command's (#290).
     if (typedWithAltGr(event)) {
@@ -603,7 +603,10 @@ export function installCommandShortcuts(target: Window, registry: CommandRegistr
       event.preventDefault();
     }
   };
-  const early = (event: KeyboardEvent) => onKeyDown(event, true);
+  const early = (event: KeyboardEvent) => {
+    pressedInDialog = isInDialog(event.target, document);
+    onKeyDown(event, true);
+  };
   const late = (event: KeyboardEvent) => onKeyDown(event, false);
   target.addEventListener("keydown", early, { capture: true });
   target.addEventListener("keydown", late);

@@ -643,6 +643,27 @@ describe("shortcuts", () => {
         dialog.setAttribute("data-state", "closed");
         press(document.body);
         expect(run).toHaveBeenCalledTimes(2);
+        // With the focus still in it too, a dialog or a menu: but not for a key held down since.
+        for (const [times, role] of [
+          [3, "menu"],
+          [4, "dialog"],
+          [5, "alertdialog"],
+        ] as const) {
+          dialog.setAttribute("role", role);
+          inDialog.dispatchEvent(
+            key({ key: "d", ctrlKey: ctrl, metaKey: !ctrl, bubbles: true, repeat: true }),
+          );
+          expect(run).toHaveBeenCalledTimes(times - 1);
+          press(inDialog);
+          expect(run).toHaveBeenCalledTimes(times);
+        }
+        // The press that closes it is its own, and the next one is the page's.
+        dialog.setAttribute("data-state", "open");
+        dialog.addEventListener("keydown", () => dialog.setAttribute("data-state", "closed"));
+        press(inDialog);
+        expect(run).toHaveBeenCalledTimes(5);
+        press(inDialog);
+        expect(run).toHaveBeenCalledTimes(6);
       } finally {
         dialog.remove();
       }

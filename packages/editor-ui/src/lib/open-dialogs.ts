@@ -29,5 +29,8 @@ export const OPEN_OVER_PAGE = [
  */
 export const OPEN_HOLDS_TEXT = open(':is([role="dialog"], [role="alertdialog"])');
 
+/** Anything open that has the keys pressed in it: as {@link OPEN_HOLDS_TEXT}, and a menu. */
+export const OPEN_HAS_KEYS = `${OPEN_HOLDS_TEXT}, ${open('[role="menu"]')}`;
+
 /** The mark of a dialog that edits the site as it goes: `DialogContent`'s `editsSite`. */
 export const EDITS_SITE_ATTRIBUTE = "data-edits-site";
