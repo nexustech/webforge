@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { completionStatus, startCompletion } from "@codemirror/autocomplete";
+import { completionStatus } from "@codemirror/autocomplete";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   Dialog,
@@ -10,7 +10,12 @@ import {
 } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import { editorOf, readyCodeEditor, typeCode } from "../../testing/code-editor.test-helper.js";
+import {
+  askForSuggestions,
+  editorOf,
+  readyCodeEditor,
+  typeCode,
+} from "../../testing/code-editor.test-helper.js";
 import { CODE_FOR_TEST, sessionWith } from "../../testing/fixtures.js";
 import { fakePreloadApi } from "../../testing/preload.js";
 import { CodeField } from "./CodeField.js";
@@ -193,11 +198,7 @@ describe("CodeField (#1223)", () => {
       </Dialog>,
     );
     const view = await editorOf();
-    act(() => {
-      view.focus();
-      view.dispatch({ selection: { anchor: 1 } });
-      startCompletion(view);
-    });
+    askForSuggestions(view, 1);
     await waitFor(() => expect(completionStatus(view.state)).toBe("active"), { timeout: 10_000 });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeTruthy(), { timeout: 10_000 });
 

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { startCompletion } from "@codemirror/autocomplete";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditorLevelProvider } from "@webforge/editor-ui";
@@ -17,7 +16,11 @@ import {
   TrustedCode,
 } from "../editor/window-services.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
-import { editorOf, readyCodeEditor } from "../testing/code-editor.test-helper.js";
+import {
+  askForSuggestions,
+  editorOf,
+  readyCodeEditor,
+} from "../testing/code-editor.test-helper.js";
 import { editorContextForTest } from "../testing/editor-context.js";
 import {
   codeTrustForTest,
@@ -138,11 +141,7 @@ describe("editPanelArea (#668)", () => {
     );
     const suggested = async () => {
       const view = await editorOf();
-      act(() => {
-        view.focus();
-        view.dispatch({ selection: { anchor: '<a href="#'.length } });
-        startCompletion(view);
-      });
+      askForSuggestions(view, '<a href="#'.length);
       const options = await screen.findAllByRole("option", undefined, { timeout: 10_000 });
       return options.map((each) => each.textContent?.replace("Section anchor", ""));
     };

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { startCompletion } from "@codemirror/autocomplete";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorLevelProvider, FieldRenderersProvider } from "@webforge/editor-ui";
 import { testNode } from "@webforge/model/testing";
@@ -10,6 +9,7 @@ import { EditPanelHost } from "../editor/editing/EditPanelHost.js";
 import { codeField } from "../fields/index.js";
 import { createDialogRequest } from "../shell/dialog-request.js";
 import {
+  askForSuggestions,
   editorOf,
   readyCodeEditor,
   typeCode,
@@ -137,10 +137,7 @@ describe("the Edit panel's code field (#1223)", () => {
     await screen.findByRole("dialog", { name: "Custom Code: HTML" });
     const larger = await editorOf();
     typeCode(larger, '<a href="#');
-    act(() => {
-      larger.focus();
-      startCompletion(larger);
-    });
+    askForSuggestions(larger, larger.state.doc.length);
     const options = await screen.findAllByRole("option", undefined, { timeout: 10_000 });
     expect(options.map((each) => each.textContent)).toEqual(["hoursSection anchor"]);
   });

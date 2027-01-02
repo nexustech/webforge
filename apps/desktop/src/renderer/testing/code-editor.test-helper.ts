@@ -1,3 +1,5 @@
+import { startCompletion } from "@codemirror/autocomplete";
+import { forceParsing } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { act, screen, waitFor } from "@testing-library/react";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
@@ -25,6 +27,19 @@ export async function editorOf(name = "HTML"): Promise<EditorView> {
     },
     { timeout: 10_000 },
   );
+}
+
+/**
+ * Asks for suggestions at `at` in `view`'s code, as Ctrl+Space does. CodeMirror reads the code first,
+ * which a busy run can put off: asked before, it suggests for the part it has read.
+ */
+export function askForSuggestions(view: EditorView, at: number): void {
+  act(() => {
+    view.focus();
+    forceParsing(view, view.state.doc.length, scaledTestTimeout(10_000));
+    view.dispatch({ selection: { anchor: at } });
+    startCompletion(view);
+  });
 }
 
 /** Types `text` at the end of `view`'s code, as the person does, before anything is drawn again. */
