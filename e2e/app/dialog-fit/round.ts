@@ -246,39 +246,55 @@ const COUNTS = [
 /**
  * Rule 6: `context`'s title bar fits as it is now, in the editor with each of {@link COUNTS} (the
  * start screen has no Site Check), or as {@link KNOWN_FAULTS} has it for `name`. Returns the least
- * its search box has over its own least, in px.
+ * its search box has over its own least, in px, and the steps it's at (`titleBarLayout`): read again
+ * until it has the `expected` step and room, where given, as Linux tells of the window's room late
+ * (#1341).
  */
-async function expectTitleBarFits(name: string, context: Context): Promise<number> {
+async function expectTitleBarFits(
+  name: string,
+  context: Context,
+  expected?: { readonly step: number; readonly room: number },
+): Promise<{ readonly spare: number; readonly steps: readonly number[] }> {
   const { page, round } = context;
   const found: FitFault[] = [];
   const spares: number[] = [];
+  const steps: number[] = [];
   for (const [whole, short] of context.window === "start" ? [[]] : COUNTS) {
     // A bar that couldn't be measured is a fault, never a pass.
     let faults: FitFault[] = [{ rule: 6, says: "the title bar wasn't measured in time" }];
     let spare = Number.NaN;
+    let step = Number.NaN;
+    let room = Number.NaN;
     await expect
       .poll(
         async () => {
           try {
             const layout = await titleBarLayout(page, short, whole);
             spare = layout.spare;
+            step = layout.step;
+            room = layout.room;
             faults = titleBarFaults(layout);
           } catch (error) {
             spare = Number.NaN;
+            step = Number.NaN;
             faults = [{ rule: 6, says: `the title bar wasn't measured: ${String(error)}` }];
           }
-          return faults.length;
+          const asExpected =
+            expected === undefined ||
+            (step === expected.step && Math.abs(room - expected.room) <= 1);
+          return faults.length === 0 && asExpected;
         },
         { timeout: timeForRun(shortLimit(10_000, "a fault waits this out at each width")) },
       )
-      .toBe(0)
+      .toBe(true)
       .catch(() => undefined);
     const shown = whole === undefined ? "" : `with “${whole}”, `;
     found.push(...faults.map((each) => ({ ...each, says: shown + each.says })));
     spares.push(spare);
+    steps.push(step);
   }
   expectFaults(name, round, found);
-  return Math.min(...spares);
+  return { spare: Math.min(...spares), steps };
 }
 
 /**
@@ -361,6 +377,13 @@ async function switchTo({ app, page }: Context, level: (typeof LEVELS)[number]):
  */
 const LEAST_ROOM = process.platform === "linux" ? 725 : 705;
 
+/**
+ * The room a bar has on a 1093 px screen (1366 px at 125% scaling) at 150% text, in CSS px, worked
+ * out as {@link LEAST_ROOM} is: 728.7 less a share of the window's own controls and the bar's 4 px
+ * (#3080).
+ */
+const ROOM_AT_150 = process.platform === "linux" ? 649 : 633;
+
 /** The other widths checked: the smallest window, the one the app opens at, and the widest. */
 const WIDTHS = [960, 1280, 1536];
 
@@ -397,6 +420,8 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
     return Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
   });
   const least = Math.ceil(LEAST_ROOM + beside);
+  // What the window's own buttons take, the same at any width.
+  const taken = round.width - (await titleBarLayout(page)).room;
   const sweep = async (status: string) => {
     for (const level of LEVELS) {
       await sizeWindow(app, page, round);
@@ -405,8 +430,13 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
       for (const width of [round.width, least, ...WIDTHS]) {
         await sizeWindow(app, page, { ...round, width });
         const name = `the title bar in ${level} mode, “${status}”, ${width} px wide`;
-        const spare = await expectTitleBarFits(name, context);
+        const { spare, steps } = await expectTitleBarFits(name, context, {
+          step: 0,
+          room: width - taken,
+        });
         expect.soft(spare, `${name}: px to spare`).toBeGreaterThanOrEqual(LEAST_SPARE);
+        // Its one form: nothing given up (UR-16).
+        expect.soft(steps, `${name}: nothing folded`).toEqual([0, 0]);
         spares.push(`${width}: ${spare.toFixed(1)}`);
         // macOS's menus are in the system's menu bar (LF-13).
         if (process.platform !== "darwin") {
@@ -420,6 +450,25 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
     }
   };
   await sweep("Not saved");
+  // With less room than that, at 150% text on a 1366 px screen at 125% scaling, Site Check's words
+  // go and every control stays (#3080). In Advanced, as the sweep leaves it, then in Simple.
+  for (const level of LEVELS.toReversed()) {
+    await sizeWindow(app, page, round);
+    await switchTo(context, level);
+    const width = Math.ceil(ROOM_AT_150 + beside);
+    await sizeWindow(app, page, { ...round, width });
+    const name = `the title bar in ${level} mode, 1093 px at 150% text`;
+    // macOS's menus aren't in the bar, so it has room for the words.
+    const step = process.platform === "darwin" ? 0 : 1;
+    const { spare, steps } = await expectTitleBarFits(name, context, {
+      step,
+      room: width - taken,
+    });
+    expect.soft(spare, `${name}: px to spare`).toBeGreaterThanOrEqual(0);
+    expect.soft(steps, name).toEqual([step, step]);
+    console.log(`[dialog-fit] ${name}: ${spare.toFixed(1)} px to spare`);
+  }
+  await switchTo(context, "Advanced");
   // In Advanced, whose mark the second row has too, as the sweep leaves it.
   for (const [width, tools] of TOOLS_AT) {
     await sizeWindow(app, page, { ...round, width });

@@ -1,12 +1,7 @@
 import { Button } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { CrosshairIcon, PaintbrushIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useRef } from "react";
-import type { CssEditor } from "./css-editor.js";
-import type { CssLintData, CssSiteData } from "./css-language.js";
-
-/** CodeMirror and the editor made with it, in a file of their own that loads with the panel. */
-const loadEditor = () => import("./css-editor.js");
+import { type CodeChecks, CodeEditor, type SiteNames } from "../code-editor/index.js";
 
 /** Props of {@link StylesheetPanel}. */
 export type StylesheetPanelProps = {
@@ -20,8 +15,10 @@ export type StylesheetPanelProps = {
   readonly followCss?: ((show: (css: string) => void) => () => void) | undefined;
   /** The person typed: the whole stylesheet as it is now. */
   readonly onChange: (css: string) => void;
-  readonly siteData: () => CssSiteData;
-  readonly lintData: () => CssLintData;
+  readonly names: () => SiteNames;
+  readonly checks: () => CodeChecks;
+  /** Calls `changed` when the checks may find something else in the same CSS. Returns how to stop. */
+  readonly followChecks?: ((changed: () => void) => () => void) | undefined;
   /** Whether an element is selected, for the two buttons that work on it. */
   readonly hasSelection: boolean;
   /** Whether either of them is being done: both wait for it. */
@@ -46,8 +43,9 @@ export function StylesheetPanel({
   css,
   followCss,
   onChange,
-  siteData,
-  lintData,
+  names,
+  checks,
+  followChecks,
   hasSelection,
   writing = false,
   onTarget,
@@ -55,57 +53,6 @@ export function StylesheetPanel({
   caret,
   onCaretShown,
 }: StylesheetPanelProps) {
-  const host = useRef<HTMLDivElement>(null);
-  const editor = useRef<CssEditor | null>(null);
-  // The editor is made once; what it calls are effect events, so it always has the latest.
-  const changed = useEffectEvent((next: string) => onChange(next));
-  const readSite = useEffectEvent(() => siteData());
-  const readLint = useEffectEvent(() => lintData());
-  const firstCss = useEffectEvent(() => css);
-  const follow = useEffectEvent((show: (next: string) => void) => followCss?.(show));
-  const pendingCaret = useEffectEvent(() => caret);
-  const caretShown = useEffectEvent(() => onCaretShown?.());
-
-  useEffect(() => {
-    const parent = host.current;
-    if (parent === null) return;
-    // CodeMirror loads with the panel, the first time it's shown: never when the window opens.
-    let made: CssEditor | null = null;
-    let stop: (() => void) | undefined;
-    let gone = false;
-    void loadEditor().then(({ createCssEditor }) => {
-      if (gone) return;
-      const shown = createCssEditor(parent, {
-        css: firstCss(),
-        onChange: changed,
-        siteData: readSite,
-        lintData: readLint,
-      });
-      made = shown;
-      editor.current = shown;
-      stop = follow((next) => shown.setCss(next));
-      // A caret asked for while CodeMirror loaded (*Target this element* opening the panel).
-      const pending = pendingCaret();
-      if (pending !== undefined) {
-        shown.focusAt(pending.at);
-        caretShown();
-      }
-    });
-    return () => {
-      gone = true;
-      stop?.();
-      made?.destroy();
-      editor.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const shown = editor.current;
-    if (caret === undefined || shown === null) return;
-    shown.focusAt(caret.at);
-    caretShown();
-  }, [caret]);
-
   const why = writing
     ? reason("stylesheet.writing")
     : !hasSelection && reason("stylesheet.target.none");
@@ -121,11 +68,19 @@ export function StylesheetPanel({
           {t("stylesheet.move")}
         </Button>
       </div>
-      {/* The editor's text size is set here, where the window's stylesheet sets it from the first
-          frame, not in CodeMirror's theme: that applied a moment after the editor first measured
-          its lines, and the gutter kept the larger lines' spacing (#1096). The working text size,
-          13 px (#1015). */}
-      <div ref={host} className="min-h-0 flex-1 border-t border-border text-xs" />
+      <CodeEditor
+        code={css}
+        language="css"
+        label={t("stylesheet.editor")}
+        follow={followCss}
+        onChange={onChange}
+        names={names}
+        checks={checks}
+        followChecks={followChecks}
+        caret={caret}
+        onCaretShown={onCaretShown}
+        className="flex-1 border-t border-border"
+      />
     </div>
   );
 }

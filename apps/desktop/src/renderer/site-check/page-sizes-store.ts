@@ -14,10 +14,11 @@ import {
 import { createStore } from "zustand/vanilla";
 import { leftOutOf } from "../editor/code-left-out.js";
 import { createGenerations } from "../editor/generations.js";
+import { whenIdle } from "../editor/when-idle.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
-import { RECHECK_DELAY_MS, whenIdle } from "./site-check-store.js";
+import { RECHECK_DELAY_MS } from "./site-check-store.js";
 
 /** `node` without what only the editor shows of it: a list item's field of such a name is kept. */
 function asBuilt(node: NodeDoc): NodeDoc {

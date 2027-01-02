@@ -1,20 +1,22 @@
 import {
+  type Breakpoint,
   type ElementPlace,
   isDraftPage,
   type NodeDoc,
-  type Oklch,
   type PageEntry,
   pageElements,
+  type ThemeTokens,
   valuesWithLook,
 } from "@webforge/model";
 import {
   choosesColour,
   countedSections,
+  otherDevices,
   textDownTo,
 } from "@webforge/site-components/catalogue-data";
-import { hardestBehind, isStriped, type SeenBehind, seenBehind } from "@webforge/themes";
-import type { PlacedElement, PlacedValue } from "./fields.js";
-import { type HardToRead, hardToRead, measuredOnce, worstOf } from "./hard-to-read.js";
+import { isStriped, type SeenBehind, seenBehind } from "@webforge/themes";
+import type { PlacedElement } from "./fields.js";
+import { type HardToRead, hardToRead, measuredOnce, onEveryDevice } from "./hard-to-read.js";
 import type { CheckInput } from "./types.js";
 
 /**
@@ -49,12 +51,24 @@ export function evenPlaces({
   };
 }
 
+const onEachDevice = () => ({
+  mobile: new WeakMap(),
+  tablet: new WeakMap(),
+  desktop: new WeakMap(),
+});
+
+/** Where `textDownTo` keeps what's in each item that holds others, for many texts of one site. */
+export const knownPlaces = (): NonNullable<Parameters<typeof textDownTo>[1]["known"]> => ({
+  even: onEachDevice(),
+  odd: onEachDevice(),
+});
+
 /** What the functions here read of a site, worked out once for one check of it; see `textDownTo`. */
 function factsOf(input: CheckInput) {
   const { site, catalogue } = input;
   const read = new Map<NodeDoc, NodeDoc["props"]>();
   return {
-    known: { even: new WeakMap(), odd: new WeakMap() },
+    known: knownPlaces(),
     evens: evenPlaces(input),
     componentOf: (type: string) => catalogue[type],
     // Asked again of an element for each one in it, so copied from the site once.
@@ -69,25 +83,52 @@ function factsOf(input: CheckInput) {
 }
 type Facts = ReturnType<typeof factsOf>;
 
-/** A text that's hard to read, and what holds the element its colour was chosen on. */
-type Hard = HardToRead & Pick<PlacedElement, "on">;
+/** An element and those that hold it, outermost first. */
+type Held = Pick<PlacedElement, "ancestors" | "node">;
+
+/** The devices a text is measured on beside a computer: each where a colour round it is another. */
+type DevicesAt = (held: Held) => ReadonlySet<Breakpoint>;
+
+/** Finds {@link DevicesAt} (#3031): most sites have no colours for one device alone. */
+function devicesIn({ componentOf, valuesOf }: Facts): DevicesAt {
+  const known = new Map<NodeDoc, readonly Breakpoint[]>();
+  const devicesOf = (node: NodeDoc) => {
+    const devices =
+      known.get(node) ?? otherDevices({ ...componentOf(node.type)?.defaults, ...valuesOf(node) });
+    known.set(node, devices);
+    return devices;
+  };
+  return ({ ancestors, node }) => {
+    const others = new Set(devicesOf(node));
+    for (const each of ancestors) for (const device of devicesOf(each)) others.add(device);
+    return others;
+  };
+}
 
 /** For one check of a site: what its texts are on, and which of them are hard to read there. */
 export function textThereIn(input: CheckInput) {
   const facts = factsOf(input);
-  return { behindOf: behindIn(input, facts), hard: hardToReadIn(input, facts) };
+  const devicesAt = devicesIn(facts);
+  return {
+    devicesAt,
+    behindOf: behindIn(input, facts),
+    hard: hardToReadIn(input, facts, devicesAt),
+  };
 }
 
 /**
- * Finds the text that's hard to read by a colour someone chose (#2980). Give `look` each element,
- * then `found` has the worst text for each colour.
+ * Finds the text that's hard to read by a colour someone chose (#2980). Ask `reaches` of each element in
+ * turn, those that hold it first, and give `look` the ones it says yes to: then `found` has those in each
+ * place that holds elements.
  */
 function hardToReadIn(
   { site: { theme }, catalogue }: CheckInput,
   { evens, ...facts }: Facts,
+  devicesAt: DevicesAt,
 ): {
+  readonly reaches: (held: Held) => boolean;
   readonly look: (placed: PlacedElement) => void;
-  readonly found: () => Hard[];
+  readonly found: ReadonlyMap<ElementPlace, readonly HardToRead[]>;
 } {
   const found = new Map<ElementPlace, HardToRead[]>();
   const measured = measuredOnce(theme);
@@ -100,49 +141,64 @@ function hardToReadIn(
   /** The elements that choose one, each found before those in it. */
   const chosen = new Set<NodeDoc>();
   return {
-    look: ({ on, node, ancestors }) => {
-      if (choosesColour(node.props) || types.has(node.type)) chosen.add(node);
-      // Most sites have few, so it's asked before anything is worked out for a text.
-      if (chosen.size === 0) return;
-      if (!chosen.has(node) && !ancestors.some((each) => chosen.has(each))) return;
-      for (const even of evens(ancestors[0] ?? node)) {
-        const hard = hardToRead(theme, [...ancestors, node], { ...facts, even }, measured);
-        if (hard.length > 0) found.set(on, [...(found.get(on) ?? []), ...hard]);
+    reaches: ({ node, ancestors }) => {
+      if (choosesColour(node.props) || types.has(node.type)) {
+        chosen.add(node);
+        return true;
       }
+      // Most sites have few.
+      return chosen.size > 0 && ancestors.some((each) => chosen.has(each));
     },
-    found: () => [...found].flatMap(([on, hard]) => worstOf(hard).map((each) => ({ ...each, on }))),
+    look: ({ on, node, ancestors }) => {
+      const nodes = [...ancestors, node];
+      const there = found.get(on) ?? [];
+      const others = devicesAt({ ancestors, node });
+      for (const even of evens(nodes[0])) {
+        there.push(
+          ...onEveryDevice(others, (device) =>
+            hardToRead(theme, nodes, { ...facts, even }, measured, device),
+          ),
+        );
+      }
+      if (there.length > 0) found.set(on, there);
+    },
+    found,
   };
 }
 
-/** What a placed value's text is on; see {@link behindIn}. */
-type Behind = {
-  readonly palette: SeenBehind["palette"];
-  /** The one of its places' colours that `color` is hardest to read on. */
-  readonly under: (color: Oklch, opacity?: number) => SeenBehind;
-};
+/** What's behind a text in each of its places. */
+type Behind = readonly [SeenBehind, ...SeenBehind[]];
 
 /**
- * What the text of an element is drawn on, as `textDownTo` says and the theme colours it (#670,
- * #3026). None where a picture is behind it, whose colours can't be known.
+ * What the text of the last of `nodes` is drawn on on `device`, as `textDownTo` says and `theme` colours it
+ * (#670, #3026), for each of `evens`. None where a picture is behind it, whose colours can't be known.
  */
-function behindIn(
-  { site: { theme } }: CheckInput,
-  { evens, ...facts }: Facts,
-): (placed: Pick<PlacedValue, "ancestors" | "node">) => Behind | undefined {
-  return ({ ancestors, node }) => {
-    const nodes = [...ancestors, node];
-    const seen: SeenBehind[] = [];
-    for (const even of evens(nodes[0])) {
-      const { rest, palette } = textDownTo(nodes, { ...facts, even });
-      const behind = seenBehind(theme, rest, palette);
-      if (behind === undefined) return undefined;
-      seen.push(behind);
-    }
-    const [first, ...others] = seen;
-    if (first === undefined) return undefined;
-    return {
-      palette: first.palette,
-      under: (color, opacity) => hardestBehind([first, ...others], color, opacity),
-    };
+export function placesBehind(
+  theme: ThemeTokens,
+  nodes: readonly NodeDoc[],
+  facts: Parameters<typeof textDownTo>[1],
+  [first, ...others]: readonly [boolean, ...boolean[]],
+  device: Breakpoint,
+): Behind | undefined {
+  const behind = (even: boolean) => {
+    const { rest, palette } = textDownTo(nodes, { ...facts, even }, device);
+    return seenBehind(theme, rest, palette);
   };
+  const one = behind(first);
+  if (one === undefined) return undefined;
+  const seen: [SeenBehind, ...SeenBehind[]] = [one];
+  for (const even of others) {
+    const each = behind(even);
+    if (each === undefined) return undefined;
+    seen.push(each);
+  }
+  return seen;
 }
+
+/** {@link placesBehind} for one check of a site. */
+const behindIn =
+  ({ site: { theme } }: CheckInput, { evens, ...facts }: Facts) =>
+  ({ ancestors, node }: Held, device: Breakpoint): Behind | undefined => {
+    const nodes = [...ancestors, node];
+    return placesBehind(theme, nodes, facts, evens(nodes[0]), device);
+  };

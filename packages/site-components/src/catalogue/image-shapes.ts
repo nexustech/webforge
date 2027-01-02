@@ -19,8 +19,9 @@ export type CutShape = (typeof CUT_SHAPES)[number];
 
 /**
  * Each shape cut to a ratio, its width ÷ its height, and its classes, all of them setting the
- * picture's height and shape, so one device's replace another's. Original keeps the crop's shape
- * from Media, which the canvas gives as `--picture-ratio`, else the picture's own.
+ * picture's height and shape, so one device's replace another's. Original keeps the picture's
+ * own. Nothing sets `--picture-ratio` since #3230, so its class is `aspect-auto`: it's kept because
+ * published pages have it, and a new build of one shouldn't change for its name.
  */
 export const IMAGE_SHAPE = {
   original: { classes: "h-auto aspect-[var(--picture-ratio,auto)]", ratio: undefined },

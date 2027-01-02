@@ -1,11 +1,21 @@
-import { groundPairedWith, type NodeDoc, sameJson, type TextOn } from "@webforge/model";
+import {
+  type Breakpoint,
+  groundPairedWith,
+  isResponsiveValue,
+  type NodeDoc,
+  type Responsive,
+  resolveResponsive,
+  sameJson,
+  type TextOn,
+} from "@webforge/model";
 import {
   backgroundColourOn,
   gradientEndsOn,
+  hasHoverColour,
   hoverColourOn,
   textColourOn,
 } from "./background-values.js";
-import { type Hiding, hiddenFieldsOf } from "./hidden-fields.js";
+import { FOOTER_COLUMN, type Hiding, hiddenFieldsOf } from "./hidden-fields.js";
 import { hasWords } from "./main-heading.js";
 import { ownSurfaceOf } from "./own-surface.js";
 import {
@@ -115,6 +125,7 @@ export type TextFacts = Omit<PlaceFacts, "componentOf"> & {
 
 type Coloured = NonNullable<Parameters<typeof colourUseOf>[0]> &
   Hiding & {
+    readonly titleField?: string | undefined;
     readonly subtitleField?: string | undefined;
     readonly fields?: Readonly<Record<string, { readonly kind: string }>> | undefined;
   };
@@ -129,7 +140,18 @@ type Decider = {
    * Text colour of the element's that goes into a box in it too.
    */
   readonly how: "behind" | "hovered" | "inBox";
+  /** For a section's title or subtitle in a colour of its own (#3065), which it is. */
+  readonly part?: Part | undefined;
 };
+
+/** The two texts of a section that can have a colour of their own. */
+type Part = "title" | "subtitle";
+
+/** The colour field of each. */
+const PART_FIELDS = [
+  ["title", "lookTitleColor"],
+  ["subtitle", "lookSubtitleColor"],
+] as const satisfies readonly (readonly [Part, string])[];
 
 /** A text, and the colour someone chose that it can be read by or not. */
 export type TextByColour = Decider & {
@@ -145,19 +167,24 @@ export type TextByColour = Decider & {
   readonly chosenOn?: TextByColour["there"] | undefined;
 };
 
-/** Whether a colour field's `value` is a colour on a computer, not the theme's own. */
-const isColour = (value: unknown) => textColourOn({ lookColor: value }, "desktop") !== undefined;
+/** Whether a colour field's `value` is a colour on `device`, not the theme's own. */
+const isColour = (value: unknown, device: Breakpoint) =>
+  textColourOn({ lookColor: value }, device) !== undefined;
 
 /**
  * The text the last of `nodes` writes in its own text's colour: the size that asks the most contrast
  * of it; none where it writes none, or each has a colour of its own.
  */
-function writtenBy(nodes: readonly NodeDoc[], facts: TextFacts): ColourUse | undefined {
+function writtenBy(
+  nodes: readonly NodeDoc[],
+  facts: TextFacts,
+  device: Breakpoint,
+): ColourUse | undefined {
   const node = nodes.at(-1);
   const component = node && facts.componentOf(node.type);
   if (node === undefined || component === undefined) return undefined;
   const values = { ...component.defaults, ...facts.valuesOf(node) };
-  const own = colourUseOf(component, "lookColor", values);
+  const own = colourUseOf(component, "lookColor", values, device);
   // An Icon that follows its Background is drawn in the text's colour, where it isn't in Brand (#3009).
   if (followsGround(component, values)) return own;
   if (NOT_WRITTEN.has(node.type)) return undefined;
@@ -176,16 +203,16 @@ function writtenBy(nodes: readonly NodeDoc[], facts: TextFacts): ColourUse | und
       ? [name]
       : [],
   );
-  const isSection = component.place === "section";
+  const inSection = component.place === "section";
   const uses = written.flatMap((name): ColourUse[] => {
     const as = Object.hasOwn(TEXT_FIELDS, name) ? TEXT_FIELDS[name] : "none";
     if (as === "none") return [];
-    if (isSection && as === "title") {
-      const title = colourUseOf(component, "lookTitleColor", values);
-      return isColour(values.lookTitleColor) || title === undefined ? [] : [title];
+    if (inSection && as === "title") {
+      const title = colourUseOf(component, "lookTitleColor", values, device);
+      return isColour(values.lookTitleColor, device) || title === undefined ? [] : [title];
     }
-    const isSubtitle = isSection && name === component.subtitleField;
-    if (isSubtitle && isColour(values.lookSubtitleColor)) return [];
+    const isSubtitle = inSection && name === component.subtitleField;
+    if (isSubtitle && isColour(values.lookSubtitleColor, device)) return [];
     return own === undefined ? [] : [own];
   });
   // Text of the element's own size asks as much as a title or more.
@@ -217,13 +244,50 @@ export function choosesColour(values: Readonly<Record<string, unknown>>): boolea
   return false;
 }
 
+/** The fields whose value for a smaller device can change what {@link textsByColour} answers there. */
+const COLOURING: readonly string[] = [
+  ...CHOOSING,
+  ...PART_FIELDS.map(([, field]) => field),
+  "lookGradientFrom",
+  "lookGradientTo",
+  // How large a text is decides how much contrast it needs; `size` is a Heading's.
+  "size",
+  "lookSize",
+  "lookSubtitleSize",
+];
+const SMALLER = ["tablet", "mobile"] as const satisfies readonly Breakpoint[];
+
+/**
+ * The smaller devices on which an element with `values` has another colour, or another size of text, than
+ * on a computer (#3031): a text in it is measured there too, and only there, as it's the same on the
+ * others.
+ */
+export function otherDevices(values: Readonly<Record<string, unknown>>): readonly Breakpoint[] {
+  const set = COLOURING.flatMap((field) => {
+    const value = values[field] as Responsive<unknown>;
+    return isResponsiveValue(value) ? [value] : [];
+  });
+  return SMALLER.filter((device) =>
+    set.some((value) => resolveResponsive(value, device) !== resolveResponsive(value, "desktop")),
+  );
+}
+
+/**
+ * Whether `device` draws a colour for when something's hovered: a phone never does, as the site's CSS has
+ * those for a pointer alone. A tablet counts as one that does, as a computer's narrow window is that wide.
+ */
+export const showsHovered = (device: Breakpoint): boolean => device !== "mobile";
+
 /** The last colour field chosen of `nodes` that a text in them is by; see {@link textsByColour}. */
 type Chosen = { readonly at: number; readonly field: string };
 
 /**
  * What decides whether the text of the last of `nodes`, which run from a section down to it, can be
- * read on a computer: one for the colours at rest and one for those when hovered, where someone chose
- * them. Nothing where:
+ * read on `device`: one for the colours at rest and one for those when hovered, where someone chose
+ * them; one for each colour that shows while only some of what's round it is hovered (#3078); and one
+ * for a section's title and its subtitle on its colour when hovered, each in a colour of its own, which
+ * its own field measures at rest (#3065). On a phone, those at rest alone ({@link showsHovered}).
+ * Nothing where:
  *
  * - it writes no text, or draws in the theme's own colours, whose pairs the Theme tab checks, as an Icon
  *   that follows its Background does on the page's surfaces, whatever Text colour is round it;
@@ -236,6 +300,7 @@ export function textsByColour(
   nodes: readonly NodeDoc[],
   facts: TextFacts,
   matters: (text: Omit<TextByColour, "use">) => boolean = () => true,
+  device: Breakpoint = "desktop",
 ): TextByColour[] {
   const values = nodes.map((node) => ({
     ...facts.componentOf(node.type)?.defaults,
@@ -245,8 +310,13 @@ export function textsByColour(
   let behind: Chosen | undefined;
   let hover: Chosen | undefined;
   let box = -1;
+  /** Those with a colour for when they're hovered, on any device, as the site's stylesheet counts. */
+  const hoverable: number[] = [];
   for (const [at, node] of nodes.entries()) {
     const own = values[at] ?? {};
+    // A section's Appearance isn't drawn in a Footer column (5.39).
+    if (nodes[at - 1]?.type === FOOTER_COLUMN && isSection(facts, node)) continue;
+    if (hasHoverColour(own)) hoverable.push(at);
     const surface = at === 0 ? undefined : ownSurfaceOf(facts, node, nodes[at - 1]);
     // A fill of its own starts afresh; a box keeps a Text colour chosen round it.
     if (surface === "flipped" || (surface !== undefined && "ground" in surface)) {
@@ -257,19 +327,20 @@ export function textsByColour(
     if (
       typeof surface === "object" &&
       "tint" in surface &&
-      drawsTint(own, textDownTo(nodes.slice(0, at), facts), "desktop")
+      drawsTint(own, textDownTo(nodes.slice(0, at), facts, device), device)
     ) {
       [behind, hover, box] = [undefined, undefined, at];
     }
-    const coloured = textColourOn(own, "desktop");
+    const coloured = textColourOn(own, device);
     if (coloured !== undefined) {
-      text = { at, field: isColour(own.lookColor) ? "lookColor" : "color" };
+      text = { at, field: isColour(own.lookColor, device) ? "lookColor" : "color" };
     }
-    if (gradientEndsOn(own, "desktop") !== undefined) behind = { at, field: "lookGradientTo" };
-    else if (backgroundColourOn(own, "desktop") !== undefined) {
+    if (gradientEndsOn(own, device) !== undefined) behind = { at, field: "lookGradientTo" };
+    else if (backgroundColourOn(own, device) !== undefined) {
       behind = { at, field: "lookBackground" };
     }
-    if (hoverColourOn(own, "desktop") !== undefined) hover = { at, field: "lookHoverColor" };
+    if (showsHovered(device) && hoverColourOn(own, device) !== undefined)
+      hover = { at, field: "lookHoverColor" };
     if (typeof surface === "object" && "box" in surface) {
       [behind, hover, box] = [undefined, undefined, at];
     }
@@ -277,13 +348,17 @@ export function textsByColour(
   const inBox = text !== undefined && box > text.at;
   if (behind === undefined && hover === undefined && !inBox) return [];
 
-  const { rest, hovered, palette } = textDownTo(nodes, facts);
-  const found: Omit<TextByColour, "use">[] = [];
+  const { rest, hovered, palette, ...there } = textDownTo(nodes, facts, device);
+  const partly = (showsHovered(device) && there.partly) || [];
+  const found: (Omit<TextByColour, "use"> & { readonly partly?: true })[] = [];
   const add = (
     { at, field }: Chosen,
     how: Decider["how"],
     there: TextOn,
-    { chosenOn, under }: { readonly chosenOn?: TextOn; readonly under?: boolean } = {},
+    {
+      chosenOn,
+      ...more
+    }: { readonly chosenOn?: TextOn; readonly under?: true; readonly partly?: true } = {},
   ) => {
     const node = nodes[at];
     if (node === undefined) return;
@@ -292,41 +367,92 @@ export function textsByColour(
       field,
       how,
       there: { ...there, palette },
-      ...(under === true ? { under } : {}),
+      ...more,
       ...(chosenOn === undefined ? {} : { chosenOn: { ...chosenOn, palette } }),
     });
   };
+  /** Whether what's behind the text at rest is nearer to it than the `at`th's colour when hovered. */
+  const underOf = (at: number) =>
+    behind !== undefined && behind.at > at ? ({ under: true } as const) : {};
   if (inBox && text !== undefined) {
     add(text, "inBox", rest, {
-      chosenOn: textDownTo(nodes.slice(0, text.at + 1), facts).rest,
+      chosenOn: textDownTo(nodes.slice(0, text.at + 1), facts, device).rest,
     });
   } else if (behind !== undefined && (text === undefined ? !isThemes(rest) : behind.at > text.at)) {
     add(behind, "behind", rest);
   }
   const changes = !sameJson(hovered, rest);
   if (hover !== undefined && changes && (text !== undefined || !isThemes(hovered))) {
-    add(hover, "hovered", hovered, { under: behind !== undefined && behind.at > hover.at });
+    add(hover, "hovered", hovered, underOf(hover.at));
+  }
+  // The pointer on what has the colour, and beside the next one in that has a colour for it (#3078).
+  for (const [index, { on }] of partly.entries()) {
+    const at = hoverable[index];
+    if (at === undefined || sameJson(on, partly[index - 1]?.on ?? rest)) continue;
+    if (text === undefined && isThemes(on)) continue;
+    add({ at, field: "lookHoverColor" }, "hovered", on, { ...underOf(at), partly: true });
   }
   const matter = found.filter(matters);
-  const isMain = matter.length === 0 ? undefined : mainMarkOf(nodes, facts);
-  const asked = matter.filter(
-    ({ how }) => isMain?.[how === "hovered" ? "hovered" : "rest"] !== true,
+  const isMain = matter.length === 0 ? undefined : mainMarkOf(nodes, facts, device);
+  const asked = matter.flatMap(({ partly: isPartly, ...each }) =>
+    isMain?.[each.how === "hovered" && isPartly !== true ? "hovered" : "rest"] === true
+      ? []
+      : [each],
   );
-  const use = asked.length === 0 ? undefined : writtenBy(nodes, facts);
-  return use === undefined ? [] : asked.map((each) => ({ ...each, use }));
+  const use = asked.length === 0 ? undefined : writtenBy(nodes, facts, device);
+  const texts = use === undefined ? [] : asked.map((each): TextByColour => ({ ...each, use }));
+  if (!changes || hover === undefined || hover.at !== nodes.length - 1) return texts;
+  return [...texts, ...partsHovered(nodes, facts, { ...hovered, palette }, matters, device)];
 }
 
-/** {@link isMainMark} of the last of `nodes` on a computer; `undefined` for one that isn't such a mark. */
-function mainMarkOf(nodes: readonly NodeDoc[], facts: TextFacts) {
+/** Whether `node` is a section. */
+const isSection = (facts: TextFacts, node: NodeDoc) =>
+  facts.componentOf(node.type)?.place === "section";
+
+/**
+ * The title and the subtitle of the last of `nodes`, a section with a colour for when it's hovered,
+ * each where it has a colour of its own on `device` and is drawn (#3065). No hover colour can be round a
+ * section, so they're at rest or hovered, and nothing between.
+ */
+function partsHovered(
+  nodes: readonly NodeDoc[],
+  facts: TextFacts,
+  on: TextByColour["there"],
+  matters: (text: Omit<TextByColour, "use">) => boolean,
+  device: Breakpoint,
+): TextByColour[] {
+  const node = nodes.at(-1);
+  const component = node && facts.componentOf(node.type);
+  if (node === undefined || component?.place !== "section") return [];
+  const values = { ...component.defaults, ...facts.valuesOf(node) };
+  const names = {
+    title: component.titleField ?? component.mainHeading?.field,
+    subtitle: component.subtitleField,
+  };
+  return PART_FIELDS.flatMap(([part, colour]) => {
+    const text = textColourOn({ lookColor: values[colour] }, device);
+    const name = names[part];
+    if (text === undefined || name === undefined) return [];
+    const there = { ...on, text };
+    const each = { node, field: "lookHoverColor", how: "hovered", part, there } as const;
+    if (!matters(each) || !hasWords(values[name])) return [];
+    if (hiddenFieldsOf(component, values).has(name)) return [];
+    const use = colourUseOf(component, colour, values, device);
+    return use === undefined ? [] : [{ ...each, use }];
+  });
+}
+
+/** {@link isMainMark} of the last of `nodes` on `device`; `undefined` for one that isn't such a mark. */
+function mainMarkOf(nodes: readonly NodeDoc[], facts: TextFacts, device: Breakpoint) {
   const node = nodes.at(-1);
   const component = node && facts.componentOf(node.type);
   if (node === undefined || component === undefined) return undefined;
   const values = { ...component.defaults, ...facts.valuesOf(node) };
   // One with a Text colour of its own is drawn in that, at rest and hovered (#3091).
-  if (!followsGround(component, values) || textColourOn(values, "desktop") !== undefined) {
+  if (!followsGround(component, values) || textColourOn(values, device) !== undefined) {
     return undefined;
   }
-  return isMainMark(values, textDownTo(nodes.slice(0, -1), facts), "desktop");
+  return isMainMark(values, textDownTo(nodes.slice(0, -1), facts, device), device);
 }
 
 /**

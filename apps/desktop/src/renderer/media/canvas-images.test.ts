@@ -24,32 +24,33 @@ describe("canvasImage", () => {
     });
   });
 
-  it("shows a crop as its shape, cut around where it sits", () => {
-    // The square preset around x = 0.6: x 0.2875 of a free span 0.375 → 76.7%.
-    expect(
-      canvasImage({ ...photo, crop: { x: 0.2875, y: 0, width: 0.625, height: 1 } }),
-    ).toMatchObject({
-      width: 1000,
-      height: 1000,
-      aspectRatio: "1000 / 1000",
-      objectPosition: "76.7% 50%",
-    });
+  it("shows a crop alone, with its own size and the focal point inside it (#3230)", () => {
     expect(
       canvasImage({
         ...photo,
-        focal: { x: 0.5, y: 0.2 },
-        crop: { x: 0, y: 0.05, width: 1, height: 0.9 },
+        focal: { x: 0.25, y: 0.6 },
+        crop: { x: 0.125, y: 0.2, width: 0.5, height: 0.5 },
       }),
-    ).toMatchObject({ aspectRatio: "1600 / 900", objectPosition: "50% 50%" });
+    ).toEqual({
+      sources: [],
+      src: `webforge-media://original/${photo.hash}`,
+      // The crop's width: the browser works out the picture's own size from it.
+      fallback: { type: "image/jpeg", srcset: `webforge-media://original/${photo.hash} 800w` },
+      width: 800,
+      height: 500,
+      alt: "Our shop",
+      objectViewBox: "inset(20% 37.5% 30.000000000000004% 12.5%)",
+      objectPosition: "25% 80%",
+    });
   });
 
   /**
-   * The part of an original `width` × `height` that shows, in its pixels, once its `cropped` is cut
+   * The part of an original `width` × `height` that shows, in its pixels, once its crop is cut
    * to `ratio`: what `object-view-box`, `object-fit: cover` and `object-position` draw.
    */
   const shownIn = (item: ImageMeta, ratio: number) => {
-    const { cropped } = canvasImage(item);
-    const edges = [...(cropped?.objectViewBox.matchAll(/[\d.]+(?=%)/g) ?? [])].map(Number);
+    const { objectViewBox, objectPosition } = canvasImage(item);
+    const edges = [...(objectViewBox?.matchAll(/[\d.]+(?=%)/g) ?? [])].map(Number);
     const [top = 0, right = 0, bottom = 0, left = 0] = edges.map((edge) => edge / 100);
     const crop = {
       width: item.width * (1 - left - right),
@@ -57,7 +58,7 @@ describe("canvasImage", () => {
     };
     const width = Math.min(crop.width, crop.height * ratio);
     const height = Math.min(crop.height, crop.width / ratio);
-    const [across = 0, down = 0] = (cropped?.objectPosition ?? "50% 0%")
+    const [across = 0, down = 0] = (objectPosition ?? "50% 0%")
       .split(" ")
       .map((part) => Number.parseFloat(part) / 100);
     return [
@@ -97,9 +98,9 @@ describe("canvasImage", () => {
       crop: { x: 0, y: 0, width: 0.5, height: 1 },
       focal: { x: 0.4, y: 0.5 },
     };
-    expect(canvasImage(half).cropped?.objectPosition).toBe("80% 50%");
+    expect(canvasImage(half).objectPosition).toBe("80% 50%");
     expect(shownIn(half, PHONE)).toEqual([431, 0, 462, 1000]);
-    expect(canvasImage(photo).cropped).toBeUndefined();
+    expect(canvasImage(photo).objectViewBox).toBeUndefined();
   });
 });
 

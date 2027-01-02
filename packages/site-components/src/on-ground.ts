@@ -11,6 +11,7 @@ import {
   labelOnName,
   MAIN_FILL,
   ON_GROUND_CLASS,
+  PARTLY_HOVERED_VARIANTS,
   parseColorRef,
   parseTextOn,
   ROUND_HOVERED_VARIANT,
@@ -20,17 +21,12 @@ import {
 import { createElement, type ReactNode } from "react";
 import { byDevices, hasBorderOn, hasColourOn } from "./appearance.js";
 import { backgroundColourOn, gradientEndsOn, hoverColourOn } from "./background-values.js";
-import {
-  PAGE_TEXT_KEY,
-  TextAroundIs,
-  textAround,
-  textAroundKey,
-  textsOf,
-  useTextAroundKey,
-} from "./box-text.js";
+import { TextAroundIs, textAround, textAroundKey, textsOf, useTextAroundKey } from "./box-text.js";
 import type { JoinedHeader } from "./schema.js";
 import {
+  covering,
   drawnOn,
+  eachDevice,
   forOwnText,
   groundOf,
   isMainMark,
@@ -160,8 +156,9 @@ function onGroundClasses(
   if (place === "box") return "";
   const texts = place === "overlay" ? forOwnText(around) : around;
   return byDevices((device) => {
-    const { rest, hovered } = texts[device];
-    if (!follows(rest, place) && !follows(hovered, place)) return "";
+    const { rest, hovered, partly } = texts[device];
+    const grounds = [rest, hovered, ...(partly ?? []).map(({ on }) => on)];
+    if (!grounds.some((on) => follows(on, place))) return "";
     const edge = hasBorderOn(own, device)
       ? []
       : edgeClasses(own, texts[device], device, fill, place);
@@ -200,16 +197,26 @@ function onGroundClasses(
 
 /**
  * The classes of a button or a mark in each of its states, given one for each: at rest, with what's
- * round it hovered, and with the pointer on it. A state's only where it changes, from `unset` at first.
+ * round it hovered, and with the pointer on it; and `partly`, with only some of what's round it
+ * hovered. Each only where it isn't the one it has there without it, which at rest is `unset`.
  */
 const inEachState = (
   unset: string,
-  classes: readonly [rest: string, beside: string, pointedAt?: string],
-): string[] =>
-  classes.flatMap((name = "", at) =>
-    name === (classes[at - 1] ?? unset) ? [] : [`${STATES[at]}${name}`],
-  );
-const STATES = ["", `${ROUND_HOVERED_VARIANT}:`, "hover:"] as const;
+  [rest, beside, pointedAt = beside]: readonly [rest: string, beside: string, pointedAt?: string],
+  partly: readonly string[] = [],
+): string[] => {
+  const where = (variant: string, name: string, without: string) =>
+    name === without ? [] : [`${variant}${name}`];
+  return [
+    ...where("", rest, unset),
+    ...partly.flatMap((name, at) =>
+      where(`${PARTLY_HOVERED_VARIANTS[at]}:`, name, partly[at - 1] ?? rest),
+    ),
+    // All of it hovered isn't some of it, so this takes the place of the one at rest.
+    ...where(`${ROUND_HOVERED_VARIANT}:`, beside, rest),
+    ...where("hover:", pointedAt, beside),
+  ];
+};
 
 const NO_EDGE = "[--wf-edge:initial]";
 
@@ -230,7 +237,7 @@ function edgeClasses(
   // A gradient alone lies over the fill its style gives it, not over what's round the button.
   const styled = !hasBackground && fill !== undefined ? gradientOn(fill, ends) : fill;
   const isFilled = hasBackground || (ends !== undefined && fill === undefined);
-  const { inside, beside } = drawnOn(own, around, device);
+  const { inside, beside, partly } = drawnOn(own, around, device);
   // Its hovered colour takes the place of its Background, or of its style's.
   const pointedAt = isFilled || hoverColourOn(own, device) !== undefined ? inside.hovered : styled;
   const edgeOn = (on: TextOn, filled: ButtonFill | undefined) => {
@@ -243,11 +250,15 @@ function edgeClasses(
     );
     return name === undefined ? NO_EDGE : `[--wf-edge:var(${textOnVariable(name)})]`;
   };
-  const classes = inEachState(NO_EDGE, [
-    edgeOn(around.rest, isFilled ? inside.rest : styled),
-    edgeOn(around.hovered, isFilled ? beside : styled),
-    edgeOn(around.hovered, pointedAt),
-  ]);
+  const classes = inEachState(
+    NO_EDGE,
+    [
+      edgeOn(around.rest, isFilled ? inside.rest : styled),
+      edgeOn(around.hovered, isFilled ? beside : styled),
+      edgeOn(around.hovered, pointedAt),
+    ],
+    (around.partly ?? []).map(({ on }, at) => edgeOn(on, isFilled ? partly[at]?.on : styled)),
+  );
   if (classes.length > 0) return [EDGE_CLASS, ...classes];
   // On what covers a band, it says so, as the theme's rule for the band goes by the band alone.
   return place === "band" && fill !== undefined ? [EDGE_CLASS] : [];
@@ -301,7 +312,7 @@ function markOn(
   device: Breakpoint,
   main: string,
 ): string | undefined {
-  const { inside, beside } = drawnOn(values, around, device);
+  const { inside, beside, partly } = drawnOn(values, around, device);
   const { rest, hovered } = inside;
   if (rest === around.rest && hovered === around.hovered) return undefined;
   const isMain = isMainMark(values, around, device);
@@ -315,24 +326,29 @@ function markOn(
       : isMain.hovered
         ? main
         : inText(hovered, around.hovered);
-  return inEachState("text-inherit", [atRest, whenBeside, pointedAt]).join(" ");
+  const whenPartly = (around.partly ?? []).map(({ on }, at) =>
+    isMain.rest ? main : inText(partly[at]?.on ?? on, on),
+  );
+  return inEachState("text-inherit", [atRest, whenBeside, pointedAt], whenPartly).join(" ");
 }
 
 /** The text on a card in its turn's colour (`cardTurnRules` in `themes`), which its row gives it. */
 const TURNED_TEXT: TextOn = { text: "--wf-turn-text", on: "--wf-turn", by: "background" };
 
 const OWN_GROUNDS = {
-  page: PAGE_TEXT_KEY,
-  turned: textAroundKey(
-    onEveryDevice({
-      colour: "background",
-      chosen: false,
-      under: { rest: "base-content", hovered: "base-content" },
-      rest: TURNED_TEXT,
-      hovered: TURNED_TEXT,
-    }),
-  ),
+  page: PAGE_TEXT,
+  turned: onEveryDevice({
+    colour: "background",
+    chosen: false,
+    under: { rest: "base-content", hovered: "base-content" },
+    rest: TURNED_TEXT,
+    hovered: TURNED_TEXT,
+  }),
 } as const;
+
+/** The text on `ground`, as the context keeps it, with what's `around` it hovered or not. */
+const ownGround = (ground: keyof typeof OWN_GROUNDS, around: TextsAround): string =>
+  textAroundKey(eachDevice((device) => covering(OWN_GROUNDS[ground][device], around[device])));
 
 /**
  * Round what a card holds that is a ground of its own, with a text colour of its own, whatever its
@@ -349,7 +365,7 @@ export function OwnGround({
 }) {
   const around = useTextAroundKey();
   return createElement(TextAroundIs, {
-    around: ground === undefined ? around : OWN_GROUNDS[ground],
+    around: ground === undefined ? around : ownGround(ground, textsOf(around)),
     children,
   });
 }

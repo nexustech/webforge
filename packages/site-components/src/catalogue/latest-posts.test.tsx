@@ -76,7 +76,7 @@ describe("Latest posts (6.10b)", () => {
       sources: [{ type: "image/webp", srcset: "photo-640.webp 640w, photo-1280.webp 1280w" }],
       fallback: { type: "image/jpeg", srcset: "photo-640.jpg 640w, photo-1280.jpg 1280w" },
       // On the canvas, a picture's crop and focal point are drawn, not cut.
-      aspectRatio: "1 / 1",
+      objectViewBox: "inset(0% 37.5% 0% 0%)",
       objectPosition: "30% 40%",
     });
     // Three across from 1024 px, in the section's width.
@@ -95,9 +95,9 @@ describe("Latest posts (6.10b)", () => {
           `<img src="photo-1280.jpg" srcSet="photo-640.jpg 640w, photo-1280.jpg 1280w" sizes="${sizes}" ` +
           // Decorative, beside the post's title, and below the fold.
           'width="1280" height="960" alt="" loading="lazy" decoding="async" ' +
-          // The card's own shape, whatever the crop's: that is `--picture-ratio`, which it leaves.
+          // The card's own shape, whatever the crop's.
           'class="aspect-[3/2] w-full rounded-box object-cover" ' +
-          'style="object-position:30% 40%;--picture-ratio:1 / 1"/></picture>',
+          'style="object-position:30% 40%;object-view-box:inset(0% 37.5% 0% 0%)"/></picture>',
       );
     }
   });

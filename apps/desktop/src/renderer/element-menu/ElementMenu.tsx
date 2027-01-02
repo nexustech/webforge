@@ -150,7 +150,6 @@ export function ElementMenu({
       return (
         <DropdownMenuItem
           unavailable={renameOff}
-          reasonShown={reasonShown}
           onSelect={() => {
             if (onRename !== undefined) menuDialog.choose(onRename);
           }}
@@ -164,7 +163,7 @@ export function ElementMenu({
       <DropdownMenuItem
         variant={destructive ? "destructive" : "default"}
         // Why it's off, under its name, as the app menu says (#1010, #1677).
-        {...commandItemProps(command, reasonShown)}
+        {...commandItemProps(command)}
         onSelect={() =>
           viaDialog
             ? menuDialog.choose(() => void registry.run(command.id))

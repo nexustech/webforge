@@ -392,6 +392,15 @@ export const siteCheck = {
   // colour in the pale boxes it goes into: a question's, a card's (#2980).
   "siteCheck.detail.contrastHovered": "{ratio}:1 with the pointer on it, needs {required}:1",
   "siteCheck.detail.contrastHoveredSimple": "Hard to read with the pointer on it",
+  // A section's title or subtitle with a colour of its own, on the section's when hovered (#3065).
+  "siteCheck.detail.contrastTitleHovered":
+    "Title: {ratio}:1 with the pointer on the section, needs {required}:1",
+  "siteCheck.detail.contrastTitleHoveredSimple":
+    "Title hard to read with the pointer on the section",
+  "siteCheck.detail.contrastSubtitleHovered":
+    "Subtitle: {ratio}:1 with the pointer on the section, needs {required}:1",
+  "siteCheck.detail.contrastSubtitleHoveredSimple":
+    "Subtitle hard to read with the pointer on the section",
   "siteCheck.detail.contrastInBox": "{ratio}:1 in the boxes inside it, needs {required}:1",
   "siteCheck.detail.contrastInBoxSimple": "Hard to read in the boxes inside it",
   // The same of an icon (#3091), which is seen, not read.

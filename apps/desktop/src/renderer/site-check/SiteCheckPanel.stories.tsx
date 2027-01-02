@@ -281,11 +281,12 @@ function siteWithItems(): SiteDoc {
   return site;
 }
 
-/** The examples to check in `site` as Site Check finds and words them. */
+/** What `rule` finds in `site`, the examples to check unless said, as Site Check words it. */
 function foundIn(
   site: SiteDoc,
   library: ComponentLibrary,
   catalogue: Catalogue,
+  { rule = "sampleDetails", advanced = false } = {},
 ): NonNullable<Story["args"]> {
   return {
     ignored: 0,
@@ -293,16 +294,16 @@ function foundIn(
       { site, catalogue },
       "publish",
       undefined,
-      SITE_CHECK_RULES.filter(({ id }) => id === "sampleDetails"),
+      SITE_CHECK_RULES.filter(({ id }) => id === rule),
     ),
     describe: (finding) => {
-      const detail = describeDetail(finding, site, library, false);
+      const detail = describeDetail(finding, site, library, advanced);
       return {
         place: describePlace(finding, site, library),
         ...(detail === undefined ? {} : { detail }),
       };
     },
-    confirmFor: () => noop,
+    confirmFor: () => (rule === "sampleDetails" ? noop : undefined),
   };
 }
 const ITEMS = foundIn(
@@ -420,6 +421,37 @@ export const LinksToSectionsNotPublished: Story = {
     fixFor: () => noop,
   },
 };
+
+const onSmaller = (mobile: string, tablet = "theme") => ({
+  $responsive: { desktop: "theme", tablet, mobile },
+});
+/** A site whose text is hard to read on smaller screens alone, and a title only when hovered. */
+const HARD_TO_READ = testSite([
+  ...[onSmaller("neutral"), onSmaller("theme", "neutral"), onSmaller("neutral", "neutral")].map(
+    (lookBackground, n) =>
+      testNode("Section", `section-${n}`, {
+        lookBackground,
+        content: [
+          testNode("Text", `text-${n}`, { text: "<p>Open late</p>", lookColor: "base-content" }),
+        ],
+      }),
+  ),
+  testNode("TextSection", "story", {
+    title: "Our story",
+    text: "",
+    lookTitleColor: "base-100",
+    lookBackground: "neutral",
+    lookHoverColor: onSmaller("neutral", "base-200"),
+  }),
+]);
+const hardToRead = (advanced: boolean) =>
+  foundIn(HARD_TO_READ, siteLibrary, CATALOGUE, { rule: "contrast", advanced });
+
+/** Text that's hard to read on phones or tablets alone (#3031), and a title when hovered (#3065). */
+export const ContrastByDevice: Story = { args: hardToRead(true) };
+
+/** The same in Simple mode, without ratios, in the panel's narrowest place. */
+export const ContrastByDeviceNarrow: Story = { args: hardToRead(false), render: InSideColumn };
 
 /** *Page size on a phone* (#2286), its rules with `findings` by rule. */
 const pageSizes = (

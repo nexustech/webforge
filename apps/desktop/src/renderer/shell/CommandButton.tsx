@@ -1,6 +1,7 @@
 import {
   Button,
   type ButtonProps,
+  buttonVariants,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -28,6 +29,11 @@ export type CommandButtonProps = {
    * that most needs doing ("5 to fix", of "5 to fix · 13 tips"), if it has one, else only its icon.
    */
   readonly text?: string;
+  /**
+   * Shows the least of the command's status ("5", or its icon alone), for want of room (#3080). Its
+   * tooltip and its name keep the whole.
+   */
+  readonly compact?: boolean;
   /** Ghost unless given: Publish is the title bar's one filled button (#1009). */
   readonly variant?: ButtonProps["variant"];
 };
@@ -38,7 +44,13 @@ export type CommandButtonProps = {
  * contributed yet, as Undo and Publish aren't on the start screen, #1009). Commands that name it
  * as theirs to go with (`more`) make it a split button, with a caret that lists them.
  */
-export function CommandButton({ commandId, icon, text, variant = "ghost" }: CommandButtonProps) {
+export function CommandButton({
+  commandId,
+  icon,
+  text,
+  compact = false,
+  variant = "ghost",
+}: CommandButtonProps) {
   const registry = useCommandRegistry();
   const commands = useCommands();
   const command = commands.find((each) => each.id === commandId);
@@ -51,14 +63,14 @@ export function CommandButton({ commandId, icon, text, variant = "ghost" }: Comm
       ? (command.fullLabel ?? command.label)
       : t("shell.withStatus", { name: command.label, status });
   const tip = withKeys(name, command.shortcut);
-  const shown = text ?? command.shortStatus ?? status;
+  const shown = text ?? (compact ? command.leastStatus : (command.shortStatus ?? status));
 
   // `disabled` is always given, so it doesn't come and go, which would remount the button.
   const button = (
     <Button
       variant={variant}
-      size="icon"
-      className={cn("[&_svg]:transition-colors", shown !== undefined && "w-auto px-2.5")}
+      size={shown === undefined ? "icon" : "default"}
+      className="[&_svg]:transition-colors"
       // Off, it says why, and keeps the keyboard's focus (#2187).
       tooltip={tip}
       unavailable={reasonOf(command) ?? false}
@@ -79,6 +91,29 @@ export function CommandButton({ commandId, icon, text, variant = "ghost" }: Comm
     <span className="inline-flex">
       {button}
       <MoreMenu name={text ?? command.label} commands={more} />
+    </span>
+  );
+}
+
+/**
+ * The room a {@link CommandButton} showing `text` takes, for a layout to keep: as wide as one, and
+ * nothing to read, press or find. The words are drawn by CSS, so no search of the page's text finds
+ * them.
+ */
+export function CommandButtonRoom({
+  icon,
+  text,
+}: {
+  readonly icon: ReactNode;
+  readonly text: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      data-words={text}
+      className={cn(buttonVariants({ variant: "ghost" }), "after:content-[attr(data-words)]")}
+    >
+      {icon}
     </span>
   );
 }
@@ -113,7 +148,7 @@ function MoreMenu({
         {commands.map((command, index) => (
           <DropdownMenuItem
             key={command.id}
-            {...commandItemProps(command, shown[index] === true)}
+            {...commandItemProps(command)}
             onSelect={() => void registry.run(command.id)}
           >
             <CommandLabel command={command} reasonShown={shown[index] === true} />
