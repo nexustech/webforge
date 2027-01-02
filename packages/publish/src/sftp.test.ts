@@ -1,10 +1,13 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
 import { sourcesMatching } from "@webforge/test-utils/sources";
+import ssh2 from "ssh2";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { RULES_COPY } from "./codes.js";
+import { describeRulesContract } from "./host-rules-contract.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
 import { MANIFEST_FILE } from "./remote-folder.js";
@@ -83,13 +86,16 @@ for (const [host, serverOf] of [
   ["a plain SFTP server", () => server],
   ["OpenSSH's rename", () => openSsh],
 ] as const) {
-  describePublisherContract<SftpDestination>(`sftpPublisher, with ${host}`, () => ({
-    publisher: (password, limits) => sftpPublisher({ ...options, password, ...limits }),
+  const under = () => ({
+    publisher: (password: string, limits?: { quietMs?: number; maxReadBytes?: number }) =>
+      sftpPublisher({ ...options, password, ...limits }),
     destination: () => destination(serverOf()),
     siteFolder: () => serverOf().site,
     server: serverOf,
     password: "test-only-password",
-  }));
+  });
+  describePublisherContract<SftpDestination>(`sftpPublisher, with ${host}`, under);
+  describeRulesContract<SftpDestination>(`sftpPublisher, with ${host}`, under);
 }
 
 // Each test talks to a real SSH server over the network stack, several publishes in some: more
@@ -204,7 +210,7 @@ describe("sftpPublisher (0.3)", () => {
     });
   });
 
-  it("says so of an .htaccess it may not read, and passes it over with the setting off", async () => {
+  it("passes over an .htaccess it may not read with no rules for it, the setting on or off", async () => {
     const files = { "index.html": "home" };
     await publish(files);
     const htaccess = join(server.site, ".htaccess");
@@ -215,10 +221,104 @@ describe("sftpPublisher (0.3)", () => {
       rmSync(htaccess, { force: true });
     });
 
-    const asked = publish(files, { ...destination(), redirectRules: true });
-    await expect(asked).rejects.toMatchObject({ code: "rules-refused" });
+    // With nothing to write in it, it's left alone (#3249).
+    const asked = await publish(files, { ...destination(), redirectRules: true });
+    expect(asked.at(-1)).toMatchObject({ type: "published" });
     expect((await publish(files)).at(-1)).toMatchObject({ type: "published" });
     expect(readFileSync(htaccess, "utf8")).toBe("AuthType Basic");
+  });
+
+  /**
+   * Publishes with rules to write over an owner's `.htaccess`, once the site is there, the host
+   * refusing what `refuse` says: how it failed, and what the file holds then.
+   */
+  const publishRules = async (refuse: Parameters<typeof server.refuse>[0], at = server) => {
+    const files = { "index.html": "home" };
+    await publish(files, destination(at));
+    const htaccess = join(at.site, ".htaccess");
+    writeFileSync(htaccess, "AuthType Basic\n");
+    at.refuse(refuse);
+    onTestFinished(() => {
+      at.refuse();
+      at.cut();
+      for (const path of [htaccess, join(at.site, RULES_COPY)]) rmSync(path, { force: true });
+    });
+    const rules = { ...build(files), htaccess: "RewriteEngine On" };
+    const dest = { ...destination(at), redirectRules: true };
+    const error = await failure(
+      sftpPublisher(options).publish(rules, dest, AbortSignal.timeout(30_000)),
+    );
+    return { error, held: readFileSync(htaccess, "utf8") };
+  };
+
+  it.each([
+    { host: "a plain SFTP server", serverOf: () => server },
+    { host: "OpenSSH's rename", serverOf: () => openSsh },
+  ])("leaves an .htaccess the host won't say anything of, with $host (#3249)", async (each) => {
+    const { error, held } = await publishRules(
+      (request, path) => /^(OPEN|STAT)$/.test(request) && path === "/site/.htaccess",
+      each.serverOf(),
+    );
+
+    expect(error).toMatchObject({ code: "rules-refused" });
+    expect(held).toBe("AuthType Basic\n");
+  });
+
+  it.each([
+    { what: "once it had opened it", from: 3, code: "rules-unfinished", held: "# B" },
+    { what: "as it opened it", from: 2, code: "rules-refused", held: "AuthType Basic\n" },
+  ])(
+    "says what a write in place that failed $what left, when it can't read it again (#3249)",
+    async ({ from, code, held }) => {
+      let opened = 0;
+      server.cut((path) => (path === "/site/.htaccess" ? { after: 3 } : undefined));
+
+      // It's opened to be read, to be written, then to be read again.
+      const ended = await publishRules((request, path) => {
+        if (request === "OPEN" && path === "/site/.htaccess") opened += 1;
+        return path === "/site/.htaccess" && request === "OPEN" && opened >= from;
+      });
+
+      expect(ended.error).toMatchObject({ code });
+      expect(ended.held).toBe(held);
+    },
+  );
+
+  it.each([
+    { found: "no .htaccess", own: undefined },
+    { found: "the owner's own", own: "AuthType Basic\n" },
+  ])("publishes to a host that refuses every .ht* name, with $found (#3249)", async ({ own }) => {
+    const htaccess = join(server.site, ".htaccess");
+    const clear = () => {
+      server.refuse();
+      for (const path of [htaccess, join(server.site, MANIFEST_FILE)])
+        rmSync(path, { force: true });
+    };
+    clear();
+    onTestFinished(clear);
+    if (own !== undefined) writeFileSync(htaccess, own);
+    // It says the same of one that isn't there.
+    server.refuse((_request, path) => /\/\.ht[^/]*$/.test(path));
+
+    // The second removes an old page.
+    for (const files of [{ "index.html": "home", "old.html": "old" }, { "index.html": "home" }]) {
+      const events = await publish(files);
+      expect(events.at(-1)).toMatchObject({ type: "published" });
+    }
+    expect(existsSync(join(server.site, "old.html"))).toBe(false);
+    // With rules to write, it says the host refused, not that the file was being changed.
+    const rules = { ...build({ "index.html": "home" }), htaccess: "RewriteEngine On" };
+    const dest = { ...destination(server), redirectRules: true };
+    const asked = sftpPublisher(options).publish(rules, dest, AbortSignal.timeout(30_000));
+    expect(await failure(asked)).toMatchObject({ code: "rules-refused" });
+    expect(existsSync(htaccess) ? readFileSync(htaccess, "utf8") : undefined).toBe(own);
+  });
+
+  it("sends each request at once, none held back until the last is acknowledged (#3249)", async () => {
+    const atOnce = vi.spyOn(ssh2.Client.prototype, "setNoDelay");
+    onTestFinished(() => atOnce.mockRestore());
+    await publish({ "index.html": "home" });
+    expect(atOnce).toHaveBeenCalledWith(true);
   });
 
   it("doesn't tell of each piece of a file it reads, which would hold a slow host's for ever", async () => {

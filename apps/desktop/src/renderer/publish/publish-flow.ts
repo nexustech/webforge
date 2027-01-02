@@ -7,6 +7,7 @@ import {
   type SiteDoc,
   withKeptCode,
 } from "@webforge/model";
+import { OLD_RULES_COPY, RULES_COPY } from "@webforge/publish/codes";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
@@ -24,10 +25,12 @@ import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 import {
-  closeMayHaveChanged,
+  closeNoticesOf,
   sayCancelled,
   sayFailedPartWay,
   sayFailedUnsure,
+  sayListUnreadable,
+  saysAll,
 } from "./publish-notices.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
@@ -102,6 +105,10 @@ export function publishFailure(
     case "rules-refused":
       return t("publish.failed.rules-refused", {
         setting: t("publish.fileTransfer.redirectRules"),
+      });
+    case "rules-unfinished":
+      return t("publish.failed.rules-unfinished", {
+        copy: result.oldCopy === true ? OLD_RULES_COPY : RULES_COPY,
       });
     case "not-drawn":
       return version
@@ -220,7 +227,7 @@ async function publishChecked(
       case "published": {
         toast.dismiss(progress);
         // What's live there is known now, whatever a stopped publish before it did.
-        closeMayHaveChanged(destination);
+        closeNoticesOf(destination);
         const { status: _published, leftOut, sizes, ...live } = result;
         // The open site's only: a saved version isn't what Site Check is about.
         if (sizes !== undefined && versionId === undefined) {
@@ -272,8 +279,13 @@ async function publishChecked(
         }
         {
           const why = publishFailure(result, site, { reached, version: versionId !== undefined });
-          // A refused .htaccess may come before any file changed, but what it says is as lasting.
-          if (result.partWay !== true && result.reason !== "rules-refused") return void fail(why);
+          // One about .htaccess may come before any file changed, but what it says is as lasting.
+          if (result.reason === "list-unreadable") {
+            toast.dismiss(progress);
+            sayListUnreadable(destination, why);
+            return;
+          }
+          if (result.partWay !== true && !saysAll(result.reason)) return void fail(why);
           toast.dismiss(progress);
           sayFailedPartWay(destination, result.reason, why);
         }

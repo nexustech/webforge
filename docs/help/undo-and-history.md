@@ -4,7 +4,7 @@ id: undo-and-history
 title: Undo and Undo History
 summary: Take back any change, or jump back several steps at once.
 related: [version-history, saving-and-backups, editing-on-the-page]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Undo and Undo History
@@ -14,6 +14,8 @@ Every change you make to your site can be undone: text, images, pages, the theme
 - **Undo:** the **Undo** button in the title bar, **Edit › Undo**, or Ctrl+Z (Cmd+Z on a Mac). **Edit › Undo** names the step it will undo, such as "Undo Changed Heading size", and so does the button when you hover over it. The command box names it too.
 - **Redo:** the **Redo** button, **Edit › Redo**, or Ctrl+Shift+Z or Ctrl+Y (Cmd+Shift+Z or Cmd+Y on a Mac). It names its step too.
 - **Undo several steps:** click a step in [Undo History](#the-undo-history-panel). That step stays, and every step after it is undone. To undo that step as well, click the one below it.
+
+With a dialog such as Settings open, Undo and Redo work on the text you're typing in it, and never change your site behind it. **Theme Studio** and [**Style This…**](styling.md#style-this) change your site as you go, so when you aren't typing there, they undo and redo those changes.
 
 After you delete something, an **Undo** button also appears for a few seconds, in a notice at the bottom of the window. From the keyboard, press **Alt+T** (**Option+T** on a Mac) to go to it, then **Tab** to **Undo** and press **Enter**: with a dialog such as Theme Studio or Settings open too. The notice stays while you're in it, as it does while the pointer is on it, and goes soon after you leave it. If you press **Undo** once those few seconds are over, and other changes have been made since, nothing is undone and a message says so: go back in Undo History instead. **Tab** on past the notice goes back to where you were.
 

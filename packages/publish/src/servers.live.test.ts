@@ -22,7 +22,7 @@ import { readSftpHostKey, type SftpDestination, sftpPublisher } from "./sftp.js"
 //   WEBFORGE_SFTP_PORT=2222 WEBFORGE_SFTP_KEY=id WEBFORGE_FTPS_PORT=2121 WEBFORGE_FTPS_CA=ftps.pem \
 //     pnpm vitest run packages/publish/src/servers.live.test.ts
 //
-// The tests change a folder's permissions in the containers, by these names. The passwords and the key are the tests' own, made for these containers.
+// The tests change files and permissions in the containers, by these names. The passwords and the key are the tests' own, made for these containers.
 
 const env = process.env;
 const PASSWORD = "test-only-password";
@@ -79,6 +79,51 @@ const REFUSED = {
   allowed: { type: "published", removed: 1 },
 };
 
+/**
+ * Publishes with rules for an `.htaccess` in `container` that only its administrator may read, then
+ * once anyone may (#3249): what each ended with, and what the file held after each.
+ */
+async function publishUnreadable<D>(container: string, publisher: Publisher<D>, dest: D) {
+  const inside = (command: string) =>
+    execFileSync("docker", ["exec", container, "sh", "-c", `cd /home/baker/site && ${command}`], {
+      encoding: "utf8",
+    });
+  const rules = async () => {
+    const output = { ...build(site), htaccess: "RewriteEngine On" };
+    const events = publisher.publish(
+      output,
+      { ...dest, redirectRules: true },
+      AbortSignal.timeout(60_000),
+    );
+    let ended: unknown;
+    try {
+      for await (const event of events) ended = event;
+    } catch (error) {
+      ended = error;
+    }
+    return { ended, htaccess: inside("cat .htaccess") };
+  };
+  inside("rm -f .htaccess && echo 'AuthType Basic' > .htaccess && chmod 600 .htaccess");
+  try {
+    const unreadable = await rules();
+    inside("chmod 644 .htaccess");
+    return { unreadable, readable: await rules(), files: inside("ls -a") };
+  } finally {
+    inside("rm -f .htaccess");
+  }
+}
+const expectLeftAlone = ({
+  unreadable,
+  readable,
+  files,
+}: Awaited<ReturnType<typeof publishUnreadable>>) => {
+  expect(unreadable.ended).toMatchObject({ code: "rules-refused" });
+  expect(unreadable.htaccess).toBe("AuthType Basic\n");
+  expect(readable.ended).toMatchObject({ type: "published" });
+  expect(readable.htaccess).toMatch(/RewriteEngine On[\s\S]*AuthType Basic\n$/);
+  expect(files).not.toContain("webforge-upload");
+};
+
 const sftpPort = Number(env.WEBFORGE_SFTP_PORT ?? 0);
 
 describe.skipIf(sftpPort === 0)(
@@ -109,6 +154,12 @@ describe.skipIf(sftpPort === 0)(
       const publisher = sftpPublisher({ password: PASSWORD });
 
       expect(await publishRefused("webforge-sftp", publisher, await dest())).toMatchObject(REFUSED);
+    });
+
+    it("leaves an .htaccess it may not read, and writes its rules once it may (#3249)", async () => {
+      const publisher = sftpPublisher({ password: PASSWORD });
+
+      expectLeftAlone(await publishUnreadable("webforge-sftp", publisher, await dest()));
     });
 
     it.skipIf(env.WEBFORGE_SFTP_KEY === undefined)(
@@ -174,6 +225,12 @@ describe.skipIf(ftpsPort === 0)(
       const publisher = ftpPublisher({ password: PASSWORD, tls: { ca: ca ?? "" } });
 
       expect(await publishRefused("webforge-ftps", publisher, dest)).toMatchObject(REFUSED);
+    });
+
+    it("leaves an .htaccess it may not read, and writes its rules once it may (#3249)", async () => {
+      const publisher = ftpPublisher({ password: PASSWORD, tls: { ca: ca ?? "" } });
+
+      expectLeftAlone(await publishUnreadable("webforge-ftps", publisher, dest));
     });
 
     it("refuses a certificate the computer doesn't trust, and a wrong password", async () => {

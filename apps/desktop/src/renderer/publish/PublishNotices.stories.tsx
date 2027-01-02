@@ -8,6 +8,7 @@ import {
   sayCancelled,
   sayFailedPartWay,
   sayFailedUnsure,
+  sayListUnreadable,
   saySettled,
   type ToSay,
 } from "./publish-notices.js";
@@ -43,7 +44,7 @@ const HOST: PublishDestination = {
 };
 
 /** Says that a publish to a web host failed for `reason`, with files sent already. */
-function failPartWay(reason: "network" | "rules-refused" | "too-large"): void {
+function failPartWay(reason: "network" | "rules-refused" | "rules-unfinished" | "too-large"): void {
   const failed = { status: "failed", reason, partWay: true } as const;
   sayFailedPartWay(HOST, reason, publishFailure(failed, testSite(), { reached: "uploading" }));
 }
@@ -77,6 +78,17 @@ export const FailedPartWay: Story = noticeStory(() => {
 export const RulesRefused: Story = noticeStory(() => {
   failPartWay("rules-refused");
 }, /turn off “Redirect old addresses/);
+
+/** Stopped as it wrote the host's .htaccess, which may be part-written (#3249). */
+export const RulesUnfinished: Story = noticeStory(() => {
+  failPartWay("rules-unfinished");
+}, /ask your host to restore/);
+
+/** A list on the host that can't be read: nothing was sent, and it stays until it's closed (#3249). */
+export const ListUnreadable: Story = noticeStory(() => {
+  const why = publishFailure({ status: "failed", reason: "list-unreadable" }, testSite());
+  sayListUnreadable(HOST, why);
+}, /nothing was sent/);
 
 /** A file on the host far too large to read, met once files had been sent (#2949). */
 export const TooLarge: Story = noticeStory(() => {

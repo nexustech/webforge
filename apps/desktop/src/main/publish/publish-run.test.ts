@@ -817,6 +817,12 @@ describe("Publish (4.5, ADR 0018)", () => {
     expect(await handlers().publish()).not.toHaveProperty("refused");
   });
 
+  it("passes on that the host's .htaccess was put back (#3249)", async () => {
+    const { publish } = handlers({ outcome: async () => ({ ...LIVE, rulesPutBack: true }) });
+    expect(await publish()).toMatchObject({ status: "published", rulesPutBack: true });
+    expect(await handlers().publish()).not.toHaveProperty("rulesPutBack");
+  });
+
   it("says nothing of a cancel for a publish nobody cancelled (#3144)", async () => {
     expect(await handlers().publish()).not.toHaveProperty("tooLate");
   });
@@ -853,6 +859,13 @@ describe("Publish (4.5, ADR 0018)", () => {
       reason: "network",
       partWay: true,
     });
+  });
+
+  it("passes on that the host's whole copy has its old name (#3249)", async () => {
+    const code = "rules-unfinished";
+    const outcome: PublishOutcome = { type: "failed", code, detail: code, oldCopy: true };
+    const { publish } = handlers({ outcome: async () => outcome });
+    expect(await publish()).toEqual({ status: "failed", reason: code, oldCopy: true });
   });
 
   it("saves the version that was sent, not the site as it's been edited since, for a late cancel (#3177)", async () => {

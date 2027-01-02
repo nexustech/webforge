@@ -129,6 +129,8 @@ function OpenStyleDialog({
       }}
     >
       <StylingFrame
+        // Each change is a step at once, which Apply joins into one and Cancel takes back.
+        editsSite
         title={t("style.title", { item: name })}
         description={t("style.description")}
         // Escape in the open choices of where it applies closes them, not the dialog (H3).

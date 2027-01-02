@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { testNode } from "@webforge/model/testing";
 import { editor } from "./editor.js";
-import { chooseFromMenu } from "./menus.js";
+import { chooseFromMenu, menuBarItems } from "./menus.js";
+import { pressForReal } from "./real-keys.js";
 import { expect, test } from "./test.js";
 
 // The code editor in Custom Code's HTML and in Settings' Custom Code (#1223): typed in the Edit panel,
@@ -109,6 +110,45 @@ test("edits it larger: Esc closes its suggestions first, and Save is one step", 
   await expect(promo).toHaveText("New");
   await expect(html).toHaveText('<p class="promo">New</p>');
   await page.keyboard.press("ControlOrMeta+Z");
+  await expect(promo).toHaveText("Sale");
+});
+
+test("the menu bar's Undo and Redo, and their keys, are the larger editor's on a Mac (#3263)", async ({
+  app,
+  page,
+}) => {
+  test.skip(process.platform !== "darwin", "The menus are in the menu bar on macOS only");
+  test.skip(process.env.CI === undefined, "macOS asks a person to allow the key presses");
+  const { promo } = await codeInPanel(app, page);
+  await editor(page).right.getByRole("button", { name: "Open in a Larger Editor…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Custom Code: HTML" });
+  const larger = dialog.getByRole("textbox", { name: "HTML" });
+  const first = '<p class="promo">Sale</p>';
+  await expect(larger).toHaveText(first);
+  await larger.click();
+  await page.keyboard.press("Meta+End");
+  await page.keyboard.insertText("<!-- one -->");
+  // At the other end, so the editor makes it a step of its own.
+  await page.keyboard.press("Meta+Home");
+  await page.keyboard.insertText("<!-- two -->");
+  const both = `<!-- two -->${first}<!-- one -->`;
+  await expect(larger).toHaveText(both);
+
+  // On, though the site has nothing to undo; and each press takes back one step of the editor's.
+  await expect
+    .poll(async () => (await menuBarItems(app, "Edit")).slice(0, 2))
+    .toEqual([
+      { label: "Undo", enabled: true },
+      { label: "Redo", enabled: true },
+    ]);
+  await pressForReal(app, "z", "command down");
+  await expect(larger).toHaveText(`${first}<!-- one -->`);
+  await pressForReal(app, "z", "{command down, shift down}");
+  await expect(larger).toHaveText(both);
+  await chooseFromMenu(app, page, "Edit", "Undo");
+  await expect(larger).toHaveText(`${first}<!-- one -->`);
+  await chooseFromMenu(app, page, "Edit", "Redo");
+  await expect(larger).toHaveText(both);
   await expect(promo).toHaveText("Sale");
 });
 

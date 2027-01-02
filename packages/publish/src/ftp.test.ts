@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import type { Client } from "basic-ftp";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { OLD_RULES_COPY, RULES_COPY } from "./codes.js";
 import { type FtpDestination, ftpPublisher, tellTransfers } from "./ftp.js";
 import { startFtpServer, TEST_TLS } from "./ftp-server.test-helper.js";
+import { describeRulesContract } from "./host-rules-contract.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
 import { MANIFEST_FILE } from "./remote-folder.js";
@@ -62,13 +64,16 @@ const _site = {
   "assets/css/site.css": "body {}",
 };
 
-describePublisherContract<FtpDestination>("ftpPublisher, over FTPS where it can", () => ({
-  publisher: (password, limits) => ftpPublisher({ ...trusted, password, ...limits }),
+const under = () => ({
+  publisher: (password: string, limits?: { quietMs?: number; maxReadBytes?: number }) =>
+    ftpPublisher({ ...trusted, password, ...limits }),
   destination: () => destination(secure),
   siteFolder: () => server.site,
   server: () => server,
   password: "test-only-password",
-}));
+});
+describePublisherContract<FtpDestination>("ftpPublisher, over FTPS where it can", under);
+describeRulesContract<FtpDestination>("ftpPublisher, over FTPS where it can", under);
 
 // Each test talks to a real FTP server over the network stack, several publishes in some: more
 // than a unit test's time, on a loaded CI runner especially.
@@ -133,6 +138,7 @@ describe.each([
     redirectRules = false,
   ) => {
     const dest = { ...destination("ftp"), port: asked.port, redirectRules };
+    asked.refuse();
     await publish(OLD, dest);
     meanwhile();
     const questions: string[] = [];
@@ -236,6 +242,253 @@ describe.each([
     const { ended: rules } = await publishOver(closing, ownRules, true);
     expect(rules).toMatchObject({ name: "PublishError", code });
   });
+});
+
+describe("asking an FTP host about a file it won't give (#3249)", () => {
+  const signIn = { user: "baker", password: "test-only-password" };
+  let hides: Awaited<ReturnType<typeof startFtpServer>>;
+  let lists: typeof hides;
+  beforeAll(async () => {
+    [hides, lists] = await Promise.all([
+      startFtpServer(signIn),
+      startFtpServer({ ...signIn, listsHidden: true }),
+    ]);
+  });
+  afterAll(async () => {
+    await Promise.all([hides?.stop(), lists?.stop()]);
+  });
+  const FILES = { "index.html": "<p>Home</p>" };
+  const RULES = "RewriteEngine On";
+  const OWN = "AuthType Basic\n";
+  const HTACCESS = "/site/.htaccess";
+
+  /**
+   * Publishes to `host`, its `.htaccess` holding `htaccess` or missing, with rules to write in it,
+   * the host refusing what `refuse` says: what it ended with, and the file and its copy then.
+   */
+  const publishRules = async (
+    host: typeof hides,
+    htaccess: string | undefined,
+    refuse: Parameters<typeof host.refuse>[0],
+  ) => {
+    const at = (path: string) => join(host.site, path);
+    const held = (path: string) =>
+      existsSync(at(path)) ? readFileSync(at(path), "utf8") : undefined;
+    for (const path of [".htaccess", RULES_COPY, MANIFEST_FILE]) rmSync(at(path), { force: true });
+    if (htaccess !== undefined) writeFileSync(at(".htaccess"), htaccess);
+    host.refuse(refuse);
+    onTestFinished(() => host.refuse());
+    const publishing = ftpPublisher(trusted).publish(
+      { ...build(FILES), htaccess: RULES },
+      { ...destination("ftp"), port: host.port, redirectRules: true },
+      AbortSignal.timeout(30_000),
+    );
+    let ended: unknown;
+    try {
+      for await (const event of publishing) ended = event;
+    } catch (error) {
+      ended = error;
+    }
+    return { ended, htaccess: held(".htaccess"), copy: held(RULES_COPY) };
+  };
+  const noSize = (command: string) => command === "SIZE" && "502 Not here";
+  const unread = (command: string, path: string) => command === "RETR" && path === HTACCESS;
+
+  it.each([
+    { by: "its size", hidden: false, without: () => false },
+    { by: "a listing", hidden: true, without: noSize },
+    { by: "a rename it could start", hidden: false, without: noSize },
+  ])("knows by $by that .htaccess is there, and leaves it", async ({ hidden, without }) => {
+    const { ended, htaccess, copy } = await publishRules(
+      hidden ? lists : hides,
+      OWN,
+      (command, path) =>
+        unread(command, path) ||
+        without(command) ||
+        (hidden && command === "RNFR" && path === HTACCESS),
+    );
+
+    expect(ended).toMatchObject({ code: "rules-refused" });
+    expect(htaccess).toBe(OWN);
+    expect(copy).toBeUndefined();
+  });
+
+  it.each([
+    { host: "one that answers SIZE", refuse: () => false },
+    { host: "one without SIZE, that lists no hidden names", refuse: noSize },
+  ])("writes one where there's none, on $host", async ({ refuse }) => {
+    const { ended, htaccess } = await publishRules(hides, undefined, refuse);
+
+    expect(ended).toMatchObject({ type: "published", uploaded: 1 });
+    expect(htaccess).toContain(RULES);
+  });
+
+  it.each([
+    { what: "starts a rename of any name", reply: "350 Ready" },
+    { what: "has no answer to that", reply: "502 Not here" },
+  ])("doesn't write one unsure, on a host that $what", async ({ reply }) => {
+    const { ended, htaccess } = await publishRules(
+      hides,
+      undefined,
+      // Only a question is refused: a rename of a file just sent works.
+      (command, path) =>
+        noSize(command) ||
+        (command === "RNFR" && /\.htaccess(\.webforge-none)?$/.test(path) && reply),
+    );
+
+    expect(ended).toMatchObject({ code: "rules-refused" });
+    expect(htaccess).toBeUndefined();
+    // Its list, no surer, was taken for none: the page was sent.
+    expect(existsSync(join(hides.site, "index.html"))).toBe(true);
+  });
+
+  it("stops when the host is closing as it's asked", async () => {
+    const { ended } = await publishRules(
+      hides,
+      undefined,
+      (command, path) =>
+        noSize(command) || (command === "RNFR" && path === HTACCESS && "421 Closing"),
+    );
+
+    expect(ended).toMatchObject({ code: "network" });
+  });
+
+  it.each([
+    { reply: "451 Local error", code: "rules-unfinished", kept: true },
+    { reply: "553 Not allowed", code: "rules-refused", kept: false },
+  ])("takes '$reply' to writing in place for $code, when it can't read it again", async (each) => {
+    let sent = false;
+    const { ended, htaccess, copy } = await publishRules(hides, OWN, (command, path) => {
+      if (command === "RNTO" && path === HTACCESS) return true;
+      if (path !== HTACCESS) return false;
+      if (command === "STOR") {
+        sent = true;
+        return each.reply;
+      }
+      return command === "RETR" && sent;
+    });
+
+    expect(ended).toMatchObject({ code: each.code, partWay: true });
+    expect(htaccess).toBe(OWN);
+    expect(copy !== undefined).toBe(each.kept);
+  });
+
+  it("keeps the copy when the host fails for good after its go-ahead, and can't read it again", async () => {
+    let sent = false;
+    hides.cut((path) => {
+      if (path !== HTACCESS) return undefined;
+      sent = true;
+      return { after: 10 };
+    });
+    onTestFinished(() => hides.cut());
+    const { ended, htaccess, copy } = await publishRules(
+      hides,
+      OWN,
+      (command, path) => path === HTACCESS && (command === "RNTO" || (command === "RETR" && sent)),
+    );
+
+    // It ends in 552, as a refusal might that had touched nothing.
+    expect(ended).toMatchObject({ code: "rules-unfinished", partWay: true });
+    expect(htaccess).toBe("# BEGIN We");
+    expect(copy).toContain(OWN);
+  });
+
+  const withRules = [true, false];
+  /** Publishes over what `left` has beside the site, its list saying a publish stopped. */
+  const publishOverLeft = async (
+    left: Readonly<Record<string, string>>,
+    redirectRules: boolean,
+    refuse: Parameters<typeof hides.refuse>[0],
+  ) => {
+    const at = (path: string) => join(hides.site, path);
+    const paths = [".htaccess", RULES_COPY, OLD_RULES_COPY];
+    const clear = () => {
+      hides.refuse();
+      for (const path of [...paths, MANIFEST_FILE]) rmSync(at(path), { force: true });
+    };
+    clear();
+    onTestFinished(clear);
+    for (const [path, text] of Object.entries(left)) writeFileSync(at(path), text);
+    hides.refuse(refuse);
+    let ended: unknown;
+    try {
+      const dest = { ...destination("ftp"), port: hides.port, redirectRules };
+      const output = { ...build(FILES), htaccess: RULES };
+      const signal = AbortSignal.timeout(30_000);
+      for await (const event of ftpPublisher(trusted).publish(output, dest, signal)) ended = event;
+    } catch (error) {
+      ended = error;
+    }
+    const held = Object.fromEntries(
+      paths
+        .filter((path) => existsSync(at(path)))
+        .map((path) => [path, readFileSync(at(path), "utf8")]),
+    );
+    return { ended, held };
+  };
+  const WHOLE = `# BEGIN Webforge redirects\n${RULES}\n# END Webforge redirects\n\n${OWN}`;
+  const CUT = { ".htaccess": WHOLE.slice(0, 10), [RULES_COPY]: WHOLE };
+
+  it.each(
+    withRules.flatMap((on) => [
+      { on, reply: "451 Local error", code: "network" },
+      { on, reply: "426 Transfer aborted", code: "network" },
+      { on, reply: "553 Not allowed", code: "rules-unfinished" },
+    ]),
+  )(
+    "never calls a cut .htaccess live when its copy answers '$reply' (redirects: $on)",
+    async (each) => {
+      const { ended, held } = await publishOverLeft(
+        CUT,
+        each.on,
+        (command, path) => command === "RETR" && path === `/site/${RULES_COPY}` && each.reply,
+      );
+
+      expect(ended).toMatchObject({ name: "PublishError", code: each.code });
+      expect(held).toEqual(CUT);
+    },
+  );
+
+  it.each(
+    ["451 Local error", "426 Transfer aborted"].flatMap((reply) =>
+      withRules.map((on) => ({ on, reply })),
+    ),
+  )(
+    "passes over '$reply' to reading .htaccess only when its list says nothing was left, and redirects are off (on: $on)",
+    async ({ on, reply }) => {
+      const own = { ".htaccess": OWN };
+      await publishOverLeft(own, false, undefined);
+      const list = readFileSync(join(hides.site, MANIFEST_FILE), "utf8");
+      expect(JSON.parse(list).rulesSettled).toBe(true);
+      const fails = (command: string, path: string) =>
+        command === "RETR" && path === HTACCESS && reply;
+
+      const settled = await publishOverLeft({ ...own, [MANIFEST_FILE]: list }, on, fails);
+      expect(settled.ended).toMatchObject(on ? { code: "network" } : { type: "published" });
+      expect(settled.held).toEqual(own);
+      // Without that, there may be something to put right.
+      const unsettled = await publishOverLeft(own, on, fails);
+      expect(unsettled.ended).toMatchObject({ code: "network" });
+    },
+  );
+
+  it.each(withRules.flatMap((on) => [RULES_COPY, OLD_RULES_COPY].map((path) => ({ on, path }))))(
+    "says so of $path when the host won't say if .htaccess is there (redirects: $on)",
+    async (each) => {
+      const left = { [each.path]: WHOLE };
+      const { ended, held } = await publishOverLeft(
+        left,
+        each.on,
+        (command, path) =>
+          noSize(command) ||
+          (command === "RNFR" && /\.htaccess(\.webforge-none)?$/.test(path) && "502 Not here"),
+      );
+
+      const oldCopy = each.path === OLD_RULES_COPY;
+      expect(ended).toMatchObject({ code: "rules-unfinished", oldCopy });
+      expect(held).toEqual(left);
+    },
+  );
 });
 
 describe("an FTPS destination on a host without FTPS (4.3)", () => {
