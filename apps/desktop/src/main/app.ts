@@ -147,6 +147,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     readers: siteReaders,
     requestFlush,
     question,
+    publishing: () => publishStage.now() !== undefined,
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),

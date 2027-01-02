@@ -66,7 +66,7 @@ it("marks the live site's version as kept by it only when Webforge saved it (#14
   const published = store.saveVersion("", "on-publish");
   store.recordPublish(published.id, {
     destinationId: "netlify-1",
-    publishedAt: "2026-11-05T10:00:00.000Z",
+    publishedAt: "2026-11-07T10:00:00.000Z",
     check: "live",
   });
   // Sent, and may not be live: the person can keep it (#3178).
@@ -76,15 +76,22 @@ it("marks the live site's version as kept by it only when Webforge saved it (#14
     withStore: async <T>(_kind: unknown, work: (open: ProjectStore) => T) => work(store),
   };
 
-  const listed = await listVersions(site as unknown as SiteStore, () => new Set());
-  expect(
-    listed.status === "ok" ? listed.versions.map(({ id, keptBy }) => [id, keptBy]) : [],
-  ).toEqual([
-    [sent.id, undefined],
-    [published.id, undefined],
+  const keptBy = async () => {
+    const listed = await listVersions(site as unknown as SiteStore, () => new Set());
+    return listed.status === "ok" ? listed.versions.map(({ id, keptBy }) => [id, keptBy]) : [];
+  };
+  const others = [
     [daily.id, undefined],
     [mine.id, undefined],
-  ]);
+  ];
+  expect(await keptBy()).toEqual([[sent.id, undefined], [published.id, "live-site"], ...others]);
+  // Theirs republished since is the live one, and theirs are always kept.
+  store.recordPublish(mine.id, {
+    destinationId: "netlify-1",
+    publishedAt: "2026-11-08T10:00:00.000Z",
+    check: "live",
+  });
+  expect(await keptBy()).toEqual([[sent.id, undefined], [published.id, undefined], ...others]);
 });
 
 describe("what Clean up would give back, as the list suggests it (#2247)", () => {

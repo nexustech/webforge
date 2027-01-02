@@ -36,6 +36,7 @@ function setUp(
     },
     requestFlush,
     question: { ask: askUnsaved },
+    publishing: () => unsaved.publishing === true,
     capture,
     recent: { saveThumbnail },
     pageReplaced: () => undefined,
@@ -128,18 +129,15 @@ describe("createSiteSwitch", () => {
     ]);
   });
 
-  it("asks about a publish under way once, the site saved and pictured before, so nothing waits after (#3178)", async () => {
-    const jpeg = async () => new Uint8Array([0xff, 0xd8]);
+  it("asks about a publish under way once, the site saved, and takes no picture (#3178)", async () => {
+    const jpeg = vi.fn(async () => new Uint8Array([0xff, 0xd8]));
     const publishing = { choice: "leave", publishing: true } as const;
     const { siteSwitch, order } = setUp("/sites/a.wforge", jpeg, undefined, publishing);
     expect(await siteSwitch.switches.beforeSwitch()).toBe("left-publishing");
-    expect(order.slice(1)).toEqual([
-      "flush",
-      "thumbnail",
-      "project:asking-unsaved",
-      "ask",
-      "project:chosen",
-    ]);
+    expect(order.slice(1)).toEqual(["flush", "project:asking-unsaved", "ask", "project:chosen"]);
+    // Nor as the window closes.
+    await siteSwitch.takePicture();
+    expect(jpeg).not.toHaveBeenCalled();
     // Once the new site is made: saved again, and asked nothing more.
     order.length = 0;
     expect(await siteSwitch.switches.saveAgain("left-publishing")).toBe("left-publishing");
@@ -236,6 +234,7 @@ describe("createSiteSwitch", () => {
     const told: string[] = [];
     const withWindow = createSiteSwitch({
       currentPath: () => undefined,
+      publishing: () => false,
       readers: inlineSiteReaders(),
       requestFlush: async () => "saved",
       question: { ask: async () => "leave" },

@@ -58,6 +58,7 @@ function setUp(dir: string, open: string, recent?: string) {
   const readers = inlineSiteReaders();
   const siteSwitch = createSiteSwitch({
     currentPath: () => session.currentPath(),
+    publishing: () => false,
     readers,
     requestFlush,
     question: { ask: async ({ unsaved }) => (unsaved ? askUnsaved() : "nothing") },

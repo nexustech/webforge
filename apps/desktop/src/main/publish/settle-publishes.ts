@@ -162,7 +162,11 @@ function stillThere(
     : destination.kind !== "netlify" && websiteHash(destination) === publish.website;
 }
 
-/** Whether a version went live where `publish` went after it was sent: a later publish's. */
+/**
+ * Whether a version sent where `publish` went, and later than it, has been live: a later publish's.
+ * One found out late is recorded as of when it was sent, never when Netlify finished it, or it would
+ * pass for later than one sent before then.
+ */
 const publishedSince = (versions: readonly VersionInfo[], publish: UnsettledPublish): boolean =>
   versions.some(
     ({ publishedTo }) =>
@@ -199,7 +203,7 @@ async function ask(
   // Forgotten first, so it's said once.
   await deps.unsettled.drop(unsettledKey(publish));
   tell({
-    // What's live now is the later publish's: that an older one stopped would send them to publish again.
+    // What's live is the later publish's: that an older one stopped would send them to publish again.
     outcome: wrote === "overtaken" ? "overtaken" : standing === "stopped" ? "not-live" : standing,
     destination,
     sentAt: publish.sentAt,
@@ -211,7 +215,8 @@ async function ask(
 /**
  * Writes `answer` in the site's file, in one turn: where its version went, or that it went nowhere.
  * `failed` when it couldn't, and the publish stays unsettled, with nothing said of it; `waits` when
- * another publish of its version is still out; `overtaken` when a later one there has gone live.
+ * another publish of its version is still out; `overtaken` when a later one there has gone live,
+ * unless this is the one the website shows all the same.
  */
 async function record(
   deps: SettleDeps,
@@ -238,20 +243,19 @@ async function record(
       store.withdrawVersion(versionId);
       return wrote;
     }
-    // Never the day it was found out, or it would pass for the newest publish.
-    const went = Math.max(sentAt.getTime(), Date.parse(answer.at ?? publish.sentAt));
-    const publishedAt = new Date(went).toISOString();
+    const publishedAt = publish.sentAt;
+    const sent = sentAt.getTime();
     const live = answer.standing === "live";
     const last = version?.publishedTo?.publishedAt;
-    if (versionId !== undefined && (last === undefined || Date.parse(last) < went)) {
+    if (versionId !== undefined && (last === undefined || Date.parse(last) < sent)) {
       const check = live ? "live" : "different";
       store.recordPublish(versionId, { destinationId, publishedAt, check, deploy: deployId });
       if (how === "publish") store.pruneAutoVersions(deps.versionsKept());
     }
     const lastLive = store.readMeta("lastPublishedAt");
-    if (live && (lastLive === undefined || Date.parse(lastLive) < went)) {
+    if (live && (lastLive === undefined || Date.parse(lastLive) < sent)) {
       store.writeMeta("lastPublishedAt", publishedAt);
     }
-    return wrote;
+    return live ? "recorded" : wrote;
   });
 }

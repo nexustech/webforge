@@ -370,10 +370,11 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
     });
     site.pass(60_000);
     site.net.finishDeploys(becomes);
-    await site.publish(site.netlify, async (options) => ({
-      ...LIVE,
-      version: await site.deploying(options),
-    }));
+    await site.publish(site.netlify, async (options) => {
+      const version = await site.deploying(options);
+      site.net.finishDeploys();
+      return { ...LIVE, version };
+    });
     expect(site.versions()).toHaveLength(2);
     site.pass(11 * 60_000);
     await site.reopen();
@@ -396,6 +397,43 @@ describe("a publish to Netlify nobody heard the end of (#3178)", () => {
       for (const { publishedTo } of versions) expect(publishedTo).toBeDefined();
     },
   );
+
+  it.each([
+    ["ready", "live"],
+    ["error", "not-live"],
+  ])(
+    "says what became of the newest, %s, when Netlify finished an older one after it was sent",
+    async (becomes, outcome) => {
+      const site = await app();
+      const first = await quitDuring(site);
+      await site.reopen();
+      site.pass(60_000);
+      const second = await quitDuring(site);
+      // By Netlify's clock, long after both were sent.
+      site.net.finishDeploys("ready", { only: first });
+      site.net.finishDeploys(becomes, { only: second });
+      await site.reopen();
+      await site.settle();
+      const sentAt = "2027-01-02T10:01:00.000Z";
+      expect(site.settled.at(-1)).toMatchObject({ outcome, sentAt });
+      expect(site.settled).toHaveLength(2);
+      expect(site.versions().at(-1)?.publishedTo?.publishedAt).toBe("2027-01-02T10:00:00.000Z");
+    },
+  );
+
+  it("says that an older one is what the website shows, though a later one had gone live", async () => {
+    const site = await app();
+    const first = await quitDuring(site);
+    await site.reopen();
+    site.pass(60_000);
+    await site.publish(site.netlify, async (options) => ({
+      ...LIVE,
+      version: await site.deploying(options),
+    }));
+    site.net.finishDeploys("ready", { only: first });
+    await site.settle();
+    expect(site.settled).toMatchObject([{ outcome: "live", sentAt: "2027-01-02T10:00:00.000Z" }]);
+  });
 
   it("records a version republished on that version, and never deletes it", async () => {
     for (const state of ["ready", "error"]) {

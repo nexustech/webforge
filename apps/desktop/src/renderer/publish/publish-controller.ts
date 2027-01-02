@@ -192,11 +192,11 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     // Main has recorded it on its version by now, or taken that back.
     requests.published();
     const place = placeOf(one.destination);
-    if (outcome === "overtaken" || sentAt <= (wentLive.get(place) ?? Number.NEGATIVE_INFINITY)) {
-      return;
-    }
+    const last = wentLive.get(place) ?? Number.NEGATIVE_INFINITY;
+    // What the website shows now is always said, though a later publish went live before.
+    if (outcome === "overtaken" || (outcome !== "live" && sentAt <= last)) return;
     if (outcome === "live") {
-      wentLive.set(place, sentAt);
+      wentLive.set(place, Math.max(sentAt, last));
       deps.publishedYear.setState(new Date(sentAt).getFullYear(), true);
     }
     saySettled({ ...one, outcome });

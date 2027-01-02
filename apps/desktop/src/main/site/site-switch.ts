@@ -38,6 +38,8 @@ export type SiteSwitchOptions = {
   readonly requestFlush: () => Promise<FlushAnswer>;
   /** Asks whether to close the site all the same when that would cost something (#3018, #3178). */
   readonly question: Pick<LeavingQuestion, "ask">;
+  /** Whether closing now would leave a publish unfinished, or unheard of: no picture is taken then. */
+  readonly publishing: () => boolean;
   /**
    * A JPEG of the site's home page (`site-picture.ts`), or `undefined` if there's none; `signal`
    * is aborted once the switch has stopped waiting for it.
@@ -109,12 +111,14 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       clearTimeout(timer);
     }
   };
-  /** Pictures the open site for Recent, its last changes saved; nothing without an open site. */
+  /**
+   * Pictures the open site for Recent, its last changes saved; nothing without an open site. Nor
+   * during a publish at stake (#3178): the question comes at once, and a publish that fails meanwhile
+   * can't lose its notice to a window that then closes unasked. The next close takes the picture.
+   */
   const takePicture = async (): Promise<void> => {
     const path = options.currentPath();
-    if (path === undefined) {
-      return;
-    }
+    if (path === undefined || options.publishing()) return;
     try {
       const jpeg = await captureInTime();
       if (jpeg !== undefined) {

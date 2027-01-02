@@ -509,11 +509,10 @@ const ABANDONED_AFTER_MS = 10 * 60_000;
  * What became of a deploy (#3178): `live`, the site serves it; `replaced`, it has been live and the
  * site serves another now; `stopped`, it never will be, a file it lacks included; `working`, Netlify
  * hasn't finished it; or `unknown`, as Netlify no longer has it, or doesn't say it was ever live.
- * `at`: when it went live, if Netlify says.
  */
-export type DeployStanding =
-  | { readonly standing: "live" | "replaced"; readonly at?: string }
-  | { readonly standing: "stopped" | "working" | "unknown" };
+export type DeployStanding = {
+  readonly standing: "live" | "replaced" | "stopped" | "working" | "unknown";
+};
 
 /**
  * Asks Netlify what became of deploy `deployId` of site `siteId`, sent at `sentAt`. One made live
@@ -549,11 +548,10 @@ export async function deployStanding(
     return { standing: abandoned ? "stopped" : "working" };
   }
   if (deploy.state !== "ready") return { standing: "working" };
-  const at = z.iso.datetime({ offset: true }).safeParse(deploy.published_at);
-  const when = at.success ? { at: new Date(at.data).toISOString() } : {};
+  const wasLive = z.iso.datetime({ offset: true }).safeParse(deploy.published_at).success;
   const site = await client.getSite(siteId, signal);
-  if (site.published_deploy?.id === deployId) return { standing: "live", ...when };
-  return at.success && !restored ? { standing: "replaced", ...when } : { standing: "unknown" };
+  if (site.published_deploy?.id === deployId) return { standing: "live" };
+  return { standing: wasLive && !restored ? "replaced" : "unknown" };
 }
 
 /**

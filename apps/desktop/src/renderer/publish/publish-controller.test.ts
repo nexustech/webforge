@@ -536,6 +536,15 @@ describe("what became of earlier publishes (#3178, #3233)", () => {
     expect(up.error).toHaveBeenCalledOnce();
   });
 
+  it("says that an older one is live now, though a later one had gone live, and no other older one", () => {
+    const up = settling(found);
+    up.say("session");
+    up.say("session", { ...found, sentAt: "2026-12-31T10:03:00.000Z" });
+    expect(up.success).toHaveBeenCalledTimes(2);
+    up.say("session", { ...found, outcome: "not-live" });
+    expect(up.error).not.toHaveBeenCalled();
+  });
+
   it("stops listening once the window's Publish has gone", () => {
     const up = settling(found);
     expect(up.heard.size).toBe(1);

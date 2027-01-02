@@ -617,15 +617,14 @@ describe("deployStanding (#3178)", () => {
     };
     return { ...up, deployId, sentAt, standing };
   }
-  const at = expect.stringMatching(/^\d{4}-.*Z$/);
 
   it("is working, then live once the site serves it, and replaced once it serves another", async () => {
     const { netlify, siteId, standing } = await left();
     expect(await standing()).toEqual({ standing: "working" });
     netlify.finishDeploys();
-    expect(await standing()).toEqual({ standing: "live", at });
+    expect(await standing()).toEqual({ standing: "live" });
     netlify.publishElsewhere(siteId);
-    expect(await standing()).toEqual({ standing: "replaced", at });
+    expect(await standing()).toEqual({ standing: "replaced" });
     // A restored one had been live before: that says nothing of the restore.
     expect(await standing({ restored: true })).toEqual({ standing: "unknown" });
   });
