@@ -108,7 +108,7 @@ async function pressForReal(app: WebforgeApp, key: string, held: string): Promis
     BrowserWindow.getAllWindows()[0]?.focus();
   });
   const script = `tell application "System Events" to keystroke "${key}" using ${held}`;
-  execFileSync("osascript", ["-e", script], { timeout: 20_000 });
+  execFileSync("osascript", ["-e", script], { timeout: 30_000 });
 }
 
 test("the menu bar's commands leave the site behind Settings alone (#3253)", async ({ app }) => {

@@ -303,6 +303,15 @@ describe("Edit's Undo and Redo while a dialog's text has the focus (#3263)", () 
     expect(sends()).toEqual({ times: 1, last: OF_THE_SITE });
   });
 
+  it("are the site's again as the focus leaves its text for nothing, as on a click beside it", () => {
+    oneStep();
+    render(<DialogForTest />);
+    focus(field("Name"));
+    expect(sends().last).toEqual(OF_THE_TEXT);
+    act(() => field("Name").blur());
+    expect(sends()).toEqual({ times: 1, last: OF_THE_SITE });
+  });
+
   it("are a popover's text's too, and never a panel's field's", () => {
     oneStep();
     render(
