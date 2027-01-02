@@ -149,9 +149,14 @@ export const Suggestions: Story = {
     await editorShown(canvasElement);
     await userEvent.click(within(canvasElement).getByRole("textbox", { name: "HTML" }));
     await userEvent.keyboard("{Home}".concat("{ArrowRight}".repeat(12), "her"));
+    // Asked for again until the pages have been read, as a site's own classes come with them.
+    const shown = within(canvasElement.ownerDocument.body);
     await waitFor(
-      () => expect(canvasElement.ownerDocument.querySelector('[role="listbox"]')).toBeVisible(),
-      { timeout: 10_000 },
+      async () => {
+        await userEvent.keyboard("{Escape}{Control>} {/Control}");
+        await shown.findByRole("option", { name: /site-header/ }, { timeout: 500 });
+      },
+      { timeout: 15_000, interval: 250 },
     );
   },
 };
