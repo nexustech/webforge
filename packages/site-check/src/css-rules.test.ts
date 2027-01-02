@@ -49,4 +49,34 @@ describe("cssRules (6.8)", () => {
       ),
     ).toEqual([".buton"]);
   });
+
+  it("leaves out attribute selectors and functions, however they're written", () => {
+    const classes = (selector: string) => selectorNeeds(selector).classes;
+
+    expect(classes(".a[title=']'] .b")).toEqual(["a", "b"]);
+    expect(classes('.a[title="x.y] .b"] .c')).toEqual(["a", "c"]);
+    // Never closed, so it's no attribute selector.
+    expect(classes(".a[title .b")).toEqual(["a", "b"]);
+    expect(classes(".a:not(.b:is(.c, .d) .e)::slotted(.f) .g")).toEqual(["a", "g"]);
+    // Plain brackets aren't a function, and neither is what they're in.
+    expect(classes(".a:is((.b) .c:not(.d))")).toEqual(["a", "b", "c"]);
+    expect(classes(".a:is(.b:not(.c)")).toEqual(["a", "b"]);
+  });
+
+  // Each of the first two took the square of its length, and the last a pass for each bracket: 20 KB
+  // took 1 to 4 s (#3232). Read once, it takes well under a second.
+  const LENGTH = 1_000_000;
+  const MOST_MS = 30_000;
+  it.each([
+    ["[", "["],
+    ['["', '["'],
+    [":a( and as many )", `${":a(".repeat(LENGTH / 4)}${")".repeat(LENGTH / 4)}`],
+  ])("reads a selector of nothing but %s in one pass", (_, unended) => {
+    const selector = unended.repeat(Math.ceil(LENGTH / unended.length));
+    const started = Date.now();
+
+    selectorNeeds(selector);
+
+    expect(Date.now() - started).toBeLessThan(MOST_MS);
+  });
 });

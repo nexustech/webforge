@@ -1,4 +1,5 @@
 import { isExternalUrl, type SiteDoc } from "@webforge/model";
+import { endsOutsideQuotes } from "./ends-outside-quotes.js";
 
 /**
  * The outside files a site's own code loads (C8, 3.9): what Site Check stops the export for unless
@@ -351,7 +352,17 @@ function withoutComments(html: string): Uncommented {
   text += html.slice(from);
   return {
     text,
-    before: (at) => at + (cuts.findLast((cut) => cut.at <= at)?.length ?? 0),
+    before: (at) => {
+      // The last comment taken out at or before `at`, by halves: there may be as many as addresses.
+      let low = 0;
+      let high = cuts.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if ((cuts[middle]?.at ?? 0) <= at) low = middle + 1;
+        else high = middle;
+      }
+      return at + (cuts[low - 1]?.length ?? 0);
+    },
   };
 }
 
@@ -361,39 +372,13 @@ const TAG_NAME = /<([a-z][a-z0-9-]*)\b/iy;
 /** A start tag: its name, lower-case, and its attributes' text and where that is. */
 type StartTag = { readonly name: string; readonly attributes: string; readonly at: number };
 
-/**
- * Where a start tag open at each place of `html`, outside its quotes, ends: the place of its `>`, or
- * -1 where it has none. A quoted value is taken whole, so a `>` in it (`alt="Price > £5"`) doesn't
- * end the tag. Read once from the end back, as {@link literalEnds} is (#3232).
- */
-function tagEnds(html: string): Int32Array {
-  const ends = new Int32Array(html.length + 1).fill(-1);
-  /** The next of each quote. */
-  let double = -1;
-  let single = -1;
-  for (let at = html.length - 1; at >= 0; at--) {
-    const character = html.charAt(at);
-    let end = ends[at + 1] ?? -1;
-    if (character === ">") {
-      end = at;
-    } else if (character === '"') {
-      end = double === -1 ? -1 : (ends[double + 1] ?? -1);
-      double = at;
-    } else if (character === "'") {
-      end = single === -1 ? -1 : (ends[single + 1] ?? -1);
-      single = at;
-    }
-    ends[at] = end;
-  }
-  return ends;
-}
-
 /** The start tags of `html`. */
 function startTags(html: string): StartTag[] {
   const tags: StartTag[] = [];
   let at = html.indexOf("<");
   if (at === -1) return tags;
-  const ends = tagEnds(html);
+  // A quoted value is taken whole, so a `>` in it (`alt="Price > £5"`) doesn't end the tag.
+  const ends = endsOutsideQuotes(html, ">");
   while (at !== -1) {
     TAG_NAME.lastIndex = at;
     const match = TAG_NAME.exec(html);

@@ -5,6 +5,8 @@
  * puts them. What it can't read (keyframes, `@font-face`, nested rules) it passes over.
  */
 
+import { endsOutsideQuotes } from "./ends-outside-quotes.js";
+
 /** A style rule: its selectors, and where its selector list is in the CSS. */
 export type CssRule = {
   /** The selector list as written, trimmed. */
@@ -101,18 +103,64 @@ function splitSelectors(list: string): string[] {
   return selectors.filter((selector) => selector !== "");
 }
 
+/** `selector` with a space for each attribute selector (`[href="#x"]`). */
+function withoutAttributes(selector: string): string {
+  let at = selector.indexOf("[");
+  if (at === -1) return selector;
+  const ends = endsOutsideQuotes(selector, "]");
+  let plain = "";
+  let from = 0;
+  while (at !== -1) {
+    const end = ends[at + 1] ?? -1;
+    if (end !== -1) {
+      plain += `${selector.slice(from, at)} `;
+      from = end + 1;
+    }
+    at = selector.indexOf("[", end === -1 ? at + 1 : from);
+  }
+  return plain + selector.slice(from);
+}
+
+/** Whether `character` can be in the name of a function (`:nth-child(`). */
+const inFunctionName = (character: string | undefined) =>
+  character !== undefined && /[\w-]/.test(character);
+
+/**
+ * `selector` with a space for each `:name(…)`, and whatever is in it. Plain parentheses stay, and so
+ * does a function around them. Each character is read once, however deep they go (#3232).
+ */
+function withoutFunctions(selector: string): string {
+  const plain: string[] = [];
+  /** Each `(` open: where its function's `:` is in `plain`, or -1 when it's kept. */
+  const open: number[] = [];
+  for (const character of selector.split("")) {
+    if (character === "(") {
+      let start = plain.length;
+      while (inFunctionName(plain[start - 1])) start -= 1;
+      const named = start < plain.length && plain[start - 1] === ":";
+      open.push(!named ? -1 : plain[start - 2] === ":" ? start - 2 : start - 1);
+    } else if (character === ")") {
+      const start = open.pop();
+      if (start !== undefined && start !== -1) {
+        plain.length = start;
+        plain.push(" ");
+        continue;
+      }
+      // Kept, so what it's in is too.
+      if (open.length > 0) open[open.length - 1] = -1;
+    }
+    plain.push(character);
+  }
+  return plain.join("");
+}
+
 /**
  * The classes and ids an element must have for `selector` to match it. What's inside `:not()`,
  * `:is()`, `:where()`, `:has()` and attribute selectors is left out, as the selector can match
  * without them.
  */
 export function selectorNeeds(selector: string): { classes: string[]; ids: string[] } {
-  let plain = selector.replace(/\[(?:[^\]"']|"[^"]*"|'[^']*')*\]/g, " ");
-  // Innermost brackets first, until none are left.
-  for (let before = ""; before !== plain; ) {
-    before = plain;
-    plain = plain.replace(/:{1,2}[\w-]+\([^()]*\)/g, " ");
-  }
+  const plain = withoutFunctions(withoutAttributes(selector));
   const classes: string[] = [];
   const ids: string[] = [];
   for (const match of plain.matchAll(/([.#])((?:\\[\s\S]|[\w -￿-])+)/g)) {

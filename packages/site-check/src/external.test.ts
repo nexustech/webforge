@@ -298,6 +298,17 @@ describe("code made of what never ends (#3232)", () => {
     expect(Date.now() - started).toBeLessThan(MOST_MS);
   });
 
+  it("places as many addresses as comments in one pass", () => {
+    const code = '<!----><img src="//a.example/1.png">'.repeat(LENGTH / 40);
+    const started = Date.now();
+
+    const found = refusedFiles(code, "html", { allowed: [], kept: [] });
+
+    expect(Date.now() - started).toBeLessThan(MOST_MS);
+    expect(found).toHaveLength(LENGTH / 40);
+    expect(code.slice(found.at(-1)?.from, found.at(-1)?.to)).toBe("//a.example/1.png");
+  });
+
   it("still finds what comes before and after it", () => {
     const image = '<img src="https://a.example/1.png">';
     const urls = (html: string) => htmlResources(html).map((each) => each.url);
