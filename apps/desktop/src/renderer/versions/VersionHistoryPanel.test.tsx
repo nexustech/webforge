@@ -355,6 +355,7 @@ describe("the Version History panel (4.6)", () => {
       name: "",
       reason: "on-publish",
       keptBy: "live-site",
+      published: { at: "2026-11-06T16:20:00.000Z", to: "Live" },
     };
     const { actions } = draw({
       state: { status: "ready", value: { versions: [mine, kept, live], bytes: 1 } },

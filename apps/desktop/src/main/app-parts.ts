@@ -16,6 +16,7 @@ export type AppElectron = Pick<
   | "Menu"
   | "nativeTheme"
   | "net"
+  | "powerMonitor"
   | "protocol"
   | "safeStorage"
   | "screen"

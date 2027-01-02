@@ -7,7 +7,7 @@ import {
 } from "../shared/ipc/project.js";
 import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
-import type { UnsavedChoice } from "./unsaved-question.js";
+import type { LeavingQuestion } from "./unsaved-question.js";
 
 /** How long a closing window waits for the renderer's last save before it closes anyway. */
 const FLUSH_TIMEOUT_MS = 5_000;
@@ -89,9 +89,9 @@ function isSaveShortcut(input: KeyInput): boolean {
 /**
  * Asks the renderer to save before its window closes (P2: "on close"): the first close is held
  * back, the renderer gets `app:flush` and answers `project:flushed` once its autosave has settled,
- * and then the window closes for real. When it answers that the changes aren't saved, the person is
- * asked first (#3018), and Keep Working leaves the window as it was: the next close saves and asks
- * afresh. A renderer that doesn't answer within 5 s (hung), not counting
+ * and then the window closes for real. When it answers that the changes aren't saved (#3018), or
+ * closing would leave a publish unfinished (#3178, #3233), the person is asked first, and staying
+ * leaves the window as it was: the next close saves and asks afresh. A renderer that doesn't answer within 5 s (hung), not counting
  * time when main itself was blocked, doesn't keep the window open; the file
  * then holds the last completed save. A crashed renderer isn't asked at all, so its window closes
  * at once (#121).
@@ -104,7 +104,7 @@ function isSaveShortcut(input: KeyInput): boolean {
  * first (`query-session-end`), the end is held back while the renderer saves, at most `timeoutMs`,
  * and then the window closes, which quits Webforge, and Windows goes on. If the changes can't be
  * saved the window stays and asks, and Windows says Webforge is holding it up, with a way to shut
- * down anyway (#3018). A `critical` end can't be held back, so the save just starts. Nothing can be
+ * down anyway (#3018). A publish under way is never asked about then (#3178). A `critical` end can't be held back, so the save just starts. Nothing can be
  * saved on `session-end` itself: the process ends as it returns, and a save cut off there leaves
  * the file as its last completed save. If the
  * person cancels the shutdown meanwhile, Webforge has still saved and closed: Electron says nothing
@@ -117,11 +117,14 @@ export function createFlushOnClose(options: {
   readonly timeoutMs?: number;
   /** Before the last save: stops what it would wait behind, such as a version being read (#2751). */
   readonly beforeSave: () => void;
-  /** After the last save and before the window goes, e.g. to capture the Recent thumbnail. */
+  /**
+   * After the last save and before anything is asked, such as to capture the Recent thumbnail: once
+   * the person has answered, nothing holds the window up, so no publish changes its stage meanwhile.
+   */
   readonly beforeClose: (window: ClosableWindow) => Promise<void>;
-  /** The latest changes aren't saved: asks whether to close all the same (#3018). */
-  readonly askUnsaved: () => Promise<UnsavedChoice>;
-  /** The person kept working: the window stays, and so does Webforge if it was quitting. */
+  /** Asks whether to close all the same when that would cost something (#3018, #3178). */
+  readonly question: LeavingQuestion;
+  /** The person chose to stay: the window stays, and so does Webforge if it was quitting. */
   readonly onKept: () => void;
   /** Once the window has closed after its last save. */
   readonly onClosed: () => void;
@@ -159,6 +162,15 @@ export function createFlushOnClose(options: {
         done("no-answer");
       }
     });
+
+  /** `beforeClose`, whose failure stops neither the question nor the close. */
+  const pictured = async (window: ClosableWindow): Promise<void> => {
+    try {
+      await options.beforeClose(window);
+    } catch {
+      // The Recent list shows the site without a new picture.
+    }
+  };
 
   return {
     /**
@@ -204,15 +216,12 @@ export function createFlushOnClose(options: {
         leaving = true;
         try {
           options.beforeSave();
-          const answer = await requestFlush(window);
-          if (answer === "not-saved") {
-            if ((await options.askUnsaved()) === "stay") {
-              leaving = false;
-              options.onKept();
-              return;
-            }
-          } else if (!sessionEnding) {
-            await options.beforeClose(window);
+          const unsaved = (await requestFlush(window)) === "not-saved";
+          if (!unsaved && !sessionEnding) await pictured(window);
+          if ((await options.question.ask({ unsaved })) === "stay") {
+            leaving = false;
+            options.onKept();
+            return;
           }
         } catch {
           // Whatever failed, the window still closes.
@@ -228,6 +237,8 @@ export function createFlushOnClose(options: {
       });
       window.on("query-session-end", (event) => {
         if (!event.reasons.includes("critical")) event.preventDefault();
+        // Before the save: what it finds then is asked without the publish (#3178).
+        if (!going) options.question.systemEnding();
         // No Recent picture (`beforeClose`): Windows is waiting.
         if (!going && !leaving) void leave(true);
       });

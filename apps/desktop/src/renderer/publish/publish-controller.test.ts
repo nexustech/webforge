@@ -5,7 +5,12 @@ import type { PublishDestination } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import type { PublishDrawings, PublishResult } from "../../shared/ipc/publish.js";
+import type {
+  PublishApi,
+  PublishDrawings,
+  PublishResult,
+  SettledPublish,
+} from "../../shared/ipc/publish.js";
 import type { ReadVersionSiteResult } from "../../shared/ipc/versions.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
 import type { MeasuredSite } from "../editor/window-services.js";
@@ -51,12 +56,16 @@ function siteOf(leftOut = false) {
 function setUp({
   canSignIn = Promise.resolve(true),
   own = false,
+  onSettled = vi.fn(() => () => undefined),
 }: {
   canSignIn?: Promise<boolean>;
   /** Whether the site has a component of its own. */
   own?: boolean;
+  onSettled?: PublishApi["onSettled"];
 } = {}) {
-  const api = fakePreloadApi({ publish: { onProgress: vi.fn(() => () => undefined) } });
+  const api = fakePreloadApi({
+    publish: { onProgress: vi.fn(() => () => undefined), onSettled },
+  });
   vi.mocked(api.netlify.status).mockImplementation(async () => ({
     canSignIn: await canSignIn,
   }));
@@ -72,6 +81,7 @@ function setUp({
   const drawings = ownDrawingsForTest(session);
   const told = vi.spyOn(drawings, "told");
   const pageSizes = createStore<MeasuredSite | undefined>()(() => undefined);
+  const publishedYear = createStore<number | undefined>(() => undefined);
   const controller = createPublishController({
     api,
     session,
@@ -79,14 +89,14 @@ function setUp({
     codeTrust: {
       confirm: vi.fn(async () => ({ go: true, keeps: () => true, allowListConfirmed: true })),
     },
-    publishedYear: createStore<number | undefined>(() => undefined),
+    publishedYear,
     requests,
     toFix: createStore<number>(() => 0),
     pageSizes,
     showSiteCheck: vi.fn(),
     sessionId: () => "session",
   });
-  return { api, requests, controller, told, site, pageSizes };
+  return { api, requests, controller, told, site, pageSizes, publishedYear };
 }
 
 describe("Publish's controller (#2007)", () => {
@@ -442,5 +452,103 @@ describe("Publish's controller (#2007)", () => {
       expect(shown).toMatchObject({ kind: "live" });
       expect(shown).not.toHaveProperty("visitors");
     });
+  });
+});
+
+describe("what became of earlier publishes (#3178, #3233)", () => {
+  const found: SettledPublish = {
+    outcome: "live",
+    destination: ROSAS,
+    sentAt: "2026-12-31T10:04:00.000Z",
+  };
+  /** A window whose next `settle` calls find `finds`, said once each has been answered, as it can be. */
+  function settling(finds: SettledPublish) {
+    const heard = new Set<Parameters<PublishApi["onSettled"]>[0]>();
+    const say = (session: string, one = finds) => {
+      for (const listener of heard) listener(session, one);
+    };
+    const up = setUp({
+      onSettled: vi.fn((listener) => {
+        heard.add(listener);
+        return () => heard.delete(listener);
+      }),
+    });
+    vi.mocked(up.api.publish.settle).mockImplementation(async (session) => {
+      setTimeout(() => {
+        // Another site's isn't this one's.
+        say("another", { ...finds, outcome: "not-live" });
+        say(session);
+      });
+      return null;
+    });
+    const success = vi.spyOn(toast, "success").mockReturnValue("good");
+    const error = vi.spyOn(toast, "error").mockReturnValue("bad");
+    const listed = vi.fn();
+    up.requests.onPublished(listed);
+    return { ...up, heard, say, success, error, listed };
+  }
+
+  it("is asked for as the window opens, said once, and shown in Version History", async () => {
+    const up = settling(found);
+    up.controller.opened();
+    await vi.waitFor(() => expect(up.success).toHaveBeenCalledOnce());
+    expect(up.api.publish.settle).toHaveBeenCalledExactlyOnceWith("session", { opening: true });
+    expect(up.error).not.toHaveBeenCalled();
+    expect(up.listed).toHaveBeenCalledOnce();
+    expect(up.publishedYear.getState()).toBe(2026);
+  });
+
+  it("is asked for as each publish ends, however it does", async () => {
+    const up = settling({ ...found, sentAt: new Date(Date.now() + 60_000).toISOString() });
+    vi.mocked(up.api.publish.publish).mockResolvedValue({
+      status: "failed",
+      reason: "network",
+      unsure: true,
+    });
+    up.controller.publish(ROSAS);
+    await vi.waitFor(() => expect(up.success).toHaveBeenCalledOnce());
+    expect(up.api.publish.settle).toHaveBeenCalledExactlyOnceWith("session", { opening: false });
+    expect(up.requests.running.getState()).toBe(false);
+  });
+
+  it("says nothing of one sent before a publish there went live, but lists it", async () => {
+    const up = settling({ ...found, outcome: "replaced" });
+    up.controller.publish(ROSAS);
+    await vi.waitFor(() => expect(up.listed).toHaveBeenCalledTimes(2));
+    expect(up.error).not.toHaveBeenCalled();
+  });
+
+  it("says nothing of one a later publish overtook, but lists it", () => {
+    const up = settling(found);
+    up.say("session", { ...found, outcome: "overtaken" });
+    expect(up.listed).toHaveBeenCalledOnce();
+    expect(up.success).not.toHaveBeenCalled();
+    expect(up.error).not.toHaveBeenCalled();
+  });
+
+  it("says nothing of one sent before another it heard had gone live", () => {
+    const up = settling(found);
+    up.say("session");
+    up.say("session", { ...found, outcome: "not-live", sentAt: "2026-12-31T10:03:00.000Z" });
+    expect(up.success).toHaveBeenCalledOnce();
+    expect(up.error).not.toHaveBeenCalled();
+    up.say("session", { ...found, outcome: "not-live", sentAt: "2026-12-31T10:05:00.000Z" });
+    expect(up.error).toHaveBeenCalledOnce();
+  });
+
+  it("says that an older one is live now, though a later one had gone live, and no other older one", () => {
+    const up = settling(found);
+    up.say("session");
+    up.say("session", { ...found, sentAt: "2026-12-31T10:03:00.000Z" });
+    expect(up.success).toHaveBeenCalledTimes(2);
+    up.say("session", { ...found, outcome: "not-live" });
+    expect(up.error).not.toHaveBeenCalled();
+  });
+
+  it("stops listening once the window's Publish has gone", () => {
+    const up = settling(found);
+    expect(up.heard.size).toBe(1);
+    up.controller.dispose();
+    expect(up.heard.size).toBe(0);
   });
 });

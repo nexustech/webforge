@@ -17,7 +17,7 @@ import {
   siteFileWithVersion,
 } from "./project-session.test-helper.js";
 import { createRecentSites, recentSitesFeature } from "./recent-sites.js";
-import { createUnsavedQuestion, type UnsavedQuestionDeps } from "./unsaved-question.js";
+import { createLeavingQuestion, type LeavingQuestionDeps } from "./unsaved-question.js";
 
 // A site renamed in Site Settings (#3147): each place main names it has the new name, from the
 // saves alone.
@@ -139,14 +139,15 @@ describe("a renamed site (#3147)", () => {
     ["nobody can see", "\u200B\u202E", "“My site” is about to close"],
   ])("is named in the question about unsaved changes: a name %s", async (_, name, start) => {
     const showMessageBox = vi.fn(async (_options: MessageBoxOptions) => ({ response: 0 }));
-    const ask = createUnsavedQuestion({
+    const question = createLeavingQuestion({
       lifecycle: { focusMainWindow: () => undefined },
-      dialog: { showMessageBox } as unknown as UnsavedQuestionDeps["dialog"],
+      dialog: { showMessageBox } as unknown as LeavingQuestionDeps["dialog"],
       siteName: () => session.current()?.name,
+      publishing: () => undefined,
     });
     await rename(name);
 
-    await ask();
+    await question.ask({ unsaved: true });
 
     expect(showMessageBox.mock.lastCall?.[0].detail).toContain(start);
   });

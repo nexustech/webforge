@@ -1,6 +1,6 @@
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
-import { netlifyClient, netlifyPublisher } from "./netlify.js";
+import { deployStanding, netlifyClient, netlifyPublisher } from "./netlify.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 
 // Live check against a real Netlify site (spec/04 item 0.2, ADR 0006). Skipped unless both
@@ -129,5 +129,61 @@ describe.skipIf(token === "" || siteId === "")("Netlify live check", () => {
       (error: unknown) => (error as { readonly code?: string }).code,
     );
     console.log(`A cancel of a deploy that was live: ${late}.`);
+  });
+
+  it("prints what becomes of deploys nobody waits for (#3178)", {
+    timeout: scaledTestTimeout(600_000),
+  }, async () => {
+    // What ADR 0006 lists as not known: reported, not asserted.
+    const run = Date.now().toString(36);
+    const client = netlifyClient({ token });
+    const page = (title: string) => ({
+      "index.html": `<!doctype html><title>${title}</title><p>${title} ${run}</p>`,
+      "about.html": `<!doctype html><title>About</title><p>About ${title} ${run}</p>`,
+    });
+    /** Sends `files`, then stops listening once event `type` comes, as an app that closes does. */
+    const leaveAt = async (type: PublishEvent["type"], files: Record<string, string>) => {
+      let deploy = "";
+      for await (const event of netlifyPublisher({ token }).publish(
+        build(files),
+        { siteId },
+        AbortSignal.timeout(120_000),
+      )) {
+        if (event.type === "mayGoLive") deploy = event.version;
+        if (event.type === type) break;
+      }
+      return { deploy, sentAt: new Date() };
+    };
+    /** What Netlify says of `left` for up to `seconds`, until it's done with it. */
+    const becomes = async (left: { deploy: string; sentAt: Date }, seconds: number) => {
+      for (let waited = 0; ; waited += 5) {
+        const { standing } = await deployStanding(client, {
+          siteId,
+          deployId: left.deploy,
+          sentAt: left.sentAt,
+        });
+        const { state, published_at } = await client.getDeploy(left.deploy);
+        const said = `${standing} (state ${state}, published_at ${published_at ?? "none"})`;
+        if (standing !== "working" || waited >= seconds) return `${said} after ${waited} s`;
+        await new Promise((resolve) => setTimeout(resolve, 5_000));
+      }
+    };
+
+    const left = await leaveAt("finishing", page("Left"));
+    console.log(`1. A deploy left with every file there: ${await becomes(left, 120)}.`);
+
+    const next = await publish(page("Next"));
+    console.log(`2. The one before, now replaced: ${await becomes(left, 0)}.`);
+    await client.restoreDeploy(siteId, left.deploy);
+    console.log(`   The same, restored: ${await becomes(left, 30)}.`);
+    await client.restoreDeploy(siteId, next.version ?? "");
+
+    const short = await leaveAt("mayGoLive", page("Short"));
+    console.log(`3. A deploy whose last file never came: ${await becomes(short, 30)}.`);
+
+    const older = await leaveAt("finishing", page("Older"));
+    const newer = await leaveAt("finishing", page("Newer"));
+    const both = `${await becomes(older, 120)}; the newer, ${await becomes(newer, 120)}`;
+    console.log(`4. Two sent one after the other. The older: ${both}.`);
   });
 });

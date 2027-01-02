@@ -476,6 +476,40 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
     store.close();
   });
 
+  it("takes back a version sent and never live, unless the person made it theirs (#3178)", () => {
+    const store = ProjectStore.open(createProject());
+    store.commit([page("One")]);
+    const sent = () => store.saveVersion("", "on-publish").id;
+    const [plain, renamed, kept, live] = [sent(), sent(), sent(), sent()] as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    store.updateVersion(renamed, { name: "Spring menu" });
+    store.updateVersion(kept, { kept: true });
+    store.recordPublish(live, {
+      destinationId: "d1",
+      publishedAt: "2027-01-02T10:00:00.000Z",
+      check: "live",
+    });
+    const mine = store.saveVersion("Mine", "manual").id;
+    for (const id of [plain, renamed, kept, live, mine, "no-such-version"]) {
+      store.withdrawVersion(id);
+    }
+
+    expect(store.listVersions().map(({ id, reason, kind }) => [id, reason, kind])).toEqual([
+      [mine, "manual", "manual"],
+      [live, "on-publish", "auto"],
+      [kept, "manual", "manual"],
+      [renamed, "manual", "manual"],
+    ]);
+    // No longer one of Webforge's own, so never pruned.
+    store.pruneAutoVersions(0);
+    expect(store.listVersions().map(({ id }) => id)).toEqual([mine, live, kept, renamed]);
+    store.close();
+  });
+
   it("renames a version, and puts back the name it was saved with for an empty one (#1484)", () => {
     const path = createProject();
     const store = ProjectStore.open(path);

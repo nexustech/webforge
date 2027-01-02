@@ -122,7 +122,7 @@ export const templates = {
   "newSite.making.save":
     "The Save window is open: choose where to save your site there. It may be behind this window.",
   "newSite.making.unsaved":
-    "Your open site has unsaved changes: answer the question about them. It may be behind this window.",
+    "{appName} is asking about your open site: answer that first. It may be behind this window.",
   "newSite.cancel": "Cancel",
   "newSite.noTemplates": "No templates of this type yet. Choose another type.",
   // In New Site and Start a Site, where only a blank site can be chosen (#3138).

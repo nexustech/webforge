@@ -213,29 +213,40 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
   });
 
   it.each([
-    { kind: "file-transfer", reached: "uploading", partWay: true },
-    { kind: "file-transfer", reached: "preparing", partWay: false },
-    // Shown only once every file is there.
-    { kind: "netlify", reached: "uploading", partWay: false },
+    { passed: "changing", reached: "uploading", left: { partWay: true } },
+    // Its old files being removed, or only its .htaccess written: nothing was sent (#3233).
+    { passed: "changing", reached: "preparing", left: { partWay: true } },
+    // Every file is there.
+    { passed: "changing", reached: "verifying", left: {} },
+    { passed: undefined, reached: "preparing", left: {} },
+    // Netlify shows none of it until it has every file, then may make it live (#3178).
+    { passed: undefined, reached: "uploading", left: {} },
+    { passed: "may-go-live", reached: "uploading", left: { unsure: true } },
+    { passed: "may-go-live", reached: "finishing", left: { unsure: true } },
   ])(
-    "says whether a publish whose worker stopped may be part-way: $kind, $reached (#3177)",
-    async ({ kind, reached, partWay }) => {
+    "says what a publish whose worker stopped may have left: $passed, $reached (#3177, #3178)",
+    async ({ passed, reached, left }) => {
       const { runner, latest, sent } = runnerOf();
-      const publishing = runner.publish(
-        { ...publishJob, destination: { kind } } as typeof publishJob,
-        { readMedia: options().readMedia },
-      );
+      const onPoint = vi.fn();
+      const { readMedia } = options();
+      const publishing = runner.publish(publishJob, { readMedia, onPoint });
       await sent();
       const progress =
         reached === "uploading" ? { stage: reached, done: 1, total: 3 } : { stage: reached };
-      latest().send({ message: "progress", id: latest().lastJob(), progress });
+      const id = latest().lastJob();
+      if (passed !== undefined) {
+        const point = passed === "changing" ? { point: passed } : { point: passed, deploy: "d-1" };
+        latest().send({ message: "point", id, point });
+        expect(onPoint).toHaveBeenCalledExactlyOnceWith(point);
+      }
+      latest().send({ message: "progress", id, progress });
       latest().exit(9);
 
       await expect(publishing).resolves.toEqual({
         type: "failed",
         code: "failed",
         detail: "worker-exit-9",
-        ...(partWay ? { partWay } : {}),
+        ...left,
       });
     },
   );

@@ -9,10 +9,11 @@ import { chooseFromMenu } from "./menus.js";
 import { answerUnsaved, failSaves, saveStatus } from "./save-status.js";
 import { sessionEnder } from "./session-end.js";
 import {
+  askToClose,
   askToSaveVersion,
   closeSite,
+  currentFile,
   exportFromEditor,
-  type RendererWindow,
   stubFileDialogs,
 } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
@@ -63,18 +64,6 @@ async function changeUnsaved(
   return { asked, savesAgain, before };
 }
 
-/** The open site's file name, or none on the start screen. */
-const currentFile = (page: Page) =>
-  page.evaluate(
-    async () =>
-      (await (window as unknown as RendererWindow).webforge.project.getCurrent())?.fileName,
-  );
-
-const closeWindow = (app: WebforgeApp) =>
-  app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.close();
-  });
-
 /** The window is still the editor on Bakery, its change still there and still unsaved. */
 async function expectKept(page: Page): Promise<void> {
   expect(await currentFile(page)).toBe("Bakery.wforge");
@@ -87,7 +76,7 @@ test("closing the window asks: Keep Working keeps it, and the next close saves a
 }) => {
   const { asked, savesAgain, before } = await changeUnsaved(app, page, "Keep Working");
 
-  await closeWindow(app);
+  await askToClose(app);
   await expect.poll(async () => (await asked()).length).toBe(1);
   expect((await asked())[0]).toEqual({
     message: "Your latest changes aren't saved. Close anyway?",
@@ -98,12 +87,12 @@ test("closing the window asks: Keep Working keeps it, and the next close saves a
   await expectKept(page);
 
   // Asked again, as nothing is saved yet; then saves work, and it closes with everything in it.
-  await closeWindow(app);
+  await askToClose(app);
   await expect.poll(async () => (await asked()).length).toBe(2);
   await expectKept(page);
   await savesAgain();
   const closed = app.untilClosed();
-  await closeWindow(app);
+  await askToClose(app);
   await closed;
   expect(addedInFile()).toBe(before + 1);
 });
@@ -111,7 +100,7 @@ test("closing the window asks: Keep Working keeps it, and the next close saves a
 test("Close Without Saving closes the window without them", async ({ app, page }) => {
   const { before } = await changeUnsaved(app, page, "Close Without Saving");
   const closed = app.untilClosed();
-  await closeWindow(app);
+  await askToClose(app);
   await closed;
   expect(addedInFile()).toBe(before);
 });

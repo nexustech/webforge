@@ -31,6 +31,8 @@ import { publishDestinationsFeature } from "../publish/publish-destinations-ipc.
 import { createKeyFiles, publishCallsFeature, testSignIn } from "../publish/publish-ipc.js";
 import { publishRunFeature } from "../publish/publish-run.js";
 import { createPublishSecrets } from "../publish/publish-secrets.js";
+import type { PublishStage } from "../publish/publish-stage.js";
+import { createUnsettledPublishes } from "../publish/unsettled-publishes.js";
 import { sendEvent } from "../send-event.js";
 import type { WorkerProcess } from "../worker-process.js";
 import type { SiteFonts } from "./site-fonts.js";
@@ -47,9 +49,10 @@ export type SiteOutputDeps = {
   readonly forkWorker: (serviceName: string) => WorkerProcess;
   /**
    * Electron's `shell`, whose methods are looked up as they're called (the E2E tests replace them),
-   * and its windows and sessions, which draw a page as a picture or a PDF (5.22).
+   * its windows and sessions, which draw a page as a picture or a PDF (5.22), and its `app`, whose
+   * own data has the publishes nobody heard the end of (#3178).
    */
-  readonly electron: Pick<AppElectron, "shell" | "BrowserWindow" | "session">;
+  readonly electron: Pick<AppElectron, "app" | "shell" | "BrowserWindow" | "session">;
   readonly packaged: boolean;
   /**
    * The editor's window, told of a preview's phone, and of how far exports, publishes and pages being
@@ -60,6 +63,8 @@ export type SiteOutputDeps = {
   readonly versionsKept: () => number;
   /** The renderer saves its last changes (`app:flush`). */
   readonly flush: RequestFlush;
+  /** Whether a publish would be left unfinished by closing now (#3178, #3233). */
+  readonly publishStage: PublishStage;
   /** Draws one of the site's own components in the hidden view, if its code is trusted (C3). */
   readonly drawOwn: ComponentDrawing["draw"];
 };
@@ -183,6 +188,10 @@ export function siteOutput(deps: SiteOutputDeps) {
       runner: exported.runner,
       sendProgress: (operationId, progress) =>
         sendEvent(mainWindow(), publishEvents.progress, operationId, progress),
+      sendSettled: (sessionId, settled) =>
+        sendEvent(mainWindow(), publishEvents.settled, sessionId, settled),
+      unsettled: createUnsettledPublishes({ dir: deps.electron.app.getPath("userData") }),
+      stage: deps.publishStage,
       versionsKept: deps.versionsKept,
       flush: deps.flush,
       // So Clean up keeps what a publish under way reaches (4.6).
