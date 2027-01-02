@@ -848,7 +848,8 @@ jobs:
         part: [app-1, app-2, app-3, app-4]
         app-groups: [4]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    # Playwright's limit and 10 minutes for the rest, as every E2E job (#3271).
+    timeout-minutes: 45
     env: &e2e-env
       # What the `changes` job's `legs` gives Windows' and macOS's jobs. Linux's have Chromium:
       # Firefox and WebKit run in `export-browsers` there.
@@ -1213,7 +1214,7 @@ jobs:
         os: [ubuntu-latest]
         part: [export]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 45
     env: *e2e-env
     steps: *e2e-steps
 
@@ -1226,8 +1227,8 @@ jobs:
     # shards took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit
     # (#1808, from 40 runs, 30 Nov–1 Dec 2026), and with four, some runners ran a whole group up to
     # 1.9 times slower than the rest, one past the limit (#2224, from 120 parts, 7–9 Dec 2026). So
-    # macOS's groups take about 13 minutes, against a 30-minute limit there (playwright.config.ts)
-    # and a 40-minute job. Windows' three groups had grown to about 18 minutes at the median, their
+    # macOS's groups take about 13 minutes. Playwright's limit is 35 on every system
+    # (playwright.config.ts, #3271). Windows' three groups had grown to about 18 minutes at the median, their
     # slowest runs to 79% of the limit, so it runs four of about 13 (#2724, 22 Dec 2026);
     # `pnpm e2e-durations --check` says how close each part comes to it. The legs come from the
     # `changes` job's `legs`, each with its OS's `app-groups`, which the shared steps read; Linux
@@ -1240,9 +1241,9 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.e2e-matrix) }}
     runs-on: ${{ matrix.os }}
-    # Playwright's limit and the time for the rest: 26 + 9 minutes, and 30 + 10 on macOS, whose
-    # slowest runners took up to 6.7 minutes outside the tests (#2224).
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 40 || 35 }}
+    # Playwright's limit and the time for the rest: 35 + 10 minutes. macOS's slowest runners took up
+    # to 6.7 minutes outside the tests (#2224).
+    timeout-minutes: 45
     env: *e2e-env
     steps: *e2e-steps
 
@@ -1259,7 +1260,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.chosen-matrix) }}
     runs-on: ${{ matrix.os }}
     # As `e2e`: a run by hand has Playwright's whole limit.
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 40 || 35 }}
+    timeout-minutes: 45
     env: *e2e-env
     steps: *e2e-steps
 
@@ -1284,10 +1285,10 @@ jobs:
     runs-on: ubuntu-latest
     # Keep in step with @playwright/test in e2e/package.json.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
-    # Playwright's limit and 9 minutes for the rest, as Linux's E2E jobs have, so a run held up
+    # Playwright's limit and 10 minutes for the rest, as the E2E jobs have, so a run held up
     # ends with Playwright's report. It was 15, and passing runs took up to 13.5 (28-29 Dec 2026,
     # #3099).
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Check out
         uses: actions/checkout@v7

@@ -76,8 +76,7 @@ describe("JOB_LIMITS", () => {
         typeof minutes === "function"
           ? [minutes("x (macos-latest, 1/6)"), minutes("x (ubuntu-latest, 1/3)")]
           : [minutes, minutes];
-      // e2e-linux and its export share e2e's entry, whose macOS limit they never meet.
-      expect(id.startsWith("e2e-linux") ? read[1] : read[0], id).toBe(Number(most));
+      expect(read[0], id).toBe(Number(most));
       expect(read[1], id).toBe(Number(least));
     }
   });
@@ -107,8 +106,8 @@ describe("timeOf", () => {
     const unit = job("Unit tests (ubuntu-latest, 1/3)", 10);
     expect(timeOf(unit)).toEqual({ minutes: 10, limit: 20, stopped: false });
     const part = job("E2E (windows-latest, app-1)", 25, "success", 20);
-    expect(timeOf(part)).toEqual({ minutes: 20, limit: SUITE_MINUTES.windows, stopped: false });
-    expect(timeOf(job("E2E (macos-latest, app-1)", 25))?.limit).toBe(SUITE_MINUTES.macos);
+    expect(timeOf(part)).toEqual({ minutes: 20, limit: SUITE_MINUTES, stopped: false });
+    expect(timeOf(job("E2E (macos-latest, app-1)", 25))?.limit).toBe(SUITE_MINUTES);
     expect(timeOf(job("Storybook (axe and screenshots, 1/6)", 40))?.limit).toBe(60);
     expect(timeOf(job("Storybook (axe and screenshots, 1/3)", 20))?.limit).toBe(30);
   });
@@ -117,7 +116,7 @@ describe("timeOf", () => {
     const storybook = "Storybook (axe and screenshots, 1/6)";
     expect(timeOf(job(storybook, 60.1, "cancelled"))?.stopped).toBe(true);
     expect(timeOf(job(storybook, 12, "cancelled"))).toBeUndefined();
-    expect(timeOf(job("E2E (ubuntu-latest, app-1)", 28, "failure", 26.1))?.stopped).toBe(true);
+    expect(timeOf(job("E2E (ubuntu-latest, app-1)", 37, "failure", 35.1))?.stopped).toBe(true);
     expect(timeOf(job("E2E (ubuntu-latest, app-1)", 28, "failure", 9))?.stopped).toBe(false);
   });
 
