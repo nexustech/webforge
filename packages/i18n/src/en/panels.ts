@@ -372,6 +372,12 @@ export const panels = {
     "Add your site's web address in Site Settings, so shared links show its image and address.",
   "pageSettings.preview.noImage": "No share image",
   "pageSettings.save": "Save",
+  // Its page went while it was open (#3126): under the step that deleted it, "Deleted page “About”"…
+  "pageSettings.closed": "Page Settings closed.",
+  "pageSettings.closedNotSaved": "Page Settings closed. Your changes weren't saved.",
+  // …or by itself, as an Undo of adding the page is no step.
+  "pageSettings.pageGone": "Page Settings closed, as “{page}” is no longer on your site.",
+  "pageSettings.notSaved": "Your changes weren't saved.",
   // Undo steps; "Added {item}", "Moved {item}"… use pages.item.
   "pages.item": "page “{name}”",
   "pages.history.renamed": "Renamed page “{name}”",

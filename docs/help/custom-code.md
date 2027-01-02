@@ -47,6 +47,8 @@ F8 goes to the next one. None of them stops you saving. Tab moves on to the next
 - **HTML in every page's head**, and **HTML at the end of every page**.
 - **Allowed outside addresses:** your website loads nothing from other websites, so it works from any folder or host. If your code must load a file from another website, add that website's `https://` address here. Otherwise [Site Check](site-check.md) lists the file as a Must fix, and can keep a copy of it with your site instead. An address that isn't a web address starting with `https://` is marked, with what to change, as you move on from it or when you save.
 
+**Save** changes only the boxes you changed. If an [AI app](ai-apps.md) changes another while Settings is open, its code stays, and {appName} still asks you about it before you preview or export.
+
 ## Code from somewhere else
 
 Code runs for everyone who visits your website. Before you preview or export a site whose code was written somewhere other than in {appName} on this computer, {appName} asks first. That includes code in a site someone sent you, code you pasted in, and the code of a section or element made for your site. It lists each piece of code and offers:

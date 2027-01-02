@@ -10,6 +10,7 @@ import { createDialogRequest, type DialogRequest } from "../shell/dialog-request
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { PageSettingsDialog } from "./PageSettingsDialog.js";
 import { changePageSettings, type PagesSession } from "./page-actions.js";
+import { pageRemovedNotice } from "./page-removed-notice.js";
 
 /** The page whose settings the window's dialog shows, while it's open, and the tab it opens on. */
 type Opened = {
@@ -51,13 +52,14 @@ type PageSettingsCommandDeps = {
  */
 export function registerPageSettingsCommand(
   commands: CommandRegistry,
-  session: PagesSession & Pick<EditorSession, "ui">,
+  session: PagesSession & Pick<EditorSession, "ui" | "history" | "flush">,
   { windowDialogs, published, pageSettings }: PageSettingsCommandDeps,
 ): () => void {
   const made = openedBy.get(pageSettings);
   if (made === undefined) throw new Error("Page Settings' opener wasn't made here");
   const opened: DialogRequest<Opened> = made;
   const close = () => opened.close();
+  const removed = pageRemovedNotice(session);
 
   function PageSettingsWindowDialog() {
     const asked = opened.useOpen();
@@ -80,6 +82,7 @@ export function registerPageSettingsCommand(
         site={site}
         page={pageId === undefined ? undefined : site.pages[pageId]}
         initialTab={tab}
+        onPageGone={removed.tell}
         onSave={(change) => {
           if (pageId !== undefined) changePageSettings(session, pageId, change, published());
           close();
@@ -99,5 +102,5 @@ export function registerPageSettingsCommand(
     label: t("pageSettings.open"),
     run: () => pageSettings.show(),
   });
-  return disposers(removeDialog, removeCommand).dispose;
+  return disposers(removeDialog, removeCommand, removed.dispose).dispose;
 }

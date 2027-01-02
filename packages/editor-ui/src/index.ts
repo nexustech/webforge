@@ -66,6 +66,7 @@ export type {
 } from "./components/form/form-spec.js";
 export {
   checkForm,
+  type FormChanged,
   type FormState,
   optionalAsSaid,
   useForm,

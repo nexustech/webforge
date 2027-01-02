@@ -80,6 +80,7 @@ function setUp({
     setDraft: vi.fn(),
     remove: vi.fn(),
     changeSettings: vi.fn(),
+    tellPageRemoved: vi.fn(),
   };
   render(
     <PagesPanel
@@ -383,20 +384,12 @@ describe("PagesPanel (F-ED-13)", () => {
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
+    // Only what was changed: the rest stays as the site has it then (#3126).
     expect(actions.changeSettings).toHaveBeenCalledWith("page-team", {
-      title: "Team",
       // Made file-friendly before the model checks it (2.21).
       slug: "our-team",
       description: "Who we are",
-      shareImage: undefined,
-      hideHeader: false,
       hideFooter: true,
-      hideFromNavigation: false,
-      hideBackToTop: false,
-      hideFromSearch: false,
-      privacy: false,
-      // A draft, as it was (G37): its switch was on.
-      draft: true,
     });
   });
 
@@ -480,6 +473,7 @@ const actions = (): PagesPanelActions => ({
   setDraft: vi.fn(),
   remove: vi.fn(),
   changeSettings: vi.fn(),
+  tellPageRemoved: vi.fn(),
 });
 
 describe("PagesPanel with a Blog (6.10a)", () => {

@@ -53,6 +53,27 @@ export type Toasts = {
   whenOff(listener: () => void): () => void;
 };
 
+/**
+ * The Undo of a notice that stays after other steps: for the step `entryId` while it's the newest,
+ * so it never undoes later work too, and none otherwise. `flush` ends a text edit in progress first;
+ * text held on the canvas is then a step after the notice's own, and the notice stays.
+ */
+export function newestUndo(
+  history: UndoableHistory,
+  entryId: string,
+  flush: () => void,
+): Parameters<Toasts["show"]>[1]["action"] {
+  if (!isCurrent(history, entryId)) return undefined;
+  return {
+    label: t("editor.undo"),
+    onClick: (event) => {
+      flush();
+      if (isCurrent(history, entryId)) undoEntry(history, entryId);
+      else event?.preventDefault();
+    },
+  };
+}
+
 /** What the toasts need of an editor session: its history and its new-entry notifications. */
 type ToastSession = {
   readonly history: UndoableHistory;

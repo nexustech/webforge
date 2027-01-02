@@ -456,32 +456,37 @@ export function deletePage(session: PagesSession, pageId: PageId): void {
   );
 }
 
-/** What Page Settings edits (F-SET-2). Empty `description` and no `shareImage` use the site's. */
+/**
+ * What Page Settings changes (F-SET-2): one left out keeps the page's own, as it is when saved, so
+ * what an AI app changed while the dialog was open stays (#3126). An empty `description` uses the
+ * site's.
+ */
 export type PageSettingsChange = {
-  readonly title: string;
+  readonly title?: string;
   /** A file name as typed; made file-friendly and unique in the page's folder. */
-  readonly slug: string;
-  readonly description: string;
-  readonly shareImage: MediaId | undefined;
-  readonly hideHeader: boolean;
-  readonly hideFooter: boolean;
-  readonly hideFromNavigation: boolean;
+  readonly slug?: string;
+  readonly description?: string;
+  /** Given as `undefined`, the site's: only one left out keeps the page's own. */
+  readonly shareImage?: MediaId | undefined;
+  readonly hideHeader?: boolean;
+  readonly hideFooter?: boolean;
+  readonly hideFromNavigation?: boolean;
   /** Leaves the site's back-to-top button off this page (F-CM-9). */
-  readonly hideBackToTop: boolean;
-  /** Keeps search engines from showing this page (3.15, SEO-2); absent from older callers. */
+  readonly hideBackToTop?: boolean;
+  /** Keeps search engines from showing this page (3.15, SEO-2). */
   readonly hideFromSearch?: boolean;
-  /** Marks the site's privacy page (#855); absent from older callers, which keep the page's own. */
+  /** Marks the site's privacy page (#855). */
   readonly privacy?: boolean;
-  /** A draft page (G37, #864); absent from older callers, which keep the page's own. */
+  /** A draft page (G37, #864). */
   readonly draft?: boolean;
   /**
    * A post's field values by field name (6.10a): its date, summary and picture, `""` for none.
-   * Only a post's, and only its Blog's fields; absent from callers that don't change them.
+   * Only a post's, and only its Blog's fields; a field left out keeps the post's own.
    */
   readonly entry?: Readonly<Record<string, string>> | undefined;
 };
 
-/** A post's field values as `change` leaves them: only its Blog's fields, empty ones left out. */
+/** A post's field values as `change` leaves them: only its Blog's fields change, none left empty. */
 function entryAfter(
   site: SiteDoc,
   page: PageEntry,
@@ -489,17 +494,20 @@ function entryAfter(
 ): Record<string, string> | undefined {
   const collection = collectionOf(site, page);
   if (collection === undefined || change.entry === undefined) return page.entry;
-  const entry: Record<string, string> = {};
+  const entry: Record<string, string> = { ...page.entry };
   for (const { name } of collection.fields) {
-    const value = Object.hasOwn(change.entry, name) ? change.entry[name]?.trim() : undefined;
-    if (value !== undefined && value !== "") entry[name] = value;
+    if (!Object.hasOwn(change.entry, name)) continue;
+    const value = change.entry[name]?.trim() ?? "";
+    if (value === "") delete entry[name];
+    else entry[name] = value;
   }
   return Object.keys(entry).length === 0 ? undefined : entry;
 }
 
 /**
  * Applies Page Settings as one undo step, "Changed page settings", or nothing when nothing
- * changed. An empty title keeps the old one; "Page not found" stays out of navigation. With
+ * changed: only what `change` gives changes, on the page as it is now (#3126). An empty title keeps
+ * the old one; "Page not found" stays out of navigation. With
  * `keepOldAddress`, a new file name keeps the old address working (#862).
  */
 export function changePageSettings(
@@ -513,37 +521,44 @@ export function changePageSettings(
   if (page === undefined) {
     return;
   }
-  const title = pageTitle(change.title) || page.title;
+  const { settings } = page;
+  const title = pageTitle(change.title ?? "") || page.title;
   // A file name left as it was (always, in Simple mode, which doesn't show it) or emptied follows
   // the title as a rename's does, so it keeps following it (#1738); a new one is the person's.
   const slug =
-    change.slug.trim() === "" || slugify(change.slug) === page.slug
+    change.slug === undefined || change.slug.trim() === "" || slugify(change.slug) === page.slug
       ? slugAfterRename(site, page, title)
       : pageSlugFor(site, change.slug, page.folder, pageId);
-  const description = change.description.trim().slice(0, PAGE_DESCRIPTION_MAX);
-  const shareImage =
-    change.shareImage !== undefined && site.media[change.shareImage]?.kind === "image"
-      ? change.shareImage
+  const description =
+    change.description?.trim().slice(0, PAGE_DESCRIPTION_MAX) ?? settings.description ?? "";
+  const chosen = change.shareImage;
+  const shareImage = !Object.hasOwn(change, "shareImage")
+    ? settings.shareImage
+    : chosen !== undefined && site.media[chosen]?.kind === "image"
+      ? chosen
       : undefined;
-  const hideFromNavigation = page.kind === "not-found" || change.hideFromNavigation;
+  const hideHeader = change.hideHeader ?? settings.hideHeader;
+  const hideFooter = change.hideFooter ?? settings.hideFooter;
+  const hideFromNavigation =
+    page.kind === "not-found" || (change.hideFromNavigation ?? settings.hideFromNavigation);
+  const hideBackToTop = change.hideBackToTop ?? settings.hideBackToTop === true;
   // "Page not found" is kept out of search engines whatever this says.
   const hideFromSearch =
-    page.kind === "page" && (change.hideFromSearch ?? page.settings.hideFromSearch === true);
+    page.kind === "page" && (change.hideFromSearch ?? settings.hideFromSearch === true);
   // "Page not found" is never the privacy page.
-  const privacy = page.kind === "page" && (change.privacy ?? page.settings.privacy === true);
+  const privacy = page.kind === "page" && (change.privacy ?? settings.privacy === true);
   // The Home page and "Page not found" are always published.
-  const isDraft = canBeDraft(site, page) && (change.draft ?? page.settings.draft === true);
+  const isDraft = canBeDraft(site, page) && (change.draft ?? settings.draft === true);
   const entry = entryAfter(site, page, change);
-  const { settings } = page;
   if (
     title === page.title &&
     slug === page.slug &&
     description === (settings.description ?? "") &&
     shareImage === settings.shareImage &&
-    change.hideHeader === settings.hideHeader &&
-    change.hideFooter === settings.hideFooter &&
+    hideHeader === settings.hideHeader &&
+    hideFooter === settings.hideFooter &&
     hideFromNavigation === settings.hideFromNavigation &&
-    change.hideBackToTop === (settings.hideBackToTop === true) &&
+    hideBackToTop === (settings.hideBackToTop === true) &&
     hideFromSearch === (settings.hideFromSearch === true) &&
     privacy === (settings.privacy === true) &&
     isDraft === (settings.draft === true) &&
@@ -566,11 +581,11 @@ export function changePageSettings(
     target.settings = {
       ...(description === "" ? {} : { description }),
       ...(shareImage === undefined ? {} : { shareImage }),
-      hideHeader: change.hideHeader,
-      hideFooter: change.hideFooter,
+      hideHeader,
+      hideFooter,
       hideFromNavigation,
       // Absent when shown, as in files from before them.
-      ...(change.hideBackToTop ? { hideBackToTop: true } : {}),
+      ...(hideBackToTop ? { hideBackToTop: true } : {}),
       ...(hideFromSearch ? { hideFromSearch: true } : {}),
       ...(privacy ? { privacy: true } : {}),
       ...(isDraft ? { draft: true } : {}),

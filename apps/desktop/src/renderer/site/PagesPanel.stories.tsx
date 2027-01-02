@@ -64,6 +64,7 @@ const actions: PagesPanelActions = {
   setDraft: noop,
   remove: noop,
   changeSettings: noop,
+  tellPageRemoved: noop,
 };
 
 const meta = {

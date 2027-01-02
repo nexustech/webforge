@@ -14,7 +14,14 @@ function fileLine(site: ReturnType<typeof starterSite>, page: PageEntry | undefi
   if (page === undefined) throw new Error("no page");
   render(
     <EditorLevelProvider level="advanced">
-      <PageSettingsDialog open site={site} page={page} onSave={vi.fn()} onCancel={vi.fn()} />
+      <PageSettingsDialog
+        open
+        site={site}
+        page={page}
+        onPageGone={vi.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />
     </EditorLevelProvider>,
   );
   const input = document.querySelector('[data-field="slug"] input');

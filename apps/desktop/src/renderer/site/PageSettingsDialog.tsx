@@ -1,4 +1,5 @@
 import {
+  type FormChanged,
   FormDialog,
   type FormField,
   type FormSpec,
@@ -23,12 +24,14 @@ import {
   slugify,
   slugSchema,
 } from "@webforge/model";
+import { useCallback, useEffect, useRef } from "react";
 import { z } from "zod";
 import "../shell/form-messages.js";
 import type { PageSettingsTab } from "../editor/window-services.js";
 import { HelpButton } from "../help/index.js";
 import { fileNameFor, type PageSettingsChange } from "./page-actions.js";
 import { pagePreview, thumbnailUrl } from "./page-preview.js";
+import type { TellPageRemoved } from "./page-removed-notice.js";
 import { SearchResultCard } from "./SearchResultCard.js";
 import { ShareCard } from "./ShareCard.js";
 
@@ -36,9 +39,17 @@ import { ShareCard } from "./ShareCard.js";
 export type PageSettingsDialogProps = {
   readonly open: boolean;
   readonly site: SiteDoc;
-  /** The page whose settings are shown; the dialog keeps the last one while it fades out. */
+  /**
+   * The page whose settings are shown; the dialog keeps the last one while it fades out. Gone while
+   * it's open, as when an AI app removes the page, the dialog closes and {@link onPageGone} says so
+   * (#3126).
+   */
   readonly page: PageEntry | undefined;
+  /** Says the page went, and whether changes went with it: `pageRemovedNotice`'s `tell`. */
+  readonly onPageGone: TellPageRemoved;
+  /** What the person changed, and nothing else: the rest stays as the site has it now (#3126). */
   readonly onSave: (change: PageSettingsChange) => void;
+  /** Closed without saving: by the person, or as its page was removed. */
   readonly onCancel: () => void;
   /** A Media image's thumbnail; the app's, unless a story draws its own. */
   readonly imageUrl?: (image: ImageMeta) => string;
@@ -329,24 +340,108 @@ export function pageSettingsSpec(
   };
 }
 
+/** The form for `page`, as the dialog opens with it. */
+export function pageValues(site: SiteDoc, page: PageEntry): PageValues {
+  const fixed = page.id === site.homePageId || page.kind === "not-found";
+  return {
+    title: page.title,
+    // A fixed file name shows as it is ("index.html").
+    slug: fixed ? fileNameFor(site, page.slug, undefined, page.id) : page.slug,
+    description: page.settings.description ?? "",
+    shareImage: page.settings.shareImage,
+    hideHeader: page.settings.hideHeader,
+    hideFooter: page.settings.hideFooter,
+    hideFromNavigation: page.settings.hideFromNavigation,
+    hideBackToTop: page.settings.hideBackToTop === true,
+    hideFromSearch: page.settings.hideFromSearch === true,
+    privacy: page.settings.privacy === true,
+    draft: page.settings.draft === true,
+    // A post's fields as stored; a picture that isn't one shows as none (6.10a).
+    ...Object.fromEntries(
+      (collectionOf(site, page)?.fields ?? []).map((field) => {
+        const stored =
+          page.entry !== undefined && Object.hasOwn(page.entry, field.name)
+            ? page.entry[field.name]
+            : undefined;
+        const value =
+          field.kind === "image"
+            ? stored !== undefined && mediaItem(site.media, stored)?.kind === "image"
+              ? stored
+              : undefined
+            : (stored ?? "");
+        return [itemKey(field.name), value];
+      }),
+    ),
+  };
+}
+
+/**
+ * Of the checked `values`, those the person changed (`fields`, by the form's names, from `opened`): a
+ * space typed round a text is tidied away, so it isn't a change.
+ */
+export function changesOf(
+  { entry = {}, ...own }: z.infer<typeof pageSettingsFormSchema>,
+  { fields, opened }: Pick<FormChanged, "fields" | "opened">,
+): PageSettingsChange {
+  const differs = (name: string, value: unknown) => {
+    const was = opened[name];
+    return fields.has(name) && !(typeof was === "string" && was.trim() === value);
+  };
+  const changed: Partial<typeof own> = Object.fromEntries(
+    // The share image by name: none chosen is a choice, which a check may leave out.
+    Object.entries({ ...own, shareImage: own.shareImage }).filter(([name, value]) =>
+      differs(name, value),
+    ),
+  );
+  const post = Object.entries(entry).filter(([name, value]) => differs(itemKey(name), value));
+  return { ...changed, ...(post.length === 0 ? {} : { entry: Object.fromEntries(post) }) };
+}
+
+/**
+ * Closes the dialog for good when `page` goes while it's `open`, and says why (#3126), so the page
+ * brought back by an Undo doesn't open it again. Nothing is said when the dialog goes with its
+ * window, as the site is closed. Returns what the form tells whether something was changed.
+ */
+function useClosedWithPage(
+  open: boolean,
+  page: PageEntry | undefined,
+  tell: TellPageRemoved,
+  close: () => void,
+) {
+  const last = useRef<PageEntry>(undefined);
+  const changed = useRef(false);
+  useEffect(() => {
+    const gone = open && page === undefined ? last.current : undefined;
+    last.current = open ? page : undefined;
+    if (gone === undefined) return;
+    tell(gone, changed.current);
+    close();
+  }, [open, page, tell, close]);
+  return useCallback((now: boolean) => {
+    changed.current = now;
+  }, []);
+}
+
 /**
  * Page Settings (F-SET-2): the title and description search engines and browser tabs show, the
  * file name, the image shown when the page is shared, and whether the page shows the Header and
- * Footer and is in navigation. Saved as one undo step. The Home page is always `index.html` and
- * "Page not found" always `404.html`, so their file names can't be changed here.
+ * Footer and is in navigation. Saved as one undo step, of what the person changed. The Home page is
+ * always `index.html` and "Page not found" always `404.html`, so their file names can't be changed
+ * here.
  */
 export function PageSettingsDialog({
   open,
   site,
   page,
+  onPageGone,
   onSave,
   onCancel,
   imageUrl = thumbnailUrl,
   initialTab = "general",
 }: PageSettingsDialogProps) {
   const advanced = useEditorLevel() === "advanced";
+  const onChanged = useClosedWithPage(open, page, onPageGone, onCancel);
   if (page === undefined) return null;
-  const fixed = page.id === site.homePageId || page.kind === "not-found";
   return (
     <FormDialog
       open={open}
@@ -359,37 +454,9 @@ export function PageSettingsDialog({
       description={t("pageSettings.description")}
       confirm={t("pageSettings.save")}
       spec={pageSettingsSpec(site, page, advanced, imageUrl)}
-      initial={{
-        title: page.title,
-        // A fixed file name shows as it is ("index.html").
-        slug: fixed ? fileNameFor(site, page.slug, undefined, page.id) : page.slug,
-        description: page.settings.description ?? "",
-        shareImage: page.settings.shareImage,
-        hideHeader: page.settings.hideHeader,
-        hideFooter: page.settings.hideFooter,
-        hideFromNavigation: page.settings.hideFromNavigation,
-        hideBackToTop: page.settings.hideBackToTop === true,
-        hideFromSearch: page.settings.hideFromSearch === true,
-        privacy: page.settings.privacy === true,
-        draft: page.settings.draft === true,
-        // A post's fields as stored; a picture that isn't one shows as none (6.10a).
-        ...Object.fromEntries(
-          (collectionOf(site, page)?.fields ?? []).map((field) => {
-            const stored =
-              page.entry !== undefined && Object.hasOwn(page.entry, field.name)
-                ? page.entry[field.name]
-                : undefined;
-            const value =
-              field.kind === "image"
-                ? stored !== undefined && mediaItem(site.media, stored)?.kind === "image"
-                  ? stored
-                  : undefined
-                : (stored ?? "");
-            return [itemKey(field.name), value];
-          }),
-        ),
-      }}
-      onSave={(change) => onSave({ ...change, shareImage: change.shareImage })}
+      initial={pageValues(site, page)}
+      onSave={(values, changed) => onSave(changesOf(values, changed))}
+      onChanged={onChanged}
       onCancel={onCancel}
     />
   );

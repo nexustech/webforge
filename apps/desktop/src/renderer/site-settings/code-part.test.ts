@@ -92,10 +92,10 @@ describe("saveSiteCode", () => {
     const { bundled: _kept, ...code } = site.code;
 
     // The form's own values, as it opened: nothing to save.
-    expect(saveSiteCode(session, { code, allowedExternalUrls: [] })).toBe(false);
-    expect(saveSiteCode(session, { code: { ...code, css: "a{}" }, allowedExternalUrls: [] })).toBe(
-      true,
-    );
+    expect(saveSiteCode(session, { code, allowedExternalUrls: [] }, site)).toBe(false);
+    expect(
+      saveSiteCode(session, { code: { ...code, css: "a{}" }, allowedExternalUrls: [] }, site),
+    ).toBe(true);
     expect(session.history.document.getState().code.bundled).toEqual([file]);
   });
 
@@ -107,9 +107,13 @@ describe("saveSiteCode", () => {
       allowedExternalUrls: before.settings.allowedExternalUrls,
     };
 
-    expect(saveSiteCode(session, unchanged)).toBe(false);
+    expect(saveSiteCode(session, unchanged, before)).toBe(false);
     expect(
-      saveSiteCode(session, { code: CODE, allowedExternalUrls: ["https://maps.example.com"] }),
+      saveSiteCode(
+        session,
+        { code: CODE, allowedExternalUrls: ["https://maps.example.com"] },
+        before,
+      ),
     ).toBe(true);
 
     const after = session.history.document.getState();
@@ -128,10 +132,14 @@ describe("saveSiteCode", () => {
     const written = vi.fn();
     session.onCodeWritten(written);
 
-    saveSiteCode(session, {
-      code: CODE,
-      allowedExternalUrls: ["https://maps.example.com", "https://fonts.example.com"],
-    });
+    saveSiteCode(
+      session,
+      {
+        code: CODE,
+        allowedExternalUrls: ["https://maps.example.com", "https://fonts.example.com"],
+      },
+      session.history.document.getState(),
+    );
 
     expect(written.mock.calls).toEqual([
       ["", CODE.head],
@@ -171,10 +179,14 @@ describe("registerSiteCode", () => {
     const entry = settings.list().find((item) => item.id === "code");
 
     expect(entry?.open()).toBeUndefined();
-    saveSiteCode(session, {
-      code: { ...CODE, js: "", head: "", bodyEnd: "" },
-      allowedExternalUrls: [],
-    });
+    saveSiteCode(
+      session,
+      {
+        code: { ...CODE, js: "", head: "", bodyEnd: "" },
+        allowedExternalUrls: [],
+      },
+      session.history.document.getState(),
+    );
     expect(entry?.open()?.form.id).toBe("code");
   });
 
@@ -210,10 +222,14 @@ describe("registerSiteCode", () => {
     expect(enabled()).toBe(true);
     preferences.change({ editorLevel: "simple" });
     expect(enabled()).toBe(false);
-    saveSiteCode(session, {
-      code: { ...CODE, js: "", head: "", bodyEnd: "" },
-      allowedExternalUrls: [],
-    });
+    saveSiteCode(
+      session,
+      {
+        code: { ...CODE, js: "", head: "", bodyEnd: "" },
+        allowedExternalUrls: [],
+      },
+      session.history.document.getState(),
+    );
     expect(enabled()).toBe(true);
   });
 });

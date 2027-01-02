@@ -77,5 +77,9 @@ export const ERROR_EXCEPTIONS: Readonly<Partial<Record<ComponentMessageKey, stri
   "site.start.missing":
     "A recent site's card's short status, with its Remove button beside it on the card.",
   "diagnostics.field.quickStart.cancelled": "A row's name in Diagnostics, not a message.",
+  "pageSettings.closedNotSaved":
+    "Shown with Undo, which brings the page back, while the step that deleted it is the newest (#3126).",
+  "pageSettings.notSaved":
+    "Nothing for the person to do: the page went by their own Undo of adding it (#3126).",
   "field.planBadge.unavailable": "A field's note on when it shows, not an error.",
 };

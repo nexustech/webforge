@@ -19,7 +19,7 @@ import { useShownAfterDelay } from "../ui/loading.js";
 import { useOpeningKey } from "../ui/use-opening-key.js";
 import { Form } from "./form-engine.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
-import { heldTooLong, useForm } from "./use-form.js";
+import { type FormChanged, heldTooLong, useForm } from "./use-form.js";
 
 /**
  * What a form's save returns: nothing, or a promise the form holds its Save on until it settles
@@ -57,14 +57,21 @@ export type FormDialogProps<V extends FormValues, Out> = {
    */
   readonly keepHeight?: boolean;
   /**
-   * Saving: the checked value, and the groups whose fields changed, for the one undo step the
-   * app records ("Changed Site Settings: Contact & hours"). The dialog doesn't close by itself.
+   * Saving: the checked value, and what the person changed (its groups and its fields), for the
+   * one undo step the app records. A form on something that can change while it's open (an AI app
+   * working on the site) writes only the fields changed (#3126). The dialog doesn't close by itself.
    * A save that waits on something (main, a web host) returns its promise: until it settles,
    * either way, another Save does nothing, and after a second Save shows it's busy (#2522). A
    * rejection only frees Save: it's said and logged by whoever returned the promise, never here.
    */
-  readonly onSave: (output: Out, changed: { readonly groups: readonly string[] }) => FormSaveReturn;
+  readonly onSave: (output: Out, changed: FormChanged) => FormSaveReturn;
   readonly onCancel: () => void;
+  /**
+   * Told whether a value differs from where the form started, as it opens and as that changes, by
+   * the rule "Discard your changes?" asks by: for a dialog whose subject can go while it's open, to
+   * say that what was typed went with it (#3126).
+   */
+  readonly onChanged?: (changed: boolean) => void;
   /**
    * Why the last Save was refused by what it went to (#1737), such as the publish destinations a
    * read-only site can't change: said beside the buttons, as "Fix what's marked" is, until a value
@@ -229,6 +236,7 @@ function FormDialogBody<V extends FormValues, Out>({
   groupHelp,
   keepHeight = false,
   onSave,
+  onChanged,
   refused,
   exit,
 }: Omit<FormDialogProps<V, Out>, "open" | "size" | "help" | "onCancel"> & {
@@ -253,6 +261,7 @@ function FormDialogBody<V extends FormValues, Out>({
   }, [step]);
   // With a value changed, a click outside leaves it open, and Esc or the X asks first (#1439).
   useUnsavedChanges(form.changed);
+  useEffect(() => onChanged?.(form.changed), [onChanged, form.changed]);
   const [keptRef, keptStyle] = useKeptHeight(keepHeight);
   // Whether Save was tried: a check the form's own content ran (Test Connection) isn't a save.
   const [saveTried, setSaveTried] = useState(false);
@@ -293,7 +302,7 @@ function FormDialogBody<V extends FormValues, Out>({
         setSaveTried(true);
         const saved = form.submit();
         if (!saved.ok) return;
-        const result = onSave(saved.output, { groups: saved.changedGroups });
+        const result = onSave(saved.output, saved.changed);
         if (!(result instanceof Promise)) return;
         saving.current = true;
         setUnderWay(true);

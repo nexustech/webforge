@@ -6,14 +6,14 @@ import { type LostLink, linksLeftBehind, stillLost } from "@webforge/site-check"
 import type { EditorSession } from "./editor-session.js";
 import { quotablePageName } from "./element-place.js";
 import type { OwnDrawings } from "./own-drawings.js";
-import { isCurrent, undoEntry } from "./undo-entry.js";
-import { installUndoToasts, type Toasts } from "./undo-toasts.js";
+import { isCurrent } from "./undo-entry.js";
+import { installUndoToasts, newestUndo, type Toasts } from "./undo-toasts.js";
 
 /** The most places the notice names; the rest are counted. */
 const PLACES_NAMED = 3;
 
-/** The most characters of a page's, a shared section's or a Blog's name it shows. */
-const NAME_SHOWN = 30;
+/** The most characters of a page's, a shared section's or a Blog's name a notice shows. */
+export const NAME_SHOWN = 30;
 
 /**
  * How long after a change the links are looked at again: once typing stops, not at each letter.
@@ -122,18 +122,7 @@ export function installStepNotices(
         description,
         // A long name is cut, so the links, Undo and Close always have their room.
         classNames: { title: "line-clamp-2 break-words" },
-        action: offersUndo
-          ? {
-              label: t("editor.undo"),
-              onClick: (event) => {
-                flush();
-                // Text held on the canvas, ended by the click, is a step after the notice's own: its
-                // Undo is gone, and the notice stays.
-                if (isCurrent(history, entryId)) undoEntry(history, entryId);
-                else event?.preventDefault();
-              },
-            }
-          : undefined,
+        action: newestUndo(history, entryId, flush),
         onDismiss: forget,
         onAutoClose: forget,
       });

@@ -4,9 +4,21 @@ import { useState } from "react";
 import type { FieldKind, FieldSpec, ListChange, ListItem } from "../edit/field-spec.js";
 import type { FormActions, FormField, FormIssue, FormSpec, FormValues } from "./form-spec.js";
 
-/** What saving a form gives: the checked value and the groups whose fields changed, or nothing. */
+/** What a Save changes: the groups whose fields changed, and the names of the values that did. */
+export type FormChanged = {
+  readonly groups: readonly string[];
+  /**
+   * The values that differ from those the form opened with, by name ({@link changedValues}): what the
+   * person changed, so a save can leave the rest as it is now, which may be newer (#3126).
+   */
+  readonly fields: ReadonlySet<string>;
+  /** The values the form opened with. */
+  readonly opened: FormValues;
+};
+
+/** What saving a form gives: the checked value and what changed, or nothing. */
 export type FormSubmit<Out> =
-  | { readonly ok: true; readonly output: Out; readonly changedGroups: readonly string[] }
+  | { readonly ok: true; readonly output: Out; readonly changed: FormChanged }
   | { readonly ok: false };
 
 /** A form being edited: its spec, values, fields and problems, and what changes and saves it. */
@@ -403,17 +415,23 @@ export const itemsOf = (value: unknown): readonly ListItem[] =>
   Array.isArray(value) ? (value as readonly ListItem[]) : [];
 
 /**
- * Whether any value differs between `before` and `after` (#1439): a field typed in and emptied
- * again, or a list added to and emptied again, is the same as one never touched.
+ * The names of the values that differ between `before` and `after` (#1439): a field typed in and
+ * emptied again, or a list added to and emptied again, is the same as one never touched.
  */
-export function valuesChanged(before: FormValues, after: FormValues): boolean {
+function changedValues(before: FormValues, after: FormValues): ReadonlySet<string> {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  return [...keys].some((key) => {
-    const was = before[key];
-    const now = after[key];
-    return !(isEmptyValue(was) && isEmptyValue(now)) && !sameJson(was, now);
-  });
+  return new Set(
+    [...keys].filter((key) => {
+      const was = before[key];
+      const now = after[key];
+      return !(isEmptyValue(was) && isEmptyValue(now)) && !sameJson(was, now);
+    }),
+  );
 }
+
+/** Whether any value differs between `before` and `after`, as {@link changedValues} says. */
+export const valuesChanged = (before: FormValues, after: FormValues): boolean =>
+  changedValues(before, after).size > 0;
 
 /** Edits a form of `spec`, starting from `initial` (2.21): its values, problems and Save. */
 export function useForm<V extends FormValues, Out>(
@@ -499,7 +517,15 @@ export function useForm<V extends FormValues, Out>(
     setCounts({});
     const checked = checkForm(spec, values);
     return "output" in checked
-      ? { ok: true, output: checked.output, changedGroups: changedGroups(spec, first, values) }
+      ? {
+          ok: true,
+          output: checked.output,
+          changed: {
+            groups: changedGroups(spec, first, values),
+            fields: changedValues(first, values),
+            opened: first,
+          },
+        }
       : { ok: false };
   };
 
