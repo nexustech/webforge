@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
 import { sourcesMatching } from "@webforge/test-utils/sources";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { RULES_COPY } from "./host-rules.js";
 import { describeRulesContract } from "./host-rules-contract.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
@@ -225,6 +226,62 @@ describe("sftpPublisher (0.3)", () => {
     expect((await publish(files)).at(-1)).toMatchObject({ type: "published" });
     expect(readFileSync(htaccess, "utf8")).toBe("AuthType Basic");
   });
+
+  /**
+   * Publishes with rules to write over an owner's `.htaccess`, once the site is there, the host
+   * refusing what `refuse` says: how it failed, and what the file holds then.
+   */
+  const publishRules = async (refuse: Parameters<typeof server.refuse>[0], at = server) => {
+    const files = { "index.html": "home" };
+    await publish(files, destination(at));
+    const htaccess = join(at.site, ".htaccess");
+    writeFileSync(htaccess, "AuthType Basic\n");
+    at.refuse(refuse);
+    onTestFinished(() => {
+      at.refuse();
+      at.cut();
+      for (const path of [htaccess, join(at.site, RULES_COPY)]) rmSync(path, { force: true });
+    });
+    const rules = { ...build(files), htaccess: "RewriteEngine On" };
+    const dest = { ...destination(at), redirectRules: true };
+    const error = await failure(
+      sftpPublisher(options).publish(rules, dest, AbortSignal.timeout(30_000)),
+    );
+    return { error, held: readFileSync(htaccess, "utf8") };
+  };
+
+  it.each([
+    { host: "a plain SFTP server", serverOf: () => server },
+    { host: "OpenSSH's rename", serverOf: () => openSsh },
+  ])("leaves an .htaccess the host won't say anything of, with $host (#3249)", async (each) => {
+    const { error, held } = await publishRules(
+      (request, path) => /^(OPEN|STAT)$/.test(request) && path === "/site/.htaccess",
+      each.serverOf(),
+    );
+
+    expect(error).toMatchObject({ code: "rules-refused" });
+    expect(held).toBe("AuthType Basic\n");
+  });
+
+  it.each([
+    { what: "once it had opened it", from: 3, code: "rules-unfinished", held: "# B" },
+    { what: "as it opened it", from: 2, code: "rules-refused", held: "AuthType Basic\n" },
+  ])(
+    "says what a write in place that failed $what left, when it can't read it again (#3249)",
+    async ({ from, code, held }) => {
+      let opened = 0;
+      server.cut((path) => (path === "/site/.htaccess" ? { after: 3 } : undefined));
+
+      // It's opened to be read, to be written, then to be read again.
+      const ended = await publishRules((request, path) => {
+        if (request === "OPEN" && path === "/site/.htaccess") opened += 1;
+        return path === "/site/.htaccess" && request === "OPEN" && opened >= from;
+      });
+
+      expect(ended.error).toMatchObject({ code });
+      expect(ended.held).toBe(held);
+    },
+  );
 
   it("doesn't tell of each piece of a file it reads, which would hold a slow host's for ever", async () => {
     const files = { "index.html": "home" };
