@@ -68,6 +68,8 @@ function stageFailure(reached: PublishProgress["stage"] | undefined): string {
   }
 }
 
+type PublishFailed = Extract<PublishResult, { status: "failed" }>;
+
 /**
  * What to tell the person about a publish that failed: what happened, and what to do. One that
  * failed for no reason of its own is told by `reached`, the last stage it reached. `site` is what
@@ -75,7 +77,7 @@ function stageFailure(reached: PublishProgress["stage"] | undefined): string {
  * it first (#2882).
  */
 export function publishFailure(
-  result: Extract<PublishResult, { status: "failed" }>,
+  result: PublishFailed,
   site: SiteDoc,
   {
     reached,
@@ -92,6 +94,10 @@ export function publishFailure(
       return result.partWay === true && reached !== "uploading"
         ? t("publish.failed.failed")
         : stageFailure(reached);
+    case "rules-refused":
+      return t("publish.failed.rules-refused", {
+        setting: t("publish.fileTransfer.redirectRules"),
+      });
     case "not-drawn":
       return version
         ? t("publish.republish.failed.not-drawn", namedNotDrawn(result))
@@ -225,9 +231,17 @@ export function sayCancelled(
   }
 }
 
-/** Says why a publish to `destination` failed part-way, and that the website may have changed. */
-export function sayFailedPartWay(destination: PublishDestination, why: string): void {
-  sayMayHaveChanged(destination, why, t("publish.run.partWay.detail"));
+/**
+ * Says why a publish to `destination` failed part-way, and that the website may have changed. A
+ * refused `.htaccess` says by itself what the website has and hasn't got by then (#3197).
+ */
+export function sayFailedPartWay(
+  destination: PublishDestination,
+  reason: PublishFailed["reason"],
+  why: string,
+): void {
+  const detail = reason === "rules-refused" ? undefined : t("publish.run.partWay.detail");
+  sayMayHaveChanged(destination, why, detail);
 }
 
 /**
@@ -324,9 +338,10 @@ async function publishChecked(
         }
         {
           const why = publishFailure(result, site, { reached, version: versionId !== undefined });
-          if (result.partWay !== true) return void fail(why);
+          // A refused .htaccess may come before any file changed, but what it says is as lasting.
+          if (result.partWay !== true && result.reason !== "rules-refused") return void fail(why);
           toast.dismiss(progress);
-          sayFailedPartWay(destination, why);
+          sayFailedPartWay(destination, result.reason, why);
         }
         return;
     }

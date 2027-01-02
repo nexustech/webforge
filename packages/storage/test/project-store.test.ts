@@ -699,6 +699,44 @@ describe("ProjectStore versions in storage format 2 (#664)", () => {
     store.close();
   });
 
+  it("reads the pages' titles by their files, each stored page once, passing over what it can't read (#3197)", () => {
+    const store = ProjectStore.open(createProject());
+    const named = (id: string, slug: string, title: string, more: object = {}) => ({
+      type: "put" as const,
+      id: `page:${id}`,
+      kind: "page" as const,
+      content: { id, kind: "page", slug, title, ...more },
+    });
+    const [home, about, post] = ["homepage00000000", "aboutpage0000000", "postpage00000000"];
+    store.commit([
+      { type: "put", id: "site", kind: "site", content: { homePageId: home } },
+      named(home ?? "", "home", "Home"),
+      named(about ?? "", "about", "About"),
+      named(post ?? "", "opening", "We're open", { folder: "blog" }),
+      page("Not a site's page"),
+    ]);
+    const version = store.saveVersion("Before", "manual");
+    store.commit([named(about ?? "", "about-us", "About Us")]);
+
+    const read = new Map();
+    expect(Object.fromEntries(store.readPageTitles(version.id, read))).toEqual({
+      "index.html": "Home",
+      "about.html": "About",
+      "blog/opening.html": "We're open",
+    });
+    expect(read.size).toBe(4);
+    expect(store.readPageTitles(undefined, read).get("about-us.html")).toBe("About Us");
+    expect(read.size).toBe(5);
+    // A page read before is taken from there.
+    for (const hash of read.keys()) read.set(hash, undefined);
+    expect(store.readPageTitles(version.id, read).size).toBe(0);
+
+    expect(store.readPageTitles("no-such-version").size).toBe(0);
+    store.commit([{ type: "put", id: "site", kind: "site", content: {} }]);
+    expect(store.readPageTitles(undefined).size).toBe(0);
+    store.close();
+  });
+
   it("shows a version whose publish record it can't read as never published", () => {
     const path = createProject();
     const store = ProjectStore.open(path);

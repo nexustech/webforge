@@ -439,9 +439,7 @@ test("a publish cancelled as Netlify finishes stops, or says it came too late (#
   netlify.holdDeploy("too-late");
   await cancelAsItFinishes();
   await expect(live).toBeVisible();
-  await expect(
-    live.getByText(/^Cancel came too late, so your website has changed\./),
-  ).toBeVisible();
+  await expect(live.getByText(/^Cancel came too late, so your site was published\./)).toBeVisible();
   expect(netlify.file(siteId, "index.html")).toContain("Write to us");
   // It did happen, so it's in Version History as any other.
   expect(await published()).toHaveLength(1);

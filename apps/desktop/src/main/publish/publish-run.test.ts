@@ -783,6 +783,39 @@ describe("Publish (4.5, ADR 0018)", () => {
     },
   );
 
+  it("doesn't say a cancel was too late when nothing on the website changed (#3197)", async () => {
+    const live = Promise.withResolvers<PublishOutcome>();
+    const { invoke, publish, runner } = handlers({ outcome: () => live.promise });
+    const publishing = publish();
+    await vi.waitFor(() => expect(runner.publish).toHaveBeenCalled());
+    await invoke(publishChannels.cancel, OPERATION);
+    live.resolve({ ...LIVE, uploaded: 0, removed: 0, nothingChanged: true });
+
+    const result = await publishing;
+    expect(result).toMatchObject({ status: "published", versionSaved: true });
+    expect(result).not.toHaveProperty("tooLate");
+  });
+
+  it("names what the host refused to remove, for a publish and a republish alike (#3197)", async () => {
+    const refused = { pages: 1, documents: 1, others: 3, paths: ["index.html", "files/menu.pdf"] };
+    const told = {
+      pages: 1,
+      documents: 1,
+      others: 3,
+      listed: [
+        { address: "https://rosas.example/index.html", title: "Home" },
+        { address: "https://rosas.example/files/menu.pdf" },
+      ],
+    };
+    const { publish, republish } = handlers({
+      saved: publishable(),
+      outcome: async () => ({ ...LIVE, refused }),
+    });
+    expect(await publish()).toMatchObject({ status: "published", refused: told });
+    expect(await republish()).toMatchObject({ status: "published", refused: told });
+    expect(await handlers().publish()).not.toHaveProperty("refused");
+  });
+
   it("says nothing of a cancel for a publish nobody cancelled (#3144)", async () => {
     expect(await handlers().publish()).not.toHaveProperty("tooLate");
   });

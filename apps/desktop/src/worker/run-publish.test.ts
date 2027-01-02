@@ -271,6 +271,34 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
     expect(sent.files).toBeUndefined();
   });
 
+  it("tells what the host refused to remove, and that nothing changed (#3197)", async () => {
+    const { make } = fakePublisher();
+    const outcomeWith = async (more: object) => {
+      // A publish with no build before it, which is all that differs here.
+      const restore = async () =>
+        (async function* () {
+          const counts = { uploaded: 0, unchanged: 2, removed: 0 };
+          yield { type: "published" as const, url: "https://rosas.example", ...counts, ...more };
+        })();
+      const publisher: typeof publisherFor = (...args) => ({
+        ...(make(...args) as DestinationPublisher),
+        restore,
+      });
+      const toRestore = { ...(await job(site())), restore: "deploy-1" };
+      return runPublish(toRestore, loadResources, channel(publisher));
+    };
+
+    const refused = ["about.html", "assets/old.css"];
+    expect(await outcomeWith({ refused, nothingChanged: true })).toMatchObject({
+      type: "published",
+      refused: { pages: 1, documents: 0, others: 1, paths: ["about.html"] },
+      nothingChanged: true,
+    });
+    const changed = await outcomeWith({});
+    expect(changed).not.toHaveProperty("refused");
+    expect(changed).not.toHaveProperty("nothingChanged");
+  });
+
   it("builds and publishes when Netlify no longer keeps the deploy (#70)", async () => {
     const { sent, make } = fakePublisher();
     const base = make;

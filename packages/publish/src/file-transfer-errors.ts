@@ -34,6 +34,8 @@ const MESSAGES: Record<PublishErrorCode, string> = {
   "no-encryption": "The host doesn't offer encrypted FTP",
   "bad-key": "The private key could not be read",
   "other-site": "The folder has another site published there",
+  "too-large": "The host's file is too large to read",
+  "rules-refused": "The host refused the change to its .htaccess",
   cancelled: "Publishing was cancelled",
   failed: "Publishing to the host failed",
 };

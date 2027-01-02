@@ -48,10 +48,10 @@ function hostOf(twoStep = false) {
   const stored = new Map<string, string>();
   let taken = 0;
   let dropAt = Number.POSITIVE_INFINITY;
-  const step = (act: () => void) => {
+  const step = <T>(act: () => T): T => {
     if (taken >= dropAt) throw new Error("The connection dropped");
     taken += 1;
-    act();
+    return act();
   };
   const folder: RemoteFolder = {
     read: async (path) => {
@@ -69,7 +69,8 @@ function hostOf(twoStep = false) {
         stored.delete(upload);
       });
     },
-    remove: async (path) => step(() => stored.delete(path)),
+    remove: async (path) => step(() => (stored.delete(path) ? "removed" : "gone")),
+    isRefusal: () => false,
   };
   return {
     stored,
@@ -233,6 +234,7 @@ describe("what stopping a publish over a connection means (#3177)", () => {
           movedOn();
         },
         remove: (path) => request(`remove ${path}`, () => host.folder.remove(path)),
+        isRefusal: (error) => error instanceof Error && error.message === "Refused",
       }),
       close,
       errorCode: (error: unknown) =>
@@ -383,7 +385,7 @@ describe("what stopping a publish over a connection means (#3177)", () => {
       },
     });
 
-    expect(error).toMatchObject({ code: "rejected", partWay: true });
+    expect(error).toMatchObject({ code: "rules-refused", partWay: true });
   });
 
   it("says that a failure is part-way only once a file has started", async () => {

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
@@ -21,7 +22,7 @@ import { readSftpHostKey, type SftpDestination, sftpPublisher } from "./sftp.js"
 //   WEBFORGE_SFTP_PORT=2222 WEBFORGE_SFTP_KEY=id WEBFORGE_FTPS_PORT=2121 WEBFORGE_FTPS_CA=ftps.pem \
 //     pnpm vitest run packages/publish/src/servers.live.test.ts
 //
-// The passwords and the key are the tests' own, made for these containers.
+// The tests change a folder's permissions in the containers, by these names. The passwords and the key are the tests' own, made for these containers.
 
 const env = process.env;
 const PASSWORD = "test-only-password";
@@ -56,6 +57,28 @@ async function publishTwice<D>(publisher: Publisher<D>, dest: D) {
   return { first, second };
 }
 
+/**
+ * Drops a file from a folder that `container`'s host lets nobody change, then from the same folder
+ * once it does (#3197): what the two publishes ended with.
+ */
+async function publishRefused<D>(container: string, publisher: Publisher<D>, dest: D) {
+  const allow = (mode: string) =>
+    execFileSync("docker", ["exec", container, "chmod", mode, "/home/baker/site/files"]);
+  await publish(publisher, dest, { ...site, "files/menu.pdf": "menu" });
+  allow("555");
+  try {
+    const refused = await publish(publisher, dest, site);
+    allow("755");
+    return { refused, allowed: await publish(publisher, dest, site) };
+  } finally {
+    allow("755");
+  }
+}
+const REFUSED = {
+  refused: { type: "published", removed: 0, refused: ["files/menu.pdf"], nothingChanged: true },
+  allowed: { type: "published", removed: 1 },
+};
+
 const sftpPort = Number(env.WEBFORGE_SFTP_PORT ?? 0);
 
 describe.skipIf(sftpPort === 0)(
@@ -80,6 +103,12 @@ describe.skipIf(sftpPort === 0)(
       // Earlier runs may have left the site there: the first publish sends whatever differs.
       expect(first).toMatchObject({ type: "published" });
       expect(second).toMatchObject({ type: "published", uploaded: 1, removed: 1 });
+    });
+
+    it("finishes without a file the host won't remove, and removes it once it will (#3197)", async () => {
+      const publisher = sftpPublisher({ password: PASSWORD });
+
+      expect(await publishRefused("webforge-sftp", publisher, await dest())).toMatchObject(REFUSED);
     });
 
     it.skipIf(env.WEBFORGE_SFTP_KEY === undefined)(
@@ -139,6 +168,12 @@ describe.skipIf(ftpsPort === 0)(
 
       expect(first).toMatchObject({ type: "published" });
       expect(second).toMatchObject({ type: "published", uploaded: 1, removed: 1 });
+    });
+
+    it("finishes without a file the host won't remove, and removes it once it will (#3197)", async () => {
+      const publisher = ftpPublisher({ password: PASSWORD, tls: { ca: ca ?? "" } });
+
+      expect(await publishRefused("webforge-ftps", publisher, dest)).toMatchObject(REFUSED);
     });
 
     it("refuses a certificate the computer doesn't trust, and a wrong password", async () => {
