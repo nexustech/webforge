@@ -1,4 +1,5 @@
 import { isMac, parseShortcut, toast, withKeys } from "@webforge/editor-ui";
+import { OPEN_OVER_PAGE } from "@webforge/editor-ui/open-dialogs";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { usageCommandOf } from "../../shared/usage.js";
@@ -470,15 +471,6 @@ const CONTROL_ROLES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Open modal dialogs and menus, which own the keys while they're open: not one closing, still in
- * the page for its animation a moment after its answer (#425 review).
- */
-// pieces: CSS selectors, which are code
-const MODAL = ['[role="dialog"][aria-modal="true"]', '[role="alertdialog"]', '[role="menu"]']
-  .map((selector) => `${selector}:not([data-state="closed"])`)
-  .join(", ");
-
-/**
  * Whether a dialog or a menu has the keys: `target` is inside one, or the editor window `doc` has
  * a modal dialog or a menu open (a key pressed in the canvas while one is open counts too).
  * Duck-typed, as in {@link isFocusedControl}.
@@ -491,9 +483,9 @@ function isInDialog(target: EventTarget | null, doc: Pick<Document, "querySelect
   );
 }
 
-/** Whether the editor window `doc` has a modal dialog or a menu open, which owns the keys. */
+/** Whether the editor window `doc` has a dialog, a question or a menu open, which has the keys. */
 export function hasModalOpen(doc: Pick<Document, "querySelector">): boolean {
-  return doc.querySelector(MODAL) !== null;
+  return doc.querySelector(OPEN_OVER_PAGE) !== null;
 }
 
 /**

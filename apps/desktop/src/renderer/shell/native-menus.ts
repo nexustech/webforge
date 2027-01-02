@@ -1,7 +1,9 @@
 import { reasonsShown } from "@webforge/editor-ui";
+import { OPEN_QUESTION_OR_MENU } from "@webforge/editor-ui/open-dialogs";
 import { t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import type { AppApi, NativeMenus } from "../../shared/ipc/app.js";
+import { isDialogText } from "../editor/dialog-keys.js";
 import { reportFailure } from "../log.js";
 import { reasonOf } from "./CommandLabel.js";
 import { COMMAND_IDS, isCommandId } from "./command-ids.js";
@@ -99,28 +101,45 @@ function nativeSubmenu(submenu: readonly Command[]) {
   }));
 }
 
-/** The editor's Undo and Redo, which are the text's own in a dialog. */
-const TEXT_EDITS: Readonly<Record<string, "undo" | "redo">> = {
-  [COMMAND_IDS.undo]: "undo",
-  [COMMAND_IDS.redo]: "redo",
+/** The browser's own undo or redo of text: its command, and the event it sends before it. */
+type TextEdit = { readonly command: "undo" | "redo"; readonly inputType: string };
+
+/** The editor's Undo and Redo, which are the text's own in a dialog's or a popover's text. */
+const TEXT_EDITS: Readonly<Record<string, TextEdit>> = {
+  [COMMAND_IDS.undo]: { command: "undo", inputType: "historyUndo" },
+  [COMMAND_IDS.redo]: { command: "redo", inputType: "historyRedo" },
 };
 
 /** The editor window's document, as a command chosen in the menu bar needs it. */
-type MenuDocument = Pick<Document, "querySelector" | "execCommand">;
+type MenuDocument = Pick<Document, "querySelector" | "execCommand" | "activeElement">;
 
 /**
- * Runs command `id`, chosen in the menu bar or by its keys there. Not while a dialog or a menu has
- * the keys, as the window's own menus can't be reached then; Undo and Redo are the dialog's text's
- * there (a Cmd+Z the editor leaves to a dialog reaches the menu bar, which has no Undo role).
+ * Undoes or redoes the text in `field`, which has the focus. Text that keeps its own history (the
+ * code editor) is asked first, by the event the browser sends it, and takes its own step; the
+ * browser's undo of the same text would take back several at once.
+ */
+function editText(field: Element, { command, inputType }: TextEdit, doc: MenuDocument) {
+  const asked = new InputEvent("beforeinput", { inputType, bubbles: true, cancelable: true });
+  if (field.dispatchEvent(asked)) doc.execCommand(command);
+}
+
+/**
+ * Runs command `id`, chosen in the menu bar or by its keys there. Not while a dialog, a question or
+ * a menu has the keys, as the window's own menus can't be reached then (#3253). Undo and Redo are
+ * a dialog's or a popover's text's while it has the focus: a Cmd+Z the editor leaves to that text
+ * reaches the menu bar, which has no Undo role.
  */
 function runFromMenuBar(registry: Pick<CommandRegistry, "run">, id: string, doc: MenuDocument) {
-  if (!hasModalOpen(doc)) {
-    // From main, so text: an id that names no command runs nothing (#2002).
-    if (isCommandId(id)) registry.run(id);
+  const edit = TEXT_EDITS[id];
+  const focused = doc.activeElement;
+  if (edit !== undefined && focused !== null && isDialogText(focused)) {
+    editText(focused, edit, doc);
     return;
   }
-  const edit = TEXT_EDITS[id];
-  if (edit !== undefined) doc.execCommand(edit);
+  const blocked =
+    edit === undefined ? hasModalOpen(doc) : doc.querySelector(OPEN_QUESTION_OR_MENU) !== null;
+  // From main, so text: an id that names no command runs nothing (#2002).
+  if (!blocked && isCommandId(id)) registry.run(id);
 }
 
 /**

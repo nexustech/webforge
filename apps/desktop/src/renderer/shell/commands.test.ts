@@ -629,15 +629,14 @@ describe("shortcuts", () => {
       const press = (on: EventTarget) =>
         on.dispatchEvent(key({ key: "d", ctrlKey: ctrl, metaKey: !ctrl, bubbles: true }));
       try {
+        // A popover, say: it has the keys only while the focus is in it.
         press(inDialog);
         expect(run).not.toHaveBeenCalled();
         press(document.body);
         expect(run).toHaveBeenCalledOnce();
-        // A modal dialog open, or a menu, with the key pressed elsewhere: still nothing.
-        dialog.setAttribute("aria-modal", "true");
-        press(document.body);
+        // A menu open, with the key pressed elsewhere: still nothing (a real dialog, a question and
+        // a popover: `native-menus-dialogs.test.tsx`).
         dialog.setAttribute("role", "menu");
-        dialog.removeAttribute("aria-modal");
         press(document.body);
         expect(run).toHaveBeenCalledOnce();
         // A menu closing, still in the page for its animation: the keys are the page's again.

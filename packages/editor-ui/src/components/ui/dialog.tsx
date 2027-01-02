@@ -311,10 +311,12 @@ export function DialogContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay data-slot="dialog-overlay" className={dialogStyles.overlay} />
       <DialogPrimitive.Content
-        data-slot="dialog-content"
         className={cn(dialogStyles.content, className)}
         {...props}
         {...returnFocus}
+        // After the caller's props, so none takes it off (Theme Studio's tabs hand down their own):
+        // the command keys and macOS's menu bar find an open dialog by it (`lib/open-dialogs.ts`).
+        data-slot="dialog-content"
         // Escape on a notice is the notice's (Sonner folds them away), not the dialog's (#1528).
         onEscapeKeyDown={(event) => {
           if (inToasts(event.target)) {

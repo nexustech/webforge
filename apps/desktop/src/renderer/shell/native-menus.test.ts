@@ -49,11 +49,8 @@ describe("macOS's menu bar (LF-13)", () => {
         return () => undefined;
       }),
     };
-    // The editor window, with or without a dialog open.
-    const doc = {
-      querySelector: vi.fn((): Element | null => null),
-      execCommand: vi.fn(() => true),
-    };
+    // The editor window with nothing open: `native-menus-dialogs.test.tsx` has the dialogs.
+    const doc = { querySelector: () => null, execCommand: vi.fn(() => true), activeElement: null };
     return { registry, settings, app, doc, choose: (id: string) => chosen(id) };
   }
 
@@ -351,26 +348,5 @@ describe("macOS's menu bar (LF-13)", () => {
     expect(appChannels.setNativeMenus.request.safeParse([nativeMenusOf(registry)]).success).toBe(
       true,
     );
-  });
-
-  it("leaves a dialog its keys: no command runs, and Undo and Redo are its text's", () => {
-    const { registry, settings, app, doc, choose } = setUp();
-    const undo = vi.fn();
-    registry.register({ id: "edit.undo", label: "Undo", menu: "edit", run: undo });
-    const stop = syncNativeMenus(registry, app, doc);
-    doc.querySelector.mockReturnValue({} as Element);
-
-    choose("site.settings");
-    choose("edit.undo");
-    choose("edit.redo");
-    expect(settings).not.toHaveBeenCalled();
-    expect(undo).not.toHaveBeenCalled();
-    expect(doc.execCommand.mock.calls).toEqual([["undo"], ["redo"]]);
-
-    // The dialog closed: the site's Undo again, while its closing animation still runs too.
-    doc.querySelector.mockReturnValue(null);
-    choose("edit.undo");
-    expect(undo).toHaveBeenCalledOnce();
-    stop();
   });
 });

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { DisabledReasonText } from "@webforge/i18n";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { OPEN_DIALOG } from "../../lib/open-dialogs.js";
 import {
   Dialog,
   DialogCancel,
@@ -82,6 +83,18 @@ const outside = () => {
   if (!(overlay instanceof HTMLElement)) throw new Error("no overlay");
   return overlay;
 };
+
+it("keeps the mark the command keys and macOS's menu bar find it by, whatever its caller gives (#3253)", () => {
+  render(
+    <Dialog open>
+      <DialogContent data-slot="tabs">
+        <DialogTitle>Theme Studio</DialogTitle>
+        <DialogDescription>Your theme.</DialogDescription>
+      </DialogContent>
+    </Dialog>,
+  );
+  expect(document.querySelector(OPEN_DIALOG)).toBe(screen.getByRole("dialog"));
+});
 
 describe("a dialog with unsaved changes (#1439)", () => {
   describe("with nothing changed", () => {

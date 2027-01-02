@@ -114,7 +114,7 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
         setNativeMenus: vi.fn<AppApi["setNativeMenus"]>(async () => null),
         onRunCommand: vi.fn(() => () => undefined),
       };
-      const doc = { querySelector: () => null, execCommand: () => true };
+      const doc = { querySelector: () => null, execCommand: () => true, activeElement: null };
       const stop = syncNativeMenus(registry, app, doc);
       // The command box lists the registry's commands as they change.
       const listed = vi.fn();

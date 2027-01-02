@@ -332,6 +332,9 @@ export default {
           // Declared subpath export: @webforge/editor-ui/select-chrome (a select's padding, edge and
           // arrow, which E2E's cut-select check measures with, without loading React, #2050).
           "^packages/editor-ui/src/lib/select-chrome\\.ts$",
+          // Declared subpath export: @webforge/editor-ui/open-dialogs (how an open dialog, question
+          // or menu is found, which E2E looks for too, without loading React, #3253).
+          "^packages/editor-ui/src/lib/open-dialogs\\.ts$",
           // Declared subpath export: @webforge/help/pages (the help pages read, checked and
           // searched, with no relative imports, so `pnpm help-check` runs it under plain Node).
           "^packages/help/src/pages\\.ts$",
