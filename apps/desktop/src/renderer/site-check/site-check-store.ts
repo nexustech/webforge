@@ -119,7 +119,8 @@ type SiteCheckOptions = {
  * has stayed unchanged for {@link RECHECK_DELAY_MS}, so typing doesn't run every rule on every
  * keystroke. A recheck runs its rules in the renderer's idle time, as many as an idle period has
  * room for, and a long one in pieces (#3072), so none runs while the person types or a frame is due
- * (ADR 0016); a change while it runs starts it again. Ignoring a finding updates the report at once, without running the rules.
+ * (ADR 0016); a change while it runs starts it again. Ignoring a finding updates the report at once,
+ * without running the rules.
  */
 export function createSiteCheck(
   document: ReadonlyStore<SiteDoc>,

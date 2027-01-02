@@ -8,10 +8,10 @@ import { testNode } from "@webforge/model/testing";
 import { type Finding, runRule, SITE_CHECK_RULES } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { starterSite } from "../../../shared/starter-site.js";
-import { describeDetail } from "../../site-check/describe.js";
-import { sessionWith } from "../../testing/fixtures.js";
-import { colourField } from "./field.js";
+import { starterSite } from "../../shared/starter-site.js";
+import { colourField } from "../fields/index.js";
+import { sessionWith } from "../testing/fixtures.js";
+import { describeDetail } from "./describe.js";
 
 // The Edit panel and Site Check say the same of a colour, on each device (#3031, #3065, #3078).
 
