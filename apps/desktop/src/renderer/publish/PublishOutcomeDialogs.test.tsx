@@ -51,6 +51,21 @@ describe("Your site is live, for a Netlify site visitors can't see (4.4b, #826 r
   });
 });
 
+describe("Your site is live, the host's .htaccess put back (#3249)", () => {
+  it("says so, and what to check, only then", () => {
+    const outcomes = createPublishOutcomes();
+    outcomes.showLive({ ...LIVE, rulesPutBack: true });
+    render(<PublishOutcomeDialogs state={outcomes.state} openLive={vi.fn()} copyLink={vi.fn()} />);
+    expect(
+      screen.getByText(
+        "Webforge put .htaccess back on your host from the copy it had kept there. If you deleted or changed that file yourself, check that it's as you want it.",
+      ),
+    ).toBeTruthy();
+    act(() => outcomes.showLive(LIVE));
+    expect(screen.queryByText(/put \.htaccess back/)).toBeNull();
+  });
+});
+
 describe("Your site is live, though Cancel was pressed (#3144)", () => {
   it("says it came too late, and how to go back", () => {
     const outcomes = createPublishOutcomes();

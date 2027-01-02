@@ -204,11 +204,17 @@ export const LiveWithManyRefusedAndNotes: Story = {
         tooLate: true,
         versionSaved: false,
         refused: MANY_REFUSED,
+        rulesPutBack: true,
         leftOut: MANY_LEFT_OUT,
       },
       15,
     ),
   },
+};
+
+/** The host's .htaccess put back from the copy a stopped publish had left there (#3249). */
+export const LiveWithRulesPutBack: Story = {
+  args: { state: liveState({ ...LIVE, rulesPutBack: true }) },
 };
 
 /** A version republished to Netlify, which put its earlier publish back: nothing sent (#70). */

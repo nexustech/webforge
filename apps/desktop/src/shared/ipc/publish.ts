@@ -231,6 +231,8 @@ const publishResultSchema = z.discriminatedUnion("status", [
     removed: z.int().nonnegative(),
     /** The files the host refused to remove, if any (#3197). */
     refused: refusedFilesSchema.optional(),
+    /** The host's `.htaccess` was put back from the copy kept there (#3249). */
+    rulesPutBack: z.literal(true).optional(),
     /** Netlify made the version's earlier deploy live again: nothing was sent (#70). */
     restored: z.literal(true).optional(),
     /** The items the build left out, if any (#2937), for *Your site is live* to name. */
@@ -275,9 +277,9 @@ const publishResultSchema = z.discriminatedUnion("status", [
  * What became of a publish nobody heard the end of (#3178), sent at `sentAt` to `destination`: `live`
  * now; `replaced`, live and then published over from elsewhere; `not-live`, as Netlify stopped it; or
  * `cut-off`, a web host's, left part-way as the site or Webforge closed (#3233), `earlier` when a
- * version had been published there before. `overtaken`: whatever became of it, a later publish there
- * has gone live, so there's nothing to say, only the versions to list again. `republished`: it was a
- * saved version.
+ * version had been published there before. `overtaken`: it isn't what's live, and a later publish
+ * there has gone live since, so there's nothing to say, only the versions to list again. One that is
+ * live is `live`, whatever was published after it. `republished`: it was a saved version.
  */
 const settledPublishSchema = z.strictObject({
   outcome: z.enum(["live", "replaced", "not-live", "cut-off", "overtaken"]),

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
 import { sourcesMatching } from "@webforge/test-utils/sources";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { describeRulesContract } from "./host-rules-contract.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
 import { MANIFEST_FILE } from "./remote-folder.js";
@@ -83,13 +84,16 @@ for (const [host, serverOf] of [
   ["a plain SFTP server", () => server],
   ["OpenSSH's rename", () => openSsh],
 ] as const) {
-  describePublisherContract<SftpDestination>(`sftpPublisher, with ${host}`, () => ({
-    publisher: (password, limits) => sftpPublisher({ ...options, password, ...limits }),
+  const under = () => ({
+    publisher: (password: string, limits?: { quietMs?: number; maxReadBytes?: number }) =>
+      sftpPublisher({ ...options, password, ...limits }),
     destination: () => destination(serverOf()),
     siteFolder: () => serverOf().site,
     server: serverOf,
     password: "test-only-password",
-  }));
+  });
+  describePublisherContract<SftpDestination>(`sftpPublisher, with ${host}`, under);
+  describeRulesContract<SftpDestination>(`sftpPublisher, with ${host}`, under);
 }
 
 // Each test talks to a real SSH server over the network stack, several publishes in some: more
@@ -204,7 +208,7 @@ describe("sftpPublisher (0.3)", () => {
     });
   });
 
-  it("says so of an .htaccess it may not read, and passes it over with the setting off", async () => {
+  it("passes over an .htaccess it may not read with no rules for it, the setting on or off", async () => {
     const files = { "index.html": "home" };
     await publish(files);
     const htaccess = join(server.site, ".htaccess");
@@ -215,8 +219,9 @@ describe("sftpPublisher (0.3)", () => {
       rmSync(htaccess, { force: true });
     });
 
-    const asked = publish(files, { ...destination(), redirectRules: true });
-    await expect(asked).rejects.toMatchObject({ code: "rules-refused" });
+    // With nothing to write in it, it's left alone (#3249).
+    const asked = await publish(files, { ...destination(), redirectRules: true });
+    expect(asked.at(-1)).toMatchObject({ type: "published" });
     expect((await publish(files)).at(-1)).toMatchObject({ type: "published" });
     expect(readFileSync(htaccess, "utf8")).toBe("AuthType Basic");
   });

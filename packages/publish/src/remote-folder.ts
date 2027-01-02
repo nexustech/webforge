@@ -1,5 +1,5 @@
 import { fileTransferError } from "./file-transfer-errors.js";
-import { HTACCESS_FILE, withRedirectRules } from "./htaccess.js";
+import { keepRedirectRules } from "./host-rules.js";
 import {
   diffManifest,
   type Manifest,
@@ -15,6 +15,7 @@ import {
   type PublishEvent,
   throwIfCancelled,
 } from "./publisher.js";
+import type { RemoteFiles } from "./remote-files.js";
 import { startTimeLimit, type TimeLimit } from "./time-limit.js";
 
 /**
@@ -26,29 +27,17 @@ export const MANIFEST_FILE = ".webforge-publish.json";
 
 /**
  * The site's folder on a host, as a file-transfer publisher (FTP, FTPS, SFTP) reaches it over one
- * connection. Paths are relative to the folder and `/`-separated.
+ * connection.
  */
-export interface RemoteFolder {
-  /** The file at `path`, or `undefined` if there is none. */
-  read(path: string): Promise<Uint8Array | undefined>;
+export interface RemoteFolder extends RemoteFiles {
   /**
    * Writes `data` to `path`, making the folders it needs. The bytes go to a hidden file beside it
    * first, which then replaces it, so a visitor never gets a half-written page. Where the host won't
-   * have a file replaced so, the old one is removed first, but never `.htaccess`, which has rules of
-   * the host's owner ({@link replaceRules}).
+   * have a file replaced so, the old one is removed first. So never `.htaccess`, which has rules of
+   * the host's owner: `host-rules.ts` writes that.
    */
   write(path: string, data: Uint8Array): Promise<void>;
-  /** Removes the file at `path`, and says what became of it; throws when the connection is lost. */
-  remove(path: string): Promise<Removal>;
-  /** Whether `error`, from `read` or `write`, is the host's own refusal, its connection still there. */
-  isRefusal(error: unknown): boolean;
 }
-
-/**
- * What became of a file to remove (#3197): the host removed it, it was gone already, or the host
- * refused and it's still there, or may be.
- */
-type Removal = "removed" | "gone" | "refused";
 
 /** The hidden file a {@link RemoteFolder} writes `path`'s bytes to before they replace it. */
 export function uploadPathFor(path: string): string {
@@ -56,39 +45,7 @@ export function uploadPathFor(path: string): string {
   return `${path.slice(0, slash + 1)}.${path.slice(slash + 1)}.webforge-upload`;
 }
 
-/** What {@link replaceRules} asks of a protocol. */
-type RulesSteps = {
-  /** Sends the new file to `path`, in place of what's there. */
-  readonly send: (path: string) => Promise<void>;
-  /** Has the file sent to `upload` replace `.htaccess`; `false` when the host refuses. */
-  readonly rename: (upload: string) => Promise<boolean>;
-  /** Removes the file at `path`. */
-  readonly remove: (path: string) => Promise<unknown>;
-};
-
-/**
- * Replaces the host's `.htaccess`, never removing it to make room (#3197): a host may allow that and
- * then refuse the new one, and the owner's own rules, such as a password, would be gone. Where the
- * host won't rename over it, it's written in place, so a refusal leaves it whole. A connection lost
- * in the middle of that leaves part of it: nothing can be both.
- *
- * What was sent beside it goes, as far as the host allows: it holds the owner's rules too, and
- * Apache's usual rule that hides `.ht*` files doesn't cover a name that starts with two dots.
- */
-export async function replaceRules({ send, rename, remove }: RulesSteps): Promise<void> {
-  const upload = uploadPathFor(HTACCESS_FILE);
-  let renamed = false;
-  try {
-    await send(upload);
-    renamed = await rename(upload);
-    if (!renamed) await send(HTACCESS_FILE);
-  } finally {
-    // A lost connection fails this too, and is told by the failure before it or the next request.
-    if (!renamed) await remove(upload).catch(() => undefined);
-  }
-}
-
-/** What the manifest at `path` says; `undefined` with no file there, `null` for a damaged one. */
+/** What the manifest at `path` says; `undefined` when the host gives none, `null` for a damaged one. */
 async function manifestAt(
   folder: RemoteFolder,
   path: string,
@@ -110,14 +67,23 @@ const unconfirmed = (paths: Iterable<string>): Record<string, string> =>
  * What the host's manifest says was published; a missing or damaged one counts as nothing. A host
  * whose rename won't replace a file has none for a moment, between the old one's removal and the
  * new one's rename: a publish stopped just then left the new one under its upload name (#3177). That
- * may also be left from an older stop, so only its site and which files it lists are believed.
+ * may also be left from an older stop, so only its site and which files it lists are believed, and
+ * that an `.htaccess` put back is still to be told of.
+ *
+ * Throws `list-unreadable` for one that's there and can't be read (#3249): taken for none, the pages
+ * it lists would be forgotten, and another site's folder replaced without a question. Where the host
+ * won't say, it's a first publish, or no first publish would ever get through there.
  */
 async function previousManifest(folder: RemoteFolder): Promise<PublishedFiles | null> {
   const manifest = await manifestAt(folder, MANIFEST_FILE);
   if (manifest !== undefined) return manifest;
+  if ((await folder.isThere(MANIFEST_FILE)) === "yes") {
+    throw new PublishError("list-unreadable", "The host's list of published files can't be read");
+  }
   const left = await manifestAt(folder, uploadPathFor(MANIFEST_FILE));
   if (left === undefined || left === null) return null;
-  return { ...left, files: unconfirmed(Object.keys(left.files)) };
+  const { rulesSettled: _settled, ...believed } = left;
+  return { ...believed, files: unconfirmed(Object.keys(left.files)) };
 }
 
 /**
@@ -161,38 +127,6 @@ type HowFar = {
 };
 
 /**
- * Writes `rules` into the host's `.htaccess` in Webforge's block, or takes the block out without
- * them, changing nothing else ({@link withRedirectRules}) and writing only when that changes it,
- * `beforeChange`'s events first. A file that isn't text is left as it is. Throws `rules-refused` when
- * the host won't remove it: then it's known to be as it was, which no other failure says.
- */
-async function* keepRedirectRules(
-  folder: RemoteFolder,
-  rules: string | undefined,
-  beforeChange: () => Iterable<PublishEvent>,
-): AsyncGenerator<PublishEvent> {
-  const data = await folder.read(HTACCESS_FILE);
-  let existing: string | undefined;
-  try {
-    existing =
-      data === undefined ? undefined : new TextDecoder("utf-8", { fatal: true }).decode(data);
-  } catch {
-    return;
-  }
-  const next = withRedirectRules(existing, rules);
-  if (next === existing) return;
-  yield* beforeChange();
-  if (next === null || next === undefined) {
-    if ((await folder.remove(HTACCESS_FILE)) === "refused") throw rulesRefused();
-    return;
-  }
-  await folder.write(HTACCESS_FILE, new TextEncoder().encode(next));
-}
-
-const rulesRefused = (cause?: unknown) =>
-  new PublishError("rules-refused", "The host refused the change to its .htaccess", { cause });
-
-/**
  * Publishes `build` to `folder` (08): only new and changed files are uploaded, assets first and
  * `index.html` last, then the files the site no longer has are removed, pages before assets.
  * The host's `.htaccess` gets the build's rules for old addresses once the pages they go to are
@@ -213,6 +147,10 @@ const rulesRefused = (cause?: unknown) =>
  *
  * A file the host refuses to remove stays in the manifest, not known to be there as listed, so the
  * next publish tries again, and `published` names it (#3197): the new site is live by then.
+ *
+ * The last list says when nothing is left beside the host's `.htaccess`, so only a publish after one
+ * that stopped looks for it (#3249). An `.htaccess` put back is on the lists until a publish ends and
+ * says so, whichever that is.
  *
  * `movedOn` is called after each file removed; `folder` tells of the bytes it writes itself (#2850).
  */
@@ -237,10 +175,20 @@ export async function* publishToFolder(
   const publishedAt = (publishing.now?.() ?? new Date()).toISOString();
   const next = manifestOf(build.files, site, publishedAt);
   const diff = diffManifest(previous, next);
+  let rulesPutBack = previous?.rulesPutBack === true;
+  /** Writes the host's list: `files`, and what's known of its `.htaccess`. */
+  const writeList = (files: Record<string, string>, last?: { readonly rulesSettled: boolean }) => {
+    const rules =
+      last === undefined
+        ? rulesPutBack && { rulesPutBack: true as const }
+        : last.rulesSettled && { rulesSettled: true as const };
+    return folder.write(MANIFEST_FILE, encodeManifest({ ...next, files, ...rules }));
+  };
+  /** The list while the old files may still be there: a publish that stops then removes them next. */
+  const writeListWithOld = () => writeList({ ...next.files, ...unconfirmed(diff.remove) });
 
   if (diff.upload.length > 0) {
-    const files = { ...previous?.files, ...unconfirmed(diff.upload) };
-    await folder.write(MANIFEST_FILE, encodeManifest({ ...next, files }));
+    await writeList({ ...previous?.files, ...unconfirmed(diff.upload) });
   }
   /** Says the first change to the site's own files is about to be made; nothing after that. */
   const aboutToChange = function* (): Generator<PublishEvent> {
@@ -267,28 +215,42 @@ export async function* publishToFolder(
   const wanted = publishing.redirectRules === true;
   const sent = diff.upload.length > 0;
   let changed = sent;
+  let putBack = false;
+  /** The host's list says nothing is left beside its `.htaccess`. */
+  let listSettled = previous?.rulesSettled === true && !sent;
+  let rulesSettled = false;
   try {
-    yield* keepRedirectRules(folder, wanted ? build.htaccess : undefined, function* () {
-      pastCancel();
-      yield* aboutToChange();
-      changed = true;
+    rulesSettled = yield* keepRedirectRules(folder, {
+      rules: wanted ? build.htaccess : undefined,
+      settled: previous?.rulesSettled === true,
+      async *beforeChange() {
+        pastCancel();
+        if (listSettled) await writeListWithOld();
+        listSettled = false;
+        yield* aboutToChange();
+        changed = true;
+      },
+      async putBack() {
+        putBack = true;
+        rulesPutBack = true;
+        await writeListWithOld();
+      },
     });
   } catch (error) {
-    if (error instanceof PublishError && error.code === "rules-refused") changed = sent;
-    // Never passed over: nothing else would end a host that doesn't stop sending (#2949).
-    if (error instanceof PublishError && error.code === "too-large") throw error;
+    const code = error instanceof PublishError ? error.code : undefined;
+    if (code === "rules-refused") changed = sent || putBack;
+    // Never passed over: nothing else would end a host that doesn't stop sending (#2949), and a
+    // part-written .htaccess may keep the website from opening, whatever was asked (#3249).
+    if (code === "too-large" || code === "rules-unfinished") throw error;
     // Only a destination that asks for the rules fails for its host's .htaccess: one that doesn't
-    // only tidies away an old block, if the host lets it (SFTP refuses a file it may not read).
-    if (wanted) throw folder.isRefusal(error) ? rulesRefused(error) : error;
+    // only tidies away an old block, if the host lets it.
+    if (wanted) throw error;
   }
 
   const refused: string[] = [];
   if (diff.remove.length > 0) {
     pastCancel();
-    // The new files are all there; until the old ones are gone the manifest lists them too, so a
-    // publish that stops from here still removes them next time, or sends them again.
-    const files = { ...next.files, ...unconfirmed(diff.remove) };
-    await folder.write(MANIFEST_FILE, encodeManifest({ ...next, files }));
+    await writeListWithOld();
     for (const path of diff.remove) {
       yield* aboutToChange();
       const removal = await folder.remove(path);
@@ -297,8 +259,9 @@ export async function* publishToFolder(
       movedOn?.();
     }
   }
-  const files = { ...next.files, ...unconfirmed(refused) };
-  await folder.write(MANIFEST_FILE, encodeManifest({ ...next, files }));
+  // The last list no longer says it was put back: from here the person is told, cancelled or not.
+  if (rulesPutBack) pastCancel();
+  await writeList({ ...next.files, ...unconfirmed(refused) }, { rulesSettled });
   // Nothing changed on the website: a cancel is still in time.
   if (!howFar.landed) throwIfCancelled(signal);
 
@@ -309,6 +272,7 @@ export async function* publishToFolder(
     unchanged: diff.unchanged.length,
     removed: diff.remove.length - refused.length,
     ...(refused.length === 0 ? {} : { refused }),
+    ...(rulesPutBack ? { rulesPutBack: true } : {}),
     ...(changed ? {} : { nothingChanged: true }),
   };
 }

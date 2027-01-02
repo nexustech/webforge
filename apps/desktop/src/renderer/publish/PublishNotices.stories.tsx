@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Toaster } from "@webforge/editor-ui";
+import { Toaster, toast } from "@webforge/editor-ui";
 import { noticeStory } from "@webforge/editor-ui/stories";
 import type { PublishDestination } from "@webforge/model";
 import { testSite } from "@webforge/model/testing";
@@ -43,7 +43,7 @@ const HOST: PublishDestination = {
 };
 
 /** Says that a publish to a web host failed for `reason`, with files sent already. */
-function failPartWay(reason: "network" | "rules-refused" | "too-large"): void {
+function failPartWay(reason: "network" | "rules-refused" | "rules-unfinished" | "too-large"): void {
   const failed = { status: "failed", reason, partWay: true } as const;
   sayFailedPartWay(HOST, reason, publishFailure(failed, testSite(), { reached: "uploading" }));
 }
@@ -77,6 +77,16 @@ export const FailedPartWay: Story = noticeStory(() => {
 export const RulesRefused: Story = noticeStory(() => {
   failPartWay("rules-refused");
 }, /turn off “Redirect old addresses/);
+
+/** Stopped as it wrote the host's .htaccess, which may be part-written (#3249). */
+export const RulesUnfinished: Story = noticeStory(() => {
+  failPartWay("rules-unfinished");
+}, /ask your host to restore/);
+
+/** A list on the host that can't be read: nothing was sent, so it's an ordinary error (#3249). */
+export const ListUnreadable: Story = noticeStory(() => {
+  toast.error(publishFailure({ status: "failed", reason: "list-unreadable" }, testSite()));
+}, /nothing was sent/);
 
 /** A file on the host far too large to read, met once files had been sent (#2949). */
 export const TooLarge: Story = noticeStory(() => {

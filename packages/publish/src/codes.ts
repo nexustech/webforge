@@ -49,6 +49,16 @@ export const PUBLISH_ERROR_CODES = [
    * has been sent by then; the files the site dropped haven't been removed.
    */
   "rules-refused",
+  /**
+   * Writing the host's `.htaccess` stopped, and it may be part-written (#3249): a whole copy is
+   * beside it, which the next publish puts it right from. Every page has been sent by then.
+   */
+  "rules-unfinished",
+  /**
+   * The host has the list of what's published there, and won't let it be read (#3249). Nothing was
+   * sent.
+   */
+  "list-unreadable",
   /** The user cancelled. */
   "cancelled",
   /** Anything else, including a response we did not understand. */

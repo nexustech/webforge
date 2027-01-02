@@ -93,6 +93,11 @@ export type PublishEvent =
        */
       readonly refused?: readonly string[];
       /**
+       * The host's `.htaccess` was put back from the copy a stopped publish had left beside it (FTP,
+       * SFTP, #3249), by this publish or by one since that nobody heard the end of.
+       */
+      readonly rulesPutBack?: true;
+      /**
        * Nothing on the website changed (FTP, SFTP): no file sent, none removed. Left out when
        * something did, or the host can't say (Netlify).
        */

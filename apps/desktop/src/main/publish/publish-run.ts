@@ -338,6 +338,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 unchanged: outcome.unchanged,
                 removed: outcome.removed,
                 ...(refused === undefined ? {} : { refused }),
+                ...(outcome.rulesPutBack === true ? { rulesPutBack: true } : {}),
                 ...(outcome.restored === true ? { restored: true } : {}),
                 ...(outcome.leftOut === undefined ? {} : { leftOut: outcome.leftOut }),
                 // Of the open site only: Site Check is about that, not a saved version (#2286).

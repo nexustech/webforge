@@ -244,11 +244,15 @@ export const publish = {
     "This host doesn't offer FTPS. Choose SFTP if your host offers it, or plain FTP.",
   "publish.test.bad-key": "The private key couldn't be opened. Check its passphrase.",
   "publish.test.other-site": "This folder has another site published there with {appName}.",
-  // The next two can't show from a test today: it reads no file and changes none (#2949, #3197).
+  // The next four can't show from a test today: it reads no file and changes none (#2949, #3197, #3249).
   "publish.test.too-large":
     "The host sent a file that's far too large. Ask your host to check your website's folder.",
   "publish.test.rules-refused":
     "The host wouldn't let {appName} change .htaccess. Ask your host whether your account can change it.",
+  "publish.test.rules-unfinished":
+    "The change to .htaccess on the host didn't finish. Publish your site to put the file right.",
+  "publish.test.list-unreadable":
+    "The host wouldn't let {appName} read .webforge-publish.json. Ask your host to let your account read that file.",
   "publish.test.cancelled": "The test was cancelled. Test the connection again when you're ready.",
   "publish.test.failed":
     "The connection didn't work. Check the host, user name and password, then try again.",
@@ -344,6 +348,9 @@ export const publish = {
     "That address shows another page for now. Your host may take a few minutes, or the address may point somewhere else.",
   "publish.live.check.unreachable":
     "That address couldn't be reached to check it. A new site can take a few minutes to appear, so check again then.",
+  // A publish that stopped had left the host's .htaccess part-written, or missing (#3249).
+  "publish.live.rulesPutBack":
+    "{appName} put .htaccess back on your host from the copy it had kept there. If you deleted or changed that file yourself, check that it's as you want it.",
   "publish.live.summary": "Sent: {uploaded} · Unchanged: {unchanged} · Removed: {removed}",
   // Files of an earlier publish that the web host wouldn't remove (#3197): over the pages and
   // documents visitors may still open, each of them, then the rest, and what happens next.
@@ -424,6 +431,11 @@ export const publish = {
   // {setting} is the switch's own label, publish.fileTransfer.redirectRules (#3197).
   "publish.failed.rules-refused":
     "Your pages were sent, but your host wouldn't let {appName} change .htaccess. Old addresses may not work as they should, and pages that should be gone may still be online. Edit the destination to turn off “{setting}”, then publish again.",
+  // Both files are named for the host's support (#3249). The second is the whole copy.
+  "publish.failed.rules-unfinished":
+    "Publishing stopped while {appName} was changing .htaccess on your host, so that file may be incomplete. Your website may not open, or a password on it may not work. Publish again to put it right. If this comes back, ask your host to restore .htaccess from .htaccess.webforge-upload, beside it.",
+  "publish.failed.list-unreadable":
+    "Your host wouldn't let {appName} read .webforge-publish.json, its list of what's published there, so nothing was sent. Ask your host to let your account read that file, then publish again.",
   "publish.failed.failed": "Publishing didn't finish. Publish again to send the rest.",
   "publish.failed.build-failed":
     "Something went wrong preparing your site, so nothing was sent. Try again, and if it happens again, report it from Help › Report a Problem.",

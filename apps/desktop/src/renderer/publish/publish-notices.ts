@@ -60,16 +60,19 @@ export function sayCancelled(
   }
 }
 
+/** Failures that say by themselves what the website has by then (#3197, #3249). */
+const SAYS_ALL: readonly PublishFailure[] = ["rules-refused", "rules-unfinished"];
+
 /**
- * Says why a publish to `destination` failed part-way, and that the website may have changed. A
- * refused `.htaccess` says by itself what the website has and hasn't got by then (#3197).
+ * Says why a publish to `destination` failed part-way, and that the website may have changed, unless
+ * the failure says it all by itself.
  */
 export function sayFailedPartWay(
   destination: PublishDestination,
   reason: PublishFailure,
   why: string,
 ): void {
-  const description = reason === "rules-refused" ? undefined : t("publish.run.partWay.detail");
+  const description = SAYS_ALL.includes(reason) ? undefined : t("publish.run.partWay.detail");
   sayOfWebsite(destination, why, description === undefined ? {} : { description });
 }
 

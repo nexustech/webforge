@@ -817,6 +817,12 @@ describe("Publish (4.5, ADR 0018)", () => {
     expect(await handlers().publish()).not.toHaveProperty("refused");
   });
 
+  it("passes on that the host's .htaccess was put back (#3249)", async () => {
+    const { publish } = handlers({ outcome: async () => ({ ...LIVE, rulesPutBack: true }) });
+    expect(await publish()).toMatchObject({ status: "published", rulesPutBack: true });
+    expect(await handlers().publish()).not.toHaveProperty("rulesPutBack");
+  });
+
   it("says nothing of a cancel for a publish nobody cancelled (#3144)", async () => {
     expect(await handlers().publish()).not.toHaveProperty("tooLate");
   });

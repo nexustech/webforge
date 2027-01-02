@@ -4,7 +4,6 @@ import type { ConnectionOptions } from "node:tls";
 import { Client, type FileInfo, FTPError } from "basic-ftp";
 import { fileTransferError } from "./file-transfer-errors.js";
 import { gatherHostFile } from "./host-file.js";
-import { HTACCESS_FILE } from "./htaccess.js";
 import type { PublishedSite } from "./manifest.js";
 import { inPieces } from "./pieces.js";
 import {
@@ -14,11 +13,11 @@ import {
   type Publisher,
   type TestResult,
 } from "./publisher.js";
+import type { Presence } from "./remote-files.js";
 import {
   type FolderConnection,
   publishOver,
   type RemoteFolder,
-  replaceRules,
   uploadPathFor,
 } from "./remote-folder.js";
 
@@ -69,6 +68,8 @@ const NO_SPACE = 452;
 const CLOSING = 421;
 /** What `SIZE` answers for a file that's there. */
 const FILE_STATUS = 213;
+/** What `RNFR`, the first half of a rename, answers for a file that's there. */
+const GO_ON = 350;
 
 /** The kind of an FTP failure, from its reply code; `undefined` for a socket or TLS one. */
 export function ftpErrorCode(error: unknown): PublishErrorCode | undefined {
@@ -83,8 +84,8 @@ export function ftpErrorCode(error: unknown): PublishErrorCode | undefined {
 }
 
 /**
- * The replies servers give for a file that isn't there: 550 mostly, 450 or 551 on some. A read
- * takes them as "none", which for the manifest only means a full upload that removes nothing.
+ * The replies servers give for a file that isn't there, or that the account may not read: 550
+ * mostly, 450 or 551 on some.
  */
 const MISSING = new Set([450, UNAVAILABLE, 551]);
 const isMissing = (error: unknown) => error instanceof FTPError && MISSING.has(error.code);
@@ -143,11 +144,11 @@ export function tellTransfers(client: Pick<Client, "trackProgress">, movedOn: ()
 }
 
 /**
- * Whether a file the host refused to remove is there, or may be (#3197). Hosts give a refusal and a
- * missing file the same reply, 550, in words of their own, so they're asked: the file's `SIZE`, then,
- * as hosts without it refuse that too, a listing of its folder, or of the first one above it that
- * the host lists. Each folder is listed once, and its answer kept. A host that answers none of them
- * leaves it unsure, which is `true`: taken for gone, the file would never be looked for again.
+ * Whether a file the host refused to remove or to give is there (#3197, #3249). Hosts give a refusal
+ * and a missing file the same reply, 550, in words of their own, so they're asked: the file's `SIZE`,
+ * then, as hosts without it refuse that too, a listing of its folder, or of the first one above it
+ * that the host lists. Each folder is listed once, and its answer kept. A host that answers none of
+ * them leaves it `unsure`.
  */
 function fileFinder(client: Client, at: (path: string) => string) {
   const listed = new Map<string, readonly FileInfo[] | undefined>();
@@ -164,27 +165,49 @@ function fileFinder(client: Client, at: (path: string) => string) {
     }
     return listed.get(folder);
   };
-  return async (path: string): Promise<boolean> => {
+  return async (path: string): Promise<Presence> => {
     const size = await client.sendIgnoringError(`SIZE ${at(path)}`);
-    if (size.code === FILE_STATUS) return true;
+    if (size.code === FILE_STATUS) return "yes";
     for (let looked = path; looked !== "."; looked = posix.dirname(looked)) {
       const entries = await list(posix.dirname(looked));
       if (entries === undefined) continue;
       const name = posix.basename(looked);
       const entry = entries.find((each) => each.name === name);
       // Some hosts leave hidden names out of a list, so one that isn't there says nothing.
-      if (entry === undefined) return name.startsWith(".");
+      if (entry === undefined) return name.startsWith(".") ? "unsure" : "no";
       // A folder by the file's own name isn't the file. One above it may still hold it.
-      return looked !== path || !entry.isDirectory;
+      if (looked !== path) return "unsure";
+      return entry.isDirectory ? "no" : "yes";
     }
-    return true;
+    return "unsure";
   };
+}
+
+/**
+ * Whether there's a file at `path`, when {@link fileFinder} can't say, as of hidden names that most
+ * hosts leave out of a list (#3249): by `RNFR`, the first half of a rename, which every file
+ * published needs of the host too. With no second half, nothing is renamed. Accepted, it says so only
+ * on a host that refuses a name nobody gave a file. One without it, or busy, leaves it `unsure`.
+ */
+async function askByRename(client: Client, path: string): Promise<Presence> {
+  const ask = async (name: string): Promise<Presence> => {
+    const { code, message } = await client.sendIgnoringError(`RNFR ${name}`);
+    if (code === CLOSING) throw new FTPError({ code, message });
+    if (code === GO_ON) return "yes";
+    return code === UNAVAILABLE || code === 551 ? "no" : "unsure";
+  };
+  const answer = await ask(path);
+  if (answer !== "yes") return answer;
+  return (await ask(`${path}.webforge-none`)) === "no" ? "yes" : "unsure";
 }
 
 /** The destination's folder over `client`, by absolute paths: `ensureDir` moves the cwd. */
 function remoteFolder(client: Client, root: string, maxReadBytes?: number): RemoteFolder {
   const at = (path: string) => posix.join(root, path);
-  const mayBeThere = fileFinder(client, at);
+  const find = fileFinder(client, at);
+  const upload = async (to: string, data: Uint8Array) => {
+    await client.uploadFrom(Readable.from(inPieces(data, PIECE_BYTES)), to);
+  };
   /** Folders known to be there: `ensureDir` walks the path a folder at a time, every call. */
   const made = new Set<string>();
   return {
@@ -208,38 +231,57 @@ function remoteFolder(client: Client, root: string, maxReadBytes?: number): Remo
       }
       return file.whole();
     },
-    async write(path, data) {
-      const send = (to: string) =>
-        client.uploadFrom(Readable.from(inPieces(data, PIECE_BYTES)), to).then(() => undefined);
-      if (path === HTACCESS_FILE) {
-        return replaceRules({
-          send: (to) => send(at(to)),
-          rename: (from) =>
-            client.rename(at(from), at(path)).then(
-              () => true,
-              (error: unknown) => {
-                if (error instanceof FTPError) return false;
-                throw error;
-              },
-            ),
-          remove: (old) => client.remove(at(old)),
-        });
+    async isThere(path) {
+      const found = await find(path);
+      return found === "unsure" ? askByRename(client, at(path)) : found;
+    },
+    async send(path, data) {
+      let replies = "";
+      const hear = (reply: Buffer | string) => {
+        replies += String(reply);
+      };
+      const { socket } = client.ftp;
+      socket.on("data", hear);
+      try {
+        await upload(at(path), data);
+        return { sent: true };
+      } catch (error) {
+        // Before the host's go-ahead (150 or 125), a lasting refusal (5xx) touched nothing. Another
+        // failure may have: a host may empty the file, then find it can't open the data connection.
+        const goAhead = /^1\d\d/m.test(replies);
+        if (!goAhead && error instanceof FTPError && error.code >= 500) {
+          return { sent: false, refusal: error };
+        }
+        throw error;
+      } finally {
+        socket.off("data", hear);
       }
+    },
+    async rename(from, to) {
+      try {
+        await client.rename(at(from), at(to));
+        return true;
+      } catch (error) {
+        if (error instanceof FTPError && error.code !== CLOSING) return false;
+        throw error;
+      }
+    },
+    async write(path, data) {
       const target = at(path);
-      const upload = at(uploadPathFor(path));
+      const beside = at(uploadPathFor(path));
       const folder = posix.dirname(target);
       if (!made.has(folder)) {
         await client.ensureDir(folder);
         made.add(folder);
       }
-      await send(upload);
+      await upload(beside, data);
       try {
-        await client.rename(upload, target);
+        await client.rename(beside, target);
       } catch (error) {
         // Some servers won't rename over a file: replace it in two steps.
         if (!(error instanceof FTPError)) throw error;
         await client.remove(target, true);
-        await client.rename(upload, target);
+        await client.rename(beside, target);
       }
     },
     async remove(path) {
@@ -249,7 +291,8 @@ function remoteFolder(client: Client, root: string, maxReadBytes?: number): Remo
       } catch (error) {
         if (!(error instanceof FTPError)) throw error;
       }
-      return (await mayBeThere(path)) ? "refused" : "gone";
+      // Unsure counts as there: taken for gone, the file would never be looked for again.
+      return (await find(path)) === "no" ? "gone" : "refused";
     },
     isRefusal: (error) => ftpErrorCode(error) === "rejected",
   };

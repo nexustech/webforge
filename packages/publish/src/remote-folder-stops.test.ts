@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OLD_RULES_COPY, RULES_COPY } from "./host-rules.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import {
   MANIFEST_FILE,
@@ -70,6 +71,22 @@ function hostOf(twoStep = false) {
       });
     },
     remove: async (path) => step(() => (stored.delete(path) ? "removed" : "gone")),
+    isThere: async (path) => (stored.has(path) ? "yes" : "no"),
+    send: async (path, data) => {
+      const text = decode(data);
+      step(() => stored.set(path, ""));
+      step(() => stored.set(path, text.slice(0, text.length >> 1)));
+      step(() => stored.set(path, text));
+      return { sent: true };
+    },
+    rename: async (from, to) => {
+      if (twoStep && stored.has(to)) return false;
+      step(() => {
+        stored.set(to, stored.get(from) ?? "");
+        stored.delete(from);
+      });
+      return true;
+    },
     isRefusal: () => false,
   };
   return {
@@ -150,6 +167,151 @@ describe("a publish stopped at every step a server takes (#3177)", () => {
   );
 });
 
+describe("a publish stopped as it changes the host's own .htaccess (#3249)", () => {
+  const OWN = "AuthType Basic\n";
+  const next: Version = { ...EARLIER, rules: "next rules" };
+  /** A host whose rename won't replace a file, with EARLIER published over the owner's rules. */
+  const withOwn = async () => {
+    const host = hostOf(true);
+    host.stored.set(".htaccess", OWN);
+    await publish(host.folder, EARLIER);
+    return host;
+  };
+  /** Publishes `version`, dropping the connection after `steps`: the event it ended with, if it did. */
+  const stoppedAfter = async (
+    host: ReturnType<typeof hostOf>,
+    version: Version,
+    steps?: number,
+  ): Promise<PublishEvent | undefined> => {
+    host.dropAfter(steps);
+    try {
+      return (await publish(host.folder, version)).at(-1);
+    } catch {
+      return undefined;
+    } finally {
+      host.dropAfter();
+    }
+  };
+  const isCopy = (path: string) => path.endsWith(".webforge-upload");
+  const isWhole = (text: string | undefined) => text?.endsWith(OWN) === true;
+
+  it("puts it right wherever it stops, and wherever the next one does", async () => {
+    const right = await withOwn();
+    await publish(right.folder, next);
+    const wrong: string[] = [];
+    let first = 0;
+    for (let finished = false; !finished; first += 1) {
+      for (let second = 0, settled = false; !settled; second += 1) {
+        const host = await withOwn();
+        finished = (await stoppedAfter(host, next, first)) !== undefined;
+        settled = (await stoppedAfter(host, next, second)) !== undefined;
+        const { stored } = host;
+        if (!isWhole(stored.get(".htaccess")) && !isWhole(stored.get(RULES_COPY))) {
+          wrong.push(`lost after ${first}, then ${second}`);
+        }
+        await publish(host.folder, next);
+        if (stored.get(".htaccess") !== right.stored.get(".htaccess")) {
+          wrong.push(`not right after ${first}, then ${second}`);
+        }
+        if ([...stored.keys()].some(isCopy)) wrong.push(`a copy after ${first}, then ${second}`);
+      }
+    }
+
+    expect(wrong).toEqual([]);
+    expect(first).toBeGreaterThan(8);
+  });
+
+  it("says so once whenever it put the file back, and not otherwise", async () => {
+    const wrong: string[] = [];
+    let times = 0;
+    for (let steps = 0, finished = false; !finished; steps += 1) {
+      const host = await withOwn();
+      finished = (await stoppedAfter(host, next, steps)) !== undefined;
+      const broken = !isWhole(host.stored.get(".htaccess"));
+      if (broken) times += 1;
+
+      const told = await stoppedAfter(host, next);
+      const again = await stoppedAfter(host, next);
+
+      if ((told as { rulesPutBack?: true }).rulesPutBack !== (broken || undefined)) {
+        wrong.push(`after ${steps} steps`);
+      }
+      if (again !== undefined && "rulesPutBack" in again) wrong.push(`twice, after ${steps} steps`);
+    }
+
+    expect(wrong).toEqual([]);
+    // Removed, emptied as it's opened, and half of it sent.
+    expect(times).toBeGreaterThan(1);
+  });
+
+  /** `.htaccess` part-written beside its copy, as a stop in the middle leaves them. */
+  const halfWritten = async () => {
+    const host = await withOwn();
+    const whole = host.stored.get(".htaccess") ?? "";
+    host.stored.set(RULES_COPY, whole);
+    host.stored.set(".htaccess", whole.slice(0, 30));
+    const { rulesSettled: _settled, ...list } = JSON.parse(host.stored.get(MANIFEST_FILE) ?? "");
+    host.stored.set(MANIFEST_FILE, JSON.stringify(list));
+    return host;
+  };
+
+  it("says so with the next that goes live, when the one that put it back stopped after", async () => {
+    const host = await halfWritten();
+    const remove = async () => {
+      throw new Error("The connection dropped");
+    };
+    const files = KEPT;
+    await expect(
+      publish({ ...host.folder, remove }, { files, rules: EARLIER.rules }),
+    ).rejects.toThrow();
+    expect(isWhole(host.stored.get(".htaccess"))).toBe(true);
+    // Stopped again, with files of its own sent.
+    const changed = { ...EARLIER, files: { ...KEPT, ...CHANGED } };
+    await expect(publish({ ...host.folder, remove }, changed)).rejects.toThrow();
+
+    expect((await publish(host.folder, changed)).at(-1)).toHaveProperty("rulesPutBack", true);
+    expect((await publish(host.folder, changed)).at(-1)).not.toHaveProperty("rulesPutBack");
+  });
+
+  it("is too late to cancel once there's a file put back to tell of", async () => {
+    const host = await withOwn();
+    const list = JSON.parse(host.stored.get(MANIFEST_FILE) ?? "");
+    host.stored.set(MANIFEST_FILE, JSON.stringify({ ...list, rulesPutBack: true }));
+    const controller = new AbortController();
+    const folder: RemoteFolder = {
+      ...host.folder,
+      write: async (path, data) => {
+        controller.abort();
+        await host.folder.write(path, data);
+      },
+    };
+    let last: PublishEvent | undefined;
+    const run = publishToFolder(folder, outputOf(EARLIER), controller.signal, destination);
+    for await (const event of run) last = event;
+
+    expect(last).toMatchObject({ type: "published", rulesPutBack: true, nothingChanged: true });
+  });
+
+  it("looks for a copy only after a publish that stopped", async () => {
+    const host = await withOwn();
+    const read: string[] = [];
+    const folder: RemoteFolder = {
+      ...host.folder,
+      read: async (path) => {
+        read.push(path);
+        return host.folder.read(path);
+      },
+    };
+    await publish(folder, next);
+    expect(read).toEqual([MANIFEST_FILE, ".htaccess"]);
+
+    await stoppedAfter(host, { ...next, files: { ...EARLIER.files, ...CHANGED } }, 6);
+    read.length = 0;
+    await publish(folder, next);
+    expect(read.filter(isCopy)).toEqual([RULES_COPY, OLD_RULES_COPY]);
+  });
+});
+
 describe("the list left under its upload name (#3177)", () => {
   const upload = uploadPathFor(MANIFEST_FILE);
 
@@ -224,21 +386,28 @@ describe("what stopping a publish over a connection means (#3177)", () => {
     const close = vi.fn(() => fail(new Error("The connection closed")));
     const request = async <T>(what: string, act: () => Promise<T>): Promise<T> => {
       await Promise.race([closed, before(what, controller)]);
-      return Promise.race([closed, act()]);
+      const answer = await Promise.race([closed, act()]);
+      answered();
+      return answer;
     };
+    let answered = () => {};
     const connection = {
-      open: async (movedOn: () => void): Promise<RemoteFolder> => ({
-        read: (path) => request(`read ${path}`, () => host.folder.read(path)),
-        write: async (path, data) => {
-          await request(`write ${path}`, () => host.folder.write(path, data));
-          movedOn();
-        },
-        remove: (path) => request(`remove ${path}`, () => host.folder.remove(path)),
-        isRefusal: (error) => error instanceof Error && error.message === "Refused",
-      }),
+      open: async (movedOn: () => void): Promise<RemoteFolder> => {
+        answered = movedOn;
+        return opened;
+      },
       close,
       errorCode: (error: unknown) =>
         error instanceof Error && error.message === "Refused" ? ("rejected" as const) : undefined,
+    };
+    const opened: RemoteFolder = {
+      read: (path) => request(`read ${path}`, () => host.folder.read(path)),
+      write: (path, data) => request(`write ${path}`, () => host.folder.write(path, data)),
+      remove: (path) => request(`remove ${path}`, () => host.folder.remove(path)),
+      isThere: (path) => request(`ask ${path}`, () => host.folder.isThere(path)),
+      send: (path, data) => request(`send ${path}`, () => host.folder.send(path, data)),
+      rename: (from, to) => request(`write ${to}`, () => host.folder.rename(from, to)),
+      isRefusal: (error) => error instanceof Error && error.message === "Refused",
     };
     const movedOn = vi.fn();
     const run = publishOver(connection, outputOf(version), destination, controller.signal, movedOn);

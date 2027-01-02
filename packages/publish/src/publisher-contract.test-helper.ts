@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { join } from "node:path";
 import { shortLimit } from "@webforge/test-utils/vitest";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { RULES_COPY } from "./host-rules.js";
 import type { BuildOutput, PublishEvent, Publisher } from "./publisher.js";
 import { MANIFEST_FILE, uploadPathFor } from "./remote-folder.js";
 
@@ -27,25 +28,29 @@ export type PublisherUnderTest<D extends FolderDestination> = {
   readonly password: string;
   /**
    * The test server, for a test to drop its connections, have them answer nothing more, hold a
-   * request by its name until what's given for it settles, or refuse one by its name and path.
+   * request by its name until what's given for it settles, refuse one by its name and path, or cut
+   * short a file sent to a path.
    */
   readonly server: () => {
     drop(): void;
     silence(): void;
     hold(next?: (request: string) => Promise<unknown> | undefined): void;
     refuse(next?: (request: string, path: string) => boolean): void;
+    cut(
+      next?: (path: string) => { readonly after: number; readonly drop?: boolean } | undefined,
+    ): void;
   };
 };
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 /** A site's files, as the export builds them. */
-const build = (files: Record<string, string>): BuildOutput => ({
+export const build = (files: Record<string, string>): BuildOutput => ({
   files: new Map(Object.entries(files).map(([path, content]) => [path, bytes(content)])),
 });
 
 /** Runs a publish to its end: its events, or the error it stopped with. */
-async function run(
+export async function run(
   publishing: AsyncIterable<PublishEvent>,
 ): Promise<{ readonly events: PublishEvent[]; readonly error?: unknown }> {
   const events: PublishEvent[] = [];
@@ -377,8 +382,9 @@ export function describePublisherContract<D extends FolderDestination>(
       const refusing = (change: "remove" | "write", ...paths: string[]) => {
         const { server } = under();
         const requests = { remove: /^(DELE|REMOVE)$/, write: /^(STOR|OPEN)$/ };
+        const copyOf = (path: string) => (path === ".htaccess" ? RULES_COPY : uploadPathFor(path));
         const refused = new Set(
-          paths.map((path) => `/site/${change === "write" ? uploadPathFor(path) : path}`),
+          paths.map((path) => `/site/${change === "write" ? copyOf(path) : path}`),
         );
         server().refuse((request, path) => requests[change].test(request) && refused.has(path));
         onTestFinished(() => server().refuse());
@@ -520,7 +526,7 @@ export function describePublisherContract<D extends FolderDestination>(
         async ({ on }) => {
           const { server, siteFolder } = under();
           const htaccess = join(siteFolder(), ".htaccess");
-          const upload = uploadPathFor(".htaccess");
+          const upload = RULES_COPY;
           onTestFinished(() => {
             server().refuse();
             rmSync(htaccess, { force: true });
@@ -553,8 +559,8 @@ export function describePublisherContract<D extends FolderDestination>(
           if (on) expect(refused.error).toMatchObject({ code: "rules-refused", partWay: true });
           else {
             expect(refused.events.at(-1)).toMatchObject({ type: "published" });
-            // The host was asked to change it, so it's not sworn that nothing did.
-            expect(refused.events.at(-1)).not.toHaveProperty("nothingChanged");
+            // Asked to change it, the host refused, and it's read again to be sure.
+            expect(refused.events.at(-1)).toHaveProperty("nothingChanged", true);
           }
           expect(onHost(".htaccess")).toBe(before);
           expect(there(upload)).toBe(false);

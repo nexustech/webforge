@@ -12,6 +12,7 @@ import {
   type Stats,
   statSync,
   unlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { type AddressInfo, createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -97,6 +98,8 @@ type ServerOptions = {
   readonly onTaken?: (bytes: number) => Promise<void>;
   /** Lists folders by `MLSD`, as newer servers do, and says so in `FEAT`; by `LIST` without it. */
   readonly mlsd?: boolean;
+  /** Lists hidden names too, which most hosts leave out. */
+  readonly listsHidden?: boolean;
 };
 
 /** What the command named `name` (`STOR`, `RNTO`) waits for before it's served, if anything. */
@@ -108,12 +111,19 @@ type HoldCommand = (name: string) => Promise<unknown> | undefined;
  */
 type RefuseCommand = (name: string, path: string) => string | boolean | undefined;
 
+/**
+ * How sending a file to `path` (`/site/.htaccess`) goes wrong, if it does: once the server has kept
+ * `after` bytes of it, it says the write failed, or drops the connection (`drop`).
+ */
+type CutWrite = (path: string) => { readonly after: number; readonly drop?: boolean } | undefined;
+
 function serve(
   session: Session,
   root: string,
   options: ServerOptions,
   hold: HoldCommand,
   refuse: RefuseCommand,
+  cut: CutWrite,
 ) {
   const local = (path: string) => join(root, posix.resolve(session.cwd, path));
   const reply = (line: string) => session.control.write(`${line}\r\n`);
@@ -144,7 +154,7 @@ function serve(
     return waiting?.socket;
   };
 
-  /** Sends what's in the folder at `path`, a line each, without its hidden names, as some hosts do. */
+  /** Sends what's in the folder at `path`, a line each, its hidden names only as the options say. */
   const sendList = async (path: string, line: (name: string, stats: Stats) => string) => {
     const socket = await takeData();
     if (socket === undefined) return void reply("425 No data connection");
@@ -155,7 +165,9 @@ function serve(
       return;
     }
     reply("150 Listing");
-    const names = readdirSync(at).filter((name) => !name.startsWith("."));
+    const names = readdirSync(at).filter(
+      (name) => options.listsHidden === true || !name.startsWith("."),
+    );
     const lines = names.map((name) => `${line(name, statSync(join(at, name)))}\r\n`);
     socket.end(lines.join(""), () => reply("226 Listed"));
   };
@@ -218,6 +230,24 @@ function serve(
     STOR: async (path) => {
       const socket = await takeData();
       if (socket === undefined) return void reply("425 No data connection");
+      const cutting = cut(path);
+      if (cutting !== undefined) {
+        // Emptied as it's opened, as a real server does, before the go-ahead.
+        writeFileSync(local(path), "");
+        reply("150 Sending");
+        let kept = Buffer.alloc(0);
+        socket.on("error", () => undefined);
+        socket.on("data", (chunk: Buffer) => {
+          kept = Buffer.concat([kept, chunk]);
+        });
+        socket.on("end", () => {
+          writeFileSync(local(path), kept.subarray(0, cutting.after));
+          socket.end();
+          if (cutting.drop === true) session.control.destroy();
+          else reply("552 Disk full");
+        });
+        return;
+      }
       reply("150 Sending");
       const file = createWriteStream(local(path));
       const { onTaken } = options;
@@ -346,6 +376,7 @@ export async function startFtpServer(options: ServerOptions) {
   const sessions = new Set<Session>();
   let hold: HoldCommand = () => undefined;
   let refuse: RefuseCommand = () => undefined;
+  let cut: CutWrite = () => undefined;
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -368,6 +399,7 @@ export async function startFtpServer(options: ServerOptions) {
       options,
       (name) => hold(name),
       (name, path) => refuse(name, path),
+      (path) => cut(path),
     );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -390,6 +422,10 @@ export async function startFtpServer(options: ServerOptions) {
     /** Refuses each command that `next` gives a refusal for; none, without it. */
     refuse(next: RefuseCommand = () => undefined) {
       refuse = next;
+    },
+    /** Cuts short each file sent that `next` gives a cut for; none, without it. */
+    cut(next: CutWrite = () => undefined) {
+      cut = next;
     },
     async stop() {
       this.drop();

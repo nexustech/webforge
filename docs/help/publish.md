@@ -113,7 +113,7 @@ If you close {appName} or your site, or open another site, once your website has
 If you choose **Close Anyway**, or {appName} is closed by your computer shutting down:
 
 - **On a web host,** the publish stops where it is, so your website may be a mix of old and new, or unfinished if it was your first publish there. The next time you open your site, {appName} tells you, with the destination and the date. Publish again to finish. It tells you each time you open the site, until you publish there again and your site is live.
-- **On Netlify,** your site may still go live. {appName} asks Netlify the next time you open your site, and tells you whether what you sent went live, and if the website has been published again since. If you've published there again and that went live, it doesn't mention the earlier one. Until then, [Version History](version-history.md#versions-appname-saves-for-you) lists what you sent as **Sent, may not be live**.
+- **On Netlify,** your site may still go live. {appName} asks Netlify the next time you open your site, and tells you whether what you sent went live, and if the website has been published again since. If you've published there again and that went live, it doesn't mention the earlier one, unless the earlier one is what your website shows. Until then, [Version History](version-history.md#versions-appname-saves-for-you) lists what you sent as **Sent, may not be live**.
 
 ### If publishing doesn't work
 
@@ -125,6 +125,10 @@ If the connection drops while Netlify is finishing, or Netlify takes a long time
 - **Your host wouldn't let {appName} change `.htaccess`:** your pages were sent, but old pages haven't been removed yet, and old addresses may not work as they should. There are two ways out:
   - Ask your host to let your account change `.htaccess`, then publish again.
   - Or click **Edit…**, turn off **Redirect old addresses on Apache hosts (.htaccess)** and publish again. That finishes the publish and removes the old pages. Lines {appName} wrote in `.htaccess` before stay there and go on working, until your host lets it take them out.
+
+  If your host won't let {appName} read that file, and no page has an old address to send on, {appName} leaves the file alone and doesn't mention it. Lines it wrote there earlier stay too. To take them out, ask your host to delete the block between the `# BEGIN` and `# END` lines with {appName}'s name.
+- **Publishing stopped while {appName} was changing `.htaccess`:** part of that file may be missing, so your website may not open, or a password on it may not work. {appName} keeps a whole copy beside it, `.htaccess.webforge-upload`. Publish again, and {appName} puts the file back from the copy. **Your Site Is Live** then says so: if you deleted or changed `.htaccess` yourself in the meantime, check that it's as you want it. If the message comes back, ask your host to restore `.htaccess` from that copy. Don't delete the copy yourself: it may be the only whole one.
+- **Your host wouldn't let {appName} read `.webforge-publish.json`:** that's its list of what it put in your website's folder. Nothing was sent, as without the list {appName} can't tell which old pages to remove, or whether the folder has another site in it. Ask your host to let your account read the file, then publish again. If your host can't do that, and the folder holds only this site, ask it to delete the file instead. The next publish then sends everything again, and pages you've removed from your site since you last published stay online until you delete them in your host's file manager.
 
 Only one publish runs at a time. If you click **Publish** before the last one, or its **Cancel**, has finished, {appName} says so: wait for it, then publish again.
 
