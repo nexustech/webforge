@@ -45,6 +45,8 @@ export type MockNetlify = {
    * too late, as it has gone live, or stops it (#3144).
    */
   holdDeploy(whenCancelled: "too-late" | "stops"): void;
+  /** Ends every deploy still at work, in `state` (`error`, say), or live (#3178). */
+  finishDeploys(state?: string): void;
   /** Every request so far: method and path below `/api/v1`. */
   readonly requests: readonly { readonly method: string; readonly path: string }[];
   close(): Promise<void>;
@@ -169,6 +171,7 @@ async function startMockNetlify(): Promise<MockNetlify> {
       fake.processing(Number.POSITIVE_INFINITY);
       fake.cancelling(whenCancelled);
     },
+    finishDeploys: (state) => fake.finishDeploys(state),
     requests: fake.requests,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };

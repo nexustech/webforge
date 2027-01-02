@@ -3,7 +3,7 @@ import { appEvents } from "../../shared/ipc/app.js";
 import type { ProjectEvent } from "../../shared/ipc/project.js";
 import type { EventArgs } from "../../shared/ipc-event.js";
 import type { FlushAnswer } from "../flush-on-close.js";
-import type { UnsavedChoice } from "../unsaved-question.js";
+import type { Leaving, LeavingChoice } from "../unsaved-question.js";
 import { inlineSiteReaders } from "./site-readers.test-helper.js";
 import { createSiteSwitch, type SiteSwitchOptions } from "./site-switch.js";
 
@@ -11,14 +11,17 @@ function setUp(
   path: string | undefined,
   capture: (signal: AbortSignal) => Promise<Uint8Array | undefined>,
   captureTimeoutMs?: number,
-  unsaved: { flush?: FlushAnswer; choice?: UnsavedChoice } = {},
+  unsaved: { flush?: FlushAnswer; choice?: "stay" | "leave"; publishing?: true } = {},
 ) {
   const order: string[] = [];
   const requestFlush = vi.fn(async () => {
     order.push("flush");
     return unsaved.flush ?? "saved";
   });
-  const askUnsaved = vi.fn(async () => {
+  const askUnsaved = vi.fn(async (leaving: Leaving): Promise<LeavingChoice> => {
+    const publishing = unsaved.publishing === true && leaving.publishingAgreed !== true;
+    if (!leaving.unsaved && !publishing) return "nothing";
+    leaving.onAsk?.();
     order.push("ask");
     return unsaved.choice ?? "stay";
   });
@@ -32,7 +35,7 @@ function setUp(
       stopReadingVersions: () => void order.push("stop reading versions"),
     },
     requestFlush,
-    askUnsaved,
+    question: { ask: askUnsaved },
     capture,
     recent: { saveThumbnail },
     pageReplaced: () => undefined,
@@ -125,6 +128,33 @@ describe("createSiteSwitch", () => {
     ]);
   });
 
+  it("asks about a publish under way once, and pictures the site, which is saved (#3178)", async () => {
+    const jpeg = async () => new Uint8Array([0xff, 0xd8]);
+    const publishing = { choice: "leave", publishing: true } as const;
+    const { siteSwitch, order } = setUp("/sites/a.wforge", jpeg, undefined, publishing);
+    expect(await siteSwitch.switches.beforeSwitch()).toBe("left-publishing");
+    expect(order.slice(1)).toEqual([
+      "flush",
+      "project:asking-unsaved",
+      "ask",
+      "project:chosen",
+      "thumbnail",
+    ]);
+    // Once the new site is made: saved again, and asked nothing more.
+    order.length = 0;
+    expect(await siteSwitch.switches.saveAgain("left-publishing")).toBe("left-publishing");
+    expect(order).toEqual(["stop reading versions", "flush"]);
+  });
+
+  it("asks about changes that then can't be saved, though a publish was let go (#3178)", async () => {
+    const { siteSwitch } = setUp("/sites/a.wforge", async () => undefined, undefined, {
+      flush: "not-saved",
+      choice: "leave",
+      publishing: true,
+    });
+    expect(await siteSwitch.switches.saveAgain("left-publishing")).toBe("left-unsaved");
+  });
+
   it("drops the switch that waited while it asked, once the person keeps working (#3018)", async () => {
     const unsaved = { flush: "not-saved", choice: "stay" } as const;
     const { siteSwitch, askUnsaved } = setUp(
@@ -148,7 +178,7 @@ describe("createSiteSwitch", () => {
   it("goes on without asking when the window doesn't answer, as nobody knows (#3018)", async () => {
     const hung = setUp("/sites/a.wforge", async () => undefined, undefined, { flush: "no-answer" });
     expect(await hung.siteSwitch.leaveSite()).toBe("go");
-    expect(hung.askUnsaved).not.toHaveBeenCalled();
+    expect(hung.order).not.toContain("ask");
   });
 
   it("goes on without a thumbnail when there is none or capturing fails", async () => {
@@ -208,7 +238,7 @@ describe("createSiteSwitch", () => {
       currentPath: () => undefined,
       readers: inlineSiteReaders(),
       requestFlush: async () => "saved",
-      askUnsaved: async () => "leave",
+      question: { ask: async () => "leave" },
       capture: async () => undefined,
       recent: { saveThumbnail: async () => undefined },
       pageReplaced: () => undefined,

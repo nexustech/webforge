@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Publish
@@ -98,7 +98,7 @@ Where your text uses `{year}`, your published site shows the year you published 
 
 - **It stopped in time:** the notice closes, and your website stays as it was.
 - **It was too late:** **Your Site Is Live** opens and says so. To go back, open [Version History](version-history.md#publishing-an-earlier-version) and republish the version you want.
-- **{appName} couldn't tell:** it says so, naming the destination, and the message stays until you close it, or until you publish there again and your site is live. Open that website to see whether it has changed.
+- **{appName} couldn't tell:** it says so, naming the destination, and the message stays until you close it, or until you publish there again and your site is live. Open that website to see whether it has changed. {appName} also asks Netlify again, and tells you if it finds out (see [If you close your site while it's publishing](#if-you-close-your-site-while-its-publishing)).
 
 **On a web host** (FTP, FTPS or SFTP), your files replace the old ones as they're sent.
 
@@ -106,9 +106,20 @@ Where your text uses `{year}`, your published site shows the year you published 
 - **Part-way,** it stops at once too, but the files already sent stay on your website. {appName} says that publishing stopped part-way, and the message stays until you close it, or until you publish there again and your site is live. Publish again to finish, or [republish an earlier version](version-history.md#publishing-an-earlier-version): either puts every page right.
 - **After the last file,** it's too late: your new website is live. {appName} finishes removing old files, and **Your Site Is Live** opens and says that **Cancel** came too late. If nothing on your website needed changing, it doesn't say that.
 
+### If you close your site while it's publishing
+
+If you close {appName} or your site, or open another site, once your website has begun to change, {appName} asks first: _Your site is still being published. Close anyway?_ **Wait** leaves your site open and lets the publish finish. If the publish finishes while you're being asked, the question closes by itself and your site stays open. Before anything has changed on your website, closing stops the publish and nothing is asked.
+
+If you choose **Close Anyway**, or {appName} is closed by your computer shutting down:
+
+- **On a web host,** the publish stops where it is, so your website may be a mix of old and new, or unfinished if it was your first publish there. The next time you open your site, {appName} tells you, with the destination and the date. Publish again to finish. It tells you each time you open the site, until you publish there again and your site is live.
+- **On Netlify,** your site may still go live. {appName} asks Netlify the next time you open your site, and tells you whether what you sent went live, and if the website has been published again since. Until then, [Version History](version-history.md#versions-appname-saves-for-you) lists what you sent as **Sent, may not be live**.
+
 ### If publishing doesn't work
 
 {appName} says what went wrong and what to do, such as checking the user name, password or folder in **Edit…**, or publishing again once your internet connection is back. If it stopped for no reason it can name, it says how far it got: before anything was sent, while sending your files, or after sending them, while checking your site is live. Publishing again sends whatever didn't arrive. If your web host may already have some of the changes, {appName} says that too, and the message stays until you close it, or until you publish there again and your site is live.
+
+If the connection drops while Netlify is finishing, or Netlify takes a long time, your website may have changed all the same. {appName} says so, naming the destination: open that website to see. It goes on asking Netlify for two minutes, and again the next time you open your site, and tells you what happened.
 
 - **Your host sent a file that's far too large:** {appName} reads two small files in your website's folder, `.webforge-publish.json` and `.htaccess`. One of them has grown far past its size, or your host never stopped sending it. Ask your host to check both. Don't delete `.webforge-publish.json` yourself: it's the list of what {appName} put there, and without it pages you've deleted stay online.
 - **Your host wouldn't let {appName} change `.htaccess`:** your pages were sent, but old pages haven't been removed yet, and old addresses may not work as they should. There are two ways out:

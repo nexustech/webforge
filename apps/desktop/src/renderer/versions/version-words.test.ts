@@ -7,9 +7,15 @@ describe("what Version History calls things (4.6)", () => {
   it("names a version by its name, or by why it was saved", () => {
     expect(versionName({ name: "Before the menu", reason: "manual" })).toBe("Before the menu");
     expect(versionName({ name: "", reason: "daily" })).toBe(t("versionHistory.reason.daily"));
-    expect(versionName({ name: "", reason: "on-publish" })).toBe(
+    const published = { at: "2027-01-02T10:00:00.000Z" };
+    expect(versionName({ name: "", reason: "on-publish", published })).toBe(
       t("versionHistory.reason.onPublish"),
     );
+  });
+
+  it("doesn't call one sent to Netlify published until it's known to be live (#3178)", () => {
+    expect(versionName({ name: "", reason: "on-publish" })).toBe("Sent, may not be live");
+    expect(versionName({ name: "Spring", reason: "on-publish" })).toBe("Spring");
   });
 
   it("names a renamed version by the person's name, its saved name still to hand (#1484)", () => {

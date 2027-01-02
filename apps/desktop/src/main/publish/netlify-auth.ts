@@ -16,7 +16,7 @@ const KEEP_MS = 30 * 60_000;
  * long as the check of an AI key. Without it, one that never answers held the person for minutes.
  * Signing in through the browser isn't one of these: it waits for the person, who has Cancel Sign-In.
  */
-const CALL_LIMIT_MS = 30_000;
+export const CALL_LIMIT_MS = 30_000;
 
 /** What Netlify sign-in needs from the main process. */
 export type NetlifySignInsOptions = {

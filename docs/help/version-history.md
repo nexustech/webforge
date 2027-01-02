@@ -4,7 +4,7 @@ id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
 related: [undo-and-history, saving-and-backups, publish, settings, what-you-get]
-updated: 2026-12-31
+updated: 2027-01-02
 ---
 
 # Version History
@@ -34,6 +34,7 @@ A version holds your latest changes, so while they [can't be saved](saving-and-b
 - **Before theme changes:** before you first change the theme. If saving it takes more than a moment, the place you made the change says _Saving a version first…_ until it's done, and your change is made then. A change you confirm waits for its _Before_ version too; one made in the Site panel, such as deleting a page, says so there.
 - **Before a restore:** before you go back to another version.
 - **Published:** the site as it was when you [published](publish.md) it.
+- **Sent, may not be live:** the site as it was sent to Netlify, when {appName} hasn't heard whether it went live, such as when [you close your site while it's publishing](publish.md#if-you-close-your-site-while-its-publishing). It becomes _Published_ once Netlify says it did. If it didn't, {appName} tells you and removes the version, unless you've renamed or kept it.
 - **Before _app_'s changes:** before an [AI app](ai-apps.md) first changes your site after you open it, and when you allow an app's [many changes at once](ai-apps.md#many-changes-at-once), named after them.
 
 {appName} keeps the last 20 of these for each site and deletes older ones. Change how many in **Settings › Version History › Versions kept**, from 5 to 100. The version your live site came from is always kept: the newest _Published_ one, and any version you published again since. So is any you [keep](#keeping-a-version-saved-for-you), which doesn't count towards the 20.

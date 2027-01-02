@@ -35,3 +35,31 @@ export async function answerSystemBox(
       ),
   };
 }
+
+/**
+ * Leaves main's next question up, unanswered, in place of the system's own box, until main takes it
+ * down itself: `up` says whether it still is.
+ */
+export async function leaveSystemBoxUp(app: WebforgeApp): Promise<{ up(): Promise<boolean> }> {
+  await app.evaluate(({ dialog }) => {
+    const box = { up: false };
+    Object.assign(globalThis, { e2eSystemBox: box });
+    Object.assign(dialog, {
+      showMessageBox: (...args: unknown[]) =>
+        new Promise((resolve) => {
+          const { signal, cancelId } = args.at(-1) as { signal?: AbortSignal; cancelId?: number };
+          box.up = true;
+          signal?.addEventListener("abort", () => {
+            box.up = false;
+            resolve({ response: cancelId, checkboxChecked: false });
+          });
+        }),
+    });
+  });
+  return {
+    up: () =>
+      app.evaluate(
+        () => (globalThis as unknown as { e2eSystemBox: { up: boolean } }).e2eSystemBox.up,
+      ),
+  };
+}

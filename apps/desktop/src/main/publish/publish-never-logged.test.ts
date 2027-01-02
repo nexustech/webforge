@@ -7,6 +7,7 @@ import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import type { WorkerProcess } from "../worker-process.js";
 import { publishRunFeature } from "./publish-run.js";
+import { unwatchedFollowing } from "./publish-run.test-helper.js";
 
 // A publish job carries the destination's sign-in to the worker (ADR 0018 §1). Nothing on its way
 // may log it: not the channel when the worker times out, exits or answers wrongly, nor the
@@ -73,6 +74,7 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
     const lines = loggedLines();
     const fake = fakeIpc();
     publishRunFeature({
+      ...unwatchedFollowing(),
       netlifyApi: undefined,
       site: () => ({
         withStore: async () => {
@@ -103,6 +105,45 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
     );
 
     expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).not.toContain(MARKER);
+  });
+
+  it("not when what became of an earlier publish can't be read, for whatever reason (#3178)", async () => {
+    const lines = loggedLines();
+    const fake = fakeIpc();
+    const following = unwatchedFollowing();
+    const refuse = async () => {
+      throw new Error(`could not read with ${MARKER}`);
+    };
+    publishRunFeature({
+      ...following,
+      unsettled: { ...following.unsettled, isEmpty: refuse },
+      netlifyApi: undefined,
+      site: () => ({
+        withStore: refuse,
+        staleReason: () => undefined,
+        readMedia: async () => undefined,
+        saveVersion: async () => ({ status: "failed", reason: "unknown" }),
+      }),
+      secrets: { signInFor: refuse },
+      trusted: async () => () => false,
+      fontsOf: async () => ({ fonts: [], families: [] }),
+      drawOwn: async () => ({ status: "drawn" }),
+      runner: { publish: vi.fn(), checkDrawings: vi.fn() },
+      sendProgress: vi.fn(),
+      versionsKept: () => 30,
+      flush: async () => "saved",
+      openExternal: async () => undefined,
+      holdManifest: () => () => undefined,
+    }).register?.(fake.ipc, trustedSender);
+
+    await fake.invoke(
+      publishChannels.settle,
+      "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f",
+      { opening: true },
+    );
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("\n")).not.toContain(MARKER);
   });

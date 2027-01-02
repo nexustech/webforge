@@ -2,6 +2,7 @@ import type { StoredMedia } from "@webforge/pipeline";
 import {
   type JobOf,
   type OutcomeOf,
+  type PublishPoint,
   type WorkerJob,
   type WorkerJobType,
   workerJobSchema,
@@ -23,6 +24,8 @@ export type JobContext = {
    * as often as it moves: it's told at most once a second.
    */
   readonly movedOn: () => void;
+  /** Tells the main process that a publish is about to pass `point` (#3178). */
+  readonly onPoint: (point: PublishPoint) => void;
 };
 
 /**
@@ -72,6 +75,7 @@ export function createJobDispatch<T extends WorkerJobType>(
         }),
       signal: cancelled.signal,
       onProgress: (progress) => post({ message: "progress", id, progress }),
+      onPoint: (point) => post({ message: "point", id, point }),
       movedOn: atMostOnceASecond(() => post({ message: "moving", id })),
     };
     try {

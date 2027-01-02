@@ -132,8 +132,11 @@ function reclaimableOf(store: ProjectStore, keep: ReadonlySet<string>) {
 export type VersionToSave = {
   readonly name: string;
   readonly reason: VersionReason;
-  /** How many automatic versions to keep: older ones are deleted once an automatic one is saved. */
-  readonly kept: number;
+  /**
+   * How many automatic versions to keep: older ones are deleted once an automatic one is saved.
+   * Without it none are, as for one whose publish may not go live (#3178).
+   */
+  readonly kept?: number;
   /**
    * The documents a publish read as it started (`ProjectStore.readManifest`), for the version it
    * went live with (`on-publish`, ADR 0018 §3); the site's file as it is by default.
@@ -161,7 +164,7 @@ export function saveVersionIn(store: ProjectStore, version: VersionToSave): Vers
     ...(version.documents === undefined ? {} : { documents: version.documents }),
     ...(version.publishedTo === undefined ? {} : { publishedTo: version.publishedTo }),
   });
-  if (saved.kind === "auto") store.pruneAutoVersions(version.kept);
+  if (saved.kind === "auto" && version.kept !== undefined) store.pruneAutoVersions(version.kept);
   return saved;
 }
 

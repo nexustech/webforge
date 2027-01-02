@@ -1,6 +1,7 @@
 import { FAKE_TOKEN, fakeNetlify } from "@webforge/test-utils/netlify";
 import { describe, expect, it, vi } from "vitest";
 import {
+  deployStanding,
   type NetlifyOptions,
   netlifyClient,
   netlifyPublisher,
@@ -459,11 +460,218 @@ describe("a publish cancelled once Netlify may have it all (#3144)", () => {
   it("says it's finishing once everything is sent", async () => {
     const { publisher, siteId } = await setUp();
     const events = await collect(publisher.publish(build(site), { siteId }, signal()));
-    expect(events.slice(-3).map(({ type }) => type)).toEqual([
+    expect(events.slice(-4).map(({ type }) => type)).toEqual([
       "uploading",
+      "mayGoLive",
       "finishing",
       "published",
     ]);
+  });
+});
+
+describe("a publish that fails once Netlify may have it all (#3178)", () => {
+  /** How a publish of `files` ends, and what it told, with `before` making Netlify fail. */
+  async function failing(
+    before: (netlify: ReturnType<typeof fakeNetlify>) => void,
+    { files = site, pollTimeoutMs = 60_000 }: { files?: typeof site; pollTimeoutMs?: number } = {},
+  ) {
+    const { netlify, publisher, siteId } = await setUp({ pollTimeoutMs });
+    if (files !== site) await deployOf(publisher, siteId, site);
+    before(netlify);
+    const events: PublishEvent[] = [];
+    const error = await outcomeOf(
+      (async () => {
+        for await (const event of publisher.publish(build(files), { siteId }, signal())) {
+          events.push(event);
+        }
+      })(),
+    );
+    return { error, told: events.some(({ type }) => type === "mayGoLive") };
+  }
+  const LAST = /\/files\/index\.html$/;
+  const POLL = /^\/deploys\/[^/]+$/;
+
+  it("tells of it, by the deploy, just before the last file, or at once with none to send", async () => {
+    const { netlify, publisher, siteId } = await setUp();
+    const uploadsThen: number[] = [];
+    const versions: (string | undefined)[] = [];
+    for (let time = 0; time < 2; time++) {
+      for await (const event of publisher.publish(build(site), { siteId }, signal())) {
+        if (event.type === "mayGoLive") uploadsThen.push(netlify.uploads().length);
+        if (event.type === "mayGoLive" || event.type === "published") versions.push(event.version);
+      }
+    }
+    // Three of four sent; then, published again, the four from before and nothing new.
+    expect(uploadsThen).toEqual([3, 4]);
+    expect(versions[0]).toBe(versions[1]);
+    expect(versions[2]).toBe(versions[3]);
+    expect(versions[0]).not.toBe(versions[2]);
+  });
+
+  it.each([400, 401, 403, 404, 422])(
+    "is sure when Netlify refuses the last file: %i",
+    async (s) => {
+      const { error, told } = await failing((netlify) => netlify.failNext("PUT", LAST, s));
+      expect(error).toMatchObject({ name: "PublishError", unsure: false });
+      expect(told).toBe(true);
+    },
+  );
+
+  it("is unsure when that refusal follows a try nobody answered", async () => {
+    for (const lost of ["network", 500] as const) {
+      const { error } = await failing((netlify) => {
+        netlify.failNext("PUT", LAST, lost);
+        netlify.failNext("PUT", LAST, 422);
+      });
+      expect(error).toMatchObject({ code: "rejected", unsure: true });
+    }
+  });
+
+  it.each(["network", 500] as const)("is unsure when the last file ends in %s", async (status) => {
+    const { error } = await failing((n) => n.failNext("PUT", LAST, status, { times: 4 }));
+    expect(error).toMatchObject({ unsure: true });
+  });
+
+  it("is sure of a file before the last, whatever becomes of it", async () => {
+    const { error, told } = await failing((netlify) => {
+      netlify.failNext("PUT", /about\.html$/, "network");
+      netlify.failNext("PUT", /about\.html$/, 422);
+    });
+    expect(error).toMatchObject({ code: "rejected", unsure: false });
+    expect(told).toBe(false);
+  });
+
+  it.each([
+    ["network", "network"],
+    [500, "failed"],
+    [401, "unauthorized"],
+    [429, "rate-limited"],
+  ] as const)("is unsure when waiting for it ends in %s", async (status, code) => {
+    const { error } = await failing((n) => n.failNext("GET", POLL, status, { times: 4 }));
+    expect(error).toMatchObject({ code, unsure: true });
+  });
+
+  it("is unsure when Netlify takes too long", async () => {
+    const { error } = await failing((n) => n.processing(1_000_000), { pollTimeoutMs: 5 });
+    expect(error).toMatchObject({ code: "timeout", unsure: true });
+  });
+
+  it.each(["error", "canceled", "cancelled", "rejected"])(
+    "is sure, and stops waiting, when the deploy ends as %s",
+    async (state) => {
+      const { error } = await failing((netlify) => netlify.processing(0, state));
+      expect(error).toMatchObject({ code: "rejected", unsure: false });
+    },
+  );
+
+  it("is sure when the deploy is gone", async () => {
+    const { error } = await failing((netlify) => netlify.failNext("GET", POLL, 404));
+    expect(error).toMatchObject({ code: "not-found", unsure: false });
+  });
+
+  it("says the same of a restore, told of just before it's asked for", async () => {
+    for (const [status, unsure] of [
+      ["network", true],
+      [500, true],
+      [422, false],
+    ] as const) {
+      const { netlify, publisher, siteId } = await setUp();
+      const first = await deployOf(publisher, siteId, site);
+      netlify.failNext("POST", /\/restore$/, status);
+      const askedThen: number[] = [];
+      const error = await outcomeOf(
+        publisher.restore?.(first, { siteId }, signal(), () => {
+          askedThen.push(netlify.requests.filter(({ path }) => path.endsWith("/restore")).length);
+        }),
+      );
+      expect(error).toMatchObject({ unsure });
+      expect(askedThen).toEqual([0]);
+    }
+  });
+
+  it("tells of no restore of a deploy Netlify no longer has", async () => {
+    const { publisher, siteId } = await setUp();
+    const mayGoLive = vi.fn();
+    expect(await publisher.restore?.("gone", { siteId }, signal(), mayGoLive)).toBeUndefined();
+    expect(mayGoLive).not.toHaveBeenCalled();
+  });
+});
+
+describe("deployStanding (#3178)", () => {
+  /** A publish of the site that Netlify is still at work on, nobody waiting for it. */
+  async function left() {
+    const up = await setUp({ pollTimeoutMs: 1 });
+    up.netlify.processing(1_000_000);
+    let deployId = "";
+    await outcomeOf(
+      (async () => {
+        const run = up.publisher.publish(build(site), { siteId: up.siteId }, signal());
+        for await (const event of run) if (event.type === "mayGoLive") deployId = event.version;
+      })(),
+    );
+    const sentAt = new Date();
+    const standing = (more: { restored?: boolean; siteId?: string; now?: number } = {}) => {
+      const { now, ...about } = more;
+      const asked = { siteId: up.siteId, deployId, sentAt, ...about };
+      return deployStanding(up.client, asked, now === undefined ? {} : { now });
+    };
+    return { ...up, deployId, sentAt, standing };
+  }
+  const at = expect.stringMatching(/^\d{4}-.*Z$/);
+
+  it("is working, then live once the site serves it, and replaced once it serves another", async () => {
+    const { netlify, siteId, standing } = await left();
+    expect(await standing()).toEqual({ standing: "working" });
+    netlify.finishDeploys();
+    expect(await standing()).toEqual({ standing: "live", at });
+    netlify.publishElsewhere(siteId);
+    expect(await standing()).toEqual({ standing: "replaced", at });
+    // A restored one had been live before: that says nothing of the restore.
+    expect(await standing({ restored: true })).toEqual({ standing: "unknown" });
+  });
+
+  it("isn't known when it's ready, not served, and Netlify never says it was live", async () => {
+    const { netlify, standing } = await left();
+    netlify.finishDeploys("ready", { served: false });
+    expect(await standing()).toEqual({ standing: "unknown" });
+  });
+
+  it.each(["error", "canceled", "cancelled", "rejected"])("has stopped as %s", async (state) => {
+    const { netlify, standing } = await left();
+    netlify.finishDeploys(state);
+    expect(await standing()).toEqual({ standing: "stopped" });
+  });
+
+  it("has stopped when a file it waits for hasn't come in ten minutes", async () => {
+    const { netlify, client, publisher, siteId } = await setUp();
+    netlify.failNext("PUT", /index\.html$/, "network", { times: 4 });
+    let deployId = "";
+    await outcomeOf(
+      (async () => {
+        for await (const event of publisher.publish(build(site), { siteId }, signal())) {
+          if (event.type === "mayGoLive") deployId = event.version;
+        }
+      })(),
+    );
+    const sentAt = new Date(0);
+    const after = (minutes: number) =>
+      deployStanding(client, { siteId, deployId, sentAt }, { now: minutes * 60_000 });
+    expect(await after(9)).toEqual({ standing: "working" });
+    expect(await after(11)).toEqual({ standing: "stopped" });
+  });
+
+  it("isn't known once the deploy has gone, or for another site's", async () => {
+    const { netlify, deployId, standing } = await left();
+    netlify.finishDeploys();
+    expect(await standing({ siteId: "another" })).toEqual({ standing: "unknown" });
+    netlify.dropDeploy(deployId);
+    expect(await standing()).toEqual({ standing: "unknown" });
+  });
+
+  it("fails while Netlify can't be asked", async () => {
+    const { netlify, standing } = await left();
+    netlify.unreachable(true);
+    await expect(standing()).rejects.toMatchObject({ code: "network" });
   });
 });
 

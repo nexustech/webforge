@@ -250,11 +250,12 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
       restore,
     }));
     const stages: string[] = [];
+    const onPoint = vi.fn();
 
     const outcome = await runPublish(
       { ...(await job(site())), restore: "deploy-1" },
       loadResources,
-      { ...channel(make), onProgress: (progress) => stages.push(progress.stage) },
+      { ...channel(make), onProgress: (progress) => stages.push(progress.stage), onPoint },
     );
 
     expect(outcome).toMatchObject({
@@ -265,10 +266,36 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
       restored: true,
       check: "live",
     });
-    expect(restore).toHaveBeenCalledWith("deploy-1", expect.any(AbortSignal));
+    expect(restore).toHaveBeenCalledWith("deploy-1", expect.any(AbortSignal), expect.any(Function));
+    // Said to main just before Netlify is asked (#3178).
+    restore.mock.calls[0]?.[2]?.();
+    expect(onPoint).toHaveBeenCalledExactlyOnceWith({ point: "may-go-live", deploy: "deploy-1" });
     // Nothing was built: no page stage, and nothing went to publish.
     expect(stages).not.toContain("pages");
     expect(sent.files).toBeUndefined();
+  });
+
+  it("tells main, not the window, before the website may change or go live by itself (#3178)", async () => {
+    const points: unknown[] = [];
+    const stages: string[] = [];
+    const counts = { uploaded: 1, unchanged: 0, removed: 0 };
+    const restore = async () =>
+      (async function* () {
+        yield { type: "changing" as const };
+        yield { type: "mayGoLive" as const, version: "deploy-2" };
+        yield { type: "published" as const, url: "https://rosas.example", ...counts };
+      })();
+    const make: typeof publisherFor = (...args) => ({
+      ...(fakePublisher().make(...args) as DestinationPublisher),
+      restore,
+    });
+    await runPublish({ ...(await job(site())), restore: "deploy-1" }, loadResources, {
+      ...channel(make),
+      onProgress: ({ stage }) => stages.push(stage),
+      onPoint: (point) => points.push(point),
+    });
+    expect(points).toEqual([{ point: "changing" }, { point: "may-go-live", deploy: "deploy-2" }]);
+    expect(stages).toEqual(["preparing"]);
   });
 
   it("tells what the host refused to remove, and that nothing changed (#3197)", async () => {
