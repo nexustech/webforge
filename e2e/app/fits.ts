@@ -530,7 +530,8 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
  * The least the title bar's first row has to spare, in CSS px, with every optional control on, at the
  * least room there is (`LEAST_ROOM`, dialog-fit/round.ts; UR-16). It has one form at every width, so
  * this is all the room a new control could take: when one doesn't fit, it replaces a control or goes
- * in a menu. Never lower the floor.
+ * in a menu. Never lower the floor. The exception, 150% text on a small laptop (#3080), where the
+ * row does give way, isn't held to it.
  */
 export const LEAST_SPARE = 20;
 
@@ -542,7 +543,9 @@ export const LEAST_SPARE = 20;
  * It says whether any two of its controls are over each other or anything is cut off, where the
  * controls end against the window's own buttons on the right (Windows, Linux) and start against
  * them on the left (macOS's traffic lights, #1549), and how wide the search box is, which takes
- * what's left (#1166): `spare` over its least. Only the second row isn't beside the window's own
+ * what's left (#1166): `spare` over its least. `step` is how much the first row has given up, 0 at
+ * every size but 150% text on a small laptop (#3080), and `siteCheck` what Site Check's button
+ * says. Only the second row isn't beside the window's own
  * buttons. `tools` names the canvas toolbar's controls that show, in order. `area` says whether the
  * window controls' area was measured at all. It throws when it can't have the counts shown. The start
  * screen's bar has no Site Check: it's measured as it is, given no `count`.
@@ -564,7 +567,7 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
         );
         if (check === undefined) throw new Error("the title bar has no Site Check button");
         // The window's commands, which React has at the element that provides them.
-        type Registry = { update(id: string, changes: Record<string, string>): void };
+        type Registry = { update(id: string, changes: Record<string, string | undefined>): void };
         type Fiber = { return?: Fiber; memoizedProps?: { registry?: Registry } };
         const key = Object.keys(header).find((each) => each.startsWith("__reactFiber$")) ?? "";
         let fiber = (header as unknown as Record<string, Fiber | undefined>)[key];
@@ -580,6 +583,8 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
           registry.update(check.dataset.command ?? "", {
             status: whole,
             shortStatus: count,
+            // As Site Check gives it: the number there is to fix, and nothing for the rest (#3080).
+            leastStatus: /^(\d+) to fix$/.exec(count)?.[1],
           });
           await settled();
         }
@@ -631,6 +636,17 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
       const searchBox = [...header.querySelectorAll("button")].find((button) =>
         (button.textContent ?? "").startsWith("Search commands"),
       );
+      // How much the first row has given up for want of room (#3080): 1, Site Check's words; 2, the
+      // search box's shortcut too.
+      const words = controls.find((each) =>
+        each.getAttribute("aria-label")?.startsWith("Site Check:"),
+      )?.textContent;
+      const step =
+        searchBox?.querySelector("kbd") === null
+          ? 2
+          : words !== undefined && /^\d*$/.test(words)
+            ? 1
+            : 0;
       // The control that reaches furthest right, against the window controls' area.
       const furthest = inBar.reduce<HTMLElement | undefined>(
         (far, each) =>
@@ -653,6 +669,8 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
         searchWidth: searchBox?.getBoundingClientRect().width ?? 0,
         // What the search box has over its least, 140 px: all the first row has to give.
         spare: (searchBox?.getBoundingClientRect().width ?? 0) - 140,
+        step,
+        siteCheck: words ?? "",
         area: area !== undefined,
         room,
         start,

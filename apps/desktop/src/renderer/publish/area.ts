@@ -1,7 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { leftOutCount, leftOutRule } from "@webforge/site-check";
-import { createElement } from "react";
+import { createElement, useEffect } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { copyThroughMain, openThroughMain } from "../call-main.js";
@@ -142,6 +142,8 @@ export const publishArea: Area<WindowContext> = {
     }
 
     function Outcomes() {
+      // Once the window is drawn, so what it finds has somewhere to show (#3178).
+      useEffect(() => publish.opened(), []);
       return createElement(PublishOutcomeDialogs, {
         state: outcomes.state,
         openLive: (operationId) =>

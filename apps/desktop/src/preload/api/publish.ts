@@ -5,4 +5,5 @@ import { type CallEntry, callsOf, type Listen } from "./call.js";
 export const publishApi = (call: CallEntry, listen: Listen): PublishApi => ({
   ...callsOf(call, publishChannels),
   onProgress: (listener) => listen(publishEvents.progress, listener),
+  onSettled: (listener) => listen(publishEvents.settled, listener),
 });

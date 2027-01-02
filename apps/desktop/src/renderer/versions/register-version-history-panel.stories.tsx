@@ -105,6 +105,21 @@ const LISTED: ListVersionsResult = {
 
 export const VersionHistory: Story = storyOf(LISTED);
 
+/** The newest was sent to Netlify, which hasn't said whether it went live (#3178). */
+export const SentNotLive: Story = storyOf({
+  ...LISTED,
+  versions: [
+    {
+      id: "3e4f5061-7b8c-4d9e-8f0a-2b3c4d5e6f70",
+      name: "",
+      reason: "on-publish",
+      createdAt: "2026-11-06T18:45:00.000Z",
+      bytes: 4096,
+    },
+    ...LISTED.versions,
+  ],
+});
+
 /** The same at 125% interface text, which is the window's zoom: the same here. */
 export const At125: Story = {
   render: () => <div style={{ zoom: 1.25 }}>{storyOf(LISTED).render()}</div>,

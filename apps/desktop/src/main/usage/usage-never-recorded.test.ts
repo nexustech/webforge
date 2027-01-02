@@ -19,6 +19,7 @@ import { projectFeature } from "../project-ipc.js";
 import type { ProjectSession } from "../project-session.js";
 import { projectDepsForTest } from "../project-session.test-helper.js";
 import { publishRunFeature } from "../publish/publish-run.js";
+import { unwatchedFollowing } from "../publish/publish-run.test-helper.js";
 import { setUsageSink } from "./usage.js";
 import { usageFeature } from "./usage-feature.js";
 import { createUsageSummary, USAGE_FILE } from "./usage-summary.js";
@@ -197,6 +198,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
 
     // Published: a failure whose error carries the marker.
     publishRunFeature({
+      ...unwatchedFollowing(),
       netlifyApi: undefined,
       site: () => ({
         withStore: async () => {

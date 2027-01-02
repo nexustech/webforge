@@ -8,7 +8,7 @@ import {
   publisherFor,
 } from "@webforge/publish";
 import { type ComponentLibrary, siteSnapshotFor } from "@webforge/site-components";
-import type { PublishJob, PublishOutcome } from "../shared/export-worker-protocol.js";
+import type { PublishJob, PublishOutcome, PublishPoint } from "../shared/export-worker-protocol.js";
 import type { PublishProgress } from "../shared/ipc/publish.js";
 import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
@@ -30,6 +30,8 @@ export type PublishChannel = {
   readonly onProgress?: ((progress: PublishProgress) => void) | undefined;
   /** Told as it gets further between those stages: one large file going up, say (#2850). */
   readonly movedOn?: (() => void) | undefined;
+  /** Told just before the website may change, or go live by itself, for main to keep (#3178). */
+  readonly onPoint?: ((point: PublishPoint) => void) | undefined;
   /** The publisher for the job's destination; `publisherFor`'s, unless a test gives its own. */
   readonly publisherFor?: typeof publisherFor | undefined;
 };
@@ -61,8 +63,11 @@ export async function runPublish(
     const restorer = job.restore === undefined ? undefined : publisherOf().restore;
     if (job.restore !== undefined && restorer !== undefined) {
       progress({ stage: "preparing" });
-      const restoring = await restorer(job.restore, channel.signal);
-      if (restoring !== undefined) return await outcomeOf(restoring, progress, started);
+      const deploy = job.restore;
+      const restoring = await restorer(deploy, channel.signal, () =>
+        channel.onPoint?.({ point: "may-go-live", deploy }),
+      );
+      if (restoring !== undefined) return await outcomeOf(restoring, channel, started);
     }
     // Never built without them: each of its own sections would be left out, and nothing said.
     if (job.drawings === undefined && Object.keys(job.site.components).length > 0) {
@@ -99,7 +104,7 @@ export async function runPublish(
     const run = publisherOf().publish(built, target, channel.signal, {
       movedOn: channel.movedOn,
     });
-    const outcome = await outcomeOf(run, progress, started);
+    const outcome = await outcomeOf(run, channel, started);
     return outcome.type === "published"
       ? {
           ...outcome,
@@ -112,18 +117,22 @@ export async function runPublish(
   }
 }
 
-/** What a publish run went to, its stages told to `progress` as it goes. */
+/** What a publish run went to, its stages and points told as it goes. */
 async function outcomeOf(
   run: AsyncIterable<PublishRunEvent>,
-  progress: (stage: PublishProgress) => void,
+  { onProgress, onPoint }: Pick<PublishChannel, "onProgress" | "onPoint">,
   started: number,
 ): Promise<PublishOutcome> {
+  const progress = (stage: PublishProgress) => onProgress?.(stage);
   let published: PublishedEvent | undefined;
   let check: Extract<PublishOutcome, { type: "published" }>["check"] = "unchecked";
   for await (const event of run) {
     if (event.type === "preparing") progress({ stage: "preparing" });
     else if (event.type === "uploading") {
       progress({ stage: "uploading", done: event.done, total: event.total });
+    } else if (event.type === "changing") onPoint?.({ point: "changing" });
+    else if (event.type === "mayGoLive") {
+      onPoint?.({ point: "may-go-live", deploy: event.version });
     } else if (event.type === "finishing") progress({ stage: "finishing" });
     else if (event.type === "published") published = event;
     else if (event.type === "verifying") progress({ stage: "verifying" });
@@ -150,10 +159,13 @@ async function outcomeOf(
 /** What became of a publish that threw: by its code only, never with a secret or a path. */
 function failureOf(error: unknown): PublishOutcome {
   if (error instanceof PublishError) {
-    const { code, unsure } = error;
-    const partWay = error.partWay ? { partWay: true as const } : {};
-    if (code !== "cancelled") return { type: "failed", code, detail: code, ...partWay };
-    return { type: "cancelled", ...(unsure ? { unsure } : {}), ...partWay };
+    const { code } = error;
+    const left = {
+      ...(error.unsure ? { unsure: true as const } : {}),
+      ...(error.partWay ? { partWay: true as const } : {}),
+    };
+    if (code !== "cancelled") return { type: "failed", code, detail: code, ...left };
+    return { type: "cancelled", ...left };
   }
   return buildFailureOf(error) ?? { type: "failed", code: "failed", detail: "unexpected" };
 }

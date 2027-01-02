@@ -34,6 +34,8 @@ export const versions = {
   "versionHistory.reason.beforeRestore": "Before a restore",
   "versionHistory.reason.beforeSiteWide": "Before a change to every page",
   "versionHistory.reason.onPublish": "Published",
+  // The same, until Netlify has said whether it went live (#3178).
+  "versionHistory.reason.sent": "Sent, may not be live",
   "versionHistory.automatic": "Saved by {appName}",
   // Where and when a version was last published (4.6b): its destination's name, unless removed.
   "versionHistory.publishedTo": "Published to “{destination}”, {date}",

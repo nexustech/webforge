@@ -671,6 +671,24 @@ export const site = {
     "“{site}” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
   "site.unsaved.keep": "Keep Working",
   "site.unsaved.close": "Close Without Saving",
+  // The same box, when the site is also still being published: under the line above (#3178, #3233).
+  "site.unsaved.publishing.question":
+    "Your latest changes aren't saved, and your site is still being published. Close anyway?",
+  "site.unsaved.publishing.detail": "Your website may be left unfinished until you publish again.",
+  "site.unsaved.publishingNetlify.question":
+    "Your latest changes aren't saved, and your site is still being published to Netlify. Close anyway?",
+  "site.unsaved.publishingNetlify.detail": "Netlify may still put your site live.",
+  // The same box, when closing would only cut a publish off, to a web host (#3233; product owner,
+  // 1 Jan 2027), or leave Netlify to finish one with nobody there (#3178).
+  "site.publishing.question": "Your site is still being published. Close anyway?",
+  "site.publishing.detail":
+    "If you close now, your website may be left unfinished until you publish again.",
+  "site.publishing.netlify.question":
+    "Your site is still being published to Netlify. Close anyway?",
+  "site.publishing.netlify.detail":
+    "Netlify may put it live after “{site}” closes. {appName} checks the next time you open it, and says what happened.",
+  "site.publishing.wait": "Wait",
+  "site.publishing.close": "Close Anyway",
   // Asked by the system's own box, for any file saved under a name typed without its ending: the
   // system's save dialog didn't ask, as it knew nothing of the file with the ending (#3208).
   "site.replaceFile.question": "There's already a file called “{file}” in this folder",

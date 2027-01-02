@@ -364,7 +364,6 @@ export function FieldList({
                       <DropdownMenuItem
                         key={action.label}
                         unavailable={action.unavailable}
-                        reasonShown={actionReasonsShown[index]}
                         onSelect={() => action.onSelect()}
                       >
                         <LabelWithReason

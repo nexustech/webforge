@@ -280,6 +280,30 @@ export const publish = {
     "Republishing stopped part-way, so your website may be a mix of two versions. Open Version History and republish the version you want.",
   // Under what went wrong, for a publish that failed part-way.
   "publish.run.partWay.detail": "Your website may already have some of the changes.",
+  // Failed once Netlify had all of it, so it may be live, or go live yet (#3178).
+  "publish.run.unsure.network":
+    "{appName} lost touch with Netlify while publishing to “{destination}”, so that website may have changed. Open it to see.",
+  "publish.run.unsure.timeout":
+    "Netlify is taking a long time to finish publishing to “{destination}”. That website may change soon, or may have already. Open it to see.",
+  "publish.run.unsure.other":
+    "Publishing to “{destination}” stopped before {appName} could tell whether it went live. Open that website to see whether it has changed.",
+  // What became of a publish nobody heard the end of (#3178), found out later; {date} is a date and
+  // a time.
+  "publish.settled.live": "“{destination}” went live with what you sent on {date}.",
+  "publish.settled.live.republished":
+    "“{destination}” went live with the version you republished on {date}.",
+  "publish.settled.replaced":
+    "What you sent to “{destination}” on {date} went live, but that website has been published again since.",
+  "publish.settled.notLive":
+    "What you sent to “{destination}” on {date} didn't go live. Publish again to send it.",
+  // A publish to a web host that closing the site cut off (#3233): with an earlier publish there,
+  // without one, and a saved version's.
+  "publish.settled.cutOff":
+    "Publishing to “{destination}” on {date} was cut off, so that website may be a mix of old and new. Publish again to finish.",
+  "publish.settled.cutOff.first":
+    "Publishing to “{destination}” on {date} was cut off, so that website may be unfinished. Publish again to finish.",
+  "publish.settled.cutOff.republished":
+    "Republishing to “{destination}” on {date} was cut off, so that website may be a mix of two versions. Open Version History and republish the version you want.",
   "publish.progress.preparing": "Comparing with what's on your host",
   "publish.progress.uploading": "Sending file {done} of {total}",
   "publish.progress.finishing": "Waiting for Netlify to finish",

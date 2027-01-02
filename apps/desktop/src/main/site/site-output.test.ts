@@ -8,6 +8,7 @@ import { type SiteContent, siteChannels } from "../../shared/ipc/site.js";
 import { SITE_PICTURE } from "../../shared/site-picture.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import type { ProjectSession } from "../project-session.js";
+import { createPublishStage } from "../publish/publish-stage.js";
 import { siteContent } from "./site-content.test-helper.js";
 import { picturesWith, type SiteOutputDeps, siteOutput } from "./site-output.js";
 
@@ -31,12 +32,14 @@ function setUp(changes: Partial<SiteOutputDeps> = {}) {
     credentials: {} as SiteOutputDeps["credentials"],
     forkWorker,
     electron: {
+      app: { getPath: () => "C:/Data" },
       shell: { openExternal: vi.fn(), openPath: vi.fn(), showItemInFolder: vi.fn() },
     } as unknown as SiteOutputDeps["electron"],
     packaged: true,
     mainWindow: () => undefined,
     versionsKept: () => 10,
     flush: async () => "saved",
+    publishStage: createPublishStage(),
     drawOwn: vi.fn(),
     ...changes,
   };

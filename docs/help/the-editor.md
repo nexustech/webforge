@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # The editor
@@ -14,7 +14,7 @@ When a site is open, the editor fills the window, and the window's title names t
 - **Title bar**, in two rows. The first is for the whole site:
   - the menus, **File**, **Edit**, **View**, **Site** and **Help** (on a Mac they're in the menu bar at the top of the screen). **Site** holds what sets up the whole site: **Site Settings…**, **Show Theme Tab**, **Theme Studio…** and, in Advanced mode, **Stylesheet**; then **Site Check** and **Version History**, which open their panels. Each menu lists its items in groups. **File:** opening a site; saving a version or a copy; previewing, exporting and publishing; settings; closing. **View:** searching commands and moving about the window; the panels, with **Undo History**; the device and outlines; zoom; the interface's size; appearance and modes. **Edit:** undo, the clipboard, arranging, notes and find, with three submenus between them: **Style**, **Select** and **Shared Section**. Point at a submenu, or press the right arrow key on it, to open it; the left arrow key closes it;
   - the command search, with your site's name in it;
-  - [Site Check](site-check.md)'s button, showing what most needs doing: _5 to fix_, _13 tips_ when there's nothing to fix, or _No problems_. Hover over it for the whole count, such as _5 to fix · 13 tips_, and click it to open Site Check;
+  - [Site Check](site-check.md)'s button, showing what most needs doing: _5 to fix_, _13 tips_ when there's nothing to fix, or _No problems_. Hover over it for the whole count, such as _5 to fix · 13 tips_, and click it to open Site Check. With large text on a small screen it shows only the number to fix, or its icon when there's nothing to fix;
   - **Preview**, **Export** and **Publish**, with **Publish** filled in colour.
 - **The title bar's second row** is for the page you're working on:
   - **Undo** and **Redo**;

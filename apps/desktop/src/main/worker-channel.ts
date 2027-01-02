@@ -3,6 +3,7 @@ import { workerCrashSchema } from "../shared/error-details.js";
 import {
   type JobOf,
   type OutcomeOf,
+  type PublishPoint,
   WORKER_JOBS,
   type WorkerJobType,
 } from "../shared/export-worker-protocol.js";
@@ -62,6 +63,8 @@ type JobOptions = JobLimit & {
   readonly signal?: AbortSignal | undefined;
   /** Told how far it has come (an export, 3.1; a publish, 4.5). */
   readonly onProgress?: ((progress: JobProgress) => void) | undefined;
+  /** Told just before a publish passes a point main has to know of first (#3178). */
+  readonly onPoint?: ((point: PublishPoint) => void) | undefined;
   /** Reads the bytes it asks for, one at a time (R15); none are there without it. */
   readonly readMedia?: ReadMedia | undefined;
 };
@@ -174,6 +177,10 @@ export function createWorkerChannel(
         case "progress":
           job.moved();
           job.options.onProgress?.(data.progress);
+          return;
+        case "point":
+          job.moved();
+          job.options.onPoint?.(data.point);
           return;
         case "moving":
           job.moved();

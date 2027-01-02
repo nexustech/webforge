@@ -1,5 +1,5 @@
 import type { ReadonlyStore } from "@webforge/history";
-import { formatFacts, plural, t } from "@webforge/i18n";
+import { formatFacts, formatNumber, plural, t } from "@webforge/i18n";
 import type { CheckReport } from "@webforge/site-check";
 import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -12,11 +12,14 @@ import { countsByLevel, toFixCount } from "./counts.js";
  * What the title bar's Site Check button says (#1009): "5 to fix · 13 tips", *Must fix* and
  * *Should fix* counted together, either left out at none, or "No problems" with nothing at all.
  * The title bar shows only what most needs doing (#1166, UR-16): "5 to fix", else "13 tips", else
- * "No problems". Its name and its tooltip are the whole count.
+ * "No problems". Its name and its tooltip are the whole count. At the title bar's narrowest it's the
+ * number to fix alone, and nothing beside the icon for tips or no problems, so a number there always
+ * means things to fix (#3080).
  */
 export function siteCheckStatus(report: CheckReport): {
   readonly status: string;
   readonly shortStatus: string;
+  readonly leastStatus: string | undefined;
 } {
   const toFix = toFixCount(report);
   const tips = countsByLevel(report).tip;
@@ -25,10 +28,11 @@ export function siteCheckStatus(report: CheckReport): {
     ...(tips === 0 ? [] : [plural("siteCheck.count.tip", tips)]),
   ];
   const [first] = parts;
+  const leastStatus = toFix === 0 ? undefined : formatNumber(toFix);
   const clear = t("siteCheck.button.clear");
   return first === undefined
-    ? { status: clear, shortStatus: clear }
-    : { status: formatFacts(parts), shortStatus: first };
+    ? { status: clear, shortStatus: clear, leastStatus }
+    : { status: formatFacts(parts), shortStatus: first, leastStatus };
 }
 
 /** What Site Check's command takes besides the command registry. */

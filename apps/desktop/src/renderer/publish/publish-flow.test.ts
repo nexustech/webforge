@@ -290,6 +290,35 @@ describe("publishTo (4.5, F-PB-2)", () => {
     expect(flow.showLive).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      "network",
+      "Webforge lost touch with Netlify while publishing to “Live”, so that website may have changed. Open it to see.",
+    ],
+    [
+      "timeout",
+      "Netlify is taking a long time to finish publishing to “Live”. That website may change soon, or may have already. Open it to see.",
+    ],
+    [
+      "unknown",
+      "Publishing to “Live” stopped before Webforge could tell whether it went live. Open that website to see whether it has changed.",
+    ],
+  ] as const)(
+    "says that one that failed as it went live may be live, and stays: %s (#3178)",
+    async (reason, said) => {
+      const { flow } = flowOf({ results: [{ status: "failed", reason, unsure: true }, LIVE] });
+      await publishTo(flow, destination);
+      expect(toast.dismiss).toHaveBeenCalledWith("progress");
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        said,
+        expect.objectContaining({ duration: Number.POSITIVE_INFINITY, closeButton: true }),
+      );
+      const notice = toast.error.mock.results[0]?.value;
+      await publishTo(flow, destination);
+      expect(toast.dismiss).toHaveBeenCalledWith(notice);
+    },
+  );
+
   it("takes that away only once a publish there is live (#3138)", async () => {
     const { flow } = flowOf({
       results: [

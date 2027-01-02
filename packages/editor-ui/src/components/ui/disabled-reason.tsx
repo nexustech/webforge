@@ -57,34 +57,24 @@ export function HelpLine({
 }
 
 /**
- * A menu or command box row's props for why it's off, while it says (#1010): two lines tall, not
- * one (`menuStyles.row` is 24 px), and described by the reason, which is read after its name. Give
- * a row that shows a {@link LabelWithReason} these too.
+ * A menu or command box row's props for why it's off, while it says (#1010): described by the
+ * reason, which is read after its name. Give a row that shows a {@link LabelWithReason} these too,
+ * and one whose run shows the reason under another row ({@link reasonsShown}).
  */
-export function reasonRow(
-  reason: DisabledReasonText | undefined,
-  /** Whether the row shows it, or another row of its run does ({@link reasonsShown}). */
-  shown = true,
-): {
-  readonly className?: string;
+export function reasonRow(reason: DisabledReasonText | undefined): {
   readonly "aria-description"?: string;
 } {
-  if (reason === undefined) return {};
-  return shown
-    ? { className: "h-auto min-h-6 py-0.5", "aria-description": reason }
-    : { "aria-description": reason };
+  return reason === undefined ? {} : { "aria-description": reason };
 }
 
 /**
  * Whether a menu item can be chosen (#2251, UR-11), as a `Button`'s `unavailable` says: available,
  * or off with its reason. The item's label shows the reason (`LabelWithReason`, `CommandLabel`);
- * its row is off, described by the reason, and grows for the reason's line where it shows.
+ * its row is off and described by the reason.
  */
 export type MenuItemAvailability = {
   /** Why it's off, from `reason()`, or `false` (or nothing) while it's available. */
   readonly unavailable?: false | DisabledReasonText | undefined;
-  /** Whether its row shows the reason, or another row of its run does ({@link reasonsShown}). */
-  readonly reasonShown?: boolean | undefined;
 };
 
 /**
@@ -112,11 +102,11 @@ const keepOpen = (event: Event) => event.preventDefault();
 
 /**
  * The props a menu item gives its Radix item from its {@link MenuItemAvailability}: off with its
- * reason, never off without one. Its classes are the item's own (`base`), then the reason's row,
- * then the caller's (`className`), which win.
+ * reason, never off without one. Its classes are the item's own (`base`), then the caller's
+ * (`className`), which win.
  */
 export function menuItemOff(
-  { unavailable, reasonShown = true }: MenuItemAvailability,
+  { unavailable }: MenuItemAvailability,
   base: string,
   className?: string,
 ): {
@@ -124,9 +114,9 @@ export function menuItemOff(
   readonly className: string;
   readonly "aria-description"?: string;
 } {
-  if (unavailable === undefined || unavailable === false) return { className: cn(base, className) };
-  const row = reasonRow(unavailable, reasonShown);
-  return { disabled: true, ...row, className: cn(base, row.className, className) };
+  const classes = { className: cn(base, className) };
+  if (unavailable === undefined || unavailable === false) return classes;
+  return { disabled: true, ...reasonRow(unavailable), ...classes };
 }
 
 /**

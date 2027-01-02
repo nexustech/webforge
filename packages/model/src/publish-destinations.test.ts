@@ -5,6 +5,7 @@ import {
   publishDestinationSchema,
   publishDestinationsFrom,
   publishDestinationsSchema,
+  websiteOf,
 } from "./publish-destinations.js";
 
 const sftp: PublishDestination = {
@@ -90,5 +91,28 @@ describe("publishDestinationsFrom", () => {
     }
     const many = Array.from({ length: PUBLISH_DESTINATIONS_MAX + 5 }, (_, n) => numbered(n));
     expect(publishDestinationsFrom(many)).toEqual(many.slice(0, PUBLISH_DESTINATIONS_MAX));
+  });
+});
+
+describe("websiteOf", () => {
+  it("is another once a destination goes elsewhere, and the same while it doesn't", () => {
+    const { settings } = sftp;
+    const edited = (to: Partial<typeof settings>) =>
+      websiteOf({ ...sftp, settings: { ...settings, ...to } } as PublishDestination);
+    for (const same of [{}, { port: 22 }, { host: "FTP.example.com" }, { signIn: "password" }]) {
+      expect(edited(same as Partial<typeof settings>)).toBe(websiteOf(sftp));
+    }
+    for (const other of [
+      { host: "b.example.com" },
+      { port: 23 },
+      { user: "ana" },
+      { folder: "/" },
+    ]) {
+      expect(edited(other)).not.toBe(websiteOf(sftp));
+    }
+    expect(websiteOf({ ...sftp, name: "Renamed" })).toBe(websiteOf(sftp));
+    expect(websiteOf({ ...netlify, siteId: "another" } as PublishDestination)).not.toBe(
+      websiteOf(netlify),
+    );
   });
 });

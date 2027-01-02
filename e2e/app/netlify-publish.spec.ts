@@ -5,7 +5,7 @@ import { timeForRun } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { needsKeychain } from "./launch.js";
-import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
+import { addNetlify, netlifyTest, publishable } from "./netlify-mock.js";
 import { storedOwn, trustSources } from "./own-components.js";
 import { answerQuestion } from "./questions.js";
 import { addShopPicture, SHOP } from "./shop-front.js";
@@ -22,12 +22,6 @@ import { expect, type SiteFile } from "./test.js";
 type Webforge = {
   readonly project: { getCurrent(): Promise<{ sessionId: string } | null> };
   readonly netlify: {
-    signInWithToken(token: string): Promise<{ status: string; handle?: string }>;
-    saveDestination(
-      sessionId: string,
-      draft: { name: string; site: { id: string; name: string } },
-      signIn: { handle: string },
-    ): Promise<{ status: string; destination?: { id: string } }>;
     checkAccess(
       sessionId: string,
       account: { saved: string },
@@ -87,26 +81,6 @@ test.use({
     home.doc.content.push({ type: "ContactForm", props: { id: "write", title: "Write to us" } });
   }),
 });
-
-/** Saves the mock's site `siteId` as destination "Netlify", signed in with its token. */
-async function addNetlify(page: Page, mock: MockNetlify, siteId: string) {
-  return page.evaluate(
-    async ({ token, siteId: id }) => {
-      const { project, netlify: calls } = (window as unknown as { webforge: Webforge }).webforge;
-      const sessionId = (await project.getCurrent())?.sessionId ?? "";
-      const signedIn = await calls.signInWithToken(token);
-      if (signedIn.handle === undefined) throw new Error(`not signed in: ${signedIn.status}`);
-      const saved = await calls.saveDestination(
-        sessionId,
-        { name: "Netlify", site: { id, name: "rosas-bakery" } },
-        { handle: signedIn.handle },
-      );
-      if (saved.destination === undefined) throw new Error(`not saved: ${saved.status}`);
-      return { sessionId, destinationId: saved.destination.id };
-    },
-    { token: mock.token, siteId },
-  );
-}
 
 /**
  * Publishes the open site to destination `destinationId`, as it is or as saved version

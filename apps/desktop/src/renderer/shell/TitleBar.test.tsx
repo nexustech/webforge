@@ -5,8 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
 import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
+import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
 import { registerAbout } from "./AboutDialog.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -242,6 +243,121 @@ describe("TitleBar", () => {
     expect(button.textContent).toBe("12 to fix");
   });
 
+  describe("with less room than its widest form takes (#3080)", () => {
+    /** Site Check's counts as its command gives them, tips and "No problems" with no number. */
+    const COUNTS = {
+      few: { status: "9 to fix · 13 tips", shortStatus: "9 to fix", leastStatus: "9" },
+      many: { status: "99 to fix", shortStatus: "99 to fix", leastStatus: "99" },
+      tips: { status: "13 tips", shortStatus: "13 tips", leastStatus: undefined },
+      clear: { status: "No problems", shortStatus: "No problems", leastStatus: undefined },
+    } as const;
+
+    /**
+     * The title bar in a row `width` px wide, where a letter is 10 px: the rest of its buttons and
+     * its menus take 400 px, the command box its least, 140 or 91 (`min-w-26`), and Site Check's
+     * button its words, or what's kept for them. Returns a way to resize it.
+     */
+    function inRowOf(width: number, count: keyof typeof COUNTS) {
+      const room = { width };
+      const observers = fakeResizeObservers();
+      const isRow = (element: HTMLElement) => element.dataset.slot === "title-bar-row";
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return isRow(this) ? room.width : 0;
+      });
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (!isRow(this)) return 0;
+        const box = this.querySelector(".min-w-26") === null ? 140 : 91;
+        const words = this.querySelector('button[aria-label^="Site Check:"]')?.textContent ?? "";
+        const kept = this.querySelector<HTMLElement>("[data-words]")?.dataset.words ?? "";
+        const content = 400 + box + 10 * Math.max(words.length, kept.length);
+        return Math.max(content, room.width);
+      });
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      const registry = createCommandRegistry();
+      registry.register({
+        id: COMMAND_IDS.siteCheck,
+        label: "Site Check",
+        ...COUNTS[count],
+        run: vi.fn(),
+      });
+      renderTitleBar(registry);
+      return {
+        registry,
+        resize: (next: number) => {
+          room.width = next;
+          const row = document.querySelector('[data-slot="title-bar-row"]');
+          if (row !== null) observers.resize(row);
+        },
+      };
+    }
+
+    const siteCheck = () => screen.getByRole("button", { name: /^Site Check:/ });
+    const shortcut = () => document.querySelector('[data-slot="title-bar"] kbd')?.textContent;
+
+    it("gives up Site Check's words, then the command box's shortcut, and has them back", () => {
+      const { resize } = inRowOf(650, "many");
+      expect([siteCheck().textContent, shortcut()]).toEqual(["99 to fix", "Ctrl+P"]);
+
+      resize(600);
+      expect([siteCheck().textContent, shortcut()]).toEqual(["99", "Ctrl+P"]);
+      resize(540);
+      expect([siteCheck().textContent, shortcut()]).toEqual(["99", undefined]);
+
+      resize(600);
+      expect([siteCheck().textContent, shortcut()]).toEqual(["99", "Ctrl+P"]);
+      resize(650);
+      expect([siteCheck().textContent, shortcut()]).toEqual(["99 to fix", "Ctrl+P"]);
+    });
+
+    it("shows the icon alone for tips and no problems, named and explained in full", async () => {
+      const { registry } = inRowOf(600, "tips");
+      expect(siteCheck().textContent).toBe("");
+      expect(siteCheck().getAttribute("aria-label")).toBe("Site Check: 13 tips");
+      await userEvent.hover(siteCheck());
+      expect((await screen.findByRole("tooltip")).textContent).toBe("Site Check: 13 tips");
+
+      act(() => registry.update(COMMAND_IDS.siteCheck, COUNTS.clear));
+      expect(siteCheck().textContent).toBe("");
+      expect(siteCheck().getAttribute("aria-label")).toBe("Site Check: No problems");
+
+      act(() => registry.update(COMMAND_IDS.siteCheck, COUNTS.few));
+      expect(siteCheck().textContent).toBe("9");
+      expect(siteCheck().getAttribute("aria-label")).toBe("Site Check: 9 to fix · 13 tips");
+    });
+
+    // 630 px: "9 to fix" would fit there with its words, and "No problems" wouldn't. 560: a
+    // one-digit number would fit beside the shortcut, and three digits wouldn't.
+    it.each([
+      [650, true, "Ctrl+P"],
+      [630, false, "Ctrl+P"],
+      [560, false, undefined],
+    ])("keeps one form at %i px, whatever Site Check finds", (width, worded, key) => {
+      const counts = Object.keys(COUNTS) as (keyof typeof COUNTS)[];
+      for (const first of counts) {
+        for (const then of counts) {
+          const { registry, resize } = inRowOf(width, first);
+          for (const count of [first, then, first]) {
+            act(() => registry.update(COMMAND_IDS.siteCheck, COUNTS[count]));
+            // As the button's new width would have it measured.
+            resize(width);
+            const shown = worded ? COUNTS[count].shortStatus : (COUNTS[count].leastStatus ?? "");
+            expect([siteCheck().textContent, shortcut()], `${first}, ${then}`).toEqual([
+              shown,
+              key,
+            ]);
+          }
+          cleanup();
+        }
+      }
+    });
+  });
+
   it("gives a button a caret once commands go with it, and none before (LF-13)", async () => {
     const registry = renderTitleBar();
     expect(screen.queryByRole("button", { name: "More Export options" })).toBeNull();
@@ -472,7 +588,8 @@ describe("TitleBar", () => {
     const undo = screen.getByRole("menuitem", { name: /^Undo/ });
     expect(undo.textContent).toBe("Undo Edited Heading textCtrl+Z");
     // Its row grows to a second line for a long step, never cutting it (UI rules §3).
-    expect(undo.className).toContain("h-auto");
+    expect(undo.className).toContain("min-h-7");
+    expect(undo.className).not.toMatch(/(^|\s)h-/);
     // Nothing to redo: bare, off, and why.
     const redo = screen.getByRole("menuitem", { name: /^Redo/ });
     expect(redo.getAttribute("aria-disabled")).toBe("true");

@@ -185,6 +185,7 @@ function fakeElectron(options: { primary?: boolean } = {}) {
     },
     // The computer set to dark: what the editor shows by default, following it (#1169).
     nativeTheme: Object.assign(new EventEmitter(), { shouldUseDarkColors: true }),
+    powerMonitor: new EventEmitter(),
     net: { fetch: vi.fn() },
     protocol: { registerSchemesAsPrivileged: vi.fn() },
     screen: {

@@ -1,7 +1,6 @@
-import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
+import { toast } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
-  DEFAULT_PORTS,
   type KeepsCode,
   type OwnDrawingsByKey,
   type PublishDestination,
@@ -24,6 +23,12 @@ import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { MeasuredSite } from "../editor/window-services.js";
+import {
+  closeMayHaveChanged,
+  sayCancelled,
+  sayFailedPartWay,
+  sayFailedUnsure,
+} from "./publish-notices.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
 export function publishProgressText(progress: PublishProgress): string {
@@ -169,82 +174,6 @@ async function publishThrough(
 }
 
 /**
- * Where a publish to `destination` goes: another website once it's edited to go elsewhere. On a host
- * of many sites the user decides which one a folder is in, as main's `destinationFingerprint` has it.
- */
-function websiteOf(destination: PublishDestination): string {
-  if (destination.kind === "netlify") return destination.siteId ?? "";
-  const { protocol, user, host, port, folder } = destination.settings;
-  return `${protocol}://${user}@${host.toLowerCase()}:${port ?? DEFAULT_PORTS[protocol]}${folder}`;
-}
-
-/** The notice up for each website that a publish which stopped may have changed it. */
-const mayHaveChanged = new Map<string, string | number>();
-
-/** What {@link mayHaveChanged} knows `destination`'s website by. */
-const placeOf = (destination: PublishDestination) => `${destination.id}.${websiteOf(destination)}`;
-
-/** Closes the notice that a publish to `destination`'s website may have changed it, if it's up. */
-function closeMayHaveChanged(destination: PublishDestination): void {
-  const notice = mayHaveChanged.get(placeOf(destination));
-  if (notice === undefined) return;
-  mayHaveChanged.delete(placeOf(destination));
-  toast.dismiss(notice);
-}
-
-/**
- * Says that a publish to `destination` that stopped may have changed the website (#3144, #3177).
- * It's all the person hears of it, so it stays until they close it or a publish there is live.
- * Said again, it's a new notice, which opens in front of any that came since and stays (#2873).
- */
-function sayMayHaveChanged(
-  destination: PublishDestination,
-  message: string,
-  description?: string,
-): void {
-  closeMayHaveChanged(destination);
-  const notice = toast.error(message, { description: description ?? null, ...UNTIL_CLOSED });
-  mayHaveChanged.set(placeOf(destination), notice);
-}
-
-/**
- * Says what a cancelled publish to `destination` may have left on the website; nothing when it
- * stopped in time. `version`: it was republishing a saved one.
- */
-export function sayCancelled(
-  destination: PublishDestination,
-  { unsure, partWay, canGoBack }: Omit<Extract<PublishResult, { status: "cancelled" }>, "status">,
-  { version = false }: { readonly version?: boolean } = {},
-): void {
-  if (partWay === true) {
-    const message = version
-      ? t("publish.run.partWay.republish")
-      : canGoBack === true
-        ? t("publish.run.partWay")
-        : t("publish.run.partWay.first");
-    sayMayHaveChanged(destination, message);
-  } else if (unsure === true) {
-    sayMayHaveChanged(
-      destination,
-      t("publish.run.cancelUnsure", { destination: destination.name }),
-    );
-  }
-}
-
-/**
- * Says why a publish to `destination` failed part-way, and that the website may have changed. A
- * refused `.htaccess` says by itself what the website has and hasn't got by then (#3197).
- */
-export function sayFailedPartWay(
-  destination: PublishDestination,
-  reason: PublishFailed["reason"],
-  why: string,
-): void {
-  const detail = reason === "rules-refused" ? undefined : t("publish.run.partWay.detail");
-  sayMayHaveChanged(destination, why, detail);
-}
-
-/**
  * Publishes `publishing` to `destination` once it's been checked: its progress in a toast whose
  * Cancel stops it, a folder holding another site asked about before it's replaced (A8), then
  * *Your site is live*, or what went wrong and what to do.
@@ -335,6 +264,11 @@ async function publishChecked(
           if (!(await flow.askReplace(destination.name))) return;
           replaceOtherSite = true;
           continue;
+        }
+        if (result.unsure === true) {
+          toast.dismiss(progress);
+          sayFailedUnsure(destination, result.reason);
+          return;
         }
         {
           const why = publishFailure(result, site, { reached, version: versionId !== undefined });

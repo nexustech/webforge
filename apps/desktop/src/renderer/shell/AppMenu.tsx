@@ -137,11 +137,7 @@ export function AppMenu() {
 
   // `shown`: whether it shows its reason, or the last of its run does (#2187).
   const item = (command: Command, shown: boolean) => (
-    <MenubarItem
-      key={command.id}
-      {...commandItemProps(command, shown)}
-      onSelect={() => choose(command)}
-    >
+    <MenubarItem key={command.id} {...commandItemProps(command)} onSelect={() => choose(command)}>
       <CommandLabel command={command} reasonShown={shown} />
       {command.shortcut !== undefined && (
         <MenubarShortcut>{formatShortcut(command.shortcut)}</MenubarShortcut>
@@ -186,7 +182,7 @@ export function AppMenu() {
           item(entry.command, shown[index] === true)
         ) : (
           <MenubarSub>
-            <MenubarSubTrigger {...commandItemProps(entry.command, shown[index] === true)}>
+            <MenubarSubTrigger {...commandItemProps(entry.command)}>
               <CommandLabel command={entry.command} reasonShown={shown[index] === true} />
             </MenubarSubTrigger>
             <MenubarSubContent>{submenuItems(entry.submenu)}</MenubarSubContent>

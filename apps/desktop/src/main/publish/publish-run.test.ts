@@ -20,7 +20,7 @@ import { UNWATCHED_CLOSE_STEPS } from "../flush-on-close.test-helper.js";
 import type { SiteStore } from "../site/site-store.js";
 import { saveVersion } from "../site/site-versions.js";
 import { type PublishRunDeps, publishRunFeature } from "./publish-run.js";
-import { LIVE, publishableSite } from "./publish-run.test-helper.js";
+import { LIVE, publishableSite, unwatchedFollowing } from "./publish-run.test-helper.js";
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f";
@@ -146,6 +146,7 @@ function handlers({
     openExternal,
     now: () => new Date("2026-11-01T14:02:00Z"),
     netlifyApi,
+    ...unwatchedFollowing(),
   };
   const fake = fakeIpc();
   publishRunFeature(deps).register?.(fake.ipc, trustedSender);
