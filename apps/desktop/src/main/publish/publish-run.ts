@@ -102,7 +102,8 @@ const LIVE_KEPT = 5;
  *    (S2), and publishes in the export worker, the sign-in passed for that job only (§1);
  * 4. once it is live, whatever the live check found, saves the version it went live with, from
  *    the manifest it read, recording where it went (or records it on the version republished), one
- *    whose cancel came too late included (#3144); a publish that fails or is cancelled saves and
+ *    whose cancel came too late included (#3144), and names the pages the host refused to remove
+ *    (#3197); a publish that fails or is cancelled saves and
  *    records nothing.
  */
 export function publishRunFeature(deps: PublishRunDeps): AppFeature {
@@ -134,9 +135,8 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
             let release: (() => void) | undefined;
             try {
               // Not with main at start-up (#892).
-              const { checkPublish, readToPublish, recordLive, recordRepublish } = await import(
-                "./publish-steps.js"
-              );
+              const { checkPublish, namedRefused, readToPublish, recordLive, recordRepublish } =
+                await import("./publish-steps.js");
               // 1. What the person sees, saved (a saved version needs nothing saved); then all at
               // once: `work` is synchronous, so nothing commits in between.
               if (versionId === undefined) {
@@ -266,6 +266,10 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               // A deploy made live again is built from nothing here, so it has none.
               if (outcome.restored !== true) logMissingSizes(outcome);
               await recordLive(site, at);
+              // Before a version is saved: that may drop an old one, which has a page's name.
+              const refused =
+                outcome.refused &&
+                (await namedRefused(site, { destinationId, url: outcome.url }, outcome.refused));
               const publishedTo: VersionPublish = {
                 destinationId,
                 publishedAt: at.toISOString(),
@@ -296,6 +300,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 uploaded: outcome.uploaded,
                 unchanged: outcome.unchanged,
                 removed: outcome.removed,
+                ...(refused === undefined ? {} : { refused }),
                 ...(outcome.restored === true ? { restored: true } : {}),
                 ...(outcome.leftOut === undefined ? {} : { leftOut: outcome.leftOut }),
                 // Of the open site only: Site Check is about that, not a saved version (#2286).
@@ -303,7 +308,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                   ? {}
                   : { sizes: outcome.sizes }),
                 versionSaved,
-                ...(signal.aborted ? { tooLate: true } : {}),
+                ...(signal.aborted && outcome.nothingChanged !== true ? { tooLate: true } : {}),
               };
             } catch (error) {
               logFailure("Webforge could not publish the site", error);

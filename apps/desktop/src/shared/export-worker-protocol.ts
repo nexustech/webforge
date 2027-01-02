@@ -26,6 +26,7 @@ import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "@webforge/publish/co
 import { catalogueFontSchema, fontFileNameSchema } from "@webforge/themes";
 import { z } from "zod";
 import { EXPORT_FAILURES, PAGE_SIZES_FAILURES, reportedWarningsSchema } from "./ipc/site.js";
+import { refusedPathsSchema } from "./refused-files.js";
 import { NAMED_BUILD_FAILURES, whatToFixSchema } from "./what-to-fix.js";
 
 /**
@@ -491,6 +492,10 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     uploaded: z.int().nonnegative(),
     unchanged: z.int().nonnegative(),
     removed: z.int().nonnegative(),
+    /** The files the host refused to remove, if any (#3197). */
+    refused: refusedPathsSchema.optional(),
+    /** The publish sent nothing and removed nothing; left out when the host can't say (Netlify). */
+    nothingChanged: z.literal(true).optional(),
     version: z.string().min(1).max(200).optional(),
     /** An earlier deploy made live again by the host, nothing sent (#70). */
     restored: z.literal(true).optional(),

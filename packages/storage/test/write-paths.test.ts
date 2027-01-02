@@ -31,6 +31,7 @@ const READERS = [
   "readVersion",
   "readVersionManifest",
   "readVersionSite",
+  "readPageTitles",
   "versionSpace",
   "reclaimable",
   "noteCleanedUp",
