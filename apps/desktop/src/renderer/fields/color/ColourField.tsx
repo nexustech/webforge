@@ -32,7 +32,7 @@ import {
   type SiteDoc,
   sameJson,
 } from "@webforge/model";
-import type { HardToRead } from "@webforge/site-check";
+import type { Said } from "@webforge/site-check";
 import {
   type ColourUse,
   colourUseOf,
@@ -108,16 +108,22 @@ export type ColourFieldContext = {
    * The element's text where it is, without a colour of its own (#3026): what's behind it, and the
    * colour *Text* (`default`) draws it in, which on a Background is the one that goes with that
    * (#2974). One for each kind of place a shared section has, as it's measured where it's hardest to
-   * read. The page's while none is known.
+   * read, each on the device shown, as the field's value is. The page's while none is known.
    */
   readonly there?: (() => readonly [TextPlace, ...TextPlace[]]) | undefined;
   /**
    * The text that can't be read by the field of this name (#2980): on the Background or the gradient
-   * it's for, with the pointer on it, or in the boxes this Text colour goes into. None where that
-   * isn't known, as in a look.
+   * it's for, with the pointer on it, or in the boxes this Text colour goes into; or by this colour
+   * itself on another device than the one shown (#3031). None where that isn't known, as in a look.
    */
-  readonly hardText?: ((name: string) => HardToRead | undefined) | undefined;
+  readonly hardText?: ((name: string) => HardText | undefined) | undefined;
 };
+
+/** What a colour field's warning says of a text. */
+export type HardText = Pick<
+  Said,
+  "how" | "part" | "ratio" | "needed" | "graphic" | "gradient" | "suggested" | "only"
+>;
 
 /** What a colour field reads of a place its text is in. */
 type TextPlace = Pick<TextThere, "rest" | "palette">;
@@ -238,6 +244,14 @@ const FIELD_WORDS: ShortfallWords = {
   hovered: {
     simple: () => t("field.color.textHoveredSimple"),
     advanced: ({ ratio, needed }) => t("field.color.textHovered", { ratio, needed }),
+  },
+  title: {
+    simple: () => t("field.color.titleHoveredSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.titleHovered", { ratio, needed }),
+  },
+  subtitle: {
+    simple: () => t("field.color.subtitleHoveredSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.subtitleHovered", { ratio, needed }),
   },
   inBox: {
     simple: () => t("field.color.textInBoxSimple"),
@@ -417,11 +431,13 @@ export function ColourField({
         needed: hard.needed,
         graphic: hard.graphic,
         gradient: hard.gradient,
-        where: hard.how === "behind" ? undefined : hard.how,
+        where: hard.how === "hovered" || hard.how === "inBox" ? hard.how : undefined,
+        part: hard.part,
+        only: hard.only,
         suggested: hard.suggested === undefined ? undefined : colourRefName(hard.suggested),
       },
       advanced,
-      GROUND_WORDS,
+      hard.how === "own" ? FIELD_WORDS : GROUND_WORDS,
     );
   };
   const ownWarning = (() => {

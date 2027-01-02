@@ -37,7 +37,7 @@ import { type BundleActions, canBundle, downloadAndBundle } from "./bundle.js";
 export type SiteCheckActions = {
   readonly session: Pick<
     EditorSession,
-    "history" | "ui" | "edit" | "showPage" | "select" | "library" | "catalogue"
+    "history" | "ui" | "edit" | "showPage" | "select" | "setViewport" | "library" | "catalogue"
   >;
   readonly panels: Pick<PanelRegistry, "show">;
   readonly settings: Pick<SettingsRegistry, "show">;
@@ -82,7 +82,8 @@ function showCode(settings: SiteCheckActions["settings"]): void {
 /**
  * Shows where `place` is (F-CHK-1, click to jump): an element selected on its page (the Header's
  * and Footer's on the page shown, a shared section's in a copy of it, a Blog design's on a post,
- * and for one in a list's item its row in the Edit panel, brought to the front), a page in the
+ * and for one in a list's item its row in the Edit panel, brought to the front; for one on phones or
+ * tablets only, in that view), a page in the
  * Pages panel, Media, a setting in the Theme panel, Site Settings at the web address, Contact or
  * Search engines, or Settings' Custom Code. A guide opens its page in the browser.
  */
@@ -104,6 +105,8 @@ export function jumpTo(
         if (designAt(site, on) !== undefined) panels.show(SITE_PANEL_ID);
         return;
       }
+      // For a fault on a phone alone, the canvas and the Edit panel as they are there (#3031).
+      if (place.device !== undefined) session.setViewport(place.device);
       // The element shown may be a copy of a shared section's, with an id of its own.
       const shown = session.ui.getState().nodeId;
       if (item?.id !== undefined && shown !== null) {

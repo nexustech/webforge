@@ -1,26 +1,21 @@
 import {
+  type Breakpoint,
   type ColorRole,
   findUnderlinedText,
   hasLink,
   isResponsiveValue,
+  type NodeDoc,
   type Responsive,
   resolveResponsive,
   TEXT_COLOR_CLASSES,
   valuesWithLook,
 } from "@webforge/model";
-import { COLOUR_FIELDS, colourUseOf } from "@webforge/site-components/catalogue-data";
 import {
-  AA_LARGE,
-  AA_TEXT,
-  type ContrastIssue,
-  contrastIssues,
-  contrastNeeded,
-  contrastOn,
-  readableTextColour,
-  resolveColorRef,
-  type SeenBehind,
-  THEME_SETTINGS,
-} from "@webforge/themes";
+  COLOUR_FIELDS,
+  type ColourUse,
+  colourUseOf,
+} from "@webforge/site-components/catalogue-data";
+import { type ContrastIssue, contrastIssues, THEME_SETTINGS } from "@webforge/themes";
 import {
   eachFieldValue,
   elementPlace,
@@ -32,8 +27,10 @@ import {
   placeInItem,
   unusedThere,
 } from "../fields.js";
+import { type HardToRead, ownColourHard, rowsOf, type Said } from "../hard-to-read.js";
+import { inSteps } from "../steps.js";
 import { textThereIn } from "../text-there.js";
-import type { CheckInput, CheckRule, Finding } from "../types.js";
+import type { CheckRule, Finding, FindingPlace } from "../types.js";
 
 /** The settings that show as the Theme tab opens, by id. */
 const SHOWN_AT_ONCE: ReadonlySet<string> = new Set(
@@ -58,21 +55,6 @@ const MARK_COLORS = new Map(
 );
 
 /**
- * On a gradient (CT-13), what a finding says besides its ratio: that it's measured on the
- * gradient's end where the text is hardest to read, and a theme text colour that reads on both, if
- * one does.
- */
-function onGradient(
-  input: CheckInput,
-  behind: SeenBehind,
-  required: number,
-): Readonly<Record<string, string>> {
-  if (behind.colours.length === 1) return {};
-  const suggested = readableTextColour(input.site.theme, behind, required);
-  return { on: "gradient", ...(suggested === undefined ? {} : { suggested }) };
-}
-
-/**
  * Colours that are hard to read together (WCAG AA, 2.1): the theme's pairs the Theme panel warns
  * about; text coloured with a theme colour (2.25) that fails 4.5:1; and an element's text colour
  * (a Heading's colour, Appearance's text colour, a section's title's or subtitle's) that fails what
@@ -88,12 +70,14 @@ function onGradient(
  * when a section's text is hard to read over its background image (2.26, `overlay-warning.ts`).
  * Text that goes with a Background, a gradient or a colour when hovered is measured there, and a Text
  * colour in the boxes it goes into, each said once on what was chosen (#2980, `hardToRead`).
+ * Each is measured as a computer shows it, then as a tablet and a phone do where a colour on it or round
+ * it is another there, which has a row of its own unless it's the same fault (#3031, `rowsOf`).
  * *Should fix* at most, never *Must fix* (F-CHK-1): contrast is a guideline the owner may weigh.
  */
 export const contrastRule: CheckRule = {
   id: "contrast",
   level: "should",
-  check: (input) => {
+  ...inSteps(function* (input) {
     const { theme } = input.site;
     const found: Finding[] = contrastIssues(theme).map((issue) => ({
       key: `${issue.palette}/${issue.background}/${issue.foreground}`,
@@ -109,33 +93,44 @@ export const contrastRule: CheckRule = {
     // The person's own colours (TC-1a, #1217) are measured where an element uses one, below, and
     // never on their own: a pale colour kept for backgrounds isn't hard to read until it's text.
     // One walk for both: rich text's colour marks, and the fields that colour text.
-    const { behindOf, hard } = textThereIn(input);
+    const { devicesAt, behindOf, hard } = textThereIn(input);
+    /** The colour of `placed` on `device` where it's hard to read there, and the colour itself. */
+    const ownIn = (placed: PlacedValue, use: ColourUse, ref: string, device: Breakpoint) => {
+      const behind = behindOf(placed, device);
+      const fault = behind && ownColourHard(theme, placed, use, ref, behind, device);
+      return fault && { ...fault, ref };
+    };
+    const own = (
+      placed: PlacedValue,
+      faults: readonly (HardToRead & { readonly ref: string })[],
+    ) => {
+      const refs = new Map(faults.map(({ by, ref }) => [by, ref]));
+      const isMark = !Object.hasOwn(COLOUR_FIELDS, placed.field);
+      for (const rows of rowsOf(faults)) {
+        found.push(
+          ...findingsOf(elementPlace(placed), rows, ({ by }) => {
+            const foreground = refs.get(by) ?? "";
+            const key = isMark ? `${fieldKey(placed)}/${foreground}` : fieldKey(placed);
+            return { key, values: { foreground } };
+          }),
+        );
+      }
+    };
     const marks = (placed: PlacedValue) => {
       if (typeof placed.value !== "string") return;
-      let there: ReturnType<typeof behindOf>;
-      for (const [, name = ""] of placed.value.matchAll(/<span class="(text-[a-z-]+)"/g)) {
-        const role = MARK_COLORS.get(name);
-        if (role === undefined) continue;
-        there ??= behindOf(placed);
-        if (there === undefined) return;
-        const shown = resolveColorRef(theme, role, "mark", there.palette);
-        if (shown === undefined) continue;
-        const behind = there.under(shown.color);
-        const ratio = contrastOn(behind, shown.color);
-        if (ratio < AA_TEXT) {
-          found.push({
-            key: `${fieldKey(placed)}/${role}`,
-            place: elementPlace(placed),
-            values: {
-              foreground: role,
-              ratio: Math.floor(ratio * 100) / 100,
-              required: AA_TEXT,
-              ...onGradient(input, behind, AA_TEXT),
-            },
-          });
-          break;
+      const refs = [...placed.value.matchAll(/<span class="(text-[a-z-]+)"/g)].flatMap(
+        ([, name = ""]) => MARK_COLORS.get(name) ?? [],
+      );
+      if (refs.length === 0) return;
+      // The first in each text that's hard to read, on each device.
+      const faults = devicesAt(placed).flatMap((device) => {
+        for (const ref of refs) {
+          const fault = ownIn(placed, MARK_USE, ref, device);
+          if (fault !== undefined) return [fault];
         }
-      }
+        return [];
+      });
+      own(placed, faults);
     };
     const colours = (placed: PlacedValue) => {
       if (!Object.hasOwn(COLOUR_FIELDS, placed.field)) {
@@ -143,59 +138,102 @@ export const contrastRule: CheckRule = {
         marks(placed);
         return;
       }
-      const component = input.catalogue[placed.node.type];
       const use = colourUseOf(
-        component,
+        input.catalogue[placed.node.type],
         placed.field,
         valuesWithLook(placed.node.props, theme.looks?.[placed.node.type]),
       );
       if (use === undefined) return;
-      // As the desktop shows it, where most pages are read.
-      const ref = resolveResponsive(placed.value as Responsive<unknown>, "desktop");
-      if (typeof ref !== "string") return;
-      const there = behindOf(placed);
-      if (there === undefined) return;
-      const shown = resolveColorRef(theme, ref, "mark", there.palette);
-      if (shown === undefined) return;
-      const behind = there.under(shown.color, shown.opacity);
-      const ratio = contrastOn(behind, shown.color, shown.opacity);
-      const required = use.graphic ? AA_LARGE : contrastNeeded(theme, use.styles);
-      if (ratio < required) {
-        const values = {
-          foreground: ref,
-          ratio: Math.floor(ratio * 100) / 100,
-          required,
-          ...onGradient(input, behind, required),
-        };
-        found.push({
-          key: fieldKey(placed),
-          place: elementPlace(placed),
-          // An icon's or a logo's: the panel says so, as it needs less than text.
-          values: use.graphic ? { ...values, drawn: "graphic" } : values,
-        });
-      }
+      const faults = devicesAt(placed).flatMap((device) => {
+        const ref = resolveResponsive(placed.value as Responsive<unknown>, device);
+        return typeof ref === "string" ? (ownIn(placed, use, ref, device) ?? []) : [];
+      });
+      own(placed, faults);
     };
-    eachFieldValue(input, ["richtext", "color"], colours, hard.look);
+    // The walk alone first, which is quick, then a text at a time (#3072). The walk uses its list of
+    // what holds an element again, so each text keeps a copy.
+    const work: (() => void)[] = [];
+    let ancestors: readonly NodeDoc[] = [];
+    eachFieldValue(
+      input,
+      ["richtext", "color"],
+      (placed) => {
+        const each = { ...placed, ancestors };
+        work.push(() => colours(each));
+      },
+      (placed) => {
+        ancestors = [...placed.ancestors];
+        const each = { ...placed, ancestors };
+        work.push(() => hard.look(each));
+      },
+    );
+    for (const each of work) {
+      yield;
+      each();
+    }
     // Text no one chose a colour for, or that a chosen one goes with into a box (#2980): said once,
     // on what was chosen.
-    for (const each of hard.found()) {
-      const { on, node, field, how, ratio, needed, graphic, gradient, suggested } = each;
-      found.push({
-        key: `${on}/${node.props.id}/${field}/${how}`,
-        place: elementPlace({ on, node }),
-        values: {
-          ratio: Math.floor(ratio * 100) / 100,
-          required: needed,
-          how,
-          ...(graphic ? { drawn: "graphic" } : {}),
-          ...(gradient ? { on: "gradient" } : {}),
-          ...(suggested === undefined ? {} : { suggested }),
-        },
-      });
+    for (const [on, faults] of hard.found) {
+      for (const rows of rowsOf(faults)) {
+        const node = (rows.computer ?? rows.small)?.node;
+        if (node === undefined) continue;
+        found.push(
+          ...findingsOf(elementPlace({ on, node }), rows, ({ field, how, part }) => ({
+            key: `${on}/${node.props.id}/${field}/${how}`,
+            values: { how, ...(part === undefined ? {} : { part }) },
+          })),
+        );
+      }
     }
     return found;
-  },
+  }),
 };
+
+/** What a colour mark in rich text needs: text's, whatever the size it's set in. */
+const MARK_USE: ColourUse = { graphic: false, styles: [] };
+
+/**
+ * The findings for a field's {@link rowsOf}, both `place`, each with the key and the facts `said` gives it:
+ * a smaller device's has a key of its own, so ignoring one never hides the other, and waits for the
+ * computer's (#3031).
+ */
+function findingsOf(
+  place: FindingPlace,
+  { computer, small }: ReturnType<typeof rowsOf>[number],
+  said: (row: Said) => Required<Pick<Finding, "key" | "values">>,
+): Finding[] {
+  const findingOf = (row: Said): Finding & { readonly key: string } => {
+    const { key, values } = said(row);
+    const { ratio, needed, graphic, gradient, suggested, only } = row;
+    return {
+      key,
+      place,
+      values: {
+        ...values,
+        ratio: Math.floor(ratio * 100) / 100,
+        required: needed,
+        // An icon's or a logo's: the panel says so, as it needs less than text.
+        ...(graphic ? { drawn: "graphic" } : {}),
+        ...(gradient ? { on: "gradient" } : {}),
+        ...(suggested === undefined ? {} : { suggested }),
+        ...(only === undefined ? {} : { device: only }),
+      },
+    };
+  };
+  const first = computer && findingOf(computer);
+  if (small === undefined || small.device === "desktop") return first === undefined ? [] : [first];
+  const other = findingOf(small);
+  const shown = place.kind === "element" ? { ...place, device: small.device } : place;
+  return [
+    ...(first === undefined ? [] : [first]),
+    {
+      ...other,
+      key: `${other.key}/small`,
+      place: shown,
+      ...(first === undefined ? {} : { waitsFor: first.key }),
+    },
+  ];
+}
 
 /** Whether `value`, an Appearance toggle's value, is on for any device. */
 function onForAnyDevice(value: unknown): boolean {

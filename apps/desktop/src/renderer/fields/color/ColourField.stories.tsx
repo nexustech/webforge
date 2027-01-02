@@ -1,13 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
-import type { HardToRead } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
 import { within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
-import { colourFieldRenderer } from "./ColourField.js";
+import { colourFieldRenderer, type HardText } from "./ColourField.js";
 
 // The Edit panel's colour field (1.37, UX-25, 2.20 B5), as the app draws it: the theme's colours as
 // swatches, a shade and an opacity of the one chosen, and another colour of its own, in either mode
@@ -259,22 +258,30 @@ export const OnlyTextWarns: Story = {
   ),
 };
 
+const HOVERED = {
+  how: "hovered",
+  ratio: 2.3,
+  needed: 4.5,
+  graphic: false,
+  gradient: false,
+} as const;
 /** What the text on each colour falls short by, as the Edit panel finds it for the selected section. */
-const HARD_TEXTS: Readonly<Record<string, Omit<HardToRead, "node" | "field">>> = {
+const HARD_TEXTS: Readonly<Record<string, HardText>> = {
   lookGradientTo: { how: "behind", ratio: 1.9, needed: 4.5, graphic: false, gradient: true },
   lookHoverColor: { how: "hovered", ratio: 2.3, needed: 4.5, graphic: false, gradient: false },
   lookColor: { how: "inBox", ratio: 1.2, needed: 4.5, graphic: false, gradient: false },
   lookBackground: { how: "behind", ratio: 1.9, needed: 3, graphic: true, gradient: false },
   iconHovered: { how: "hovered", ratio: 1.9, needed: 3, graphic: true, gradient: false },
   iconInBox: { how: "inBox", ratio: 1.2, needed: 3, graphic: true, gradient: false },
+  titleHovered: { ...HOVERED, part: "title" },
+  subtitleHovered: { ...HOVERED, part: "subtitle", only: "phones" },
+  tabletsOnly: { ...HOVERED, how: "behind", only: "phonesAndTablets" },
+  computersOnly: { ...HOVERED, how: "own", only: "computers" },
 };
 const TextOnColours = colourFieldRenderer({
   session,
   use: () => undefined,
-  hardText: (name) => {
-    const hard = HARD_TEXTS[name];
-    return hard && { ...hard, node: { type: "Section", props: { id: "section" } }, field: name };
-  },
+  hardText: (name) => HARD_TEXTS[name],
 });
 const WITH_TEXT = [
   { name: "lookGradientTo", label: "To", value: "base-300" },
@@ -285,37 +292,51 @@ const WITH_TEXT = [
   { name: "iconInBox", label: "Text colour, over an Icon in a box", value: "base-100" },
 ];
 
+/** Each of `rows` as its field shows it, with its warning, in Simple and Advanced mode. */
+const warned = (rows: typeof WITH_TEXT) => (
+  <div className="flex gap-4">
+    {LEVELS.map(({ level, At }) => (
+      <At key={level}>
+        <div className="flex w-60 flex-col gap-3 border border-border-strong bg-panel p-2">
+          <span className="text-xs">{level}</span>
+          {rows.map(({ name, label, value }) => (
+            <div key={name} className="flex flex-col gap-1">
+              <span id={`${level}-${name}-label`} className="text-xs text-muted-foreground">
+                {label}
+              </span>
+              <TextOnColours
+                id={`${level}-${name}`}
+                labelId={`${level}-${name}-label`}
+                name={name}
+                field={{ kind: "color", label, options: BACKGROUNDS }}
+                value={value}
+                onChange={() => undefined}
+                onCommit={() => undefined}
+              />
+            </div>
+          ))}
+        </div>
+      </At>
+    ))}
+  </div>
+);
+
 /**
  * A section's gradient, its colour when hovered and its Text colour, whose text can't be read on one
  * end, with the pointer on it and in the boxes inside it (#2980), and an Icon that can't be seen on
  * its Background (#3009), with the pointer on it and in a box (#3091), in Simple and Advanced mode.
  */
-export const TextOnIt: Story = {
-  render: () => (
-    <div className="flex gap-4">
-      {LEVELS.map(({ level, At }) => (
-        <At key={level}>
-          <div className="flex w-60 flex-col gap-3 border border-border-strong bg-panel p-2">
-            <span className="text-xs">{level}</span>
-            {WITH_TEXT.map(({ name, label, value }) => (
-              <div key={name} className="flex flex-col gap-1">
-                <span id={`${level}-${name}-label`} className="text-xs text-muted-foreground">
-                  {label}
-                </span>
-                <TextOnColours
-                  id={`${level}-${name}`}
-                  labelId={`${level}-${name}-label`}
-                  name={name}
-                  field={{ kind: "color", label, options: BACKGROUNDS }}
-                  value={value}
-                  onChange={() => undefined}
-                  onCommit={() => undefined}
-                />
-              </div>
-            ))}
-          </div>
-        </At>
-      ))}
-    </div>
-  ),
-};
+export const TextOnIt: Story = { render: () => warned(WITH_TEXT) };
+
+const BY_DEVICE = [
+  { name: "titleHovered", label: "Background when hovered", value: "neutral" },
+  { name: "subtitleHovered", label: "Background when hovered", value: "neutral" },
+  { name: "tabletsOnly", label: "Background", value: "neutral" },
+  { name: "computersOnly", label: "Text colour", value: "base-100" },
+];
+
+/**
+ * A section's title and its subtitle, in colours of their own, that can't be read on its colour when
+ * hovered (#3065), and faults on some devices only, seen on another (#3031), in both modes.
+ */
+export const ByDevice: Story = { render: () => warned(BY_DEVICE) };

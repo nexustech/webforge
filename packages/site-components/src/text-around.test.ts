@@ -188,8 +188,10 @@ describe("textDownTo, remembering what's in each node for one check (#3017)", ()
     valuesOf: ({ props }: NodeDoc) => props,
   };
 
+  const kept = () => ({ mobile: new WeakMap(), tablet: new WeakMap(), desktop: new WeakMap() });
+
   it("answers as it does without, in a striped place and one that isn't, on each device", () => {
-    const known = { even: new WeakMap(), odd: new WeakMap() };
+    const known = { even: kept(), odd: kept() };
     for (const even of [false, true, false]) {
       for (const nodes of asked) {
         for (const device of ["desktop", "mobile"] as const) {
@@ -202,7 +204,7 @@ describe("textDownTo, remembering what's in each node for one check (#3017)", ()
   });
 
   it("asks each node that holds others for its values once", () => {
-    const known = { even: new WeakMap(), odd: new WeakMap() };
+    const known = { even: kept(), odd: kept() };
     const read: string[] = [];
     const valuesOf = (each: NodeDoc) => {
       read.push(each.type);

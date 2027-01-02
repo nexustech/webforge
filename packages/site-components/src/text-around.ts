@@ -711,9 +711,11 @@ export type PlaceFacts = Omit<SurfaceFacts, "componentOf"> & {
   readonly even?: boolean | undefined;
   /**
    * Where to keep what's in each node that holds others, for one check of a site: it's asked again for
-   * each text in it, on a computer. By `even` too, as a shared section can be in more than one place.
+   * each text in it. By `even` too, as a shared section can be in more than one place, and by device.
    */
-  readonly known?: Record<"even" | "odd", WeakMap<NodeDoc, Known>> | undefined;
+  readonly known?:
+    | Readonly<Record<"even" | "odd", Readonly<Record<Breakpoint, WeakMap<NodeDoc, Known>>>>>
+    | undefined;
 };
 
 /** What {@link drawnDownTo} has come to at a node. */
@@ -750,8 +752,7 @@ export function drawnDownTo(
   facts: PlaceFacts,
   device: Breakpoint,
 ): Drawn & Pick<TextThere, "palette"> {
-  const known =
-    device === "desktop" ? facts.known?.[facts.even === true ? "even" : "odd"] : undefined;
+  const known = facts.known?.[facts.even === true ? "even" : "odd"][device];
   const from =
     known === undefined
       ? -1

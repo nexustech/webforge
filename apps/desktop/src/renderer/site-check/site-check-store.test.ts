@@ -27,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** `site` with a page named after a Windows device: a *Must fix*. */
@@ -46,7 +47,7 @@ const failing = (check: ReturnType<typeof createSiteCheck>) =>
     .length;
 
 describe("Site Check's recheck in idle time (ADR 0016)", () => {
-  it("runs one rule per idle period with no time to spare, and shows the report at the end", () => {
+  it("runs a rule, or a piece of one, per idle period with no time to spare, then shows the report", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
     const check = createSiteCheck(document, {
       catalogue: () => CATALOGUE,
@@ -57,13 +58,16 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
     document.setState(withDeviceName(document.getState()), true);
     vi.advanceTimersByTime(400);
-    for (let rule = 1; rule < SITE_CHECK_RULES.length; rule++) {
-      idlePeriod(0);
+    let periods = 0;
+    while (idle.length > 0) {
       expect(failing(check)).toBe(0);
+      idlePeriod(0);
+      periods += 1;
     }
-    idlePeriod(0);
 
     expect(failing(check)).toBe(1);
+    // Colour contrast takes a text at a time (#3072).
+    expect(periods).toBeGreaterThan(SITE_CHECK_RULES.length + 5);
     expect(idle).toEqual([]);
     check.dispose();
   });
@@ -122,6 +126,46 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
     expect(failing(check)).toBe(1);
     expect(idle).toEqual([]);
+    check.dispose();
+  });
+
+  it("gives way between turns under a frame long while the window stays busy (#3072)", () => {
+    const document = createStore<SiteDoc>()(() => starterSite());
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
+    document.setState(withDeviceName(document.getState()), true);
+    vi.advanceTimersByTime(400);
+
+    // Each piece takes 5 ms here, so a turn has room for three.
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      now += 5;
+      return now;
+    });
+    idle.shift()?.({ didTimeout: true, timeRemaining: () => 0 });
+    let turns = 1;
+    while (vi.getTimerCount() > 0) {
+      expect(failing(check)).toBe(0);
+      const began = now;
+      vi.advanceTimersToNextTimer();
+      expect(now - began).toBeLessThanOrEqual(20);
+      turns += 1;
+    }
+    expect(turns).toBeGreaterThan(SITE_CHECK_RULES.length / 3);
+    expect(failing(check)).toBe(1);
+    // It never waits for another idle period, a second away.
+    expect(idle).toEqual([]);
+
+    // A change between two of them stops it there.
+    document.setState(starterSite(), true);
+    vi.advanceTimersByTime(400);
+    idle.shift()?.({ didTimeout: true, timeRemaining: () => 0 });
+    document.setState(withDeviceName(document.getState()), true);
+    vi.advanceTimersByTime(399);
+    expect(failing(check)).toBe(1);
     check.dispose();
   });
 

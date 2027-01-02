@@ -7,6 +7,7 @@ import {
   type Finding,
   ignoreKey,
   reportOf,
+  ruleSteps,
   runRule,
   SITE_CHECK_RULES,
   type UsedSelectors,
@@ -22,16 +23,20 @@ export const RECHECK_DELAY_MS = 400;
 
 /**
  * Time left in an idle period below which a recheck yields until the next one rather than start
- * another rule. Each rule takes a few milliseconds on a large site (ADR 0016).
+ * another rule, or another piece of one (#3072). Each takes a few milliseconds at most on a large site
+ * (ADR 0016).
  */
 const IDLE_MARGIN_MS = 4;
 
 /**
- * The longest a recheck waits for an idle period. A window that has none for that long runs the
- * rules left all at once, so it shows the report in about a second, not a rule a second: 35 rules,
+ * The longest a recheck waits for an idle period. A window that has none for that long runs what's
+ * left a turn after another, so it shows the report in about a second, not a rule a second: 35 rules,
  * 35 s, which left a fixed problem showing in a busy window (#1207).
  */
 const IDLE_TIMEOUT_MS = 1000;
+
+/** How long each of those turns is: under a frame, so the window still answers between them (#3072). */
+const BUSY_TURN_MS = 12;
 
 /** Calls `work` once the renderer is idle; on the next turn where it has no idle callbacks. */
 export function whenIdle(work: (deadline?: IdleDeadline) => void): void {
@@ -113,8 +118,8 @@ type SiteCheckOptions = {
  * Checks `document`'s site for an export in the background (F-CHK-1): at once, then again once it
  * has stayed unchanged for {@link RECHECK_DELAY_MS}, so typing doesn't run every rule on every
  * keystroke. A recheck runs its rules in the renderer's idle time, as many as an idle period has
- * room for, so no rule runs while the person types or a frame is due (ADR 0016); a change while it
- * runs starts it again. Ignoring a finding updates the report at once, without running the rules.
+ * room for, and a long one in pieces (#3072), so none runs while the person types or a frame is due
+ * (ADR 0016); a change while it runs starts it again. Ignoring a finding updates the report at once, without running the rules.
  */
 export function createSiteCheck(
   document: ReadonlyStore<SiteDoc>,
@@ -181,29 +186,50 @@ export function createSiteCheck(
   // setting `found` and `checked` as well as the store, through `show`, so it never sets through
   // the setter itself.
   const passes = createGenerations(state);
+  /** Every rule on `site`, given one input between them, a piece at a time. */
+  function* everyRule(site: SiteDoc): Generator<void, ReadonlyMap<CheckRule, readonly Finding[]>> {
+    const input = inputOf(site);
+    const next = new Map<CheckRule, readonly Finding[]>();
+    for (const rule of SITE_CHECK_RULES) {
+      next.set(rule, yield* ruleSteps(rule, input));
+      yield;
+    }
+    return next;
+  }
   const recheck = () => {
     passes.end();
     const { live } = passes.setter();
     const site = document.getState();
-    const next = new Map<CheckRule, readonly Finding[]>();
-    const rules = [...SITE_CHECK_RULES];
-    const step = (deadline?: IdleDeadline) => {
-      if (!live()) return;
-      // At least one rule each time; every rule left once the window has had no idle period in
-      // IDLE_TIMEOUT_MS, so a busy one still gets there.
-      const busy = deadline?.didTimeout === true;
+    const pieces = everyRule(site);
+    /** Runs at least one piece, then more while `hasRoom`; `again` has it go on later. */
+    const go = (hasRoom: () => boolean, again: () => void) => {
       do {
-        const rule = rules.shift();
-        if (rule === undefined) break;
-        next.set(rule, runRule(rule, inputOf(site)));
-      } while (rules.length > 0 && (busy || (deadline?.timeRemaining() ?? 0) > IDLE_MARGIN_MS));
-      if (rules.length > 0) {
-        whenIdle(step);
-      } else {
-        found = next;
-        checked = site;
-        show();
-      }
+        const piece = pieces.next();
+        if (piece.done === true) {
+          found = piece.value;
+          checked = site;
+          show();
+          return;
+        }
+      } while (hasRoom());
+      again();
+    };
+    const turn = () => {
+      if (!live()) return;
+      const end = performance.now() + BUSY_TURN_MS;
+      go(
+        () => performance.now() < end,
+        () => setTimeout(turn, 0),
+      );
+    };
+    const step = (deadline?: IdleDeadline) => {
+      // No idle period in IDLE_TIMEOUT_MS, or none to be had: a busy window still gets there.
+      if (deadline === undefined || deadline.didTimeout) return turn();
+      if (!live()) return;
+      go(
+        () => deadline.timeRemaining() > IDLE_MARGIN_MS,
+        () => whenIdle(step),
+      );
     };
     whenIdle(step);
   };

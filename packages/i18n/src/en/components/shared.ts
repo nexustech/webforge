@@ -221,6 +221,22 @@ export const shared = {
     "The text is hard to read with the pointer on it: contrast {ratio}:1, less than the {needed}:1 it needs. Choose another colour.",
   "field.color.textHoveredSimple":
     "The text is hard to read with the pointer on it. Choose another colour.",
+  // A section's title or subtitle with a colour of its own, on the section's when hovered (#3065).
+  "field.color.titleHovered":
+    "The title is hard to read with the pointer on the section: contrast {ratio}:1, less than the {needed}:1 it needs. Choose another colour.",
+  "field.color.titleHoveredSimple":
+    "The title is hard to read with the pointer on the section. Choose another colour.",
+  "field.color.subtitleHovered":
+    "The subtitle is hard to read with the pointer on the section: contrast {ratio}:1, less than the {needed}:1 it needs. Choose another colour.",
+  "field.color.subtitleHoveredSimple":
+    "The subtitle is hard to read with the pointer on the section. Choose another colour.",
+  // Before a warning, or Site Check's words for one, that isn't about every device (#3031).
+  "colour.only.phones": "On phones only.",
+  "colour.only.tablets": "On tablets only.",
+  "colour.only.phonesAndTablets": "On phones and tablets only.",
+  "colour.only.computers": "On computers only.",
+  "colour.only.computersAndPhones": "On computers and phones only.",
+  "colour.only.computersAndTablets": "On computers and tablets only.",
   "field.color.textInBox":
     "Hard to read in the boxes inside it: contrast {ratio}:1, less than the {needed}:1 this text needs. Choose another colour.",
   "field.color.textInBoxSimple": "Hard to read in the boxes inside it. Choose another colour.",
