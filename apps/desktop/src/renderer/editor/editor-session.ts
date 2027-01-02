@@ -191,6 +191,13 @@ export type EditorSession = {
   /** How the canvas ends its edit in progress on {@link flush} ({@link connectEngine}). */
   onFlush(flush: () => void): Unsubscribe;
   /**
+   * Gives Undo first to `take`, which holds changes that aren't a step yet (Theme Studio's, in the
+   * field in use). It undoes them and returns true, or returns false with none to undo.
+   */
+  onUndo(take: () => boolean): Unsubscribe;
+  /** Whether something took the Undo ({@link onUndo}), so the history has none to run. */
+  takeUndo(): boolean;
+  /**
    * Settles once the rich text being typed on the canvas has all reached the document, so a save
    * that follows keeps the last keystrokes the editor held back (#2430). At once without a canvas.
    */
@@ -298,6 +305,8 @@ export function createEditorSession(
   };
   /** Each connected canvas's way to send its held rich text ({@link EditorSession.sendHeldText}). */
   const textSenders = new Set<() => Promise<void>>();
+  /** What Undo asks before the history ({@link EditorSession.onUndo}). */
+  const undoTakers = new Set<() => boolean>();
   /** What holds outside changes, each released once ({@link EditorSession.hold}). */
   const holds = new Set<object>();
   /** A canvas edit or another gesture can't wait for a gesture to end: it ends it as it is. */
@@ -409,6 +418,13 @@ export function createEditorSession(
     onFlush(flush) {
       return flushes.add(flush);
     },
+    onUndo(take) {
+      undoTakers.add(take);
+      return () => {
+        undoTakers.delete(take);
+      };
+    },
+    takeUndo: () => [...undoTakers].some((take) => take()),
     async sendHeldText() {
       await Promise.all([...textSenders].map((send) => send()));
     },
@@ -429,7 +445,7 @@ export function createEditorSession(
 export function runHistoryCommand(session: EditorSession, command: HistoryCommand): boolean {
   switch (command) {
     case "undo":
-      if (!session.cancelGesture()) {
+      if (!session.takeUndo() && !session.cancelGesture()) {
         session.history.undo();
       }
       return true;

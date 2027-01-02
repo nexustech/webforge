@@ -1,9 +1,8 @@
 import { reasonsShown } from "@webforge/editor-ui";
-import { OPEN_QUESTION_OR_MENU } from "@webforge/editor-ui/open-dialogs";
 import { t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import type { AppApi, NativeMenus } from "../../shared/ipc/app.js";
-import { isDialogText } from "../editor/dialog-keys.js";
+import { isDialogText, undoReachesSite } from "../editor/dialog-keys.js";
 import { reportFailure } from "../log.js";
 import { reasonOf } from "./CommandLabel.js";
 import { COMMAND_IDS, isCommandId } from "./command-ids.js";
@@ -58,12 +57,35 @@ const nativeItem = (command: Command, reasonShown: boolean) => ({
   ...(command.shortcut === undefined ? {} : { accelerator: electronAccelerator(command.shortcut) }),
 });
 
+/** The browser's own undo or redo of text: its command, and the event it sends before it. */
+type TextEdit = { readonly command: "undo" | "redo"; readonly inputType: string };
+
+/** The editor's Undo and Redo, which are the text's own in a dialog's or a popover's text. */
+const TEXT_EDITS: Readonly<Record<string, TextEdit>> = {
+  [COMMAND_IDS.undo]: { command: "undo", inputType: "historyUndo" },
+  [COMMAND_IDS.redo]: { command: "redo", inputType: "historyRedo" },
+};
+
+/**
+ * Undo or Redo as it is while a dialog's text has the focus (#3263), and any other command as it is:
+ * on whatever the site has to undo, as only an item that's on takes its key, and without the site's
+ * step in its name, which isn't what it would undo.
+ */
+const asTextEdit = (command: Command): Command =>
+  TEXT_EDITS[command.id] === undefined
+    ? command
+    : { ...command, enabled: true, disabledReason: undefined, fullLabel: undefined };
+
 /**
  * The registry's menus as macOS's menu bar shows them: each menu's commands in their groups
- * (#1016), with their keys, and the submenus they open (File › Open Recent, 3.18).
+ * (#1016), with their keys, and the submenus they open (File › Open Recent, 3.18). While a dialog's
+ * or a popover's text has the focus (`inText`), Undo and Redo are its own ({@link asTextEdit}).
  */
-export function nativeMenusOf(registry: Pick<CommandRegistry, "list">): NativeMenus {
-  const commands = registry.list();
+export function nativeMenusOf(
+  registry: Pick<CommandRegistry, "list">,
+  inText = false,
+): NativeMenus {
+  const commands = inText ? registry.list().map(asTextEdit) : registry.list();
   return MENUS.map(({ id, label }) => {
     const entries = inGroups(
       id,
@@ -101,17 +123,16 @@ function nativeSubmenu(submenu: readonly Command[]) {
   }));
 }
 
-/** The browser's own undo or redo of text: its command, and the event it sends before it. */
-type TextEdit = { readonly command: "undo" | "redo"; readonly inputType: string };
-
-/** The editor's Undo and Redo, which are the text's own in a dialog's or a popover's text. */
-const TEXT_EDITS: Readonly<Record<string, TextEdit>> = {
-  [COMMAND_IDS.undo]: { command: "undo", inputType: "historyUndo" },
-  [COMMAND_IDS.redo]: { command: "redo", inputType: "historyRedo" },
-};
-
 /** The editor window's document, as a command chosen in the menu bar needs it. */
-type MenuDocument = Pick<Document, "querySelector" | "execCommand" | "activeElement">;
+type MenuDocument = Pick<
+  Document,
+  | "querySelector"
+  | "querySelectorAll"
+  | "execCommand"
+  | "activeElement"
+  | "addEventListener"
+  | "removeEventListener"
+>;
 
 /**
  * Undoes or redoes the text in `field`, which has the focus. Text that keeps its own history (the
@@ -136,15 +157,15 @@ function runFromMenuBar(registry: Pick<CommandRegistry, "run">, id: string, doc:
     editText(focused, edit, doc);
     return;
   }
-  const blocked =
-    edit === undefined ? hasModalOpen(doc) : doc.querySelector(OPEN_QUESTION_OR_MENU) !== null;
+  // Undo and Redo as their keys have it (`Editor.tsx`): a dialog that edits the site lets them by.
+  const reaches = edit === undefined ? !hasModalOpen(doc) : undoReachesSite(doc);
   // From main, so text: an id that names no command runs nothing (#2002).
-  if (!blocked && isCommandId(id)) registry.run(id);
+  if (reaches && isCommandId(id)) registry.run(id);
 }
 
 /**
- * Shows the registry's menus in macOS's menu bar (LF-13), again whenever its commands change, and
- * runs a command chosen there. Changes in a burst (a selection changing what's enabled) are sent
+ * Shows the registry's menus in macOS's menu bar (LF-13), again whenever its commands change or a
+ * dialog's text takes or loses the focus (#3263), and runs a command chosen there. Changes in a burst (a selection changing what's enabled) are sent
  * once, and the same menus aren't sent twice. Returns a function that stops.
  */
 export function syncNativeMenus(
@@ -153,10 +174,13 @@ export function syncNativeMenus(
   doc: MenuDocument = globalThis.document,
 ): () => void {
   let sent = "";
+  // Whether the menus sent last were for a dialog's text.
+  let sentInText = false;
   let pending: ReturnType<typeof setTimeout> | undefined;
   const send = () => {
     pending = undefined;
-    const menus = nativeMenusOf(registry);
+    sentInText = isDialogText(doc.activeElement);
+    const menus = nativeMenusOf(registry, sentInText);
     const key = JSON.stringify(menus);
     if (key === sent) return;
     sent = key;
@@ -167,12 +191,20 @@ export function syncNativeMenus(
   const schedule = () => {
     if (pending === undefined) pending = setTimeout(send, 50);
   };
+  // Read again as they're sent: the focus passes through nothing on its way from field to field.
+  const onFocus = () => {
+    if (isDialogText(doc.activeElement) !== sentInText) schedule();
+  };
   send();
   const stopListening = registry.subscribe(schedule);
+  doc.addEventListener("focusin", onFocus);
+  doc.addEventListener("focusout", onFocus);
   const stopRunning = app.onRunCommand((id) => runFromMenuBar(registry, id, doc));
   return () => {
     stopListening();
     stopRunning();
+    doc.removeEventListener("focusin", onFocus);
+    doc.removeEventListener("focusout", onFocus);
     if (pending !== undefined) clearTimeout(pending);
   };
 }

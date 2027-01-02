@@ -1,5 +1,11 @@
 // @vitest-environment happy-dom
-import { EditorLevelProvider } from "@webforge/editor-ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  EditorLevelProvider,
+} from "@webforge/editor-ui";
 import { copiedNodeId, newSharedCopy, type SharedSectionId } from "@webforge/model";
 import { siteLibrary, starterPage } from "@webforge/site-components";
 import { extraLibrary } from "@webforge/site-components/testing";
@@ -14,6 +20,7 @@ import { EDITOR_AREAS } from "../areas.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
+import { SiteWideConfirmDialog } from "../shell/confirm-site-wide.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
@@ -743,6 +750,184 @@ describe("Editor", () => {
     });
 
     expect(session.history.state.getState().cursor).toBe(0);
+  });
+
+  describe("with a dialog open (#3262)", () => {
+    let over: HTMLDivElement;
+    let overRoot: Root;
+    beforeEach(() => {
+      over = document.createElement("div");
+      document.body.append(over);
+      overRoot = createRoot(over);
+    });
+    afterEach(async () => {
+      await act(async () => overRoot.unmount());
+      over.remove();
+    });
+
+    /** A dialog over the editor with a button and a field, its button focused. */
+    const openDialog = async (editsSite = false) => {
+      await act(async () =>
+        overRoot.render(
+          <Dialog open>
+            <DialogContent editsSite={editsSite}>
+              <DialogTitle>Settings</DialogTitle>
+              <DialogDescription>Your settings.</DialogDescription>
+              <button type="button">Card</button>
+              <input aria-label="Name" />
+            </DialogContent>
+          </Dialog>,
+        ),
+      );
+      await act(async () => document.querySelector<HTMLElement>("[role=dialog] button")?.focus());
+    };
+    const closeDialog = () => act(async () => overRoot.render(null));
+    const cursor = () => session.history.state.getState().cursor;
+    /** Sends `event` where the focus is, and says whether the browser was stopped from acting. */
+    const send = async (event: Event) => {
+      await act(async () => void document.activeElement?.dispatchEvent(event));
+      return event.defaultPrevented;
+    };
+    const press = (init: KeyboardEventInit) =>
+      send(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    const browser = (inputType: string) =>
+      send(new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType }));
+
+    /** Every way to undo, then to redo: Windows' own two only count there. */
+    const WAYS = [
+      ["Ctrl+Z", () => press({ key: "z", ctrlKey: true }), "undo"],
+      ["Alt+Backspace", () => press({ key: "Backspace", altKey: true }), "undo"],
+      ["the browser's undo", () => browser("historyUndo"), "undo"],
+      ["Ctrl+Shift+Z", () => press({ key: "Z", ctrlKey: true, shiftKey: true }), "redo"],
+      ["Ctrl+Y", () => press({ key: "y", ctrlKey: true }), "redo"],
+      [
+        "Alt+Shift+Backspace",
+        () => press({ key: "Backspace", altKey: true, shiftKey: true }),
+        "redo",
+      ],
+      ["the browser's redo", () => browser("historyRedo"), "redo"],
+    ] as const;
+
+    it.each(WAYS)(
+      "%s does nothing behind one, and the site's in one that edits it",
+      async (_way, go, command) => {
+        // As on Windows, for its own two: read as the editor opens.
+        vi.spyOn(window.navigator, "platform", "get").mockReturnValue("Win32");
+        try {
+          await act(async () => root.render(null));
+          await renderEditor();
+          await removeSection();
+          if (command === "redo") await act(async () => void session.history.undo());
+          const before = command === "undo" ? 1 : 0;
+          expect(cursor()).toBe(before);
+
+          await openDialog();
+          // Stopped all the same: the browser's own would undo text that isn't focused.
+          expect(await go()).toBe(true);
+          expect(cursor()).toBe(before);
+
+          // Closed, the same key is the site's at once.
+          await closeDialog();
+          await go();
+          expect(cursor()).toBe(1 - before);
+          await act(
+            async () => void (command === "undo" ? session.history.redo() : session.history.undo()),
+          );
+
+          await openDialog(true);
+          await go();
+          expect(cursor()).toBe(1 - before);
+        } finally {
+          vi.restoreAllMocks();
+        }
+      },
+    );
+
+    it("leaves a field's Undo to it, in either", async () => {
+      await removeSection();
+      for (const editsSite of [false, true]) {
+        await openDialog(editsSite);
+        await act(async () => document.querySelector<HTMLElement>("[role=dialog] input")?.focus());
+        expect(await press({ key: "z", ctrlKey: true })).toBe(false);
+        expect(cursor()).toBe(1);
+      }
+    });
+
+    it("gives Undo first to what holds a change that isn't a step yet", async () => {
+      await removeSection();
+      await openDialog(true);
+      let held = true;
+      const stop = session.onUndo(() => {
+        const had = held;
+        held = false;
+        return had;
+      });
+      await press({ key: "z", ctrlKey: true });
+      expect([held, cursor()]).toEqual([false, 1]);
+      await press({ key: "z", ctrlKey: true });
+      expect(cursor()).toBe(0);
+      stop();
+    });
+
+    it.each([
+      ["over Theme Studio", true],
+      ["over the page", false],
+    ])(
+      "keeps an Undo pressed straight after a question %s is answered, until the change is made (#1344)",
+      async (_where, studio) => {
+        const siteWide = services.forArea(EDITOR_SERVICES)(SiteWide);
+        let saved: () => void = () => undefined;
+        siteWide.setBeforeSiteWideAction(
+          () =>
+            new Promise<void>((resolve) => {
+              saved = resolve;
+            }),
+        );
+        await act(async () =>
+          overRoot.render(
+            <>
+              <Dialog open={studio}>
+                <DialogContent editsSite>
+                  <DialogTitle>Theme Studio</DialogTitle>
+                  <DialogDescription>Your theme.</DialogDescription>
+                </DialogContent>
+              </Dialog>
+              <SiteWideConfirmDialog
+                confirm={siteWide}
+                dontAskAgain={{ label: "Don't ask me again", onConfirmed: () => undefined }}
+              />
+            </>,
+          ),
+        );
+        let change: Promise<void> = Promise.resolve();
+        await act(async () => {
+          change = siteWide
+            .confirmSiteWide({
+              action: "Switch theme?",
+              confirm: "Switch Theme",
+              destructive: false,
+              affectedPages: 2,
+              skippable: false,
+            })
+            .then(() => removeSection());
+        });
+        // Asked: nothing, over Theme Studio too.
+        await press({ key: "z", ctrlKey: true });
+        const answer = [...document.querySelectorAll("button")].find(
+          (each) => each.textContent === "Switch Theme",
+        );
+        // In one go, as no key press can come between the click and what React draws for it.
+        await act(async () => answer?.click());
+        expect(siteWide.current()).toBeNull();
+        await press({ key: "z", ctrlKey: true });
+        expect(session.history.state.getState().entries).toHaveLength(0);
+
+        saved();
+        await act(async () => change);
+        await act(async () => vi.waitFor(() => expect(cursor()).toBe(0)));
+        expect(session.history.state.getState().entries).toHaveLength(1);
+      },
+    );
   });
 
   it("ignores Ctrl+Z while an answered site-wide change waits for its version (4.6)", async () => {

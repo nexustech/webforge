@@ -11,7 +11,7 @@ import {
 import { t } from "@webforge/i18n";
 import { valuesWithLook } from "@webforge/model";
 import { type ComponentLibrary, colourUseOf } from "@webforge/site-components";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { FontsApi } from "../../../shared/ipc/fonts.js";
@@ -185,6 +185,18 @@ export function ThemeStudio({
     if (studio.getState().draft === run) studio.setState({ draft: undefined });
     return applied !== "declined";
   };
+  // Undo with a run of changes still open writes it, then undoes it, so the person sees their own
+  // change reversed, as in the Edit panel (M1). Through the session, not a key of the dialog's: the
+  // editor takes Undo's keys before anything in the window hears them, and a Mac's menu bar sends
+  // none (#3262).
+  const undoRun = useEffectEvent(() => {
+    if (studio.getState().draft === undefined) return false;
+    void apply().then((applied) => {
+      if (applied) session.history.undo();
+    });
+    return true;
+  });
+  useEffect(() => session.onUndo(() => undoRun()), [session]);
   /** Closes, writing a run still open first, then does `then`: goes to a colour's use (TC-4). */
   const closeThen = (then?: () => void) => {
     void apply().then(() => {
@@ -271,18 +283,8 @@ export function ThemeStudio({
         }}
       >
         <StylingFrame
-          // Ctrl/Cmd+Z with a run of changes still open writes it, then undoes it, so the person
-          // sees their own change reversed, as in the Edit panel (M1).
-          onKeyDownCapture={(event) => {
-            if (studio.getState().draft === undefined) return;
-            if (!(event.ctrlKey || event.metaKey) || event.shiftKey) return;
-            if (event.key.toLowerCase() !== "z") return;
-            event.preventDefault();
-            event.stopPropagation();
-            void apply().then((applied) => {
-              if (applied) session.history.undo();
-            });
-          }}
+          // Every change is a step at once.
+          editsSite
           title={t("theme.studio.title")}
           description={t("theme.studio.description")}
           bar={

@@ -17,7 +17,7 @@ import { contrastIssues, textScaleOf } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
-import type { Announcement } from "../../editor/editor-session.js";
+import { type Announcement, runHistoryCommand } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
 import {
@@ -596,7 +596,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     await user.selectOptions(dialog().getByRole("combobox", { name: "Corners" }), "full");
     // Leaves the field, which writes the change: it waits, as does the undo.
     await user.tab();
-    await user.keyboard("{Control>}z{/Control}");
+    act(() => void runHistoryCommand(session, "undo"));
     expect(labels()).toEqual([]);
 
     await act(async () => saved());
@@ -607,7 +607,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
   });
 
   it("writes a run still open before another kind shows, before closing, and before an undo", async () => {
-    const { studio, kinds, labels, theme, user } = onButton();
+    const { studio, kinds, labels, theme, session, user } = onButton();
     const run = { type: "Button", item: "Button", change: { lookCorners: "full" } };
 
     act(() => studio.setState({ draft: run }));
@@ -615,14 +615,14 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     await waitFor(() => expect(studio.getState().kind).toBe("Card"));
     expect(theme().looks).toEqual({ Button: { lookCorners: "full" } });
 
-    // Ctrl/Cmd+Z with a run open writes it, then undoes it: the person sees their change reversed.
+    // Undo with a run open writes it, then undoes it: the person sees their change reversed.
     act(() =>
       studio.setState({
         kind: "Button",
         draft: { ...run, change: { lookShadow: "large" } },
       }),
     );
-    await user.keyboard("{Control>}z{/Control}");
+    act(() => void runHistoryCommand(session, "undo"));
     // Written as a step, then undone: back as it was, with the run's step to redo.
     await waitFor(() => expect(theme().looks).toEqual({ Button: { lookCorners: "full" } }));
     expect(labels()).toEqual([

@@ -44,6 +44,11 @@ test("styles a Hero in the dialog, live on the canvas, as one step on Apply (3.1
   await dialog().getByRole("switch", { name: "Underline" }).click();
   // On the canvas at once, while the dialog is open.
   await expect(title).toHaveClass(/(^| )underline!( |$)/);
+  // Undone and made again there, with the switch focused (#3262).
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(title).not.toHaveClass(/underline!/);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(title).toHaveClass(/(^| )underline!( |$)/);
   // Where it applies, on one line until Change opens the choices (H3).
   await dialog().getByRole("button", { name: "Change" }).click();
   // Chosen with the pointer, even as it was: the choices close again.

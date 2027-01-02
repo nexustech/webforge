@@ -18,11 +18,17 @@ import {
   PointPopover,
 } from "@webforge/editor-ui";
 import { menusFadeOut } from "@webforge/editor-ui/testing";
+import { reason } from "@webforge/i18n";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { AppApi } from "../../shared/ipc/app.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { createCommandRegistry, installCommandShortcuts } from "./commands.js";
+import {
+  availability,
+  type CommandRegistry,
+  createCommandRegistry,
+  installCommandShortcuts,
+} from "./commands.js";
 import { syncNativeMenus } from "./native-menus.js";
 
 // What a command chosen in macOS's menu bar does with something open over the page (#3253), in the
@@ -33,12 +39,14 @@ vi.mock("../log.js", () => ({ reportFailure: vi.fn() }));
 const ran = { undo: vi.fn(), redo: vi.fn(), duplicate: vi.fn() };
 const execCommand = vi.fn(() => true);
 let choose: (id: string) => void;
+let registry: CommandRegistry;
+let setNativeMenus: Mock<AppApi["setNativeMenus"]>;
 const stops: (() => void)[] = [];
 
 beforeEach(() => {
   // happy-dom has no execCommand.
   Object.defineProperty(document, "execCommand", { configurable: true, value: execCommand });
-  const registry = createCommandRegistry();
+  registry = createCommandRegistry();
   registry.register({ id: COMMAND_IDS.undo, label: "Undo", menu: "edit", run: ran.undo });
   registry.register({ id: COMMAND_IDS.redo, label: "Redo", menu: "edit", run: ran.redo });
   registry.register({
@@ -47,8 +55,9 @@ beforeEach(() => {
     menu: "edit",
     run: ran.duplicate,
   });
+  setNativeMenus = vi.fn<AppApi["setNativeMenus"]>(async () => null);
   const app = {
-    setNativeMenus: vi.fn<AppApi["setNativeMenus"]>(async () => null),
+    setNativeMenus,
     onRunCommand: (run: (id: string) => void) => {
       choose = run;
       return () => undefined;
@@ -86,14 +95,16 @@ const focus = (element: HTMLElement) => act(() => element.focus());
 
 function Settings({
   open = true,
+  editsSite = false,
   children,
 }: {
   readonly open?: boolean;
+  readonly editsSite?: boolean;
   readonly children?: ReactNode;
 }) {
   return (
     <Dialog open={open}>
-      <DialogContent>
+      <DialogContent editsSite={editsSite}>
         <DialogTitle>Settings</DialogTitle>
         <DialogDescription>Your settings.</DialogDescription>
         <input aria-label="Name" />
@@ -148,6 +159,17 @@ describe("the menu bar's commands with something open over the page (#3253)", ()
 
   it("leaves Undo and Redo to a dialog's text, and runs nothing else", () => {
     render(<Settings />);
+    focus(field("Name"));
+    expect(chosen()).toEqual(TEXT);
+    // On a button of it: nothing, as Undo's keys there (#3262).
+    focus(button("Cancel"));
+    expect(chosen()).toEqual(NOTHING);
+  });
+
+  it("undoes the site over a dialog that edits it as it goes, and runs nothing else (#3262)", () => {
+    render(<Settings editsSite />);
+    focus(button("Cancel"));
+    expect(chosen()).toEqual({ ...SITE, duplicate: 0 });
     focus(field("Name"));
     expect(chosen()).toEqual(TEXT);
   });
@@ -247,5 +269,93 @@ describe("a dialog fading out", () => {
     rerender(<Settings open={false} />);
     expect(document.querySelector('[data-state="closed"]')).not.toBeNull();
     expect(chosen()).toEqual(SITE);
+  });
+});
+
+describe("Edit's Undo and Redo while a dialog's text has the focus (#3263)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Undo and Redo as main was last told them: their names, and whether on or else why not. */
+  const told = () =>
+    setNativeMenus.mock.lastCall?.[0]
+      .find((menu) => menu.id === "edit")
+      ?.items.filter((item) => item.id !== COMMAND_IDS.duplicate)
+      .map((item) => [item.label, item.enabled, item.reason]);
+  /** As the site's history has them: a step to undo, and none to redo. */
+  const OF_THE_SITE = [
+    ["Undo Added Hero", true, undefined],
+    ["Redo", false, "Nothing to redo."],
+  ];
+  const OF_THE_TEXT = [
+    ["Undo", true, undefined],
+    ["Redo", true, undefined],
+  ];
+  /** Lets what waits to be sent go, and says how many times main was told since the last call. */
+  const sends = () => {
+    vi.advanceTimersByTime(1_000);
+    const times = setNativeMenus.mock.calls.length;
+    const last = told();
+    setNativeMenus.mockClear();
+    return { times, last };
+  };
+  const oneStep = () => {
+    registry.update(COMMAND_IDS.undo, { fullLabel: "Undo Added Hero" });
+    registry.update(COMMAND_IDS.redo, availability(reason("editor.redo.none")));
+    expect(sends().last).toEqual(OF_THE_SITE);
+  };
+
+  it("are on and name no step, and main is told only as that changes", () => {
+    oneStep();
+    render(
+      <Settings>
+        <input aria-label="Tagline" />
+        <input aria-label="When" type="date" />
+      </Settings>,
+    );
+    focus(field("Name"));
+    expect(sends()).toEqual({ times: 1, last: OF_THE_TEXT });
+
+    // From field to field, and while text is composed: nothing to tell.
+    focus(field("Tagline"));
+    focus(field("When"));
+    for (const type of ["compositionstart", "compositionupdate", "compositionend"]) {
+      field("When").dispatchEvent(new CompositionEvent(type, { bubbles: true }));
+    }
+    window.dispatchEvent(new Event("blur"));
+    expect(sends().times).toBe(0);
+
+    focus(button("Cancel"));
+    expect(sends()).toEqual({ times: 1, last: OF_THE_SITE });
+    focus(button("Cancel"));
+    expect(sends().times).toBe(0);
+  });
+
+  it("are the site's again as the dialog closes with the focus in its text", () => {
+    oneStep();
+    const { rerender } = render(<Settings />);
+    focus(field("Name"));
+    expect(sends().last).toEqual(OF_THE_TEXT);
+    rerender(<Settings open={false} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sends()).toEqual({ times: 1, last: OF_THE_SITE });
+  });
+
+  it("are a popover's text's too, and never a panel's field's", () => {
+    oneStep();
+    render(
+      <>
+        <input aria-label="Search options" />
+        <Colour />
+      </>,
+    );
+    focus(field("Code"));
+    expect(sends().last).toEqual(OF_THE_TEXT);
+    focus(field("Search options"));
+    expect(sends().last).toEqual(OF_THE_SITE);
   });
 });

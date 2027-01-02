@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../../lib/cn.js";
+import { EDITS_SITE_ATTRIBUTE } from "../../lib/open-dialogs.js";
 import { withKeys } from "../../lib/shortcuts.js";
 import {
   AlertDialog,
@@ -281,17 +282,25 @@ export function DialogCloseButton({
 /**
  * The dialog panel, over a dimmed backdrop, with a close button unless `showClose` is false. It
  * gives the focus back to what had it when it opened ({@link useReturnFocus}).
+ *
+ * `editsSite` says that it edits the site as it goes, each change a step (Theme Studio): Undo and
+ * Redo with none of its text focused are then the site's. Behind any other dialog they do nothing
+ * (#3262).
  */
 export function DialogContent({
   className,
   children,
   showClose = true,
+  editsSite = false,
   onOpenAutoFocus,
   onCloseAutoFocus,
   onInteractOutside,
   onEscapeKeyDown,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { readonly showClose?: boolean }) {
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+  readonly showClose?: boolean;
+  readonly editsSite?: boolean;
+}) {
   // While the dialog puts its first focus in: Radix moves it straight after this event, in the
   // same task, so a microtask later it's done (#1731).
   const opening = useRef(false);
@@ -317,6 +326,7 @@ export function DialogContent({
         // After the caller's props, so none takes it off (Theme Studio's tabs hand down their own):
         // the command keys and macOS's menu bar find an open dialog by it (`lib/open-dialogs.ts`).
         data-slot="dialog-content"
+        {...(editsSite ? { [EDITS_SITE_ATTRIBUTE]: "" } : {})}
         // Escape on a notice is the notice's (Sonner folds them away), not the dialog's (#1528).
         onEscapeKeyDown={(event) => {
           if (inToasts(event.target)) {

@@ -198,6 +198,59 @@ test("a real Cmd+Z in a dialog's text, and in the colour picker's, takes back th
   await expect(heroes()).toHaveCount(1);
 });
 
+/** Edit's first two items, Undo and Redo: their names, and whether they're on or else why not. */
+const undoAndRedo = (app: WebforgeApp) =>
+  app.evaluate(({ Menu }) =>
+    (Menu.getApplicationMenu()?.items.find((each) => each.label === "Edit")?.submenu?.items ?? [])
+      .slice(0, 2)
+      .map((each) => [each.label, each.enabled, each.sublabel ?? ""]),
+  );
+
+test("a real Cmd+Z and Cmd+Shift+Z work in a dialog's text on a site just opened (#3263)", async ({
+  app,
+}) => {
+  test.skip(process.env.CI === undefined, "macOS asks a person to allow the key presses");
+  const off = [
+    ["Undo", false, "Nothing to undo."],
+    ["Redo", false, "Nothing to redo."],
+  ];
+  await expect.poll(() => undoAndRedo(app)).toEqual(off);
+  const { dialog, name, before } = await typeInSettings(app);
+  await expect
+    .poll(() => undoAndRedo(app))
+    .toEqual([
+      ["Undo", true, ""],
+      ["Redo", true, ""],
+    ]);
+  await pressForReal(app, "z", "command down");
+  await expect(name).not.toHaveValue(`${before} Bakery`);
+  await pressForReal(app, "z", "{command down, shift down}");
+  await expect(name).toHaveValue(`${before} Bakery`);
+  await expect(steps()).toHaveText(["Opened page"]);
+
+  // A button of it focused, then its text again, then closed from there: the site's each time.
+  await dialog.getByRole("button", { name: "Cancel" }).focus();
+  await expect.poll(() => undoAndRedo(app)).toEqual(off);
+  await name.fill(before);
+  await expect.poll(async () => (await undoAndRedo(app))[0]).toEqual(["Undo", true, ""]);
+  await name.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => undoAndRedo(app)).toEqual(off);
+
+  await addHero();
+  await expect.poll(async () => (await undoAndRedo(app))[0]).toEqual(["Undo Added Hero", true, ""]);
+});
+
+test("Edit's Undo does nothing behind Settings with a button focused (#3262)", async ({ app }) => {
+  await addHero();
+  const { dialog, name, before } = await typeInSettings(app);
+  await dialog.getByRole("button", { name: "Cancel" }).focus();
+  await chooseFromMenu(app, page, "Edit", /^Undo Added Hero/);
+  await settle();
+  await expect(heroes()).toHaveCount(1);
+  await expect(name).toHaveValue(`${before} Bakery`);
+});
+
 test("Edit's Undo takes back Theme Studio's change with a theme's card focused (#3253)", async ({
   app,
 }) => {

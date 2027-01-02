@@ -46,7 +46,7 @@ import {
 import { CanvasBreadcrumbs } from "./CanvasBreadcrumbs.js";
 import { CanvasCover } from "./CanvasCover.js";
 import { CanvasResizeHandles } from "./CanvasResizeHandles.js";
-import { isDialogText } from "./dialog-keys.js";
+import { isDialogText, undoReachesSite } from "./dialog-keys.js";
 import { disposers } from "./disposers.js";
 import { canvasPreviews, createPreviewStore } from "./edit-previews.js";
 import { createEditorOverlays, EditorOverlays } from "./editor-overlays.js";
@@ -256,6 +256,8 @@ export function Editor({
     const removeKeys = installHistoryKeys(
       window,
       (command) => {
+        // Asked as it's pressed, not once a held one runs: a dialog opened since isn't its concern.
+        if (command !== "cancel" && !undoReachesSite(document)) return false;
         const run = (pressed: HistoryCommand) => {
           connection.flush();
           return runHistoryCommand(session, pressed);
@@ -266,7 +268,7 @@ export function Editor({
         return historyCommandMindingQuestions(siteWide, command, run, held);
       },
       // Ctrl/Cmd+Z in a dialog's text undoes the text, not a step of the site behind it (#421
-      // review); elsewhere in a dialog it is the site's.
+      // review); elsewhere in a dialog it is the site's, or nothing's (`undoReachesSite`).
       { ignore: (event) => isDialogText(event.target) },
     );
     // The areas' connections to the canvas, and their commands on it (2.20, B1).
