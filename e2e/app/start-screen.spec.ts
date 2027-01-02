@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { coloursOf, type Point } from "../screen-colour.js";
@@ -519,8 +519,14 @@ test("keeps the command box whole, and Open Recent's long names in the window, a
 }) => {
   await startScreen(start);
   // Three sites of one long name, two of them in one folder, and a name that's one long word.
-  const list = join(await userDataOf(first), "recent.json");
+  const userData = await userDataOf(first);
   await closeWindow(first);
+  // The text size set before the app starts: this screen has none of the keys that change it.
+  const preferences = join(userData, "preferences.json");
+  writeFileSync(
+    preferences,
+    JSON.stringify({ ...JSON.parse(readFileSync(preferences, "utf8")), interfaceZoom: 1.5 }),
+  );
   const long = "Hightown Plumbing, Heating, and Bathroom Renovations Limited";
   const word = "W".repeat(50);
   const folder = process.platform === "win32" ? String.raw`C:\Sites` : "/sites";
@@ -533,7 +539,7 @@ test("keeps the command box whole, and Open Recent's long names in the window, a
     pinned: false,
   });
   writeFileSync(
-    list,
+    join(userData, "recent.json"),
     JSON.stringify({
       version: 1,
       sites: [

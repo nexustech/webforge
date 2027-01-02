@@ -156,7 +156,7 @@ for (const [zoom, screen] of [
 const MAC = process.platform === "darwin";
 for (const [screen, step, least] of [
   [1093, 1, 140],
-  [1024, 2, 98],
+  [1024, 2, 91],
 ] as const) {
   test(`fits the title bar at 150% text on a ${screen} px screen, no button gone (#3080)`, async ({
     app,

@@ -38,10 +38,10 @@ const FIT = { words: 1, box: 2 } as const;
 
 /**
  * The command box's least width, room for its icon, a short site name and its shortcut (#1166);
- * then, without the shortcut, for as much of the name.
+ * then, without the shortcut, for as much of the name: 91 px, so three digits to fix fit too.
  */
 const LEAST_BOX = "min-w-40";
-const LEAST_COMPACT_BOX = "min-w-28";
+const LEAST_COMPACT_BOX = "min-w-26";
 
 /** More to fix than a site is likely to have: the widest number the row keeps room for. */
 const MOST_TO_FIX = 999;

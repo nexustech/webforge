@@ -254,7 +254,7 @@ describe("TitleBar", () => {
 
     /**
      * The title bar in a row `width` px wide, where a letter is 10 px: the rest of its buttons and
-     * its menus take 400 px, the command box 140, or 98 without its shortcut, and Site Check's
+     * its menus take 400 px, the command box its least, 140 or 91 (`min-w-26`), and Site Check's
      * button its words, or what's kept for them. Returns a way to resize it.
      */
     function inRowOf(width: number, count: keyof typeof COUNTS) {
@@ -270,7 +270,7 @@ describe("TitleBar", () => {
         this: HTMLElement,
       ) {
         if (!isRow(this)) return 0;
-        const box = this.querySelector("kbd") === null ? 98 : 140;
+        const box = this.querySelector(".min-w-26") === null ? 140 : 91;
         const words = this.querySelector('button[aria-label^="Site Check:"]')?.textContent ?? "";
         const kept = this.querySelector<HTMLElement>("[data-words]")?.dataset.words ?? "";
         const content = 400 + box + 10 * Math.max(words.length, kept.length);
