@@ -223,6 +223,9 @@ export const CARD_TURNS_CLASS = "wf-card-turns";
  */
 export const TURNED_CARD_CLASS = "wf-turned-card";
 
+/** The class on an element that sits at a slight angle (#1572, `motion.ts`), for its page's edges. */
+export const TILTED_CLASS = "wf-tilted";
+
 /**
  * The class that draws an item's links in its text's colour, underlined (#2974): on a Background in
  * a theme colour, where the theme's link colour, Brand, may not be readable. The theme's stylesheet
@@ -384,8 +387,8 @@ export const themeTokensSchema = z.strictObject({
     size: z.enum(["s", "m", "l"]),
     style: z.enum(["filled", "outline", "ghost"]),
   }),
-  /** The shadow scale: how strong shadows are, if any. */
-  shadow: z.enum(["none", "soft", "strong"]),
+  /** The shadow scale: how strong shadows are, if any, or hard: solid, with no blur (#1570). */
+  shadow: z.enum(["none", "soft", "strong", "hard"]),
   /** Headings' case and letter spacing (2.13d). */
   headings: z.strictObject({
     case: z.enum(HEADING_CASES),

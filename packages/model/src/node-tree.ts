@@ -118,6 +118,32 @@ export function findNode(
 }
 
 /**
+ * Where the node `id` sits in `nodes` or their slots, as the keys down to it: `[2, "props",
+ * "content", 0]`. Looked for in the plain nodes, it finds the same node in an Immer draft of them
+ * with no draft made of the others (ADR 0007).
+ */
+export function nodePath(
+  nodes: readonly NodeDoc[],
+  id: string,
+): readonly (string | number)[] | undefined {
+  for (const [index, node] of nodes.entries()) {
+    if (node.props.id === id) return [index];
+    for (const [name, children] of childListsOf(node)) {
+      const found = nodePath(children, id);
+      if (found !== undefined) return [index, "props", name, ...found];
+    }
+  }
+  return undefined;
+}
+
+/** The node at `path` ({@link nodePath}) in `nodes`, the nodes it was found in or a draft of them. */
+export function nodeAtPath(nodes: readonly NodeDoc[], path: readonly (string | number)[]): NodeDoc {
+  let target: unknown = nodes;
+  for (const key of path) target = (target as Record<string | number, unknown>)[key];
+  return target as NodeDoc;
+}
+
+/**
  * The node in `nodes` or their slots whose slot holds the node `id`, or undefined for one at the top
  * of `nodes` (a page's section), or one that isn't there.
  */

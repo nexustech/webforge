@@ -264,6 +264,31 @@ describe("a Header joined to its first section, drawn (HH-1)", () => {
     expect(own?.className).toContain("backdrop-blur");
   });
 
+  it("has the shadows a theme's Hard one is straightened for, in every scroll style (#1570)", () => {
+    // `HEADER_SHADOW_RULES` in the theme's CSS names them: another would leave a gap at the window's left.
+    const drawn = new Set<string>();
+    for (const background of ["section", "own"]) {
+      for (const scrollStyle of ["shadow", "shrink", "solid", "hide", "none"]) {
+        for (const contentWidth of ["full", "wide"]) {
+          const root = rendered(
+            [header({ background, sticky: true, scrollStyle, contentWidth })],
+            [hero()],
+          ).querySelector("header");
+          for (const name of root?.className.split(" ") ?? []) {
+            if (/(?:^|:)shadow-/.test(name)) drawn.add(name);
+          }
+        }
+      }
+    }
+    expect([...drawn].toSorted()).toEqual([
+      "data-hidden:shadow-none",
+      "data-scrolled:shadow-md",
+      "data-scrolled:shadow-sm",
+      "shadow-none",
+      "shadow-sm",
+    ]);
+  });
+
   it("hides on the way down while joined, solid as it comes back (HH-7)", () => {
     const def = siteLibrary.components.Header;
     const drawn = rendered([header({ sticky: true, scrollStyle: "hide" })], [hero()]).querySelector(

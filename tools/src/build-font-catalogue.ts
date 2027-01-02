@@ -123,6 +123,7 @@ export const PAIRINGS: readonly {
   { id: "strong", heading: "oswald", body: "merriweather" },
   { id: "luxury", heading: "dm-serif-display", body: "manrope" },
   { id: "electric", heading: "unbounded", body: "space-grotesk" },
+  { id: "chunky", heading: "outfit", body: "lexend" },
 ];
 
 /** The pairings' problems: a family the catalogue doesn't have, or an id used twice. */

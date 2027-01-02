@@ -120,7 +120,7 @@ describe("the icon field (F-ED-22)", () => {
 });
 
 describe("a List's icon (F-ED-22)", () => {
-  it("makes its style unavailable, saying why, until the icon is removed", async () => {
+  it("leaves it No markers and Tags to choose from, until the icon is removed (#1574)", async () => {
     const site = starterSite();
     const section = site.pages[site.homePageId]?.doc.content[0];
     (section?.props.content as NodeDoc[] | undefined)?.push({
@@ -136,21 +136,17 @@ describe("a List's icon (F-ED-22)", () => {
     );
     const user = userEvent.setup({ delay: null });
     // The style is on the Style tab, the icon on the Content tab.
-    const style = async () => {
+    const styles = async () => {
       await user.click(screen.getByRole("tab", { name: "Style" }));
-      return screen.getByRole<HTMLSelectElement>("combobox", { name: "Style" });
+      const style = screen.getByRole<HTMLSelectElement>("combobox", { name: "Style" });
+      return [...style.options].map((option) => option.text);
     };
 
-    expect((await style()).disabled).toBe(true);
-    expect(
-      screen.getByText(
-        "The list's icon takes the place of its markers: remove the icon to choose a style.",
-      ),
-    ).toBeTruthy();
+    expect(await styles()).toEqual(["No markers", "Tags"]);
 
     await user.click(screen.getByRole("tab", { name: "Content" }));
     await user.click(screen.getByRole("button", { name: "Remove Icon" }));
 
-    expect((await style()).disabled).toBe(false);
+    expect(await styles()).toEqual(["Bullets", "Numbers", "No markers", "Tags"]);
   });
 });

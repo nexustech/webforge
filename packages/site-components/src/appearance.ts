@@ -791,6 +791,13 @@ export const hasBorderOn = (values: AppearanceValues, device: Breakpoint) =>
     return value !== undefined && value !== "default" && value !== "theme";
   });
 
+/** Whether the group draws an item a shadow on `device`, outer or inner. */
+export const hasShadowOn = (values: AppearanceValues, device: Breakpoint) => {
+  const strength = valueOn(values.lookShadow, device);
+  const inner = valueOn(values.lookShadowInner, device) === true;
+  return strength !== "none" && shadowOn(strength, inner) !== "";
+};
+
 /**
  * `classes` on the devices where the group gives an item a colour or background of its own, and
  * on no other, with a space before them to append to others (2.22b). A Button with one darkens when

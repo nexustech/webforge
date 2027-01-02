@@ -149,7 +149,8 @@ function cancelWriting(writing: { current: Writing | null }) {
 /**
  * One draft at a time of the writing help (#873), for its dialogs: `ask` starts one, asking this
  * site's question first unless the model is on this computer (ADR 0026 §4); `again` asks once
- * more, the same way; `askFor` asks for a draft in parts, each once the one before it has answered
+ * more, and asks the question again of a site that said no, as the press is a wish to go on
+ * (#3212); `askFor` asks for a draft in parts, each once the one before it has answered
  * (#3155); `answerSite` keeps the person's answer to the site's question. An answer
  * for a draft that has since been asked again, or closed, is dropped, a failure included (#2582),
  * and main stops waiting for it (#2660), as it does for one still being written when the dialog's
@@ -180,7 +181,7 @@ export function useDraft(
   /** Whether `asked` is still the draft asked for: not asked again since, nor closed. */
   const isAsking = (asked: DraftAsk) => asking.current === asked;
 
-  const write = async (asked: DraftAsk, known = status) => {
+  const write = async (asked: DraftAsk, known = status, pressed = false) => {
     // One draft at a time for this hook: an earlier one's answer would be dropped.
     cancelWriting(writing);
     const mine: Writing = { api, sessionId, id: crypto.randomUUID() };
@@ -198,7 +199,7 @@ export function useDraft(
       // said: assistant.error.consent-needed
       const now = await callMain(() => api.status(), { context: "assistant.status" });
       if (!isAsking(asked)) return;
-      if (now?.enabled === true && awayReach(now) !== null) return start(asked, now);
+      if (now?.enabled === true && awayReach(now) !== null) return start(asked, now, pressed);
     }
     const following = result.status === "ok" ? asked.next?.(result) : undefined;
     if (following === undefined) setState(stateOf(result, known?.provider));
@@ -208,12 +209,13 @@ export function useDraft(
   /**
    * Drafts `asked`, asking this site's question first when there's no answer for it kept in main:
    * as a draft is asked for, and again on Try Again, so a site answer that failed to save is asked
-   * again rather than drafted without (#2738).
+   * again rather than drafted without (#2738). `pressed` is the person's own press to go on, which
+   * asks again after a no too (#3212).
    */
-  const start = async (asked: DraftAsk, known = status): Promise<void> => {
+  const start = async (asked: DraftAsk, known = status, pressed = false): Promise<void> => {
     const away = awayReach(known);
     // Off, this site's yes wouldn't be enough: main says what is.
-    if (away === null || known?.enabled === false) return write(asked, known);
+    if (away === null || known?.enabled === false) return write(asked, known, pressed);
     setState({ step: "writing" });
     const consent = await api.siteConsent(sessionId).catch((error: unknown) => {
       // silent: the site's question is asked again, and its answer kept.
@@ -221,17 +223,20 @@ export function useDraft(
       return { asked: false, allowed: false };
     });
     if (!isAsking(asked)) return;
-    if (!consent.asked) setState({ step: "site", site: siteName, reach: away });
+    if (!consent.asked || (pressed && !consent.allowed))
+      setState({ step: "site", site: siteName, reach: away });
     else if (!consent.allowed) setState({ step: "denied" });
     else await write(asked, known);
   };
 
-  /** Drafts what `next` asks for, in place of any draft asked for before. */
-  const askFor = async (next: DraftAsk) => {
+  /**
+   * Drafts what `next` asks for, in place of any draft asked for before; `pressed` as for `start`.
+   */
+  const askFor = async (next: DraftAsk, pressed = false) => {
     // A copy, so each ask is a new one: an answer for an earlier one can tell.
     const asked = { ...next };
     asking.current = asked;
-    await start(asked);
+    await start(asked, status, pressed);
   };
 
   const ask = useEffectEvent(async (request: DraftRequest, tooLong = false) => {
@@ -245,7 +250,7 @@ export function useDraft(
 
   const again = () => {
     const current = asking.current;
-    if (current !== null) void start(current);
+    if (current !== null) void start(current, status, true);
   };
 
   const answerSite = (allowed: boolean) => {

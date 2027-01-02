@@ -36,6 +36,7 @@ The **Theme** list at the top of the Theme tab shows your own themes first, then
 - **Playground:** Bright and friendly, for nurseries, children's clubs and parties.
 - **Neon:** Dark and electric, for repair shops, games cafés and DJs.
 - **Ember:** Dark and warm, for evening restaurants, wine bars and supper clubs.
+- **Pop:** Loud and playful, for ice-cream parlours and games cafés.
 
 Switching theme changes the colours, fonts and styles on every page. Anything you've styled yourself with a theme colour picks up the new theme's version of that colour.
 
@@ -62,7 +63,7 @@ The Theme tab lists the theme's settings in groups. Some start folded, so the ta
 - **Card style:** _Flat_, _Outlined_ or _Raised_.
 - **Section backgrounds:** all the same, or alternating down the page.
 - **Room around things:** how much space there is around and between things.
-- **Shadows:** how strong they are, or none.
+- **Shadows:** _None_, _Soft_, _Strong_ or _Hard_. _Hard_ is solid, with no blur, in the text's colour. Raised and outlined cards get an outline in that colour too. On a strong Background of your own it can be hard to see.
 - **Border width:** _Thin_ or _Thick_, in **Borders**, which starts folded.
 - **Depth on buttons and fields**, a slight raised look, and **Grain on surfaces**, a fine texture like paper. They're in **Effects**, which starts folded.
 
@@ -182,6 +183,7 @@ Each **Font pairing** sets your headings and your text in two fonts chosen to go
 - **Strong:** Narrow, sturdy headings, for clubs and local news.
 - **Luxury:** Heavy, high-fashion headings, for boutiques and jewellers.
 - **Electric:** Wide, futuristic headings, for repair shops and games cafés.
+- **Chunky:** Big, round headings, for ice-cream parlours and toy shops.
 
 ### Every font
 

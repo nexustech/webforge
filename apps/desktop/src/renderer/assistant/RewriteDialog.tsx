@@ -141,7 +141,7 @@ export function RewriteDialog(props: RewriteDialogProps) {
           <p className="m-0 text-xs text-muted-foreground">{t("assistant.rewrite.formatting")}</p>
         ) : null}
         <DialogFooter ref={footer}>
-          {state.step === "draft" || state.step === "failed" ? (
+          {state.step === "draft" || state.step === "failed" || state.step === "denied" ? (
             <Button variant="outline" onClick={props.onAgain}>
               {t("assistant.rewrite.again")}
             </Button>

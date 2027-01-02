@@ -211,7 +211,7 @@ describe("a section's subtitle settings (#2947)", () => {
       fieldsFor(target, {
         ...options,
         advanced,
-        anchors: [],
+        anchorProblem: () => undefined,
         appearanceOnly: dialogGroups !== undefined,
         dialogGroups,
       })

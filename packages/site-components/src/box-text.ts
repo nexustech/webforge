@@ -1,4 +1,4 @@
-import { isFaint, parseColorRef, type TextOn } from "@webforge/model";
+import { type Breakpoint, isFaint, parseColorRef, type TextOn } from "@webforge/model";
 import { createContext, createElement, type ReactNode, use } from "react";
 import { byDevices } from "./appearance.js";
 import {
@@ -140,7 +140,7 @@ const isTint = ({ on, from, behind }: TextOn): boolean => {
  * text's colour by itself: it's drawn in a colour that reads on the page's surfaces alone, such as a
  * tick box's tick.
  */
-export function useByText(classesFor: (around: TextAround) => string): string {
+export function useByText(classesFor: (around: TextAround, device: Breakpoint) => string): string {
   const around = textAround();
-  return byDevices((device) => classesFor(around[device]));
+  return byDevices((device) => classesFor(around[device], device));
 }

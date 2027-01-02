@@ -268,29 +268,36 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       gitHub.endGitHubSignIn();
     },
     ...gitHub,
-    setKey: async (key) => {
+    setKey: async (key, keyFor) => {
       // What the key is for, as one turn sees it: no change of provider or turning off half done.
       const asked = await turn(async () => ({
         provider: (await options.settings.read()).provider,
         turnedOff,
       }));
+      // The window may not have heard of a change yet: a key goes only to the provider it was typed
+      // for (#3135).
+      if (!sameJson(asked.provider, keyFor)) return { status: "provider-changed" };
       const provider = providerOf(asked.provider);
       // A local server takes no key, and no one types Copilot's sign-in.
       if (!provider.key?.checkUrl) return { status: "failed" };
       // A key for a server over plain http that isn't on this computer is never kept (#976).
       if (!provider.keySafe) return { status: "insecure-server" };
       const checked = await checkKey(provider.key.checkUrl, key);
-      if (checked !== "ok") return { status: checked };
+      /** Whether another provider was chosen during the check, with the assistant left on. */
+      const changed = async () =>
+        turnedOff === asked.turnedOff &&
+        !sameJson((await options.settings.read()).provider, asked.provider);
+      // Said in place of the check's own outcome, which is about a provider no longer chosen.
+      if (checked !== "ok") return { status: (await changed()) ? "provider-changed" : checked };
       // Checked over the network outside the turn, kept in it: only for the provider it was
       // checked with, read again through the settings' own store, so a key typed for one address
       // is never kept under the name another's requests read (#2702).
-      return keepIf(
-        provider.key.name,
-        key,
-        async () =>
-          turnedOff === asked.turnedOff &&
-          sameJson((await options.settings.read()).provider, asked.provider),
-      );
+      let hasChanged = false;
+      const kept = await keepIf(provider.key.name, key, async () => {
+        hasChanged = await changed();
+        return turnedOff === asked.turnedOff && !hasChanged;
+      });
+      return hasChanged ? { status: "provider-changed" } : kept;
     },
     models: async () => {
       const file = await options.settings.read();

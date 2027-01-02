@@ -1,7 +1,17 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
-import { useBox, useFaded } from "../box-text.js";
+import { useFaded } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
+import {
+  CARD_COLORS_FIELD,
+  CARDS_SURFACE,
+  CardTurns,
+  TurnedCardGround,
+  takesTurns,
+  turnsRow,
+  useCard,
+  withCardColors,
+} from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
@@ -32,11 +42,12 @@ const stats = defineSection({
   icon: "chart-column",
   name: "stats",
   category: t("category.stats"),
-  variants: optionsOf("field.statsLayout.", STATS_LAYOUTS),
+  variants: optionsOf("field.statsLayout.", STATS_LAYOUTS).map(withCardColors),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.stats"), allow: ["Stat"] },
+    cardColors: CARD_COLORS_FIELD,
   },
   defaults: {
     contentWidth: "wide",
@@ -51,23 +62,29 @@ const stats = defineSection({
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;
+    const turned = layout === "cards" && takesTurns(values.cardColors);
     return (
       <StatsItems layout={layout}>
-        {layout === "split" ? (
-          <div
-            className={`mx-auto grid ${contentWidthClass(values.contentWidth)} items-center gap-10 md:grid-cols-2`}
-          >
-            <SectionHeader title={values.title} text={values.text} />
-            <Items className="grid grid-cols-2 gap-6" />
-          </div>
-        ) : (
-          <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-            <SectionHeader title={values.title} text={values.text} align="narrow" />
-            <Items
-              className={layout === "cards" ? CARD_ROWS.twoThreeGap6 : CARD_ROWS.twoThreeGap8}
-            />
-          </div>
-        )}
+        <CardTurns value={turned}>
+          {layout === "split" ? (
+            <div
+              className={`mx-auto grid ${contentWidthClass(values.contentWidth)} items-center gap-10 md:grid-cols-2`}
+            >
+              <SectionHeader title={values.title} text={values.text} />
+              <Items className="grid grid-cols-2 gap-6" />
+            </div>
+          ) : (
+            <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
+              <SectionHeader title={values.title} text={values.text} align="narrow" />
+              <Items
+                className={turnsRow(
+                  layout === "cards" ? CARD_ROWS.twoThreeGap6 : CARD_ROWS.twoThreeGap8,
+                  turned,
+                )}
+              />
+            </div>
+          )}
+        </CardTurns>
       </StatsItems>
     );
   },
@@ -76,7 +93,7 @@ const stats = defineSection({
 /** A stat as its section's layout draws it: the number large, what it counts below. */
 function StatView({ number, label }: { readonly number: ReactNode; readonly label: ReactNode }) {
   const { layout } = useStatsItems();
-  const box = useBox();
+  const { box, colours } = useCard();
   const faded = useFaded();
   // A <div>, not a <p>: on the canvas each text holds its editor.
   return (
@@ -84,7 +101,7 @@ function StatView({ number, label }: { readonly number: ReactNode; readonly labe
       className={
         layout === "cards"
           ? box(
-              "site-stat wf-card flex flex-col items-center gap-1 rounded-box bg-base-200 p-6 text-center",
+              `site-stat wf-card flex flex-col items-center gap-1 rounded-box ${colours.card} p-6 text-center`,
             )
           : layout === "split"
             ? "site-stat flex flex-col gap-1"
@@ -103,8 +120,8 @@ const stat = defineComponent({
   label: t("element.stat"),
   icon: "percent",
   place: "child",
-  // Its card, as `useBox` fills it: what its text is measured on (#3026).
-  ownSurface: [{ draws: { box: "card" }, whenParent: { variant: "cards" } }],
+  // Its card, in its turn's colour (#1571) or as `useBox` fills it: what its text is measured on (#3026).
+  ownSurface: CARDS_SURFACE,
   fields: {
     number: { kind: "text", label: t("field.statNumber"), inline: true },
     label: { kind: "text", label: t("field.statLabel"), inline: true },
@@ -113,7 +130,11 @@ const stat = defineComponent({
     number: t("starter.statCustomers"),
     label: t("starter.statCustomersLabel"),
   },
-  render: ({ values }) => <StatView number={values.number} label={values.label} />,
+  render: ({ values }) => (
+    <TurnedCardGround>
+      <StatView number={values.number} label={values.label} />
+    </TurnedCardGround>
+  ),
 });
 
 /** The Stats section and its stats. */

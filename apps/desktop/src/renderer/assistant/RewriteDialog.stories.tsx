@@ -56,5 +56,8 @@ export const SiteQuestion: Story = at({
   reach: { kind: "openrouter", maker: "Anthropic" },
 });
 
+/** The person said no to this site: Try Again asks its question again (#3212). */
+export const SiteDenied: Story = at({ step: "denied" });
+
 /** The provider refused: why, and Try Again. */
 export const Failed: Story = at({ step: "failed", error: "no-credit" });

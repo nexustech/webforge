@@ -121,3 +121,15 @@ export const WallOfFour: Story = testimonials("wall", { items: many(4) });
 
 /** Two in a wall: a row, in the middle. */
 export const WallOfTwo: Story = testimonials("wall", { items: many(2) });
+
+/** Cards that take turns in the theme's three colours, a fourth starting again (#1571). */
+export const CardsTakingTurns: Story = testimonials("cards", {
+  items: many(4),
+  cardColors: "turns",
+});
+
+/** A wall whose cards take turns, in their order down the columns. */
+export const WallTakingTurns: Story = testimonials("wall", {
+  items: many(9, 4),
+  cardColors: "turns",
+});

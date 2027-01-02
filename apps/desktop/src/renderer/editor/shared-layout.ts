@@ -208,7 +208,7 @@ export function sharedRegionOf(layout: LayoutDoc, nodeId: string): SharedRegion 
 
 /**
  * The pages that show the shared `region` (F-ED-7): every page whose settings don't hide it. Each
- * is one an element there may not repeat an anchor of, from the Edit panel or a paste (#1335).
+ * is one an element pasted there may not repeat an anchor of (#1335).
  */
 export function pagesThatShow(site: SiteDoc, region: SharedRegion): PageEntry[] {
   return Object.values(site.pages).filter((page) => !page.settings[HIDDEN_BY[region]]);

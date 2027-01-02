@@ -438,6 +438,11 @@
     --wf-picture-side: 1;
   }
 }
+@utility wf-tilted {
+  :is(section, header, footer):not(section *):has(&) {
+    overflow-x: clip;
+  }
+}
 @utility wf-links-as-text {
   --wf-link-color: currentColor !important;
   --wf-link-decoration: underline !important;

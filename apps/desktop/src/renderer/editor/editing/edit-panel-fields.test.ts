@@ -5,7 +5,7 @@ import { DEFINED_FIELD_OPTIONS } from "@webforge/site-components/catalogue-data"
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { fieldTarget } from "../field-target.js";
-import { fieldsFor } from "./edit-panel-fields.js";
+import { fieldsFor, panelSlice, sameSlice } from "./edit-panel-fields.js";
 
 const BLOG = "blog000000000000" as CollectionId;
 const POST = "post000000000000" as PageId;
@@ -46,7 +46,7 @@ function shown(site: SiteDoc, nodeId: string): string[] {
     theme: site.theme,
     breakpoint: "desktop",
     advanced: false,
-    anchors: [],
+    anchorProblem: () => undefined,
     appearanceOnly: false,
   }).map((field) => field.name);
 }
@@ -82,6 +82,18 @@ describe("fieldsFor in a Blog's design (#1541)", () => {
   });
 });
 
+describe("what the panel draws again for (R9)", () => {
+  it("is another element of the same id and values, kept on another page (#3225)", () => {
+    // As two pages made from one template have, where Undo goes straight from one to the other.
+    const site = siteWithPost();
+    site.pages[site.homePageId]?.doc.content.push(picture("in-post"));
+    const at = (pageId: PageId) => panelSlice(site, siteLibrary, { pageId, nodeId: "in-post" });
+
+    expect(sameSlice(at(POST), at(POST), siteLibrary)).toBe(true);
+    expect(sameSlice(at(POST), at(site.homePageId), siteLibrary)).toBe(false);
+  });
+});
+
 describe("fieldsFor's help lines (#1945)", () => {
   /** The help of the field `name` of the home page's first section, in `library`. */
   const help = (name: string, advanced: boolean, library = siteLibrary) => {
@@ -91,9 +103,12 @@ describe("fieldsFor's help lines (#1945)", () => {
     const target = fieldTarget(site, library, site.homePageId, section.props.id as string);
     if (target === undefined) throw new Error("no target");
     const options = { library, theme: site.theme, breakpoint: "desktop" as const };
-    return fieldsFor(target, { ...options, advanced, anchors: [], appearanceOnly: false }).find(
-      (field) => field.name === name,
-    )?.help;
+    return fieldsFor(target, {
+      ...options,
+      advanced,
+      anchorProblem: () => undefined,
+      appearanceOnly: false,
+    }).find((field) => field.name === name)?.help;
   };
 
   it("says a space's px range in Advanced mode, once for every side, and not in Simple", () => {
@@ -174,7 +189,7 @@ describe("fieldsFor a site's own component (#2853)", () => {
       theme: site.theme,
       breakpoint: "desktop",
       advanced: true,
-      anchors: [],
+      anchorProblem: () => undefined,
       appearanceOnly: false,
     });
   };

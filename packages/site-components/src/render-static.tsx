@@ -209,9 +209,13 @@ function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
     } else if (field.kind === "slot") {
       const children = nodesIn(value);
       // As Puck's drop zone holds them on the canvas: in an element of their own, if it is styled.
-      slots[name] = ({ className, as: List }) => {
+      slots[name] = ({ className, as: List, role }) => {
         if (List !== undefined) {
-          return <List className={className}>{renderItems(children, inside)}</List>;
+          return (
+            <List className={className} role={role}>
+              {renderItems(children, inside)}
+            </List>
+          );
         }
         return className === undefined ? (
           renderItems(children, inside)

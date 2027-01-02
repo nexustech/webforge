@@ -488,6 +488,7 @@ describe("curated themes (2.13)", () => {
     Caveat: "handwritten",
     "DM Serif Display": "display serif",
     Unbounded: "wide display",
+    Outfit: "geometric sans",
   };
 
   /** The hue band of a colour, a twelfth of the wheel each; grey for a colour with little chroma. */
@@ -922,9 +923,11 @@ describe("themeCss (2.1)", () => {
           );
           expect(missing, theme.preset).toEqual([]);
           expect(card.has("--wf-color-own-sky-300")).toBe(true);
-          // Nothing but colours, and how much of one is in a field's edge: a hover set to Slow on the card would lose its speed (#1592).
+          // Nothing but colours, what a Hard shadow is drawn in (#1570), and how much of one is in a field's edge: a hover set to Slow on the card would lose its speed (#1592).
           const others = [...card.keys()].filter(
-            (name) => !/colou?r|^--wf-ground-own-|^--wf-field-edge$/.test(name),
+            (name) =>
+              !/colou?r|^--wf-ground-own-|^--wf-field-edge$/.test(name) &&
+              !(theme.shadow === "hard" && name === "--wf-hover-shadow"),
           );
           expect(others).toEqual([]);
         }
@@ -989,13 +992,73 @@ describe("themeCss (2.1)", () => {
   });
 });
 
+describe("the Hard shadow (#1570)", () => {
+  const TEXT = "var(--color-base-content)";
+  const hard = (style: ThemeTokens["cards"]["style"]) =>
+    themeCss({ ...DEFAULT_THEME, shadow: "hard", cards: { style } });
+
+  it("is solid, in the text's colour, at every size", () => {
+    const css = hard("flat");
+    expect(css).toContain(`--shadow-sm: 2px 2px 0 ${TEXT};`);
+    expect(css).toContain(`--shadow-md: 4px 4px 0 ${TEXT};`);
+    expect(css).toContain(`--shadow-lg: 6px 6px 0 ${TEXT};`);
+    // Nothing soft is left of Tailwind's own scale.
+    for (const step of ["2xs", "xs", "xl", "2xl"]) {
+      expect(css).toMatch(new RegExp(`--shadow-${step}: (\\d+)px \\1px 0 var\\(`));
+    }
+  });
+
+  it("is the text's colour of the palette it's in when hovered", () => {
+    // The page's, a Reversed section's and a page-coloured card's in one: a variable is worked out
+    // where it's set, so one on the page alone would be black on a dark section.
+    const line = `--wf-hover-shadow: 6px 6px 0 ${TEXT};`;
+    const css = hard("flat");
+    for (const start of [
+      ':root, [data-theme="light"] {',
+      `\n[data-theme="${INVERSE_THEME}"] {`,
+      `@utility ${PAGE_PALETTE_CLASS} {`,
+    ]) {
+      const from = css.indexOf(start);
+      expect(from, start).toBeGreaterThan(-1);
+      expect(css.slice(from, css.indexOf("\n}", from)), start).toContain(line);
+    }
+    // The other shadows are black everywhere, so they're written once.
+    for (const shadow of ["none", "soft", "strong"] as const) {
+      expect(themeCss({ ...DEFAULT_THEME, shadow }).split("--wf-hover-shadow:")).toHaveLength(2);
+    }
+  });
+
+  it("outlines raised and outlined cards in the text's colour, and leaves flat ones", () => {
+    const card = (style: ThemeTokens["cards"]["style"]) => {
+      const css = hard(style);
+      const from = css.indexOf("  section .wf-card {");
+      return from === -1 ? "" : css.slice(from, css.indexOf("}", from));
+    };
+    const outline = `border: var(--border) solid ${TEXT};`;
+    expect(card("raised")).toContain(outline);
+    expect(card("raised")).toContain(`box-shadow: 4px 4px 0 ${TEXT};`);
+    expect(card("outlined")).toContain(outline);
+    expect(card("outlined")).not.toContain("box-shadow");
+    expect(card("flat")).toBe("");
+  });
+
+  it("falls straight down under the Header, which is as wide as the window", () => {
+    expect(hard("flat")).toContain(
+      `.site-header:is(.shadow-md, .data-scrolled\\:shadow-md[data-scrolled]):not([data-hidden]) {\n    --tw-shadow: 0 4px 0 ${TEXT};`,
+    );
+    expect(themeCss(DEFAULT_THEME)).not.toContain(".site-header:is(");
+  });
+});
+
 describe("the scales' CSS for Theme Studio (2.3b)", () => {
   it("draws corners and shadows as the site's CSS does", () => {
     expect(radiusCss("none")).toBe("0rem");
     expect(radiusCss("full")).toBe("9999px");
-    expect(shadowCss("none")).toBe("none");
-    expect(shadowCss("soft")).toMatch(/rgb\(0 0 0 \/ 0\.1\)/);
-    expect(shadowCss("strong")).toMatch(/rgb\(0 0 0 \/ 0\.2\)/);
+    expect(shadowCss("none", "red")).toBe("none");
+    expect(shadowCss("soft", "red")).toMatch(/rgb\(0 0 0 \/ 0\.1\)/);
+    expect(shadowCss("strong", "red")).toMatch(/rgb\(0 0 0 \/ 0\.2\)/);
+    // The editor's own text colour, as its window has none of the site's (#1570).
+    expect(shadowCss("hard", "red")).toBe("4px 4px 0 red");
   });
 });
 

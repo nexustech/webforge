@@ -51,9 +51,9 @@ describe("the words of the theme's settings (2.3a, 5.57)", () => {
     expect(valueLabel(buttons, "a-value-to-come")).toBe("a-value-to-come");
   });
 
-  it("gives Animations its help line, and a token without one none (5.46)", () => {
+  it("gives Animations and Shadows their help lines, and a token without one none (5.46, #1570)", () => {
     const help = TOKEN_CONTROLS.filter((setting) => tokenHelp(setting) !== undefined);
-    expect(help.map((setting) => setting.id)).toEqual(["animations"]);
+    expect(help.map((setting) => setting.id)).toEqual(["animations", "shadow"]);
   });
 
   it("names every preset, pairing and text style", () => {
