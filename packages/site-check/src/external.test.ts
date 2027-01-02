@@ -270,10 +270,10 @@ describe("refusedFiles (#1223)", () => {
 });
 
 describe("code made of what never ends (#3232)", () => {
-  // Each of these took the square of its length: 100 KB took 1.2 to 25 s, so 300 KB over 10 s.
-  // Read once, it takes a few hundredths.
-  const LENGTH = 300_000;
-  const MOST_MS = 2_000;
+  // Most of these took the square of their length: 100 KB took 1.2 to 25 s, so 1 MB two minutes or
+  // more. Read once, it takes about a second, so the limit holds on a slow machine and a fast one.
+  const LENGTH = 1_000_000;
+  const MOST_MS = 30_000;
 
   it.each([
     ["html", "<a "],

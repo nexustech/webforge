@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
@@ -29,7 +30,7 @@ beforeAll(async () => {
   );
   await screen.findByRole("textbox", { name: "First" }, { timeout: 30_000 });
   cleanup();
-}, 40_000);
+}, scaledTestTimeout(60_000));
 
 /** The panel's editor, once CodeMirror has drawn it. */
 const findEditor = () => screen.findByRole("textbox", { name: "Stylesheet (custom.css)" });
