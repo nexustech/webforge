@@ -119,6 +119,28 @@ describe("createSiteFacts (6.8)", () => {
     expect(then).toHaveBeenCalledOnce();
     expect(facts.read(undefined).names.classes).toContain("brand-new");
   });
+
+  it("reads the pages when next asked, after one that couldn't be drawn", () => {
+    const { idle, next, all, waiting } = idleByHand();
+    const session = sessionWith(starterSite());
+    const facts = createSiteFacts(session, idle);
+    facts.read(undefined);
+    const broken = vi.spyOn(session.history.document, "getState").mockImplementationOnce(() => {
+      // A site whose pages throw as they're read.
+      return new Proxy(starterSite(), {
+        get: () => {
+          throw new Error("Can't be drawn");
+        },
+      });
+    });
+    next();
+    expect(waiting).toHaveLength(0);
+
+    broken.mockRestore();
+    facts.read(undefined);
+    all();
+    expect(facts.read(undefined).used?.classes.has("site-heading")).toBe(true);
+  });
 });
 
 describe("themeVariables", () => {

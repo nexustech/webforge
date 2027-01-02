@@ -90,6 +90,18 @@ describe("createEditor (#1223)", () => {
     expect(editor.view.state.sliceDoc(0, editor.view.state.selection.main.head)).toBe(
       "/* more */\n.a {x",
     );
+
+    // Changed after the caret.
+    editor.setCode("/* more */\n.a {x}\n.c {}");
+    expect(editor.view.state.sliceDoc(0, editor.view.state.selection.main.head)).toBe(
+      "/* more */\n.a {x",
+    );
+  });
+
+  it("fills the height its parent has, and scrolls inside it", () => {
+    const { editor } = open(".a {}");
+
+    expect(getComputedStyle(editor.view.dom).height).toBe("100%");
   });
 
   it("puts the caret at a place, or at the end of shorter code", () => {
@@ -144,6 +156,9 @@ describe("createEditor (#1223)", () => {
     ["css", ".a { background: url(https://cdn.example.com/a.js); }"],
     ["javascript", 'load("https://cdn.example.com/a.js");'],
   ] as const)("reads %s, and marks a file from another website in it", (language, code) => {
+    // CodeMirror parses for so long at a time: with the clock stopped, all of it (#1117).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
     const { editor } = open(code, { language });
 
     expect(syntaxTree(editor.view.state).length).toBe(code.length);

@@ -119,6 +119,25 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
     }
   });
 
+  it("marks a rule nothing matches once the site's pages are read, without a key pressed (#1223)", async () => {
+    const { panels, session } = setUp("advanced");
+    act(() =>
+      session.edit("props", "Edited site CSS", (draft) => {
+        draft.code.css = ".nowhere { color: red; }";
+      }),
+    );
+    const [panel] = panels.list();
+    if (panel === undefined) throw new Error("No panel");
+    const Panel = panel.component;
+    const { container } = render(<Panel />);
+    await findEditor();
+
+    await waitFor(
+      () => expect(container.querySelector(".cm-lintRange")?.textContent).toBe(".nowhere"),
+      { timeout: 10_000 },
+    );
+  });
+
   it("turns both buttons off while a look is being moved, saying why, and on again after (#3213)", async () => {
     let answer: () => void = () => undefined;
     const { panels, session, commands } = setUp("advanced", {

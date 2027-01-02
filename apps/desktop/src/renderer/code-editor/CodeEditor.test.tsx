@@ -73,4 +73,32 @@ describe("CodeEditor (#1223)", () => {
     rerender(<CodeEditor {...props} marks={mark(1, "Second")} />);
     expect(marked()).toEqual(["Second"]);
   });
+
+  it.each(["before", "after"])(
+    "puts the caret where it's asked %s CodeMirror loaded, and says so",
+    async (when) => {
+      const shown = vi.fn();
+      const asked = <CodeEditor {...props} caret={{ at: 2 }} onCaretShown={shown} />;
+      const { rerender } = render(
+        when === "before" ? asked : <CodeEditor {...props} onCaretShown={shown} />,
+      );
+      const view = await viewOf();
+      if (when === "after") {
+        expect(shown).not.toHaveBeenCalled();
+        rerender(asked);
+      }
+      expect(view.state.selection.main.head).toBe(2);
+      expect(shown).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("stops hearing that its checks changed once it's gone", async () => {
+    const stop = vi.fn();
+    const { unmount } = render(<CodeEditor {...props} followChecks={() => stop} />);
+    await viewOf();
+    expect(stop).not.toHaveBeenCalled();
+
+    unmount();
+    expect(stop).toHaveBeenCalledOnce();
+  });
 });
