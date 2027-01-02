@@ -49,7 +49,8 @@ test("shows Custom Code's HTML on the page as it's typed, and undoes it", async 
   // A tag left open is marked, and written under the box, once its line is left.
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("<div>", { delay: 10 });
+  // At once, as pasted: typed, the editor closes it by itself.
+  await page.keyboard.insertText("<div>");
   const problem = right.getByText("Line 2: This <div> isn't closed in this code.");
   await page.keyboard.press("Tab");
   await expect(html).not.toBeFocused();
@@ -100,7 +101,7 @@ test("marks a file from another website in Settings until its address is allowed
   page,
 }) => {
   await chooseFromMenu(app, page, "View", "Use Advanced Mode");
-  await page.keyboard.press("ControlOrMeta+Comma");
+  await chooseFromMenu(app, page, "File", "Settings…");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await settings.getByRole("tab", { name: "Custom Code" }).click();
   await expect(settings.locator(".cm-editor")).toHaveCount(4);
@@ -110,7 +111,7 @@ test("marks a file from another website in Settings until its address is allowed
   const problem = settings.getByText(/^Line 1: A file from another website/);
   await expect(problem).toBeVisible();
 
-  await settings.getByRole("button", { name: /Add/ }).last().click();
-  await page.keyboard.insertText("https://cdn.example.com/a.json");
+  await settings.getByRole("button", { name: "Add an Address" }).click();
+  await settings.getByRole("textbox", { name: "Address" }).fill("https://cdn.example.com/a.json");
   await expect(problem).toHaveCount(0);
 });
