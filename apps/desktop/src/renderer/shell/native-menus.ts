@@ -123,25 +123,14 @@ function nativeSubmenu(submenu: readonly Command[]) {
   }));
 }
 
-/** The editor window's document, as a command chosen in the menu bar needs it. */
-type MenuDocument = Pick<
-  Document,
-  | "querySelector"
-  | "querySelectorAll"
-  | "execCommand"
-  | "activeElement"
-  | "addEventListener"
-  | "removeEventListener"
->;
-
 /**
  * Undoes or redoes the text in `field`, which has the focus. Text that keeps its own history (the
  * code editor) is asked first, by the event the browser sends it, and takes its own step; the
  * browser's undo of the same text would take back several at once.
  */
-function editText(field: Element, { command, inputType }: TextEdit, doc: MenuDocument) {
+function editText(field: Element, { command, inputType }: TextEdit) {
   const asked = new InputEvent("beforeinput", { inputType, bubbles: true, cancelable: true });
-  if (field.dispatchEvent(asked)) doc.execCommand(command);
+  if (field.dispatchEvent(asked)) document.execCommand(command);
 }
 
 /**
@@ -150,15 +139,15 @@ function editText(field: Element, { command, inputType }: TextEdit, doc: MenuDoc
  * a dialog's or a popover's text's while it has the focus: a Cmd+Z the editor leaves to that text
  * reaches the menu bar, which has no Undo role.
  */
-function runFromMenuBar(registry: Pick<CommandRegistry, "run">, id: string, doc: MenuDocument) {
+function runFromMenuBar(registry: Pick<CommandRegistry, "run">, id: string) {
   const edit = TEXT_EDITS[id];
-  const focused = doc.activeElement;
+  const focused = document.activeElement;
   if (edit !== undefined && focused !== null && isDialogText(focused)) {
-    editText(focused, edit, doc);
+    editText(focused, edit);
     return;
   }
   // Undo and Redo as their keys have it (`Editor.tsx`): a dialog that edits the site lets them by.
-  const reaches = edit === undefined ? !hasModalOpen(doc) : undoReachesSite(doc);
+  const reaches = edit === undefined ? !hasModalOpen(document) : undoReachesSite(document);
   // From main, so text: an id that names no command runs nothing (#2002).
   if (reaches && isCommandId(id)) registry.run(id);
 }
@@ -171,7 +160,6 @@ function runFromMenuBar(registry: Pick<CommandRegistry, "run">, id: string, doc:
 export function syncNativeMenus(
   registry: Pick<CommandRegistry, "list" | "run" | "subscribe">,
   app: Pick<AppApi, "setNativeMenus" | "onRunCommand">,
-  doc: MenuDocument = globalThis.document,
 ): () => void {
   let sent = "";
   // Whether the menus sent last were for a dialog's text.
@@ -179,7 +167,7 @@ export function syncNativeMenus(
   let pending: ReturnType<typeof setTimeout> | undefined;
   const send = () => {
     pending = undefined;
-    sentInText = isDialogText(doc.activeElement);
+    sentInText = isDialogText(document.activeElement);
     const menus = nativeMenusOf(registry, sentInText);
     const key = JSON.stringify(menus);
     if (key === sent) return;
@@ -193,18 +181,18 @@ export function syncNativeMenus(
   };
   // Read again as they're sent: the focus passes through nothing on its way from field to field.
   const onFocus = () => {
-    if (isDialogText(doc.activeElement) !== sentInText) schedule();
+    if (isDialogText(document.activeElement) !== sentInText) schedule();
   };
   send();
   const stopListening = registry.subscribe(schedule);
-  doc.addEventListener("focusin", onFocus);
-  doc.addEventListener("focusout", onFocus);
-  const stopRunning = app.onRunCommand((id) => runFromMenuBar(registry, id, doc));
+  document.addEventListener("focusin", onFocus);
+  document.addEventListener("focusout", onFocus);
+  const stopRunning = app.onRunCommand((id) => runFromMenuBar(registry, id));
   return () => {
     stopListening();
     stopRunning();
-    doc.removeEventListener("focusin", onFocus);
-    doc.removeEventListener("focusout", onFocus);
+    document.removeEventListener("focusin", onFocus);
+    document.removeEventListener("focusout", onFocus);
     if (pending !== undefined) clearTimeout(pending);
   };
 }

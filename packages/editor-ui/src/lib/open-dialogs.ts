@@ -6,7 +6,6 @@
  * On its own, as `@webforge/editor-ui/open-dialogs`, so the E2E tests (`e2e/app/fits.ts`) look for
  * the same without loading React.
  */
-// pieces: CSS selectors, which are code
 const open = (selector: string) => `${selector}:not([data-state="closed"])`;
 
 /**
@@ -16,6 +15,7 @@ const open = (selector: string) => `${selector}:not([data-state="closed"])`;
 export const OPEN_DIALOG = open('[data-slot="dialog-content"]');
 
 /** Anything open that has the keys: a dialog, a question (`AlertDialogContent`) or a menu. */
+// pieces: a list of CSS selectors, which are code
 export const OPEN_OVER_PAGE = [
   OPEN_DIALOG,
   open('[role="alertdialog"]'),
