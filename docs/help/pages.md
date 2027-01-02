@@ -151,4 +151,4 @@ Site Check's **Fix** for a page without a description opens Page Settings on **S
 
 While you type, **In search results**, on **Search engines**, shows roughly how the page could look on Google on a phone. **When shared**, on **Social & sharing**, shows the card people see when the page is shared. Click **Save** to keep your changes, as one step you can undo.
 
-**Save** changes only what you changed. If an [AI app](ai-apps.md) changes the page's other settings while Page Settings is open, its changes stay. If you both changed the same one, yours is kept. If the page is deleted meanwhile, Page Settings closes, and {appName} tells you if something you typed wasn't saved.
+**Save** changes only what you changed. If an [AI app](ai-apps.md) changes the page's other settings while Page Settings is open, its changes stay. If you both changed the same one, yours is kept. If the page is deleted meanwhile, Page Settings closes, and a notice says so, with **Undo** to bring the page back. It also tells you if your changes weren't saved.

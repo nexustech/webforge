@@ -12,6 +12,8 @@ export type FormChanged = {
    * person changed, so a save can leave the rest as it is now, which may be newer (#3126).
    */
   readonly fields: ReadonlySet<string>;
+  /** The values the form opened with. */
+  readonly opened: FormValues;
 };
 
 /** What saving a form gives: the checked value and what changed, or nothing. */
@@ -521,6 +523,7 @@ export function useForm<V extends FormValues, Out>(
           changed: {
             groups: changedGroups(spec, first, values),
             fields: changedValues(first, values),
+            opened: first,
           },
         }
       : { ok: false };

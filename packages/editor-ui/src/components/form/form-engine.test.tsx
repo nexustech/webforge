@@ -161,7 +161,7 @@ describe("Form (2.21)", () => {
     expect(saved).toHaveBeenCalledWith({
       ok: true,
       output: { name: "Rosa", open: false, service: "formspree", value: "x1" },
-      changed: { groups: [], fields: new Set() },
+      changed: { groups: [], fields: new Set(), opened: expect.anything() },
     });
   });
 
@@ -174,7 +174,7 @@ describe("Form (2.21)", () => {
     expect(saved).toHaveBeenCalledWith({
       ok: true,
       output: { name: "Rosa", open: true, service: "formspree", value: "x1" },
-      changed: { groups: ["general"], fields: new Set(["open"]) },
+      changed: { groups: ["general"], fields: new Set(["open"]), opened: expect.anything() },
     });
   });
 
@@ -1003,7 +1003,7 @@ describe("FormDialog (2.21, B4)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith(
       { name: "Ana", open: false, service: "formspree", value: "x1" },
-      { groups: ["general"], fields: new Set(["name"]) },
+      { groups: ["general"], fields: new Set(["name"]), opened: initial },
     );
   });
 

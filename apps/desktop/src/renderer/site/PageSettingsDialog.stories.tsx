@@ -70,6 +70,7 @@ const meta = {
     ...settingsOf(
       bakery({ description: "Layer cakes, birthday cakes and wedding cakes to order." }),
     ),
+    onPageGone: () => undefined,
     onSave: () => undefined,
     onCancel: () => undefined,
     imageUrl: placeholder,

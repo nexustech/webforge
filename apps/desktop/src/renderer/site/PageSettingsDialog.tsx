@@ -1,4 +1,5 @@
 import {
+  type FormChanged,
   FormDialog,
   type FormField,
   type FormSpec,
@@ -30,7 +31,7 @@ import type { PageSettingsTab } from "../editor/window-services.js";
 import { HelpButton } from "../help/index.js";
 import { fileNameFor, type PageSettingsChange } from "./page-actions.js";
 import { pagePreview, thumbnailUrl } from "./page-preview.js";
-import { tellPageRemoved } from "./page-removed-notice.js";
+import type { TellPageRemoved } from "./page-removed-notice.js";
 import { SearchResultCard } from "./SearchResultCard.js";
 import { ShareCard } from "./ShareCard.js";
 
@@ -40,9 +41,12 @@ export type PageSettingsDialogProps = {
   readonly site: SiteDoc;
   /**
    * The page whose settings are shown; the dialog keeps the last one while it fades out. Gone while
-   * it's open, as when an AI app removes the page, the dialog closes and says so (#3126).
+   * it's open, as when an AI app removes the page, the dialog closes and {@link onPageGone} says so
+   * (#3126).
    */
   readonly page: PageEntry | undefined;
+  /** Says the page went, and whether changes went with it: `pageRemovedNotice`'s `tell`. */
+  readonly onPageGone: TellPageRemoved;
   /** What the person changed, and nothing else: the rest stays as the site has it now (#3126). */
   readonly onSave: (change: PageSettingsChange) => void;
   /** Closed without saving: by the person, or as its page was removed. */
@@ -371,36 +375,50 @@ export function pageValues(site: SiteDoc, page: PageEntry): PageValues {
   };
 }
 
-/** Of the checked `values`, those the person changed (`fields`, by the form's names). */
+/**
+ * Of the checked `values`, those the person changed (`fields`, by the form's names, from `opened`): a
+ * space typed round a text is tidied away, so it isn't a change.
+ */
 export function changesOf(
   { entry = {}, ...own }: z.infer<typeof pageSettingsFormSchema>,
-  fields: ReadonlySet<string>,
+  { fields, opened }: Pick<FormChanged, "fields" | "opened">,
 ): PageSettingsChange {
+  const differs = (name: string, value: unknown) => {
+    const was = opened[name];
+    return fields.has(name) && !(typeof was === "string" && was.trim() === value);
+  };
   const changed: Partial<typeof own> = Object.fromEntries(
     // The share image by name: none chosen is a choice, which a check may leave out.
-    Object.entries({ ...own, shareImage: own.shareImage }).filter(([name]) => fields.has(name)),
+    Object.entries({ ...own, shareImage: own.shareImage }).filter(([name, value]) =>
+      differs(name, value),
+    ),
   );
-  const post = Object.entries(entry).filter(([name]) => fields.has(itemKey(name)));
+  const post = Object.entries(entry).filter(([name, value]) => differs(itemKey(name), value));
   return { ...changed, ...(post.length === 0 ? {} : { entry: Object.fromEntries(post) }) };
 }
 
 /**
  * Closes the dialog for good when `page` goes while it's `open`, and says why (#3126), so the page
  * brought back by an Undo doesn't open it again. Nothing is said when the dialog goes with its
- * window, as the site is closed. Returns what the form tells whether something was typed.
+ * window, as the site is closed. Returns what the form tells whether something was changed.
  */
-function useClosedWithPage(open: boolean, page: PageEntry | undefined, close: () => void) {
+function useClosedWithPage(
+  open: boolean,
+  page: PageEntry | undefined,
+  tell: TellPageRemoved,
+  close: () => void,
+) {
   const last = useRef<PageEntry>(undefined);
-  const typed = useRef(false);
+  const changed = useRef(false);
   useEffect(() => {
     const gone = open && page === undefined ? last.current : undefined;
     last.current = open ? page : undefined;
     if (gone === undefined) return;
-    tellPageRemoved(gone.title, typed.current);
+    tell(gone, changed.current);
     close();
-  }, [open, page, close]);
-  return useCallback((changed: boolean) => {
-    typed.current = changed;
+  }, [open, page, tell, close]);
+  return useCallback((now: boolean) => {
+    changed.current = now;
   }, []);
 }
 
@@ -415,13 +433,14 @@ export function PageSettingsDialog({
   open,
   site,
   page,
+  onPageGone,
   onSave,
   onCancel,
   imageUrl = thumbnailUrl,
   initialTab = "general",
 }: PageSettingsDialogProps) {
   const advanced = useEditorLevel() === "advanced";
-  const onChanged = useClosedWithPage(open, page, onCancel);
+  const onChanged = useClosedWithPage(open, page, onPageGone, onCancel);
   if (page === undefined) return null;
   return (
     <FormDialog
@@ -436,7 +455,7 @@ export function PageSettingsDialog({
       confirm={t("pageSettings.save")}
       spec={pageSettingsSpec(site, page, advanced, imageUrl)}
       initial={pageValues(site, page)}
-      onSave={(values, { fields }) => onSave(changesOf(values, fields))}
+      onSave={(values, changed) => onSave(changesOf(values, changed))}
       onChanged={onChanged}
       onCancel={onCancel}
     />

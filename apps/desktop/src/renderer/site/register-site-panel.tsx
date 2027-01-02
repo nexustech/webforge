@@ -6,6 +6,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ChosenPostFiles } from "../../shared/ipc/posts.js";
 import { callMain } from "../call-main.js";
 import type { AskFirst } from "../editor/ask-first.js";
+import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument, useUi } from "../editor/use-document.js";
 import { linkTargets } from "../links/index.js";
@@ -41,6 +42,7 @@ import {
   setHiddenFromNavigation,
   setHomePage,
 } from "./page-actions.js";
+import { pageRemovedNotice } from "./page-removed-notice.js";
 
 /** What the Pages panel's actions take besides the session. */
 export type PagesPanelDeps = {
@@ -61,7 +63,7 @@ export type PagesPanelDeps = {
 export function pagesPanelActions(
   session: EditorSession,
   { siteWide, published, imports }: PagesPanelDeps,
-): PagesPanelActions {
+): Omit<PagesPanelActions, "tellPageRemoved"> {
   return {
     importPosts: (collectionId) => {
       void callMain(() => importChosenPosts(session, collectionId, imports), {
@@ -218,7 +220,11 @@ export function registerSitePanel(
   { siteWide, publishedYear, imports, askFirst }: SitePanelDeps,
 ): () => void {
   const published = () => publishedYear.getState() !== undefined;
-  const actions = pagesPanelActions(session, { siteWide, published, imports });
+  const removed = pageRemovedNotice(session);
+  const actions = {
+    ...pagesPanelActions(session, { siteWide, published, imports }),
+    tellPageRemoved: removed.tell,
+  };
   const menuActions = menuPanelActions(session);
   const linkContext = () => {
     const site = session.history.document.getState();
@@ -252,11 +258,12 @@ export function registerSitePanel(
       </div>
     );
   }
-  return panels.register({
+  const removePanel = panels.register({
     id: "site",
     slot: "right.bottom",
     title: t("panels.site"),
     icon: FilesIcon,
     component: SitePanel,
   });
+  return disposers(removePanel, removed.dispose).dispose;
 }

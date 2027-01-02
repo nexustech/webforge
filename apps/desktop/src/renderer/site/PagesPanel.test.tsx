@@ -80,6 +80,7 @@ function setUp({
     setDraft: vi.fn(),
     remove: vi.fn(),
     changeSettings: vi.fn(),
+    tellPageRemoved: vi.fn(),
   };
   render(
     <PagesPanel
@@ -472,6 +473,7 @@ const actions = (): PagesPanelActions => ({
   setDraft: vi.fn(),
   remove: vi.fn(),
   changeSettings: vi.fn(),
+  tellPageRemoved: vi.fn(),
 });
 
 describe("PagesPanel with a Blog (6.10a)", () => {

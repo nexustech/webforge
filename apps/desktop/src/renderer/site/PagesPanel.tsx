@@ -67,6 +67,7 @@ import {
   renamedFileName,
   renameMovesPage,
 } from "./page-actions.js";
+import type { TellPageRemoved } from "./page-removed-notice.js";
 import type { PolicyPageKind } from "./policy-sections.js";
 import { recipeName } from "./recipe-name.js";
 
@@ -99,6 +100,8 @@ export type PagesPanelActions = {
   setDraft(pageId: PageId, draft: boolean): void;
   remove(pageId: PageId): void;
   changeSettings(pageId: PageId, change: PageSettingsChange): void;
+  /** Says Page Settings closed as its page went (#3126). */
+  readonly tellPageRemoved: TellPageRemoved;
 };
 
 /** Props of {@link PagesPanel}. */
@@ -557,6 +560,7 @@ export function PagesPanel({
         open={open && dialog?.kind === "settings"}
         site={site}
         page={dialogPage}
+        onPageGone={actions.tellPageRemoved}
         onSave={(change) => {
           if (dialogPage !== undefined) {
             actions.changeSettings(dialogPage.id, change);

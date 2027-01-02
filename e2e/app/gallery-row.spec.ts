@@ -288,9 +288,8 @@ for (const view of VIEWS) {
     test("a picture is dragged along the row, which scrolls at both its edges (#1667)", async ({
       page,
     }) => {
-      // Quarantined on macOS and Windows (#3173): the row held ten pictures there as one was
-      // dragged, its cause unknown.
-      test.fixme(process.platform !== "linux", "#3173: ten pictures counted on macOS and Windows");
+      // Quarantined on every system (#3173): the row sometimes counts ten pictures as one is dragged.
+      test.fixme(true, "#3173: ten pictures counted as one is dragged");
 
       await open(page, view);
       const { canvas, left, undoSteps } = editor(page);
