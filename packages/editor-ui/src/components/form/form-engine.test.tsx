@@ -174,7 +174,7 @@ describe("Form (2.21)", () => {
     expect(saved).toHaveBeenCalledWith({
       ok: true,
       output: { name: "Rosa", open: true, service: "formspree", value: "x1" },
-      changed: { groups: ["general"], fields: new Set(["name"]) },
+      changed: { groups: ["general"], fields: new Set(["open"]) },
     });
   });
 
@@ -1003,8 +1003,30 @@ describe("FormDialog (2.21, B4)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith(
       { name: "Ana", open: false, service: "formspree", value: "x1" },
-      { groups: ["general"] },
+      { groups: ["general"], fields: new Set(["name"]) },
     );
+  });
+
+  it("tells whether a value differs from where it started, as it opens and as that changes (#3126)", async () => {
+    const onChanged = vi.fn();
+    render(
+      <FormDialog
+        open
+        title="Site Settings"
+        confirm="Save"
+        spec={spec}
+        initial={initial}
+        onSave={vi.fn()}
+        onChanged={onChanged}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    const name = screen.getByRole("textbox", { name: "Site name" });
+    expect(onChanged.mock.calls).toEqual([[false]]);
+    await user.type(name, "ab");
+    await user.type(name, "{Backspace}{Backspace}");
+    expect(onChanged.mock.calls).toEqual([[false], [true], [false]]);
   });
 
   it("asks before Esc throws a change away, closes at once without one, and Cancel never asks (#1439)", async () => {
