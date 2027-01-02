@@ -57,6 +57,25 @@ describe("the Custom code section (F-ED-15, 3.9)", () => {
   });
 });
 
+describe("the Custom code section's boxes (#1223)", () => {
+  it("writes each in its own language, marked by the addresses typed below them", () => {
+    const allowed = [{ id: "a", url: "https://maps.example.com/" }];
+    const { fields } = codeSpec();
+    const shown = typeof fields === "function" ? fields({ ...CODE, allowed }) : fields;
+    const boxes = shown.flatMap((field) =>
+      field.kind === "code" ? [[field.name, field.language, field.allowed]] : [],
+    );
+
+    const urls = ["https://maps.example.com/"];
+    expect(boxes).toEqual([
+      ["css", "css", urls],
+      ["js", "javascript", urls],
+      ["head", "html", urls],
+      ["bodyEnd", "html", urls],
+    ]);
+  });
+});
+
 describe("saveSiteCode", () => {
   it("keeps the files kept with the site, which the form doesn't show (3.9)", () => {
     const session = sessionWith();

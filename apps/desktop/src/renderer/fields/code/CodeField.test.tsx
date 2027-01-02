@@ -153,13 +153,15 @@ describe("CodeField (#1223)", () => {
 
     act(() => view.dispatch({ selection: { anchor: 0 } }));
     await waitFor(
-      () =>
+      () => {
         expect(screen.getByRole("status").textContent).toBe(
-          "Line 2: This <div> isn't closed in this code.",
-        ),
+          "Line 2: This <div> isn't closed in this code, or is closed in the wrong place.",
+        );
+        // The editor is given it just after the words are drawn.
+        expect(view.contentDOM.getAttribute("aria-describedby")).toBe("field-problem");
+      },
       { timeout: 10_000 },
     );
-    expect(view.contentDOM.getAttribute("aria-describedby")).toBe("field-problem");
   });
 
   it("writes the most serious problem under the box, not the first hint", async () => {

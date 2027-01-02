@@ -18,6 +18,7 @@ export {
   type AllowedFiles,
   allowedFilesOf,
   canKeepCopy,
+  isInsecure,
   refusedFiles,
   tagResources,
 } from "./external.js";

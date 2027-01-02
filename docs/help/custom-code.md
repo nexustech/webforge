@@ -32,8 +32,8 @@ Choose a suggestion with the arrow keys and Enter, or press Esc to close them. C
 
 It underlines what may be wrong, and writes the most serious one under the box with its line:
 
-- a tag that isn't closed, such as a `<div>` without its `</div>`. It waits until you leave the line;
-- a file from another website: [Site Check](site-check.md) would stop your site being exported with it. The mark goes once you allow its address in Settings;
+- a tag that isn't closed, or is closed in the wrong place, such as a `<div>` without its `</div>`. It waits until you leave the line;
+- a file from another website: [Site Check](site-check.md) would stop your site being exported with it. The mark goes once you allow its address in Settings. Only `https://` addresses can be allowed, so change one that starts with `http://` first;
 - in the stylesheet, what [the Stylesheet panel](stylesheet.md#writing-css) underlines.
 
 F8 goes to the next one. None of them stops you saving. Tab moves on to the next control, as in any other box.
@@ -42,7 +42,7 @@ F8 goes to the next one. None of them stops you saving. Tab moves on to the next
 
 **File › Settings…**, then **Custom Code** under _This site_ (or **Custom Code…** in Search Commands), holds code for the whole site. It's there in Advanced mode, or once the site has code:
 
-- **Stylesheet (custom.css):** CSS of your own. The [Stylesheet panel](stylesheet.md) edits it with suggestions, and shows it on the page as you type.
+- **Stylesheet (custom.css):** CSS of your own. The [Stylesheet panel](stylesheet.md) shows it on the page as you type.
 - **Script (custom.js):** JavaScript of your own. It never runs in the editor.
 - **HTML in every page's head**, and **HTML at the end of every page**.
 - **Allowed outside addresses:** your website loads nothing from other websites, so it works from any folder or host. If your code must load a file from another website, add that website's `https://` address here. Otherwise [Site Check](site-check.md) lists the file as a Must fix, and can keep a copy of it with your site instead. An address that isn't a web address starting with `https://` is marked, with what to change, as you move on from it or when you save.

@@ -15,9 +15,13 @@ export const codeEditor = {
   "codeEditor.lint.variable": "The theme has no variable “{name}”.",
   "codeEditor.lint.external":
     "A file from another website: your site won't work offline. Site Check can keep a copy with your site.",
-  // One no copy can be kept of: a script's, a frame, or one at an http:// address.
+  // One no copy can be kept of: a script's, or a frame.
   "codeEditor.lint.externalOnly":
     "A file from another website: your site won't work offline. Remove it, or allow its address in Settings, under Custom Code.",
-  "codeEditor.lint.unclosed": "This {tag} isn't closed in this code.",
+  // Settings allow only https:// addresses, and no copy is kept of one that isn't.
+  "codeEditor.lint.externalInsecure":
+    "A file from another website, at an address that isn't secure. Change http:// to https://, or remove it.",
+  "codeEditor.lint.unclosed":
+    "This {tag} isn't closed in this code, or is closed in the wrong place.",
   "codeEditor.lint.unused": "Nothing on your site has this class or id.",
 } as const;

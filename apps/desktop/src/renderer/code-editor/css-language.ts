@@ -26,10 +26,10 @@ const textOnVariables = (css: string, theme: Theme) =>
     })
     .map(textOnVariable);
 
-/** Whether the position the tree resolves `pos` to is inside a block of declarations. */
+/** Whether the position the tree resolves `pos` to is inside declarations: a rule's, or a `style="…"`'s. */
 function inDeclarations(tree: Tree, pos: number): boolean {
   for (let node: ReturnType<Tree["resolveInner"]> | null = tree.resolveInner(pos, -1); node; ) {
-    if (node.name === "Block") return true;
+    if (node.name === "Block" || node.name === "Attribute") return true;
     node = node.parent;
   }
   return false;

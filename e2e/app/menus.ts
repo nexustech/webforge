@@ -78,7 +78,11 @@ export async function closeTitleBarMenus(page: Page): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
-/** Chooses `item` (the start of its label, or a pattern) in the editor's menu `menu` ("File"…). */ export async function chooseFromMenu(
+/**
+ * Chooses `item` (the start of its label, or a pattern) in the editor's menu `menu` ("File"…), and
+ * waits for the menu to go: a shortcut pressed while it fades is the menu's, so nothing runs (#1223).
+ */
+export async function chooseFromMenu(
   app: ElectronApplication,
   page: Page,
   menu: string,
@@ -91,6 +95,7 @@ export async function closeTitleBarMenus(page: Page): Promise<void> {
   }
   await openTitleBarMenu(page, menu);
   await page.getByRole("menuitem", { name: patternOf(item) }).click();
+  await expect(page.getByRole("menu", { name: menu, exact: true })).toHaveCount(0);
 }
 
 /**

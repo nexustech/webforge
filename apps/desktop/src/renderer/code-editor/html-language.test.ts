@@ -73,6 +73,8 @@ describe("unclosedTags (#1223)", () => {
     ["<div>Sale</div>", []],
     ["<img src='a.png'><br><input><hr>", []],
     ["<svg><path d='M0'/></svg>", []],
+    // Crossed: the one still open as another closes.
+    ["<b><i>Sale</b></i>", ["<i>"]],
     // HTML lets these stay open.
     ["<ul><li>One<li>Two</ul><p>Three", []],
     ["<table><tr><td>1<td>2</table>", []],
@@ -89,7 +91,9 @@ describe("unclosedTags (#1223)", () => {
 
   it("names the tag", () => {
     const [mark] = unclosedTags("<div>", htmlLanguage.parser.parse("<div>"));
-    expect(mark?.message).toBe("This <div> isn't closed in this code.");
+    expect(mark?.message).toBe(
+      "This <div> isn't closed in this code, or is closed in the wrong place.",
+    );
   });
 
   it("marks the first hundred only", () => {

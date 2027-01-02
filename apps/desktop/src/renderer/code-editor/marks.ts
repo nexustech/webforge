@@ -3,6 +3,7 @@ import type { CodeLanguage, SiteDoc } from "@webforge/model";
 import {
   type AllowedFiles,
   canKeepCopy,
+  isInsecure,
   refusedFiles,
   type UsedSelectors,
 } from "@webforge/site-check";
@@ -44,9 +45,11 @@ export function refusedMarks(
     to,
     severity: "error",
     message: t(
-      canKeepCopy(url, kind, language)
-        ? "codeEditor.lint.external"
-        : "codeEditor.lint.externalOnly",
+      isInsecure(url)
+        ? "codeEditor.lint.externalInsecure"
+        : canKeepCopy(url, kind, language)
+          ? "codeEditor.lint.external"
+          : "codeEditor.lint.externalOnly",
     ),
   }));
 }

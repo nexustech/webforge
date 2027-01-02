@@ -1,5 +1,6 @@
 import type { FieldSpec } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
+import { httpsAddress } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import { allowedFilesOf } from "@webforge/site-check";
 import { useEffect, useState } from "react";
@@ -55,10 +56,11 @@ export function useCodeFacts(
     const { settings } = site;
     // What only a stylesheet's checks read, as it takes the whole site.
     const read = language === "css" ? facts.read(catalogue) : undefined;
+    // Only what Settings would save: `https://`, half typed, would allow every file.
     const listed =
       allowed === undefined
         ? settings.allowedExternalUrls
-        : allowed.map((url) => url.trim()).filter((url) => url !== "");
+        : allowed.flatMap((url) => httpsAddress(url) ?? []);
     return {
       site,
       variables: read?.names.variables ?? [],

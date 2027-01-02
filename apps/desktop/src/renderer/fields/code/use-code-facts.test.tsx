@@ -38,4 +38,12 @@ describe("useCodeFacts (#1223)", () => {
     );
     expect(html).toHaveBeenCalledOnce();
   });
+
+  it("counts only the addresses Settings would save of those typed there", () => {
+    const api = fakePreloadApi();
+    const source = { session: sessionWith(), canvas: () => api.canvas, ...CODE_FOR_TEST };
+    const allowed = ["https://", "", "http://a.example.com/", " https://cdn.example.com/ "];
+    const { result } = renderHook(() => useCodeFacts(source, { language: "html", allowed }));
+    expect(result.current.checks().allowed.allowed).toEqual(["https://cdn.example.com/"]);
+  });
 });

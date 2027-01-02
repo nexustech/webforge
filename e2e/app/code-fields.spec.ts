@@ -64,7 +64,9 @@ test("shows Custom Code's HTML on the page as it's typed, and undoes it", async 
   await page.keyboard.press("Enter");
   // At once, as pasted: typed, the editor closes it by itself.
   await page.keyboard.insertText("<div>");
-  const problem = right.getByText("Line 2: This <div> isn't closed in this code.");
+  const problem = right.getByText(
+    "Line 2: This <div> isn't closed in this code, or is closed in the wrong place.",
+  );
   await page.keyboard.press("Tab");
   await expect(html).not.toBeFocused();
   await expect(problem).toBeVisible();
