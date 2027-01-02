@@ -54,9 +54,17 @@ workflow is `.github/workflows/release.yml`; its header has the details.
    (`latest.yml`, `latest-mac.yml`) and Beta's (`beta.yml`, `beta-mac.yml`). The run's summary
    links to the draft. If a build fails, "Re-run failed jobs" builds it again and replaces what it
    had uploaded.
-6. **Beta: publish the draft as a prerelease** once its installers have been checked ("Set as a
-   pre-release"). Until then nobody gets the release: the app's updater doesn't see drafts.
-7. **Stable, a share at a time.** Once it has gone well on Beta, move it to Stable for some of the
+6. **Write what's new, for testers,** at the top of the draft's notes, above the CHANGELOG entries:
+   see [The lines for testers](#the-lines-for-testers). Do it before publishing, as the testers'
+   page shows them from that moment.
+7. **Beta: publish the draft as a prerelease** once its installers have been checked ("Set as a
+   pre-release"). Until then nobody gets the release: the app's updater doesn't see drafts, and nor
+   does the testers' page. Then, once the testers' page is live (#2915):
+   - open the page, and check it shows this version, both downloads and the lines. It reads
+     GitHub's list each time it's opened, so nothing needs deploying;
+   - [email the testers](beta/testers.md#email-everyone). Those on a Mac get the version no other
+     way, as the app doesn't update itself there yet.
+8. **Stable, a share at a time.** Once it has gone well on Beta, move it to Stable for some of the
    people on it, then all of them:
 
    ```bash
@@ -67,6 +75,40 @@ workflow is `.github/workflows/release.yml`; its header has the details.
    The first makes it the latest release, which Stable reads, offered to 20% of Stable's
    installations; the second offers it to everyone. Each installation keeps the same place in the
    share, so a larger share reaches the same people and more. Beta isn't affected.
+
+## The lines for testers
+
+The testers' page shows a **What's new in this version** list, taken from the release's notes: the
+lines under a `## For testers` heading, up to the next heading. The CHANGELOG entries are never
+shown there. Without that heading, the page says nobody has written up what's new yet.
+
+```markdown
+## For testers
+
+- You can copy a section from one page to another.
+- The preview opens faster.
+
+## [0.8.0](…) (2027-01-20)
+```
+
+- **Two to six lines,** each a whole sentence on one line, as each line becomes an item of its own.
+- **What they'll notice,** in the words the app uses: what they can now do, and what was going wrong
+  and isn't. Leave out anything they can't see.
+- **Plain text only.** The page shows `**bold**`, a link or an issue's number just as it's typed.
+- **No price, trial or refund,** and no tester's name, or anything that tells who reported a fault.
+
+A mistake can be put right after publishing: edit the release, and the page has it the next time
+it's opened.
+
+**What the page looks for.** It shows the highest version tagged `v<number>.<number>.<number>` that
+holds both `…-Setup-<version>.exe` and `…-<version>-arm64.dmg`, so a dry run never shows. Changing
+`artifactName` in `apps/desktop/electron-builder.yml`, the tags or the heading above means teaching
+the testers' site the new one beside the old one first (`sites/testers/client/release.ts` in its
+own, private repository). Otherwise the page misses the new version, or its lines.
+
+**To take a version off the page,** make it a draft again (`gh release edit v<version> --draft`).
+The page goes back to the one before, and no more apps update to it. An app that already has keeps
+the version it has.
 
 ## Channels
 
