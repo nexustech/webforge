@@ -147,7 +147,7 @@ describe("a renamed site (#3147)", () => {
     });
     await rename(name);
 
-    await question.ask({ unsaved: true });
+    await question.ask({ unsaved: true, dialog: false });
 
     expect(showMessageBox.mock.lastCall?.[0].detail).toContain(start);
   });

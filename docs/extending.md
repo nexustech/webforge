@@ -171,6 +171,8 @@ Every dialog ends with the same footer (#1444), so the eye learns it once:
   - `DialogCancel` in a dialog, and the Cancel `ConfirmDialog` draws in a confirmation;
   - `DialogCloseButton` where there's nothing to save.
 - **`DialogCancel` never asks.** It calls the dialog's own handler, never Radix's Close, which goes through `onOpenChange` and would ask "Discard your changes?" (#1439).
+- **A dialog with fields says when they've changed,** with `useUnsavedChanges`, or `<UnsavedChanges>` where its state lives above its `Dialog`; a `FormDialog` does it itself. Esc and the X then ask "Discard your changes?", and closing the window, quitting or opening another site asks too (#3244). `keptOnClose` leaves it out of that second question: only for changes already in the site, which Esc would take back (_Style This…_).
+- **A field that waits until it's left, or Enter, before it changes the site uses `editor-ui`'s `useDraft`** (#3261), as `TextField` does, so what's typed is kept when the window closes, or on Ctrl+S. The assistant's `useDraft` is something else: a text it drafts.
 - **A dialog with nothing to save ends with one Close:** About, Keyboard Shortcuts, Publish, AI Apps.
 - **One that finishes a task ends with Done as its primary:** Site Exported, Your Site Is Live.
 - **The primary says Save** unless Save would be unclear. The title already names what's saved (Link, Note, a destination). An action keeps its name: Use This, Add Page, Create Site.

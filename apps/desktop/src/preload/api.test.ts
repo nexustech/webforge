@@ -288,11 +288,18 @@ describe("createWebforgeApi app events", () => {
 
   it("runs the save on a flush request and answers with its id and how it went (#3018)", async () => {
     const { api, invoke, listeners } = withEvents();
-    const save = vi.fn(async (_leaving: boolean) => "saved" as const);
+    const save = vi.fn(async (_leaving: boolean) => ({
+      save: "saved" as const,
+      dialogHasChanges: true,
+    }));
     const stop = api.app.onFlushRequest(save);
+    // Main may ask from now on (#3244).
+    expect(invoke.mock.calls).toEqual([["project:answers-flush"]]);
 
     listeners.get("app:flush")?.(7, true);
-    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("project:flushed", 7, "saved"));
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("project:flushed", 7, "saved", true),
+    );
 
     // Told that the site is being left (#3261).
     expect(save).toHaveBeenCalledExactlyOnceWith(true);
@@ -367,8 +374,9 @@ describe("createWebforgeApi app events", () => {
 
   it("logs a malformed event by its channel, never its content, and doesn't act on it (#1986)", async () => {
     const { api, invoke, listeners } = withEvents();
-    const save = vi.fn(async () => "saved" as const);
+    const save = vi.fn(async () => ({ save: "saved" as const, dialogHasChanges: false }));
     api.app.onFlushRequest(save);
+    invoke.mockClear();
 
     listeners.get("app:flush")?.("/home/sam/Bakery.wforge");
 
@@ -386,7 +394,9 @@ describe("createWebforgeApi app events", () => {
 
     listeners.get("app:flush")?.("seven", true);
     listeners.get("app:flush")?.(3, false);
-    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("project:flushed", 3, "not-saved"));
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("project:flushed", 3, "not-saved", false),
+    );
 
     expect(save).toHaveBeenCalledTimes(1);
   });

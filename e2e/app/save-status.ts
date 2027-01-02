@@ -82,12 +82,12 @@ export async function holdSaves(
 }
 
 /**
- * Answers main's question about unsaved changes (`unsaved-question.ts`) with `button` from now on,
+ * Answers main's question about unsaved changes, an open dialog's too (`unsaved-question.ts`), with `button` from now on,
  * in place of the system's own box, which a test can't press: `asked` gives each one asked since.
  */
 export async function answerUnsaved(
   app: WebforgeApp,
-  button: "Keep Working" | "Close Without Saving",
+  button: "Keep Working" | "Keep Editing" | "Close Without Saving",
 ): Promise<{ asked(): Promise<SystemBoxAsked[]> }> {
   return answerSystemBox(app, button);
 }

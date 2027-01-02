@@ -9,7 +9,7 @@ import {
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { editorUsageSchema } from "../usage.js";
-import type { SaveAnswer } from "./project.js";
+import type { WindowSaved } from "./project.js";
 
 /** Information about the running app. */
 const appInfoSchema = z.object({
@@ -365,6 +365,6 @@ export type AppApi = DomainApi<
      * and tells it whether they were (#3018): not when `save` fails. `save` is given whether the open
      * site is being left (#3261). Returns a function that stops listening.
      */
-    readonly onFlushRequest: (save: (leaving: boolean) => Promise<SaveAnswer>) => () => void;
+    readonly onFlushRequest: (save: (leaving: boolean) => Promise<WindowSaved>) => () => void;
   }
 >;

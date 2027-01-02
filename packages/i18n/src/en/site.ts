@@ -678,6 +678,31 @@ export const site = {
   "site.unsaved.publishingNetlify.question":
     "Your latest changes aren't saved, and your site is still being published to Netlify. Close anyway?",
   "site.unsaved.publishingNetlify.detail": "Netlify may still put your site live.",
+  // The same box, when an open dialog has changes that only its own Save keeps (#3244; product owner,
+  // 2 Jan 2027). Its first button is the dialogs' own, ui.unsaved.keepEditing.
+  "site.dialog.question": "An open dialog has changes that aren't saved. Close anyway?",
+  "site.dialog.detail":
+    "“{site}” is about to close, and you'll lose them. To keep them, go back and finish in the dialog first.",
+  // On the start screen, with no site open.
+  "site.dialog.detailNoSite":
+    "If you close now, you'll lose them. To keep them, go back and finish in the dialog first.",
+  "site.dialog.publishing.question":
+    "An open dialog has changes that aren't saved, and your site is still being published. Close anyway?",
+  "site.dialog.publishing.detail":
+    "“{site}” is about to close, and you'll lose those changes. Your website may be left unfinished until you publish again.",
+  "site.dialog.publishingNetlify.question":
+    "An open dialog has changes that aren't saved, and your site is still being published to Netlify. Close anyway?",
+  "site.dialog.publishingNetlify.detail":
+    "“{site}” is about to close, and you'll lose those changes. Netlify may still put your site live.",
+  // With the site's own changes not saved too; a publish adds the line it adds above.
+  "site.unsaved.dialog.question":
+    "Your latest changes aren't saved, and an open dialog has changes too. Close anyway?",
+  "site.unsaved.dialog.detail":
+    "“{site}” is about to close, and you'll lose both. To see why your site isn't saved, go back, finish in the dialog, then look at Not saved in the title bar.",
+  "site.unsaved.dialogPublishing.question":
+    "Your latest changes aren't saved, an open dialog has changes too, and your site is still being published. Close anyway?",
+  "site.unsaved.dialogPublishingNetlify.question":
+    "Your latest changes aren't saved, an open dialog has changes too, and your site is still being published to Netlify. Close anyway?",
   // The same box, when closing would only cut a publish off, to a web host (#3233; product owner,
   // 1 Jan 2027), or leave Netlify to finish one with nobody there (#3178).
   "site.publishing.question": "Your site is still being published. Close anyway?",

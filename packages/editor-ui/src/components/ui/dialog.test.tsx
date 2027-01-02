@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  dialogHasChanges,
   UnsavedChanges,
   useAskBeforeDiscarding,
   useUnsavedChanges,
@@ -600,5 +601,125 @@ describe("a dialog held while main answers (#3162)", () => {
     render(<Held hold={true} onClosed={vi.fn()} />);
     await user.hover(screen.getByRole("button", { name: "Close" }));
     expect((await screen.findByRole("tooltip")).textContent).toContain(held);
+  });
+});
+
+describe("whether an open dialog has changes, as the window closes (#3244)", () => {
+  const name = () => screen.getByRole("textbox", { name: "Name" });
+
+  it("has some once a field is changed, until it's changed back or the dialog is discarded", async () => {
+    const user = await setup();
+    expect(dialogHasChanges()).toBe(false);
+    await user.type(name(), "s");
+    expect(dialogHasChanges()).toBe(true);
+    await user.type(name(), "{Backspace}");
+    expect(dialogHasChanges()).toBe(false);
+
+    await user.type(name(), "s");
+    await user.keyboard("{Escape}");
+    // The question is up over them: they're still there to lose.
+    expect(dialogHasChanges()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(dialogHasChanges()).toBe(false);
+  });
+
+  it("has none once its own Save or Cancel has closed it, still in the page or not", async () => {
+    const shown = (open: boolean) => (
+      <Dialog open={open}>
+        {/* Beside the content, so it goes on reporting, as a dialog fading out does. */}
+        <UnsavedChanges changed />
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription>Your settings.</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    );
+    const { rerender, unmount } = render(shown(true));
+    expect(dialogHasChanges()).toBe(true);
+    rerender(shown(false));
+    expect(dialogHasChanges()).toBe(false);
+    rerender(shown(true));
+    expect(dialogHasChanges()).toBe(true);
+    unmount();
+    expect(dialogHasChanges()).toBe(false);
+  });
+
+  it("counts any dialog of several, and no change kept on closing", () => {
+    const one = (title: string, part: "changed" | "kept" | "plain") => (
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>One of two.</DialogDescription>
+          <UnsavedChanges changed={part !== "plain"} keptOnClose={part === "kept"} />
+        </DialogContent>
+      </Dialog>
+    );
+    const { rerender } = render(
+      <>
+        {one("First", "kept")}
+        {one("Second", "plain")}
+      </>,
+    );
+    expect(dialogHasChanges()).toBe(false);
+    rerender(
+      <>
+        {one("First", "changed")}
+        {one("Second", "plain")}
+      </>,
+    );
+    expect(dialogHasChanges()).toBe(true);
+  });
+
+  it("still asks on Esc about changes kept on closing, which it would take back", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <Dialog open onOpenChange={() => undefined}>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription>Your settings.</DialogDescription>
+          <UnsavedChanges changed keptOnClose />
+        </DialogContent>
+      </Dialog>,
+    );
+    await user.keyboard("{Escape}");
+    expect(question()).not.toBeNull();
+  });
+
+  it("leaves out a dialog main is acting on, until it's free again", () => {
+    const shown = (hold: boolean) => (
+      <Dialog open held={hold && ("Making your site." as DisabledReasonText)}>
+        <DialogContent>
+          <DialogTitle>New Site</DialogTitle>
+          <DialogDescription>A site.</DialogDescription>
+          <UnsavedChanges changed />
+        </DialogContent>
+      </Dialog>
+    );
+    const { rerender } = render(shown(true));
+    expect(dialogHasChanges()).toBe(false);
+    rerender(shown(false));
+    expect(dialogHasChanges()).toBe(true);
+  });
+
+  it("has none once a dialog has failed to draw", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const Fails = ({ now }: { readonly now: boolean }) => {
+      if (now) throw new Error("no");
+      return <UnsavedChanges changed />;
+    };
+    const shown = (now: boolean) => (
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription>Your settings.</DialogDescription>
+          <Fails now={now} />
+        </DialogContent>
+      </Dialog>
+    );
+    const { rerender } = render(shown(false));
+    expect(dialogHasChanges()).toBe(true);
+    expect(() => rerender(shown(true))).toThrow("no");
+    expect(dialogHasChanges()).toBe(false);
+    logged.mockRestore();
   });
 });

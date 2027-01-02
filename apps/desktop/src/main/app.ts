@@ -146,6 +146,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     currentPath: () => projectSession.currentPath(),
     readers: siteReaders,
     requestFlush: flushOnClose.requestLastFrom(() => lifecycle.mainWindow()),
+    answers: flushOnClose.answers,
     question,
     publishing: () => publishStage.now() !== undefined,
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
@@ -314,7 +315,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     if (feature.site !== undefined) projectSession.listen(feature.site);
     if (feature.page !== undefined) mainWindows.listen(feature.page);
   }
-  mainWindows.listen(siteSwitch.page);
+  for (const page of [siteSwitch.page, flushOnClose.page]) mainWindows.listen(page);
 
   async function start(): Promise<void> {
     await app.whenReady();

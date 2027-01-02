@@ -20,9 +20,9 @@ it("lets macOS shut down during a publish, asking nothing (#3178)", async () => 
   await vi.waitFor(() => expect(powerMonitor.listenerCount("shutdown")).toBe(1));
 
   publishStage.begin("netlify");
-  expect(await question.ask({ unsaved: false })).toBe("stay");
+  expect(await question.ask({ unsaved: false, dialog: false })).toBe("stay");
   expect(showMessageBox).toHaveBeenCalledOnce();
   powerMonitor.emit("shutdown");
-  expect(await question.ask({ unsaved: false })).toBe("nothing");
+  expect(await question.ask({ unsaved: false, dialog: false })).toEqual(new Set());
   expect(showMessageBox).toHaveBeenCalledOnce();
 });

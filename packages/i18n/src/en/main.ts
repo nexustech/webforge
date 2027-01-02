@@ -117,6 +117,19 @@ export const main = {
   "shell.menu.edit": "Edit",
   "shell.menu.file": "File",
   "shell.menu.site": "Site",
+  "site.dialog.detail":
+    "“{site}” is about to close, and you'll lose them. To keep them, go back and finish in the dialog first.",
+  "site.dialog.detailNoSite":
+    "If you close now, you'll lose them. To keep them, go back and finish in the dialog first.",
+  "site.dialog.publishing.detail":
+    "“{site}” is about to close, and you'll lose those changes. Your website may be left unfinished until you publish again.",
+  "site.dialog.publishing.question":
+    "An open dialog has changes that aren't saved, and your site is still being published. Close anyway?",
+  "site.dialog.publishingNetlify.detail":
+    "“{site}” is about to close, and you'll lose those changes. Netlify may still put your site live.",
+  "site.dialog.publishingNetlify.question":
+    "An open dialog has changes that aren't saved, and your site is still being published to Netlify. Close anyway?",
+  "site.dialog.question": "An open dialog has changes that aren't saved. Close anyway?",
   "site.fileType": "{appName} site",
   "site.keptCopy.fileName": "{name} (for {appName} {versions})",
   "site.keptCopy.fileNameUndated": "{name} (from before the update)",
@@ -201,6 +214,14 @@ export const main = {
   "site.unsaved.close": "Close Without Saving",
   "site.unsaved.detail":
     "“{site}” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
+  "site.unsaved.dialog.detail":
+    "“{site}” is about to close, and you'll lose both. To see why your site isn't saved, go back, finish in the dialog, then look at Not saved in the title bar.",
+  "site.unsaved.dialog.question":
+    "Your latest changes aren't saved, and an open dialog has changes too. Close anyway?",
+  "site.unsaved.dialogPublishing.question":
+    "Your latest changes aren't saved, an open dialog has changes too, and your site is still being published. Close anyway?",
+  "site.unsaved.dialogPublishingNetlify.question":
+    "Your latest changes aren't saved, an open dialog has changes too, and your site is still being published to Netlify. Close anyway?",
   "site.unsaved.keep": "Keep Working",
   "site.unsaved.publishing.detail": "Your website may be left unfinished until you publish again.",
   "site.unsaved.publishing.question":
@@ -300,4 +321,5 @@ export const main = {
   "theme.preset.workshop": "Workshop",
   "theme.preset.workshop.about": "Bold and direct, for builders, electricians and other trades",
   "ui.close": "Close",
+  "ui.unsaved.keepEditing": "Keep Editing",
 } as const;

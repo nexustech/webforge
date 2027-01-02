@@ -112,6 +112,7 @@ export {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  dialogHasChanges,
   UnsavedChanges,
   /** @public: docs/extending.md, "A dialog's buttons" */
   useAskBeforeDiscarding,

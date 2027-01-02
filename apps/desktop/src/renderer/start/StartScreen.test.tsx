@@ -9,6 +9,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BriefOutcome, SiteBrief } from "../../shared/ipc/ai.js";
+import type { AppApi } from "../../shared/ipc/app.js";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { NewSiteRequest } from "../../shared/ipc/project.js";
@@ -53,17 +54,13 @@ const gone: RecentSite = { ...florist, id: "c".repeat(32), name: "Old site", mis
 
 let container: HTMLDivElement;
 let root: Root;
-let flushRequests: ReturnType<
-  typeof vi.fn<(save: (leaving: boolean) => Promise<"saved" | "not-saved">) => () => void>
->;
+let flushRequests: ReturnType<typeof vi.fn<AppApi["onFlushRequest"]>>;
 
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  flushRequests = vi.fn(
-    (_save: (leaving: boolean) => Promise<"saved" | "not-saved">) => () => undefined,
-  );
+  flushRequests = vi.fn<AppApi["onFlushRequest"]>(() => () => undefined);
 });
 
 afterEach(async () => {
@@ -305,7 +302,16 @@ describe("StartScreen", () => {
     await render(api([]));
 
     const save = flushRequests.mock.calls[0]?.[0];
-    await expect(save?.(true)).resolves.toBe("saved");
+    await expect(save?.(true)).resolves.toEqual({ save: "saved", dialogHasChanges: false });
+  });
+
+  it("says when New Site is part-way through, which closing would lose (#3244)", async () => {
+    await render(api([]));
+    await act(async () => button("Choose a Template Yourself…")?.click());
+    const save = flushRequests.mock.calls[0]?.[0];
+    await expect(save?.(true)).resolves.toMatchObject({ dialogHasChanges: false });
+    await userEvent.type(screen.getByRole("textbox", { name: "Site name" }), " two");
+    await expect(save?.(true)).resolves.toEqual({ save: "saved", dialogHasChanges: true });
   });
 
   it("offers the quick start first, and says when there are no recent sites", async () => {

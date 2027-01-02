@@ -380,6 +380,11 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
       for (const folder of temporary) void removeWhenFree(folder);
     });
   }
+  const close = app.close.bind(app);
+  app.close = async () => {
+    await letDialogGo(app);
+    await close();
+  };
   // The bounded close first, so a step after the launch that throws can close it (#2292).
   const closing = closingWithin(app);
   return closedIfItThrows(closing, async () => {
@@ -396,6 +401,43 @@ async function launch(options: LaunchOptions): Promise<WebforgeApp> {
     if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
     await options.afterStart?.(app);
   });
+}
+
+/** What main writes as {@link letDialogGo} answers for a test. */
+const LET_GO = "[e2e] closed with changes in an open dialog, which the test left there";
+
+/**
+ * Has a test's own close answer the question about changes in an open dialog (#3244) with Close
+ * Without Saving, and says so in the run's log: a test may end with its dialog half filled in, and
+ * the system's box, which it can't press, would hold the app up until it's killed. It answers no
+ * other question: a site that isn't saved, or a publish still going, stops the close as before. A
+ * test that closes the window itself still meets the question.
+ */
+async function letDialogGo(app: ElectronApplication): Promise<void> {
+  app.on("console", (message) => {
+    if (message.text() === LET_GO) console.log(LET_GO);
+  });
+  await app
+    .evaluate(
+      ({ dialog }, { question, button, said }) => {
+        const own = dialog.showMessageBox.bind(dialog) as (...args: unknown[]) => unknown;
+        Object.assign(dialog, {
+          showMessageBox: async (...args: unknown[]) => {
+            const { message, buttons } = args.at(-1) as { message: string; buttons: string[] };
+            if (message !== question) return own(...args);
+            console.log(said);
+            return { response: buttons.indexOf(button), checkboxChecked: false };
+          },
+        });
+      },
+      {
+        question: "An open dialog has changes that aren't saved. Close anyway?",
+        button: "Close Without Saving",
+        said: LET_GO,
+      },
+    )
+    // It has closed by itself, or can't answer: the close has its own limit.
+    .catch(() => undefined);
 }
 
 /**

@@ -104,6 +104,12 @@ const saveAnswerSchema = z.enum(["saved", "not-saved"]);
 export type SaveAnswer = z.infer<typeof saveAnswerSchema>;
 
 /**
+ * What the window answers when main asks it to save: how that went, and whether an open dialog has
+ * changes, which only Save in the dialog would keep (#3244). Never which dialog, nor what's in it.
+ */
+export type WindowSaved = { readonly save: SaveAnswer; readonly dialogHasChanges: boolean };
+
+/**
  * Why main stopped before reading the site's file (#3018): the latest changes aren't in it, or the
  * window took too long to say whether they are.
  */
@@ -529,15 +535,27 @@ export const projectChannels = {
 } as const;
 
 /**
- * The call `window.webforge.app`'s hand-written `onFlushRequest` makes (#1987): the window's answer
- * to main, never a call of the renderer's own, so it's `internalChannels`' and not a method of the
- * API. A `project:` call, as it answers for the open site.
+ * The calls `window.webforge.app`'s hand-written `onFlushRequest` makes (#1987): the window's answer
+ * to main, never a call of the renderer's own, so they're `internalChannels`' and not methods of the
+ * API. `project:` calls, as they answer for the open site.
  */
 export const projectInternalChannels = {
-  /** The renderer's answer to `app:flush`: whether every change is saved (#3018). */
+  /**
+   * The renderer's answer to `app:flush`, by its id: whether every change is saved (#3018), and
+   * whether an open dialog has changes of its own (#3244), as {@link WindowSaved}.
+   */
   flushed: {
     channel: "project:flushed",
-    request: z.tuple([z.int().positive(), saveAnswerSchema]),
+    request: z.tuple([z.int().positive(), saveAnswerSchema, z.boolean()]),
+    response: z.null(),
+  },
+  /**
+   * The page answers `app:flush` from now on (#3244): before, no dialog can be open, so a site
+   * opens over the start screen without waiting for it.
+   */
+  answersFlush: {
+    channel: "project:answers-flush",
+    request: z.tuple([]),
     response: z.null(),
   },
 } as const;

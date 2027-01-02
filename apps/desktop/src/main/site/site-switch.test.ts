@@ -3,27 +3,40 @@ import { appEvents } from "../../shared/ipc/app.js";
 import type { ProjectEvent } from "../../shared/ipc/project.js";
 import type { EventArgs } from "../../shared/ipc-event.js";
 import type { FlushAnswer } from "../flush-on-close.js";
-import type { Leaving, LeavingChoice } from "../unsaved-question.js";
+import type { Leaving, LeavingChoice, LeavingReason } from "../unsaved-question.js";
 import { inlineSiteReaders } from "./site-readers.test-helper.js";
-import { createSiteSwitch, type SiteSwitchOptions } from "./site-switch.js";
+import { createSiteSwitch, type LeaveAnswer, type SiteSwitchOptions } from "./site-switch.js";
 
 function setUp(
   path: string | undefined,
   capture: (signal: AbortSignal) => Promise<Uint8Array | undefined>,
   captureTimeoutMs?: number,
-  unsaved: { flush?: FlushAnswer; choice?: "stay" | "leave"; publishing?: true } = {},
+  unsaved: {
+    flush?: FlushAnswer;
+    choice?: "stay" | "leave";
+    publishing?: true;
+    dialog?: boolean;
+    /** Whether the page answers: it does, unless a test says the start screen is still loading. */
+    answers?: false;
+  } = {},
 ) {
   const order: string[] = [];
   const requestFlush = vi.fn(async () => {
     order.push("flush");
-    return unsaved.flush ?? "saved";
+    return { save: unsaved.flush ?? "saved", dialog: unsaved.dialog ?? false };
   });
   const askUnsaved = vi.fn(async (leaving: Leaving): Promise<LeavingChoice> => {
-    const publishing = unsaved.publishing === true && leaving.publishingAgreed !== true;
-    if (!leaving.unsaved && !publishing) return "nothing";
+    const costs: LeavingReason[] = [
+      ...(leaving.unsaved ? (["unsaved"] as const) : []),
+      ...(leaving.dialog ? (["dialog"] as const) : []),
+      ...(unsaved.publishing === true ? (["publishing-netlify"] as const) : []),
+    ];
+    const agreed = new Set(leaving.agreed);
+    const asked = costs.filter((cost) => !agreed.has(cost));
+    if (asked.length === 0) return agreed;
     leaving.onAsk?.();
-    order.push("ask");
-    return unsaved.choice ?? "stay";
+    order.push(`ask: ${asked.join(", ")}`);
+    return unsaved.choice === "leave" ? new Set([...agreed, ...asked]) : "stay";
   });
   const saveThumbnail = vi.fn(async () => {
     order.push("thumbnail");
@@ -35,6 +48,7 @@ function setUp(
       stopReadingVersions: () => void order.push("stop reading versions"),
     },
     requestFlush,
+    answers: () => unsaved.answers ?? true,
     question: { ask: askUnsaved },
     publishing: () => unsaved.publishing === true,
     capture,
@@ -78,30 +92,73 @@ describe("createSiteSwitch", () => {
 
     expect(await siteSwitch.switches.saveAgain("go")).toBe("stay");
 
-    expect(order).toContain("ask");
+    expect(order).toContain("ask: unsaved");
   });
 
-  it("never asks again about changes the person already let go, nor without a site (#2751)", async () => {
+  it("never asks again about changes the person already let go (#2751)", async () => {
     const left = setUp("/sites/a.wforge", async () => undefined, undefined, {
       flush: "not-saved",
       choice: "leave",
     });
     expect(await left.siteSwitch.switches.saveAgain("left-unsaved")).toBe("left-unsaved");
     expect(left.order).toEqual([]);
-
-    const none = setUp(undefined, async () => undefined);
-    expect(await none.siteSwitch.switches.saveAgain("go")).toBe("go");
-    expect(none.order).toEqual([]);
   });
 
-  it("does nothing without an open site", async () => {
+  it("does nothing without an open site while the start screen is still loading", async () => {
     const capture = vi.fn(async () => new Uint8Array());
-    const { siteSwitch, requestFlush } = setUp(undefined, capture);
+    const { siteSwitch, order } = setUp(undefined, capture, undefined, { answers: false });
 
-    await siteSwitch.leaveSite();
+    expect(await siteSwitch.leaveSite()).toBe("go");
+    expect(await siteSwitch.switches.saveAgain("go")).toBe("go");
 
-    expect(requestFlush).not.toHaveBeenCalled();
+    // Not even asked: it couldn't answer, and the site would wait for it (#3244).
+    expect(order).toEqual([]);
     expect(capture).not.toHaveBeenCalled();
+  });
+
+  it("asks about New Site part-way through on the start screen, with nothing to picture (#3244)", async () => {
+    const capture = vi.fn(async () => new Uint8Array());
+    const kept = setUp(undefined, capture, undefined, { dialog: true, choice: "stay" });
+    expect(await kept.siteSwitch.leaveSite()).toBe("stay");
+    expect(await kept.siteSwitch.switches.saveAgain("go")).toBe("stay");
+
+    const plain = setUp(undefined, capture);
+    expect(await plain.siteSwitch.leaveSite()).toBe("go");
+    expect(plain.saveThumbnail).not.toHaveBeenCalled();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it("asks about an open dialog's changes once, at once, with no picture (#3244)", async () => {
+    const capture = vi.fn(async () => new Uint8Array([0xff, 0xd8]));
+    const { siteSwitch, order } = setUp("/sites/a.wforge", capture, undefined, {
+      dialog: true,
+      choice: "leave",
+    });
+    const left = await siteSwitch.switches.beforeSwitch();
+    expect(left).toEqual({ agreed: new Set(["dialog"]) });
+    expect(order.slice(1)).toEqual([
+      "flush",
+      "project:asking-unsaved",
+      "ask: dialog",
+      "project:chosen",
+    ]);
+    expect(capture).not.toHaveBeenCalled();
+    // The new site made, the dialog is still there with what they let go.
+    order.length = 0;
+    expect(await siteSwitch.switches.saveAgain(left)).toEqual(left);
+    expect(order).toEqual(["stop reading versions", "flush"]);
+  });
+
+  it("takes leave to lose a dialog's changes as leave for nothing else (#3244)", async () => {
+    const { siteSwitch, order } = setUp("/sites/a.wforge", async () => undefined, undefined, {
+      dialog: true,
+      publishing: true,
+      choice: "leave",
+    });
+    expect(await siteSwitch.switches.saveAgain({ agreed: new Set(["dialog"]) })).toEqual({
+      agreed: new Set(["dialog", "publishing-netlify"]),
+    });
+    expect(order).toContain("ask: publishing-netlify");
   });
 
   // Each after the version reads are stopped, as in the first test.
@@ -115,7 +172,7 @@ describe("createSiteSwitch", () => {
     expect(kept.order.slice(1)).toEqual([
       "flush",
       "project:asking-unsaved",
-      "ask",
+      "ask: unsaved",
       "project:asking",
     ]);
 
@@ -124,7 +181,7 @@ describe("createSiteSwitch", () => {
     expect(left.order.slice(1)).toEqual([
       "flush",
       "project:asking-unsaved",
-      "ask",
+      "ask: unsaved",
       "project:chosen",
     ]);
   });
@@ -133,14 +190,20 @@ describe("createSiteSwitch", () => {
     const jpeg = vi.fn(async () => new Uint8Array([0xff, 0xd8]));
     const publishing = { choice: "leave", publishing: true } as const;
     const { siteSwitch, order } = setUp("/sites/a.wforge", jpeg, undefined, publishing);
-    expect(await siteSwitch.switches.beforeSwitch()).toBe("left-publishing");
-    expect(order.slice(1)).toEqual(["flush", "project:asking-unsaved", "ask", "project:chosen"]);
+    const left = await siteSwitch.switches.beforeSwitch();
+    expect(left).toEqual({ agreed: new Set(["publishing-netlify"]) });
+    expect(order.slice(1)).toEqual([
+      "flush",
+      "project:asking-unsaved",
+      "ask: publishing-netlify",
+      "project:chosen",
+    ]);
     // Nor as the window closes.
     await siteSwitch.takePicture();
     expect(jpeg).not.toHaveBeenCalled();
     // Once the new site is made: saved again, and asked nothing more.
     order.length = 0;
-    expect(await siteSwitch.switches.saveAgain("left-publishing")).toBe("left-publishing");
+    expect(await siteSwitch.switches.saveAgain(left)).toEqual(left);
     expect(order).toEqual(["stop reading versions", "flush"]);
   });
 
@@ -150,7 +213,8 @@ describe("createSiteSwitch", () => {
       choice: "leave",
       publishing: true,
     });
-    expect(await siteSwitch.switches.saveAgain("left-publishing")).toBe("left-unsaved");
+    const agreed = new Set(["publishing-netlify"] as const);
+    expect(await siteSwitch.switches.saveAgain({ agreed })).toBe("left-unsaved");
   });
 
   it("drops the switch that waited while it asked, once the person keeps working (#3018)", async () => {
@@ -162,7 +226,7 @@ describe("createSiteSwitch", () => {
       unsaved,
     );
     const { beforeSwitch, queue } = siteSwitch.switches;
-    const handOver = () => queue.run<string>(beforeSwitch, () => "dropped");
+    const handOver = () => queue.run<LeaveAnswer | "dropped">(beforeSwitch, () => "dropped");
 
     // A site double-clicked twice.
     expect(await Promise.all([handOver(), handOver()])).toEqual(["stay", "dropped"]);
@@ -176,7 +240,7 @@ describe("createSiteSwitch", () => {
   it("goes on without asking when the window doesn't answer, as nobody knows (#3018)", async () => {
     const hung = setUp("/sites/a.wforge", async () => undefined, undefined, { flush: "no-answer" });
     expect(await hung.siteSwitch.leaveSite()).toBe("go");
-    expect(hung.order).not.toContain("ask");
+    expect(hung.order).toEqual(["stop reading versions", "flush"]);
   });
 
   it("goes on without a thumbnail when there is none or capturing fails", async () => {
@@ -236,8 +300,9 @@ describe("createSiteSwitch", () => {
       currentPath: () => undefined,
       publishing: () => false,
       readers: inlineSiteReaders(),
-      requestFlush: async () => "saved",
-      question: { ask: async () => "leave" },
+      requestFlush: async () => ({ save: "saved", dialog: false }),
+      answers: () => true,
+      question: { ask: async () => new Set() },
       capture: async () => undefined,
       recent: { saveThumbnail: async () => undefined },
       pageReplaced: () => undefined,

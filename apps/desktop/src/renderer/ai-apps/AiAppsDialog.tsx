@@ -20,6 +20,7 @@ import {
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
+  UnsavedChanges,
   useShownAfterDelay,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
@@ -489,6 +490,10 @@ export function AiAppsDialog({
                   pairing.add();
                 }}
               >
+                {/* A name of the person's own: Esc, and closing the window, ask first (#3244). */}
+                <UnsavedChanges
+                  changed={!["", clientOf(adding.kind).defaultName()].includes(adding.name.trim())}
+                />
                 <p id={whichId} className="text-sm font-medium">
                   {t("aiApps.add.which")}
                 </p>

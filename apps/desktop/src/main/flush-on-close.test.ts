@@ -11,6 +11,9 @@ import { UNWATCHED_CLOSE_STEPS } from "./flush-on-close.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
 import type { LeavingChoice, LeavingQuestion } from "./unsaved-question.js";
 
+/** Closing agreed to, at the cost of the latest changes. */
+const LEAVE: LeavingChoice = new Set(["unsaved"]);
+
 /** A fake `BrowserWindow` for the close flow: its listeners, by event, and what it was sent. */
 function fakeWindow(crashed = false) {
   const listeners = new Map<string, (...args: never[]) => void>();
@@ -56,7 +59,8 @@ function setUp(
   const onKept = vi.fn();
   const systemEnding = vi.fn();
   const question: LeavingQuestion = {
-    ask: async ({ unsaved }) => (unsaved || publishing() ? askUnsaved() : "nothing"),
+    ask: async ({ unsaved, dialog }) =>
+      unsaved || dialog || publishing() ? askUnsaved() : new Set(),
     systemEnding,
   };
   const flushOnClose = createFlushOnClose({
@@ -76,8 +80,8 @@ function setUp(
     return event;
   };
   // The window's answer, from the app's page (#1981): that it has saved, unless said.
-  const answer = (id: number, how: SaveAnswer = "saved") =>
-    fake.invoke(projectInternalChannels.flushed, id, how);
+  const answer = (id: number, how: SaveAnswer = "saved", dialog = false) =>
+    fake.invoke(projectInternalChannels.flushed, id, how, dialog);
   const press = (input: Record<string, unknown>) => {
     const event = { preventDefault: vi.fn() };
     emit("before-input-event", event, {
@@ -276,8 +280,8 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     expect(first.sent).toEqual([["app:flush", 1, true]]);
     expect(second.sent).toEqual([["app:flush", 2, true]]);
 
-    await fake.invoke(projectInternalChannels.flushed, 1, "saved");
-    await fake.invoke(projectInternalChannels.flushed, 2, "saved");
+    await fake.invoke(projectInternalChannels.flushed, 1, "saved", false);
+    await fake.invoke(projectInternalChannels.flushed, 2, "saved", false);
     await vi.advanceTimersByTimeAsync(0);
     expect(first.window.close).toHaveBeenCalledTimes(1);
     expect(second.window.close).toHaveBeenCalledTimes(1);
@@ -359,7 +363,7 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
     const { window, userCloses, answer, onClosed, onKept } = setUp(
       beforeClose,
       false,
-      async () => "leave",
+      async () => LEAVE,
     );
 
     userCloses();
@@ -387,13 +391,13 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
 
     expect(ask).toHaveBeenCalledOnce();
     expect(sent).toHaveLength(1);
-    choice.resolve("leave");
+    choice.resolve(LEAVE);
     await settle();
     expect(window.close).toHaveBeenCalledOnce();
   });
 
   it("holds Windows' end back and asks, and asks afresh at the next end", async () => {
-    const choices: LeavingChoice[] = ["stay", "leave"];
+    const choices: LeavingChoice[] = ["stay", LEAVE];
     const ask = vi.fn(async () => choices.shift() ?? "stay");
     const { window, sent, sessionEnds, answer, onKept } = setUp(undefined, false, ask);
 
@@ -415,7 +419,7 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
     const pictures = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
     let taken = 0;
     const beforeClose = vi.fn(async () => pictures[taken++]?.promise);
-    const choices: LeavingChoice[] = ["stay", "leave"];
+    const choices: LeavingChoice[] = ["stay", LEAVE];
     const ask = vi.fn(async () => choices.shift() ?? "stay");
     const { window, userCloses, answer, onKept } = setUp(
       beforeClose,
@@ -513,5 +517,70 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
     expect(settled).toHaveBeenCalledExactlyOnceWith("no-answer");
     expect(await saveFirst(async () => "not-saved")).toBe("not-saved");
     expect(await saveFirst(async () => "saved")).toBeUndefined();
+  });
+
+  it("asks about an open dialog's changes at once, with no picture, and keeps the window for them (#3244)", async () => {
+    const beforeClose = vi.fn(async () => undefined);
+    const ask = vi.fn(async (): Promise<LeavingChoice> => "stay");
+    const { window, userCloses, sessionEnds, answer, onKept } = setUp(beforeClose, false, ask);
+
+    userCloses();
+    await answer(1, "saved", true);
+    await settle();
+    expect(ask).toHaveBeenCalledOnce();
+    expect(onKept).toHaveBeenCalledOnce();
+
+    // Windows shutting down is held for them too (product owner, 2 Jan 2027).
+    expect(sessionEnds().preventDefault).toHaveBeenCalled();
+    await answer(2, "saved", true);
+    await settle();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(window.close).not.toHaveBeenCalled();
+    expect(beforeClose).not.toHaveBeenCalled();
+
+    // Finished in the dialog since: nothing to ask.
+    userCloses();
+    await answer(3);
+    await settle();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(window.close).toHaveBeenCalledOnce();
+  });
+
+  it("stops nothing that leaves the site open for a dialog's changes (#3244)", async () => {
+    const { window, answer, flushOnClose, press } = setUp();
+    const published = saveFirst(flushOnClose.requestFrom(() => window));
+    await answer(1, "saved", true);
+    expect(await published).toBeUndefined();
+
+    // Ctrl+S: its question would fail the test.
+    press({ key: "s", control: true });
+    await answer(2, "saved", true);
+    await settle();
+    expect(window.close).not.toHaveBeenCalled();
+  });
+
+  it("says what a dialog holds to what closes the site, and that nobody knows without a window (#3244)", async () => {
+    const { window, answer, flushOnClose, sent } = setUp();
+    const asked = flushOnClose.requestLastFrom(() => window)();
+    expect(sent).toEqual([["app:flush", 1, true]]);
+    await answer(1, "saved", true);
+    expect(await asked).toEqual({ save: "saved", dialog: true });
+    expect(await flushOnClose.requestLastFrom(() => undefined)()).toEqual({
+      save: "no-answer",
+      dialog: false,
+    });
+  });
+
+  it("knows whether the page shown answers: not before it says so, nor once the next one loads (#3244)", async () => {
+    const { fake, flushOnClose } = setUp();
+    const says = () => fake.invoke(projectInternalChannels.answersFlush);
+    expect(flushOnClose.answers()).toBe(false);
+    await says();
+    expect(flushOnClose.answers()).toBe(true);
+    flushOnClose.page.loading();
+    expect(flushOnClose.answers()).toBe(false);
+    await says();
+    flushOnClose.page.gone();
+    expect(flushOnClose.answers()).toBe(false);
   });
 });

@@ -1,15 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import type { SaveAnswer } from "../../shared/ipc/project.js";
+import type { WindowSaved } from "../../shared/ipc/project.js";
 import { siteWideForTest } from "../testing/fixtures.js";
 import type { Autosave, AutosaveState } from "./autosave.js";
 import { installSaveTriggers } from "./save-triggers.js";
 
 /** Sets what's typed in the window's fields: whether any changed. */
 const finishTyping = vi.hoisted(() => vi.fn((_: { readonly leaving: boolean }) => false));
+/** Whether an open dialog has changes. */
+const dialogHasChanges = vi.hoisted(() => vi.fn(() => false));
 vi.mock("@webforge/editor-ui", async (original) => ({
   ...(await original<object>()),
   finishTyping,
+  dialogHasChanges,
 }));
 
 function setUp(
@@ -26,7 +29,7 @@ function setUp(
   });
   const autosave: Autosave = { flush, status, dispose: () => undefined };
   const ui = createStore<{ pageId: string }>()(() => ({ pageId: "home" }));
-  let flushRequest: ((leaving: boolean) => Promise<SaveAnswer>) | undefined;
+  let flushRequest: ((leaving: boolean) => Promise<WindowSaved>) | undefined;
   const stopFlushRequests = vi.fn();
   const focus = { inApp: false };
   const uninstall = installSaveTriggers({
@@ -52,7 +55,12 @@ function setUp(
     focus,
     uninstall,
     stopFlushRequests,
-    flushRequest: () => flushRequest,
+    /** What main's request answers of the save; `last` gives the whole answer. */
+    flushRequest: () => {
+      const request = flushRequest;
+      return request && (async (leaving: boolean) => (await request(leaving)).save);
+    },
+    last: () => flushRequest?.(true),
   };
 }
 
@@ -62,6 +70,7 @@ beforeEach(() => {
 
 afterEach(() => {
   finishTyping.mockReset();
+  dialogHasChanges.mockReset();
   vi.useRealTimers();
 });
 
@@ -219,6 +228,21 @@ describe("the fields still being typed in, as main asks for a save (#3261)", () 
     const { flush, flushRequest } = setUp();
     expect(await flushRequest()?.(true)).toBe("saved");
     expect(flush).toHaveBeenCalledTimes(2);
+  });
+
+  it("says whether a dialog has changes once the fields are set, one in its form included (#3244)", async () => {
+    dialogHasChanges.mockReturnValue(false);
+    const { last } = setUp();
+    expect(await last()).toEqual({ save: "saved", dialogHasChanges: false });
+
+    let fields = 0;
+    finishTyping.mockImplementation(() => {
+      fields += 1;
+      // Typed on in, as the save ran: set after it, which is when the dialog has the change.
+      if (fields === 2) dialogHasChanges.mockReturnValue(true);
+      return false;
+    });
+    expect(await last()).toEqual({ save: "saved", dialogHasChanges: true });
   });
 
   it("sets none for the timer's save, a blur or a page change", async () => {

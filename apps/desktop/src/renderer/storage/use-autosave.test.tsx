@@ -15,7 +15,7 @@ let container: HTMLDivElement;
 let root: Root;
 let session: EditorSession;
 let api: AutosaveApi & { project: { commit: ReturnType<typeof vi.fn> } };
-let flushRequest: ((leaving: boolean) => Promise<"saved" | "not-saved">) | undefined;
+let flushRequest: Parameters<AutosaveApi["app"]["onFlushRequest"]>[0] | undefined;
 const siteWide = siteWideForTest();
 let returned: StoreApi<{ readonly status: Status }> | undefined;
 
@@ -73,7 +73,7 @@ describe("useAutosave", () => {
 
     expect(container.textContent).toBe("");
     // Main isn't kept waiting for an answer: there's nothing to save (#3018).
-    expect(await flushRequest?.(true)).toBe("saved");
+    expect(await flushRequest?.(true)).toEqual({ save: "saved", dialogHasChanges: false });
     expect(api.project.commit).not.toHaveBeenCalled();
   });
 

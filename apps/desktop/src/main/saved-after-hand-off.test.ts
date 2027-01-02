@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { projectChannels } from "../shared/ipc/project.js";
 import { versionsChannels } from "../shared/ipc/versions.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import type { LastSave } from "./flush-on-close.js";
 import { createHandOff } from "./hand-off.js";
 import { shippedTemplateReader } from "./new-site.js";
 import { projectFeature } from "./project-ipc.js";
@@ -53,7 +54,7 @@ function setUp(dir: string, open: string, recent?: string) {
   );
   const dialogUp = () => vi.waitFor(() => expect(choosePath).toHaveBeenCalled());
   const askUnsaved = vi.fn(async (): Promise<LeavingChoice> => "stay");
-  const requestFlush = vi.fn(async (): Promise<"saved" | "not-saved"> => "saved");
+  const requestFlush = vi.fn(async (): Promise<LastSave> => ({ save: "saved", dialog: false }));
   const failed = vi.fn(async () => false);
   const readers = inlineSiteReaders();
   const siteSwitch = createSiteSwitch({
@@ -61,7 +62,8 @@ function setUp(dir: string, open: string, recent?: string) {
     publishing: () => false,
     readers,
     requestFlush,
-    question: { ask: async ({ unsaved }) => (unsaved ? askUnsaved() : "nothing") },
+    answers: () => true,
+    question: { ask: async ({ unsaved }) => (unsaved ? askUnsaved() : new Set()) },
     capture: async () => undefined,
     recent: { saveThumbnail: async () => undefined },
     pageReplaced: (result) => handOff.answered(result),
@@ -244,8 +246,8 @@ describe("a site saved from a dialog that outlived the page that asked (#3162)",
       const { session, handOff, window, dialogUp, answerSave, answer, florist, made } = app;
       await dialogUp();
       await handOff.open(florist);
-      app.requestFlush.mockResolvedValue("not-saved");
-      app.askUnsaved.mockResolvedValue(choice);
+      app.requestFlush.mockResolvedValue({ save: "not-saved", dialog: false });
+      app.askUnsaved.mockResolvedValue(choice === "stay" ? "stay" : new Set(["unsaved"]));
 
       await answerSave(made);
       const result = await answer;

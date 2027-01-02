@@ -1,9 +1,18 @@
 import type { MessageBoxOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { createPublishStage } from "./publish/publish-stage.js";
-import { createLeavingQuestion, type LeavingQuestionDeps } from "./unsaved-question.js";
+import {
+  createLeavingQuestion,
+  type LeavingChoice,
+  type LeavingQuestionDeps,
+} from "./unsaved-question.js";
 
-function setUp(name: string | undefined = "Rosa's Bakery") {
+const NETLIFY: LeavingChoice = new Set(["publishing-netlify"]);
+const UNSAVED: LeavingChoice = new Set(["unsaved"]);
+/** Nothing to ask, or nothing agreed. */
+const NOTHING: LeavingChoice = new Set();
+
+function setUp(name: string | undefined = "Rosa's Bakery", siteOpen = true) {
   const window = { id: 1 };
   const order: string[] = [];
   const clock = { time: 0 };
@@ -23,12 +32,12 @@ function setUp(name: string | undefined = "Rosa's Bakery") {
       },
     } as unknown as LeavingQuestionDeps["lifecycle"],
     dialog: { showMessageBox } as unknown as LeavingQuestionDeps["dialog"],
-    siteName: () => name,
+    siteName: () => (siteOpen ? name : undefined),
     publishing: stage.now,
     now: () => clock.time,
   });
   /** Asks, with the latest changes not saved. */
-  const ask = () => question.ask({ unsaved: true });
+  const ask = () => question.ask({ unsaved: true, dialog: false });
   return { ask, clock, question, stage, answers, order, showMessageBox, window };
 }
 
@@ -69,7 +78,7 @@ describe("createLeavingQuestion (#3018)", () => {
     const { ask, answers } = setUp();
     const asked = ask();
     answers[0]?.(1);
-    expect(await asked).toBe("leave");
+    expect(await asked).toEqual(UNSAVED);
   });
 
   it("asks once at a time, and afresh once it's answered", async () => {
@@ -77,7 +86,7 @@ describe("createLeavingQuestion (#3018)", () => {
     const both = [ask(), ask()];
     expect(showMessageBox).toHaveBeenCalledOnce();
     answers[0]?.(1);
-    expect(await Promise.all(both)).toEqual(["leave", "leave"]);
+    expect(await Promise.all(both)).toEqual([UNSAVED, UNSAVED]);
 
     void ask();
     expect(showMessageBox).toHaveBeenCalledTimes(2);
@@ -85,7 +94,7 @@ describe("createLeavingQuestion (#3018)", () => {
 });
 
 describe("the question during a publish (#3178, #3233)", () => {
-  const SAVED = { unsaved: false };
+  const SAVED = { unsaved: false, dialog: false };
   const shown = ({ showMessageBox }: ReturnType<typeof setUp>, at = 0) =>
     showMessageBox.mock.calls[at]?.[1];
   const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -93,9 +102,9 @@ describe("the question during a publish (#3178, #3233)", () => {
   it("asks nothing with the changes saved and no publish at stake", async () => {
     const up = setUp();
     const onAsk = vi.fn();
-    expect(await up.question.ask({ ...SAVED, onAsk })).toBe("nothing");
+    expect(await up.question.ask({ ...SAVED, onAsk })).toEqual(NOTHING);
     up.stage.begin("netlify")();
-    expect(await up.question.ask({ ...SAVED, onAsk })).toBe("nothing");
+    expect(await up.question.ask({ ...SAVED, onAsk })).toEqual(NOTHING);
     expect(onAsk).not.toHaveBeenCalled();
     expect(up.showMessageBox).not.toHaveBeenCalled();
   });
@@ -103,44 +112,96 @@ describe("the question during a publish (#3178, #3233)", () => {
   it.each([
     [
       "web-host",
-      false,
+      [],
       "Your site is still being published. Close anyway?",
       "If you close now, your website may be left unfinished until you publish again.",
       ["Wait", "Close Anyway"],
     ],
     [
       "netlify",
-      false,
+      [],
       "Your site is still being published to Netlify. Close anyway?",
       "Netlify may put it live after “Rosa's Bakery” closes. Webforge checks the next time you open it, and says what happened.",
       ["Wait", "Close Anyway"],
     ],
     [
       "web-host",
-      true,
+      ["unsaved"],
       "Your latest changes aren't saved, and your site is still being published. Close anyway?",
       "“Rosa's Bakery” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.\n\nYour website may be left unfinished until you publish again.",
       ["Keep Working", "Close Without Saving"],
     ],
     [
       "netlify",
-      true,
+      ["unsaved"],
       "Your latest changes aren't saved, and your site is still being published to Netlify. Close anyway?",
       "“Rosa's Bakery” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.\n\nNetlify may still put your site live.",
       ["Keep Working", "Close Without Saving"],
     ],
-  ] as const)(
-    "says so, the safe button chosen: %s, unsaved %s",
-    async (host, unsaved, ...words) => {
+    [
+      undefined,
+      ["dialog"],
+      "An open dialog has changes that aren't saved. Close anyway?",
+      "“Rosa's Bakery” is about to close, and you'll lose them. To keep them, go back and finish in the dialog first.",
+      ["Keep Editing", "Close Without Saving"],
+    ],
+    [
+      "web-host",
+      ["dialog"],
+      "An open dialog has changes that aren't saved, and your site is still being published. Close anyway?",
+      "“Rosa's Bakery” is about to close, and you'll lose those changes. Your website may be left unfinished until you publish again.",
+      ["Keep Editing", "Close Without Saving"],
+    ],
+    [
+      "netlify",
+      ["dialog"],
+      "An open dialog has changes that aren't saved, and your site is still being published to Netlify. Close anyway?",
+      "“Rosa's Bakery” is about to close, and you'll lose those changes. Netlify may still put your site live.",
+      ["Keep Editing", "Close Without Saving"],
+    ],
+    [
+      undefined,
+      ["unsaved", "dialog"],
+      "Your latest changes aren't saved, and an open dialog has changes too. Close anyway?",
+      "“Rosa's Bakery” is about to close, and you'll lose both. To see why your site isn't saved, go back, finish in the dialog, then look at Not saved in the title bar.",
+      ["Keep Working", "Close Without Saving"],
+    ],
+    [
+      "web-host",
+      ["unsaved", "dialog"],
+      "Your latest changes aren't saved, an open dialog has changes too, and your site is still being published. Close anyway?",
+      "“Rosa's Bakery” is about to close, and you'll lose both. To see why your site isn't saved, go back, finish in the dialog, then look at Not saved in the title bar.\n\nYour website may be left unfinished until you publish again.",
+      ["Keep Working", "Close Without Saving"],
+    ],
+    [
+      "netlify",
+      ["unsaved", "dialog"],
+      "Your latest changes aren't saved, an open dialog has changes too, and your site is still being published to Netlify. Close anyway?",
+      "“Rosa's Bakery” is about to close, and you'll lose both. To see why your site isn't saved, go back, finish in the dialog, then look at Not saved in the title bar.\n\nNetlify may still put your site live.",
+      ["Keep Working", "Close Without Saving"],
+    ],
+  ] satisfies [
+    "web-host" | "netlify" | undefined,
+    ("unsaved" | "dialog")[],
+    string,
+    string,
+    string[],
+  ][])(
+    "says so, the safe button chosen: %s, and %j",
+    async (host, changes, message, detail, buttons) => {
       const up = setUp();
-      up.stage.begin(host);
+      if (host !== undefined) up.stage.begin(host);
       const onAsk = vi.fn();
-      const asked = up.question.ask({ unsaved, onAsk });
-      const [message, detail, buttons] = words;
+      const asked = up.question.ask({
+        unsaved: changes.includes("unsaved"),
+        dialog: changes.includes("dialog"),
+        onAsk,
+      });
       expect(shown(up)).toMatchObject({ message, detail, buttons, defaultId: 0, cancelId: 0 });
       expect(onAsk).toHaveBeenCalledOnce();
       up.answers[0]?.(1);
-      expect(await asked).toBe("leave");
+      const publishing = host === undefined ? [] : [`publishing-${host}` as const];
+      expect(await asked).toEqual(new Set([...changes, ...publishing]));
     },
   );
 
@@ -156,24 +217,24 @@ describe("the question during a publish (#3178, #3233)", () => {
     const both = setUp();
     const ends = both.stage.begin("netlify");
     const answered = vi.fn();
-    const asking = both.question.ask({ unsaved: true }).then(answered);
+    const asking = both.question.ask({ unsaved: true, dialog: false }).then(answered);
     ends();
     await settle();
     expect(answered).not.toHaveBeenCalled();
     expect(shown(both)).not.toHaveProperty("signal");
     both.answers[0]?.(1);
     await asking;
-    expect(answered).toHaveBeenCalledWith("leave");
+    expect(answered).toHaveBeenCalledWith(new Set(["unsaved", "publishing-netlify"]));
   });
 
   it("asks who comes with changes to lose about them, after a box about the publish alone", async () => {
     const up = setUp();
     up.stage.begin("web-host");
     const closing = up.question.ask(SAVED);
-    const switching = up.question.ask({ unsaved: true });
+    const switching = up.question.ask({ unsaved: true, dialog: false });
     expect(up.showMessageBox).toHaveBeenCalledOnce();
     up.answers[0]?.(1);
-    expect(await closing).toBe("leave");
+    expect(await closing).toEqual(new Set(["publishing-web-host"]));
     await settle();
     // Close Anyway was no leave to lose them, and the publish isn't asked about again.
     expect(shown(up, 1)?.message).toBe("Your latest changes aren't saved. Close anyway?");
@@ -184,10 +245,12 @@ describe("the question during a publish (#3178, #3233)", () => {
   it("gives both the one answer when the box covered all, or when they stay", async () => {
     const up = setUp();
     up.stage.begin("web-host");
-    const all = [up.question.ask({ unsaved: true }), up.question.ask(SAVED)];
+    const all = [up.question.ask({ unsaved: true, dialog: false }), up.question.ask(SAVED)];
     up.answers[0]?.(1);
-    expect(await Promise.all(all)).toEqual(["leave", "leave"]);
-    const stays = [up.question.ask(SAVED), up.question.ask({ unsaved: true })];
+    // Each told of all the box covered: the second has now agreed to the first's too.
+    const covered = new Set(["unsaved", "publishing-web-host"]);
+    expect(await Promise.all(all)).toEqual([covered, covered]);
+    const stays = [up.question.ask(SAVED), up.question.ask({ unsaved: true, dialog: false })];
     up.answers[1]?.(0);
     expect(await Promise.all(stays)).toEqual(["stay", "stay"]);
     expect(up.showMessageBox).toHaveBeenCalledTimes(2);
@@ -196,8 +259,8 @@ describe("the question during a publish (#3178, #3233)", () => {
   it("doesn't ask again about a publish they agreed to leave", async () => {
     const up = setUp();
     up.stage.begin("netlify");
-    expect(await up.question.ask({ ...SAVED, publishingAgreed: true })).toBe("nothing");
-    void up.question.ask({ unsaved: true, publishingAgreed: true });
+    expect(await up.question.ask({ ...SAVED, agreed: NETLIFY })).toEqual(NETLIFY);
+    void up.question.ask({ unsaved: true, dialog: false, agreed: NETLIFY });
     expect(shown(up)?.message).toBe("Your latest changes aren't saved. Close anyway?");
   });
 
@@ -206,7 +269,7 @@ describe("the question during a publish (#3178, #3233)", () => {
     up.stage.begin("netlify");
     up.question.systemEnding();
     up.clock.time += 119_000;
-    expect(await up.question.ask(SAVED)).toBe("nothing");
+    expect(await up.question.ask(SAVED)).toEqual(NOTHING);
     up.clock.time += 1_000;
     void up.question.ask(SAVED);
     expect(up.showMessageBox).toHaveBeenCalledOnce();
@@ -217,15 +280,66 @@ describe("the question during a publish (#3178, #3233)", () => {
     up.stage.begin("netlify");
     const asked = up.question.ask(SAVED);
     up.question.systemEnding();
-    expect(await asked).toBe("leave");
-    expect(await up.question.ask(SAVED)).toBe("nothing");
+    expect(await asked).toEqual(NETLIFY);
+    expect(await up.question.ask(SAVED)).toEqual(NOTHING);
 
     // Changes that can't be saved still ask, in their own words; staying calls the end off.
-    const unsaved = up.question.ask({ unsaved: true });
+    const unsaved = up.question.ask({ unsaved: true, dialog: false });
     expect(shown(up, 1)?.message).toBe("Your latest changes aren't saved. Close anyway?");
     up.answers[1]?.(0);
     expect(await unsaved).toBe("stay");
     void up.question.ask(SAVED);
     expect(up.showMessageBox).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("the question about an open dialog's changes (#3244)", () => {
+  const DIALOG = { unsaved: false, dialog: true };
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it("names no site on the start screen, and My site for one whose name is empty", () => {
+    const start = setUp(undefined, false);
+    void start.question.ask(DIALOG);
+    expect(start.showMessageBox.mock.calls[0]?.[1]).toMatchObject({
+      message: "An open dialog has changes that aren't saved. Close anyway?",
+      detail:
+        "If you close now, you'll lose them. To keep them, go back and finish in the dialog first.",
+      buttons: ["Keep Editing", "Close Without Saving"],
+    });
+    const unnamed = setUp("");
+    void unnamed.question.ask(DIALOG);
+    expect(unnamed.showMessageBox.mock.calls[0]?.[1].detail).toMatch(/^“My site” is about/);
+  });
+
+  it("stays up as a publish ends, and as the system does, which it asks about too", async () => {
+    const up = setUp();
+    const over = up.stage.begin("netlify");
+    const answered = vi.fn();
+    const asking = up.question.ask(DIALOG).then(answered);
+    over();
+    up.question.systemEnding();
+    await settle();
+    expect(answered).not.toHaveBeenCalled();
+    expect(up.showMessageBox.mock.calls[0]?.[1]).not.toHaveProperty("signal");
+    up.answers[0]?.(0);
+    await asking;
+    expect(answered).toHaveBeenCalledWith("stay");
+  });
+
+  it("isn't asked again once agreed, and is no leave to lose the site's own changes", async () => {
+    const up = setUp();
+    const closing = up.question.ask(DIALOG);
+    const switching = up.question.ask({ unsaved: true, dialog: true });
+    up.answers[0]?.(1);
+    const agreed = await closing;
+    expect(agreed).toEqual(new Set(["dialog"]));
+    await settle();
+    expect(up.showMessageBox.mock.calls[1]?.[1].message).toBe(
+      "Your latest changes aren't saved. Close anyway?",
+    );
+    up.answers[1]?.(0);
+    expect(await switching).toBe("stay");
+    expect(await up.question.ask({ ...DIALOG, agreed: new Set(["dialog"]) })).toEqual(agreed);
+    expect(up.showMessageBox).toHaveBeenCalledTimes(2);
   });
 });

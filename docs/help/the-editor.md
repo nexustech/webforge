@@ -35,7 +35,7 @@ Everything in the title bar is in a menu too, and some things are only there: **
 
 Dialogs, such as **Settings** and **Theme Studio**, open below the title bar, never under the window's own buttons to minimise, maximise and close it. Those buttons work while a dialog is open, and a dialog's own **×** closes only the dialog.
 
-A dialog you've changed something in doesn't throw your changes away by accident. Clicking outside it does nothing, and **Esc** or its **×** asks _Discard your changes?_: **Keep Editing** takes you back to where you were, and **Discard** closes it without saving. With nothing changed, all three close it straight away. **Cancel** always closes it without asking.
+A dialog you've changed something in doesn't throw your changes away by accident. Clicking outside it does nothing, and **Esc** or its **×** asks _Discard your changes?_: **Keep Editing** takes you back to where you were, and **Discard** closes it without saving. With nothing changed, all three close it straight away. **Cancel** always closes it without asking. Closing {appName}, or opening another site, [asks about those changes too](saving-and-backups.md#closing-while-changes-arent-saved).
 
 Before a site is open, on the start screen, the title bar is one row, with only the menus and the command search. **File › Close Site** goes back there, the site saved.
 

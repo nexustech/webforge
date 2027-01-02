@@ -8,6 +8,7 @@ import {
 import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
 import type { LeavingQuestion } from "./unsaved-question.js";
+import type { PageEvents } from "./window-pages.js";
 
 /** How long a closing window waits for the renderer's last save before it closes anyway. */
 const FLUSH_TIMEOUT_MS = 5_000;
@@ -28,6 +29,16 @@ const WAIT_TICKS = 20;
 
 /** What asking the window to save came to: its answer, or none in time (or from a crashed one). */
 export type FlushAnswer = SaveAnswer | "no-answer";
+
+/** What asking the window to save for the last time came to, as the open site is to go (#3244). */
+export type LastSave = {
+  readonly save: FlushAnswer;
+  /** An open dialog has changes, which closing it would lose: `false` with no answer. */
+  readonly dialog: boolean;
+};
+
+/** No window, or none that answers: nobody knows what it holds. */
+const NO_ANSWER: LastSave = { save: "no-answer", dialog: false };
 
 /** Asks the window to save its last changes, for at most `waitMs`: a close's wait without one. */
 export type RequestFlush = (waitMs?: number) => Promise<FlushAnswer>;
@@ -90,8 +101,9 @@ function isSaveShortcut(input: KeyInput): boolean {
  * Asks the renderer to save before its window closes (P2: "on close"): the first close is held
  * back, the renderer gets `app:flush` and answers `project:flushed` once its autosave has settled,
  * and then the window closes for real. When it answers that the changes aren't saved (#3018), or
- * closing would leave a publish unfinished (#3178, #3233), the person is asked first, and staying
- * leaves the window as it was: the next close saves and asks afresh. A renderer that doesn't answer within 5 s (hung), not counting
+ * that an open dialog has some of its own (#3244), or closing would leave a publish unfinished
+ * (#3178, #3233), the person is asked first, and staying leaves the window as it was: the next close
+ * saves and asks afresh. A renderer that doesn't answer within 5 s (hung), not counting
  * time when main itself was blocked, doesn't keep the window open; the file
  * then holds the last completed save. A crashed renderer isn't asked at all, so its window closes
  * at once (#121).
@@ -103,7 +115,7 @@ function isSaveShortcut(input: KeyInput): boolean {
  * `close`: Electron emits `session-end` and ends the process at once (#2432). So when Windows asks
  * first (`query-session-end`), the end is held back while the renderer saves, at most `timeoutMs`,
  * and then the window closes, which quits Webforge, and Windows goes on. If the changes can't be
- * saved the window stays and asks, and Windows says Webforge is holding it up, with a way to shut
+ * saved, or a dialog has some, the window stays and asks, and Windows says Webforge is holding it up, with a way to shut
  * down anyway (#3018). A publish under way is never asked about then (#3178). A `critical` end can't be held back, so the save just starts. Nothing can be
  * saved on `session-end` itself: the process ends as it returns, and a save cut off there leaves
  * the file as its last completed save. If the
@@ -130,8 +142,10 @@ export function createFlushOnClose(options: {
   readonly onClosed: () => void;
 }) {
   const timeoutMs = options.timeoutMs ?? FLUSH_TIMEOUT_MS;
-  const waiting = new Map<number, (answer: FlushAnswer) => void>();
+  const waiting = new Map<number, (answer: LastSave) => void>();
   let nextId = 1;
+  /** The editor's page has said that it answers: see `answers`. */
+  let answers = false;
 
   /**
    * Sends `app:flush` and resolves with the renderer's answer, or once `waitMs` of main's own time passes
@@ -144,14 +158,14 @@ export function createFlushOnClose(options: {
       waitMs = timeoutMs,
       leaving,
     }: { readonly waitMs?: number | undefined; readonly leaving: boolean },
-  ): Promise<FlushAnswer> =>
+  ): Promise<LastSave> =>
     new Promise((resolve) => {
       if (window.webContents.isCrashed()) {
-        resolve("no-answer");
+        resolve(NO_ANSWER);
         return;
       }
       const id = nextId++;
-      const done = (answer: FlushAnswer) => {
+      const done = (answer: LastSave) => {
         clearInterval(timer);
         waiting.delete(id);
         resolve(answer);
@@ -159,21 +173,22 @@ export function createFlushOnClose(options: {
       let ticks = 0;
       const timer = setInterval(() => {
         ticks += 1;
-        if (ticks === WAIT_TICKS) done("no-answer");
+        if (ticks === WAIT_TICKS) done(NO_ANSWER);
       }, waitMs / WAIT_TICKS);
       waiting.set(id, done);
       try {
         sendEvent(window, appEvents.flushRequest, id, leaving);
       } catch {
         // The renderer has gone: nobody will answer.
-        done("no-answer");
+        done(NO_ANSWER);
       }
     });
 
-  const requestFlush = (window: ClosableWindow, waitMs?: number): Promise<FlushAnswer> =>
-    request(window, { waitMs, leaving: false });
+  /** How the save went alone: a dialog's changes stop nothing that leaves the site open (#3244). */
+  const requestFlush = async (window: ClosableWindow, waitMs?: number): Promise<FlushAnswer> =>
+    (await request(window, { waitMs, leaving: false })).save;
   /** Asks `window` to save for the last time: the open site is to close, or the window. */
-  const requestLast = (window: ClosableWindow): Promise<FlushAnswer> =>
+  const requestLast = (window: ClosableWindow): Promise<LastSave> =>
     request(window, { leaving: true });
 
   /** `beforeClose`, whose failure stops neither the question nor the close. */
@@ -191,16 +206,14 @@ export function createFlushOnClose(options: {
      * then, so what asks for a save holds it from the start. No window opens before.
      */
     register(ipc: Pick<IpcMain, "handle">, isTrustedSender: (senderUrl: string) => boolean): void {
-      registerDomain(
-        ipc,
-        isTrustedSender,
-        { flushed: projectInternalChannels.flushed },
-        {
-          flushed: (id, answer) => {
-            waiting.get(id)?.(answer);
-          },
+      registerDomain(ipc, isTrustedSender, projectInternalChannels, {
+        flushed: (id, save, dialog) => {
+          waiting.get(id)?.({ save, dialog });
         },
-      );
+        answersFlush: () => {
+          answers = true;
+        },
+      });
     },
     requestFlush,
     /** Asks the window `current` gives, if there is one: none can't say what is saved. */
@@ -211,11 +224,24 @@ export function createFlushOnClose(options: {
         return window === undefined ? "no-answer" : requestFlush(window, waitMs);
       },
     /** As `requestFrom`, before another site takes the open one's place ({@link requestLast}). */
-    requestLastFrom:
-      (current: () => ClosableWindow | undefined) => async (): Promise<FlushAnswer> => {
-        const window = current();
-        return window === undefined ? "no-answer" : requestLast(window);
+    requestLastFrom: (current: () => ClosableWindow | undefined) => async (): Promise<LastSave> => {
+      const window = current();
+      return window === undefined ? NO_ANSWER : requestLast(window);
+    },
+    /**
+     * Whether the page shown answers yet (#3244): until it does it can have no dialog open, so a
+     * site opening over the start screen needn't wait to ask it.
+     */
+    answers: () => answers,
+    /** What it hears of the editor's page: the next one hasn't said that it answers. */
+    page: {
+      loading: () => {
+        answers = false;
       },
+      gone: () => {
+        answers = false;
+      },
+    } satisfies PageEvents,
     /**
      * Holds back the window's first close until its renderer has saved, handles Ctrl/Cmd+S, and
      * saves before Windows ends the session.
@@ -235,9 +261,11 @@ export function createFlushOnClose(options: {
         leaving = true;
         try {
           options.beforeSave();
-          const unsaved = (await requestLast(window)) === "not-saved";
-          if (!unsaved && !sessionEnding) await pictured(window);
-          if ((await options.question.ask({ unsaved })) === "stay") {
+          const { save, dialog } = await requestLast(window);
+          const unsaved = save === "not-saved";
+          // Nor with a dialog's changes (#3244): the question comes at once. The next close takes it.
+          if (!unsaved && !dialog && !sessionEnding) await pictured(window);
+          if ((await options.question.ask({ unsaved, dialog })) === "stay") {
             leaving = false;
             options.onKept();
             return;

@@ -453,10 +453,10 @@ describe("projectFeature", () => {
         { chooseSiteZipToOpen: async () => zip },
         { beforeSwitch: async () => "left-unsaved", saveAgain },
       );
-      const answers: string[] = [];
+      const answers: unknown[] = [];
       vi.mocked(session.create as unknown as ProjectSession["create"]).mockImplementation(
         async (_path, newSite) => {
-          answers.push((await newSite?.beforeOpen()) ?? "");
+          answers.push(await newSite?.beforeOpen());
           return opened;
         },
       );

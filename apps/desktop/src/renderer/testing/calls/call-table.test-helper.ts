@@ -68,7 +68,7 @@ export const INTERNAL_CALLS: TableOf<typeof internalChannels> = {
   },
   media: mediaInternalRows,
   preview: { sitePictureContent: ANSWERS_MAIN },
-  project: { flushed: ANSWERS_MAIN },
+  project: { flushed: ANSWERS_MAIN, answersFlush: ANSWERS_MAIN },
 };
 
 /** The Help window's calls. */

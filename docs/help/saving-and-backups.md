@@ -17,7 +17,9 @@ If you save a file under a name without its ending, such as "bakery.com", the en
 
 ## Saving
 
-{appName} saves as you work, so there's no Save button. It saves a moment after you stop typing, and when you switch page, switch to another program or close the window. If Windows shuts down or restarts, or you sign out, {appName} saves your changes and closes first. If they can't be saved, it [asks before it closes](#closing-while-changes-arent-saved). Press Ctrl+S (Cmd+S on a Mac) to save at once.
+{appName} saves as you work, so there's no Save button. It saves a moment after you stop typing, and when you switch page, switch to another program or close the window. If Windows shuts down or restarts, or you sign out, {appName} saves your changes and closes first. If they can't be saved, or a dialog is open with changes in it, it [asks before it closes](#closing-while-changes-arent-saved). Press Ctrl+S (Cmd+S on a Mac) to save at once.
+
+A name you're still typing, such as a layer's in Layers, is saved too when you close the window, open another site or press Ctrl+S.
 
 The title bar shows **Saved** or **Saving…**, to the right of **Redo**. If a save fails, it shows **Not saved** with a red warning mark: point at it, or click it, to read why your changes weren't saved and what to do. Most of the time {appName} tries again by itself after your next change. Two problems need something from you:
 
@@ -31,6 +33,13 @@ If your latest changes can't be saved when you close {appName} or your site, or 
 - **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again. If you were making a new site, or opening one from a ZIP file or a version, it may already be saved: {appName} then says where, and you can open it later.
 - **Close Without Saving** closes the site. Your changes since it last said **Saved** are lost, and Undo can't bring them back.
 
+If a dialog is open with changes in it, such as Site Settings, {appName} asks _An open dialog has changes that aren't saved. Close anyway?_ These changes are saved only when you finish in the dialog, with **Save** for example.
+
+- **Keep Editing** leaves the dialog open, with your changes in it.
+- **Close Without Saving** closes the site, and the dialog's changes are lost.
+
+If your latest changes can't be saved either, one question asks about both, with **Keep Working** in place of **Keep Editing**.
+
 If your site is still being published too, the same question says so. If your changes are saved and only the publish is unfinished, {appName} [asks about that alone](publish.md#if-you-close-your-site-while-its-publishing).
 
 If Windows is shutting down, it says {appName} is stopping it, and waits for your answer. If you choose _Shut down anyway_ there, or the computer turns off, those changes are lost.
@@ -43,7 +52,7 @@ The [assistant](assistant.md) and [AI apps](ai-apps.md) can still change your si
 
 - **File › Open Site…** (Ctrl+O) opens a site's file.
 - **File › Open Recent** lists the last five sites you opened, by the name in Site Settings. Where two have the same name, each has its folder beside it, or its file's name when they're in the same folder. **Clear Recent…** empties the list but keeps pinned sites; it never deletes a site. If the list can't be read, {appName} says so and lists none: open your site with **Open Site…** instead.
-- Opening another site saves the one that's open first. If it can't be saved, or is still being published, {appName} [asks you](#closing-while-changes-arent-saved). The question is a window of its own, so if you can't see it, it may be behind this one.
+- Opening another site saves the one that's open first. If it can't be saved, is still being published, or has a dialog open with changes in it, {appName} [asks you](#closing-while-changes-arent-saved). The question is a window of its own, so if you can't see it, it may be behind this one.
 - **File › Close Site** closes your site and shows the start screen. If that takes more than a second, a message says it's closing. If it can't be closed, a message says so and it stays open.
 
 ## Versions

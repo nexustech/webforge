@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { dialogHasChanges } from "@webforge/editor-ui";
 import type { NodeDoc } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
@@ -154,6 +155,21 @@ describe("StyleDialog (3.13a, CT-2)", () => {
     expect(state.getState().open).toBe(false);
     expect(props("plain")?.lookShadow).toBe("large");
     expect(labels()).toEqual(["Styled every Button on this page"]);
+  });
+
+  it("has nothing to lose as the window closes: its changes are in the site, though Esc asks (#3244)", async () => {
+    const { session, state, user } = setUp();
+    act(() =>
+      session.edit("props", "Changed Button shadow", (draft) => {
+        const nodes = Object.values(draft.pages)[0]?.doc.content[0]?.props.content as NodeDoc[];
+        const node = nodes.find((each) => each.props.id === "styled");
+        if (node !== undefined) node.props.lookShadow = "large";
+      }),
+    );
+    expect(dialogHasChanges()).toBe(false);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
+    expect(state.getState().open).toBe(true);
   });
 
   it("takes its changes back on Cancel", async () => {

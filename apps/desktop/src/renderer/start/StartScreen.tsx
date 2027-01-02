@@ -41,6 +41,7 @@ import { useShownTheme } from "../shell/shown-theme.js";
 import { TitleBar } from "../shell/TitleBar.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { connectStartAreas } from "../start-areas.js";
+import { windowSaved } from "../storage/index.js";
 import { watchUpdates } from "../updates/index.js";
 import {
   isSiteOpening,
@@ -126,8 +127,9 @@ export function StartScreen({ info, preferences, api, failed, restart, locale }:
   // window's, and the toasts' too (#1970).
   const theme = useShownTheme(preferenceStore);
 
-  // Nothing to save here: answer at once, so closing the window never waits for a timeout.
-  useEffect(() => api.app.onFlushRequest(async () => "saved"), [api]);
+  // Nothing to save here: answer at once, so closing the window never waits for a timeout, and
+  // says whether New Site or Start a Site is part-way through (#3244).
+  useEffect(() => api.app.onFlushRequest(async () => windowSaved("saved")), [api]);
 
   // The notice after a crash (#1733), at once: there's no tour here. Asked once per screen.
   const askedForCrash = useRef(false);

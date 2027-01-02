@@ -40,13 +40,25 @@ type DiscardQuestion = {
   readonly description: string;
 };
 
+/** A part of a dialog with changes: what it asks with, and whether they outlast the dialog. */
+type ChangedPart = {
+  readonly question: DiscardQuestion | undefined;
+  readonly keptOnClose: boolean;
+};
+
+/** What a part says of its changes, beside whether it has any: see {@link useUnsavedChanges}. */
+type UnsavedOptions = {
+  readonly question?: DiscardQuestion | undefined;
+  readonly keptOnClose?: boolean | undefined;
+};
+
 /**
  * What a dialog's content tells its {@link Dialog}: whether something in it has changed (#1439).
  * Each part that reports does so under its own key, so one part with nothing changed doesn't hide
  * another's changes.
  */
 type Unsaved = {
-  readonly report: (key: symbol, changed: boolean, question?: DiscardQuestion) => void;
+  readonly report: (key: symbol, changed: ChangedPart | undefined) => void;
   /** Whether some part has changes now, read as the dialog would close. */
   readonly changed: () => boolean;
   /** Asks "Discard your changes?" when some part has them, running `then` on Discard. */
@@ -57,6 +69,19 @@ type Unsaved = {
 
 const UnsavedContext = createContext<Unsaved | null>(null);
 
+/** Each open dialog's own answer to {@link dialogHasChanges}. */
+const openDialogs = new Set<() => boolean>();
+
+/**
+ * Whether an open dialog has changes that closing the window, or opening another site, would throw
+ * away (#3244): what {@link useUnsavedChanges} reports, which Esc asks about too, but for those
+ * `keptOnClose`. Not a dialog that is `held`, as main is already acting on what it holds; one busy
+ * with what can still be refused, and not `held`, goes on being counted.
+ */
+export function dialogHasChanges(): boolean {
+  return [...openDialogs].some((hasChanges) => hasChanges());
+}
+
 /**
  * Says whether the dialog this is drawn in has changes that closing would throw away (#1439,
  * MVP §7 item 66). While it has, a click outside doesn't close the dialog, and Esc or its X asks
@@ -64,15 +89,22 @@ const UnsavedContext = createContext<Unsaved | null>(null);
  * calls this. Its own Cancel, Save, and anything else that sets `open` itself, close it without
  * asking. For a dialog whose `open` is controlled. `question` is asked instead, unless another part
  * of the dialog has changes of the person's own.
+ *
+ * Closing the window, or opening another site, asks about them too ({@link dialogHasChanges}).
+ * `keptOnClose` says it needn't: the changes are in the site already, and only Esc would take them
+ * back (_Style This…_).
  */
-export function useUnsavedChanges(changed: boolean, question?: DiscardQuestion): void {
+export function useUnsavedChanges(
+  changed: boolean,
+  { question, keptOnClose = false }: UnsavedOptions = {},
+): void {
   const unsaved = useContext(UnsavedContext);
   const [key] = useState(() => Symbol("unsaved"));
   // Before the browser paints, so a key pressed straight after a change already sees it.
   useLayoutEffect(() => {
-    unsaved?.report(key, changed, question);
-    return () => unsaved?.report(key, false);
-  }, [unsaved, key, changed, question]);
+    unsaved?.report(key, changed ? { question, keptOnClose } : undefined);
+    return () => unsaved?.report(key, undefined);
+  }, [unsaved, key, changed, question, keptOnClose]);
 }
 
 /**
@@ -95,26 +127,24 @@ const runNow = (then: () => void) => then();
  */
 export function UnsavedChanges({
   changed,
-  question,
-}: {
-  readonly changed: boolean;
-  readonly question?: DiscardQuestion | undefined;
-}) {
-  useUnsavedChanges(changed, question);
+  ...options
+}: UnsavedOptions & { readonly changed: boolean }) {
+  useUnsavedChanges(changed, options);
   return null;
 }
 
 /** What to ask for the parts `changed`: undefined, "Discard your changes?", if any gave no other. */
-function questionFor(changed: ReadonlyMap<symbol, DiscardQuestion | undefined>) {
-  const questions = [...changed.values()];
+function questionFor(changed: ReadonlyMap<symbol, ChangedPart>) {
+  const questions = [...changed.values()].map(({ question }) => question);
   return questions.includes(undefined) ? undefined : questions[0];
 }
 
 /**
  * A modal dialog (Page Settings, Site Settings). One whose content has changes
- * ({@link useUnsavedChanges}) asks before Esc or its X throws them away. That needs `open` and
- * `onOpenChange` given: a dialog left to open and close itself (`defaultOpen`, a `DialogTrigger`)
- * would close anyway, its changes lost.
+ * ({@link useUnsavedChanges}) asks before Esc or its X throws them away, as the app does before the
+ * window closes ({@link dialogHasChanges}). That needs `open` and `onOpenChange` given: a dialog
+ * left to open and close itself (`defaultOpen`, a `DialogTrigger`) would close anyway, its changes
+ * lost.
  *
  * `held` keeps it open while main answers what it asked for (#3162), and says why: Esc, a click
  * outside, its X and its Cancel do nothing, and nothing is asked, so what it holds is still there if
@@ -130,7 +160,7 @@ export function Dialog({
 }) {
   // The parts with changes. A ref, not state: read as the dialog would close, it holds the latest
   // reports, not the last render's.
-  const changed = useRef(new Map<symbol, DiscardQuestion | undefined>());
+  const changed = useRef(new Map<symbol, ChangedPart>());
   // What _Discard_ does, while the question is asked: close the dialog, or leave a step of it.
   const [asking, setAsking] = useState<
     { readonly kind: "close" } | { readonly kind: "step"; readonly onDiscard: () => void }
@@ -139,6 +169,14 @@ export function Dialog({
   // to discard.
   const closed = props.open === false;
   if (closed && asking !== undefined) setAsking(undefined);
+  // What closing the window asks about: not one that's closing, or whose answers main acts on.
+  const counted = !closed && held === false;
+  useLayoutEffect(() => {
+    if (!counted) return undefined;
+    const hasChanges = () => [...changed.current.values()].some((part) => !part.keptOnClose);
+    openDialogs.add(hasChanges);
+    return () => void openDialogs.delete(hasChanges);
+  }, [counted]);
   // The question last asked, undefined for "Discard your changes?": kept while it closes.
   const [question, setQuestion] = useState<DiscardQuestion>();
   // The dialog's latest close, called on _Discard_: not the one of the render that asked.
@@ -150,9 +188,9 @@ export function Dialog({
   const unsaved = useMemo<Unsaved>(
     () => ({
       held,
-      report: (key, next, question) => {
-        if (next) changed.current.set(key, question);
-        else changed.current.delete(key);
+      report: (key, part) => {
+        if (part === undefined) changed.current.delete(key);
+        else changed.current.set(key, part);
       },
       changed: () => changed.current.size > 0,
       ask: (then) => {
@@ -264,7 +302,7 @@ export function DialogCancel({
 /**
  * The one way out of a dialog with nothing to save (#1444): **Close**, in Cancel's filled grey.
  * Radix's Close, through the dialog's `onOpenChange`: such a dialog reports no changes, so it
- * never asks first.
+ * asks first only if a part of it does, such as the name of an AI app being added.
  */
 export function DialogCloseButton({
   children,

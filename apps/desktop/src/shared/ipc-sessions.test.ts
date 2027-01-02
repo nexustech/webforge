@@ -160,6 +160,7 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "project:remove-recent": "the Recent list, the app's",
   "project:clear-recent": "the Recent list, the app's",
   "project:flushed": "the window's answer to main's flush before it closes",
+  "project:answers-flush": "the page saying it answers main's flush, a site open or not",
   "preview:site-picture-content":
     "the window's answer to main's request for the home page to picture as it closes, naming its opening inside the answer, which main checks is still open (#2129)",
   "site:cancel-export": "cancels whichever export is under way",

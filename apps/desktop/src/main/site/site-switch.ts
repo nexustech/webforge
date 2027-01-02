@@ -1,20 +1,27 @@
 import { type ProjectEvent, projectEvents } from "../../shared/ipc/project.js";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
-import type { FlushAnswer } from "../flush-on-close.js";
+import type { LastSave } from "../flush-on-close.js";
 import { createOpenQueue, type OpenQueue } from "../open-queue.js";
 import type { RecentSites } from "../recent-sites.js";
-import type { LeavingQuestion } from "../unsaved-question.js";
+import type { LeavingQuestion, LeavingReason } from "../unsaved-question.js";
 import type { PageEvents } from "../window-pages.js";
 import type { SiteReaders } from "./site-readers.js";
 
 /**
  * Whether the open site may go (#3018): `go`, its changes saved, or nobody knows as the window
  * didn't answer; `left-unsaved`, the person chose to close it without them, so nothing asks again;
- * `left-publishing`, they're saved, and the person chose to close it during a publish (#3178), so
- * only changes that can't be saved later are asked about; or `stay`, they stayed with it, and
- * whatever was to replace it doesn't.
+ * `agreed`, they're saved, and the person chose to close it at these costs (a publish, #3178; an open
+ * dialog's changes, #3244), so only what else it would cost later is asked about; or `stay`, they
+ * stayed with it, and whatever was to replace it doesn't.
  */
-export type LeaveAnswer = "go" | "left-unsaved" | "left-publishing" | "stay";
+export type LeaveAnswer =
+  | "go"
+  | "left-unsaved"
+  | { readonly agreed: ReadonlySet<LeavingReason> }
+  | "stay";
+
+/** Agreed to nothing yet. */
+const NOTHING: ReadonlySet<LeavingReason> = new Set();
 
 /**
  * How long the site's picture may take: the renderer's answer (`ANSWER_TIMEOUT_MS`, 2 s), then the
@@ -34,8 +41,10 @@ export type SiteSwitchOptions = {
    * open one's place, any version being read is stopped before each save that would wait behind it.
    */
   readonly readers: Pick<SiteReaders, "withReader" | "stopReadingVersions">;
-  /** Asks the renderer to save its last changes (`app:flush`). */
-  readonly requestFlush: () => Promise<FlushAnswer>;
+  /** Asks the renderer to save its last changes (`app:flush`), and of its dialogs (#3244). */
+  readonly requestFlush: () => Promise<LastSave>;
+  /** Whether the page shown answers that yet: with no site open, it's asked only then (#3244). */
+  readonly answers: () => boolean;
   /** Asks whether to close the site all the same when that would cost something (#3018, #3178). */
   readonly question: Pick<LeavingQuestion, "ask">;
   /** Whether closing now would leave a publish unfinished, or unheard of: no picture is taken then. */
@@ -90,8 +99,8 @@ export function replaceOpenSite(
 /**
  * What happens to the open site before another replaces it or the window closes (1.8): the
  * renderer saves its last changes, then its home page is pictured for the start screen's Recent
- * list (#1175). A failed or hung capture never stops the switch; changes that can't be saved, or a
- * publish under way, do, if the person says so (#3018, #3178).
+ * list (#1175). A failed or hung capture never stops the switch; changes that can't be saved, an
+ * open dialog's, or a publish under way do, if the person says so (#3018, #3244, #3178).
  */
 export function createSiteSwitch(options: SiteSwitchOptions) {
   const timeoutMs = options.captureTimeoutMs ?? CAPTURE_TIMEOUT_MS;
@@ -129,24 +138,30 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
     }
   };
   /**
-   * Saves the open site's last changes, and asks if they can't be, or if it's still being published,
-   * unless that's `publishingAgreed`. With `picture`, it's pictured in between, once its changes are
+   * Saves the open site's last changes, and asks if they can't be, if an open dialog has some, or if
+   * it's still being published, but for what's `agreed` already. With `picture`, it's pictured in between, once its changes are
    * saved: after the answer nothing may hold the site up, as a publish would go on meanwhile (#3178).
    */
-  const saveOrAsk = async ({ publishingAgreed = false, picture = false }): Promise<LeaveAnswer> => {
+  const saveOrAsk = async ({ agreed = NOTHING, picture = false }): Promise<LeaveAnswer> => {
     // The save would wait behind a version being read, and could run out of time (#2751).
     options.readers.stopReadingVersions();
-    const unsaved = (await options.requestFlush()) === "not-saved";
-    // No picture of a site left unsaved: it would show changes the file lacks.
-    if (picture && !unsaved) await takePicture();
+    const { save, dialog } = await options.requestFlush();
+    const unsaved = save === "not-saved";
+    // No picture of a site left unsaved: it would show changes the file lacks. Nor with a dialog's
+    // changes (#3244): the question comes at once.
+    if (picture && !unsaved && !dialog) await takePicture();
+    let asked = false;
     const choice = await options.question.ask({
       unsaved,
-      publishingAgreed,
+      dialog,
+      agreed,
       // The window's notice that a site is opening hides under the question (#1788), and shows
       // again only if one still is.
-      onAsk: () => options.tellWindow?.(projectEvents.askingUnsaved),
+      onAsk: () => {
+        asked = true;
+        options.tellWindow?.(projectEvents.askingUnsaved);
+      },
     });
-    if (choice === "nothing") return publishingAgreed ? "left-publishing" : "go";
     if (choice === "stay") {
       // A site double-clicked again, say, while the question was up.
       queue.dropWaiting();
@@ -154,21 +169,27 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       options.tellWindow?.(projectEvents.asking);
       return "stay";
     }
-    options.tellWindow?.(projectEvents.chosen);
-    return unsaved ? "left-unsaved" : "left-publishing";
+    if (asked) options.tellWindow?.(projectEvents.chosen);
+    if (choice.has("unsaved")) return "left-unsaved";
+    return choice.size === 0 ? "go" : { agreed: choice };
   };
-  /** Saves the open site, pictures it, and asks if it should; does nothing without an open site. */
+  /**
+   * Whether leaving could cost anything: a site is open, or the start screen is up, where New Site
+   * or Start a Site may be part-way through (#3244). One still loading has neither.
+   */
+  const somethingToLose = () => options.currentPath() !== undefined || options.answers();
+  /** Saves the open site, pictures it, and asks if it should; only asks without an open site. */
   const leaveSite = async (): Promise<LeaveAnswer> =>
-    options.currentPath() === undefined ? "go" : saveOrAsk({ picture: true });
+    somethingToLose() ? saveOrAsk({ picture: true }) : "go";
   /**
    * Saves the open site once more, just before a new site that took a while to make takes its
    * place (#2751): `left` is what `leaveSite` answered before, and only a site it saved is saved
-   * again, so nobody is asked twice about changes, or a publish, they chose to leave.
+   * again, so nobody is asked twice about what they chose to lose.
    */
-  const saveAgain = async (left: LeaveAnswer): Promise<LeaveAnswer> =>
-    (left === "go" || left === "left-publishing") && options.currentPath() !== undefined
-      ? saveOrAsk({ publishingAgreed: left === "left-publishing" })
-      : left;
+  const saveAgain = async (left: LeaveAnswer): Promise<LeaveAnswer> => {
+    if (left === "left-unsaved" || left === "stay" || !somethingToLose()) return left;
+    return saveOrAsk({ agreed: left === "go" ? NOTHING : left.agreed });
+  };
   /** How many pages the editor's window has started loading: the one it shows, by number. */
   let page = 0;
   const forPage = async <R extends ProjectResult>(work: () => Promise<R>): Promise<R> => {

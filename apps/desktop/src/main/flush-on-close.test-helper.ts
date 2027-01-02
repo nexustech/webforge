@@ -9,7 +9,7 @@ export const UNWATCHED_CLOSE_STEPS = {
   beforeSave: () => undefined,
   beforeClose: async () => undefined,
   question: {
-    ask: async ({ unsaved }) => (unsaved ? "leave" : "nothing"),
+    ask: async ({ unsaved }) => new Set(unsaved ? (["unsaved"] as const) : []),
     systemEnding: () => undefined,
   },
   onKept: () => undefined,

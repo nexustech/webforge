@@ -7,6 +7,7 @@ import { createAutosave, type SaveStatus } from "./autosave.js";
 import type { LoadedSite } from "./load-site.js";
 import { installSaveTriggers, type SavingFirst } from "./save-triggers.js";
 import { siteSession } from "./site-session.js";
+import { windowSaved } from "./window-saved.js";
 
 /** The parts of `window.webforge` autosave uses; injectable for tests. */
 export type AutosaveApi = {
@@ -32,7 +33,7 @@ export function useAutosave(
     const { project, app } = api ?? window.webforge;
     if (loaded.kind === "memory") {
       // Nothing to save, which main asks all the same: a copy of a site that can't be read (#3018).
-      return app.onFlushRequest(async () => "saved");
+      return app.onFlushRequest(async () => windowSaved("saved"));
     }
     const autosave = createAutosave({
       document: session.history.document,

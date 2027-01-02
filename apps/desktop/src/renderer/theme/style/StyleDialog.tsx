@@ -169,7 +169,8 @@ function OpenStyleDialog({
           </>
         }
       >
-        <UnsavedChanges changed={latest !== since} />
+        {/* Steps in the site as they're made, so closing the window keeps them (#3244). */}
+        <UnsavedChanges changed={latest !== since} keptOnClose />
         {/* The groups, as wide as the dialog: the Appearance fields, and 3.13b's groups in
             StyleGroups; in Advanced mode, the item's CSS in a tab beside them (3.14). */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border">

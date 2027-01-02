@@ -3,3 +3,4 @@
  * here is the area's own.
  */
 export { siteSession } from "./site-session.js";
+export { windowSaved } from "./window-saved.js";

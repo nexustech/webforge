@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { dialogHasChanges } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpStatus } from "../../shared/ipc/mcp.js";
@@ -195,6 +196,24 @@ describe("AI apps (4.9)", () => {
     expect((await dialog().findByRole("alert")).textContent).toBe(t("aiApps.lost"));
     expect(dialog().queryByText(t("aiApps.none"))).toBeNull();
     expect(dialog().queryByText(t("aiApps.none.off"))).toBeNull();
+  });
+
+  it("asks before Esc, or closing the window, loses an app's name of the person's own (#3244)", async () => {
+    const { dialog, user } = setUp();
+    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
+    // The name offered, or none, is nothing of theirs.
+    expect(dialogHasChanges()).toBe(false);
+    const name = dialog().getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    expect(dialogHasChanges()).toBe(false);
+    await user.type(name, "My laptop");
+    expect(dialogHasChanges()).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Keep Editing" }));
+
+    await user.click(dialog().getByRole("button", { name: "Cancel" }));
+    expect(dialogHasChanges()).toBe(false);
   });
 
   it("adds the app on Enter in its name, as Add does (#1744)", async () => {

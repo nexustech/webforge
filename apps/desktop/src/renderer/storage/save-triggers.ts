@@ -1,9 +1,10 @@
 import { finishTyping } from "@webforge/editor-ui";
 import type { StoreApi } from "zustand/vanilla";
-import type { SaveAnswer } from "../../shared/ipc/project.js";
+import type { WindowSaved } from "../../shared/ipc/project.js";
 import { reportFailure } from "../log.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { Autosave } from "./autosave.js";
+import { windowSaved } from "./window-saved.js";
 
 type TriggerTarget = Pick<Window, "addEventListener" | "removeEventListener">;
 
@@ -14,7 +15,7 @@ export type SaveTriggerDeps = {
   readonly autosave: Autosave;
   readonly ui: Pick<StoreApi<{ readonly pageId: string }>, "getState" | "subscribe">;
   /** The main process's save requests (`app.onFlushRequest`). */
-  readonly onFlushRequest: (save: (leaving: boolean) => Promise<SaveAnswer>) => () => void;
+  readonly onFlushRequest: (save: (leaving: boolean) => Promise<WindowSaved>) => () => void;
   /** Whether the app's document (or a frame in it, like the canvas) has focus. */
   readonly hasFocus?: () => boolean;
   /** Settles once the canvas's held rich text has reached the document (#2430). */
@@ -94,7 +95,10 @@ export function installSaveTriggers({
       await autosave.flush();
       typedSince = await finishFields(leaving);
     } while (!removed && textSent && (typedSince || stillToSave()));
-    return textSent && autosave.status.getState().status === "saved" ? "saved" : "not-saved";
+    // Last: a field just set in a dialog's form is a change of that dialog's.
+    return windowSaved(
+      textSent && autosave.status.getState().status === "saved" ? "saved" : "not-saved",
+    );
   });
   return () => {
     removed = true;
