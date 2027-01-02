@@ -241,6 +241,13 @@ export const LINKS_AS_TEXT_CLASS = "wf-links-as-text";
 export const ROUND_HOVERED_VARIANT = "wf-round-hovered";
 
 /**
+ * The classes' variants for while only some of what's round an item is hovered (#3078): the outermost
+ * one that has a colour for it, or the outermost two, and not the others. The stylesheet has them
+ * before {@link ROUND_HOVERED_VARIANT}. With more than three round it, the last counts for the rest.
+ */
+export const PARTLY_HOVERED_VARIANTS = ["wf-partly-hovered-1", "wf-partly-hovered-2"] as const;
+
+/**
  * The class on a button that isn't on one of the page's surfaces (#2979): an outlined one is drawn in
  * the colour of the text around it, `--wf-ink`, and when hovered is filled with it, its label in
  * `--wf-paper`. `useOnGround` gives it, and the theme's stylesheet

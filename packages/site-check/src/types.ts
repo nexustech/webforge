@@ -1,4 +1,4 @@
-import type { ElementPlace, MediaId, PageId, SiteDoc } from "@webforge/model";
+import type { Breakpoint, ElementPlace, MediaId, PageId, SiteDoc } from "@webforge/model";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { UsedSelectors } from "./css-rules.js";
 
@@ -28,6 +28,8 @@ export type FindingPlace =
         readonly id?: string;
         readonly field: string;
       };
+      /** The devices it's on, the one to show it on first, where it isn't on them all (#3031). */
+      readonly devices?: readonly [Breakpoint, ...Breakpoint[]];
     }
   /** An item of the navigation menu. */
   | { readonly kind: "menu"; readonly itemId: string }
@@ -72,6 +74,11 @@ export type Finding = {
   readonly place: FindingPlace;
   /** What the panel's line needs besides the place: a ratio, a size, a name. */
   readonly values?: Readonly<Record<string, string | number>>;
+  /**
+   * The key of another of its rule's findings, which is said first (#3031): this one is left out while
+   * that's listed, and shows once it's fixed or ignored (`withoutIgnored`).
+   */
+  readonly waitsFor?: string;
   /** For texts marked as holding an example (#1228): what *This Is Correct* confirms. */
   readonly examples?: ConfirmedExamples;
 };
@@ -172,7 +179,16 @@ export type CheckRule = {
    */
   readonly leftOut?: true;
   readonly check: (input: CheckInput) => readonly Finding[];
+  /**
+   * {@link check} a little at a time, for a rule that can take longer than a frame on a large site
+   * (#3072): it gives way after each piece of its work. Made with it by `inSteps`, so the two can't
+   * differ.
+   */
+  readonly steps?: CheckSteps;
 };
+
+/** A rule's check that gives way after each piece of its work, and ends with what it found. */
+export type CheckSteps = (input: CheckInput) => Generator<void, readonly Finding[]>;
 
 /** A rule's outcome in one check: what it found, and how much that matters in this mode. */
 export type RuleResult = {

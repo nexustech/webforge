@@ -7,7 +7,7 @@ import { COLOUR_ROLE_KEYS } from "@webforge/themes";
 import { elementPlaceName, ON_PAGE, pageName, quotablePageName } from "../editor/element-place.js";
 import { imageFileName } from "../editor/image-file-name.js";
 import { elementName } from "../editor/labels.js";
-import { colourRefName, type ShortfallWords, shortfallWords } from "../fields/index.js";
+import { colourRefName, ONLY_WORDS, type ShortfallWords, shortfallWords } from "../fields/index.js";
 
 /** The menu item `id`, dropdowns' items included. */
 function menuItem(site: SiteDoc, id: string): MenuItem | undefined {
@@ -123,6 +123,16 @@ const DETAIL_WORDS: ShortfallWords = {
     advanced: ({ ratio, needed }) =>
       t("siteCheck.detail.contrastHovered", { ratio, required: needed }),
   },
+  title: {
+    simple: () => t("siteCheck.detail.contrastTitleHoveredSimple"),
+    advanced: ({ ratio, needed }) =>
+      t("siteCheck.detail.contrastTitleHovered", { ratio, required: needed }),
+  },
+  subtitle: {
+    simple: () => t("siteCheck.detail.contrastSubtitleHoveredSimple"),
+    advanced: ({ ratio, needed }) =>
+      t("siteCheck.detail.contrastSubtitleHovered", { ratio, required: needed }),
+  },
   inBox: {
     simple: () => t("siteCheck.detail.contrastInBoxSimple"),
     advanced: ({ ratio, needed }) =>
@@ -215,6 +225,11 @@ export function describeDetail(
         graphic: values.drawn === "graphic",
         gradient: values.on === "gradient",
         where: values.how === "hovered" || values.how === "inBox" ? values.how : undefined,
+        part: values.part === "title" || values.part === "subtitle" ? values.part : undefined,
+        only:
+          typeof values.device === "string" && isKeyOf(ONLY_WORDS, values.device)
+            ? values.device
+            : undefined,
         suggested:
           typeof values.suggested === "string" ? colourRefName(values.suggested) : undefined,
       },

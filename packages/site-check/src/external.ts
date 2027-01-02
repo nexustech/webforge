@@ -1,4 +1,5 @@
-import { isExternalUrl } from "@webforge/model";
+import { isExternalUrl, type SiteDoc } from "@webforge/model";
+import { endsOutsideQuotes } from "./ends-outside-quotes.js";
 
 /**
  * The outside files a site's own code loads (C8, 3.9): what Site Check stops the export for unless
@@ -13,6 +14,9 @@ type ExternalKind = "script" | "style" | "font" | "image" | "media" | "frame" | 
 /** An outside file the code loads: its address as written, and what it is. */
 export type ExternalResource = { readonly url: string; readonly kind: ExternalKind };
 
+/** An outside file, and where in the code its address is written (`to` exclusive). */
+export type PlacedResource = ExternalResource & { readonly from: number; readonly to: number };
+
 /** What a file is by its name's extension, for an address a script or a stylesheet names. */
 function kindByExtension(url: string): ExternalKind | undefined {
   const path = url.split(/[?#]/)[0]?.toLowerCase() ?? "";
@@ -24,13 +28,34 @@ function kindByExtension(url: string): ExternalKind | undefined {
   return undefined;
 }
 
-/** `found`, each address once, the first kind it was found as. */
-function unique(found: readonly ExternalResource[]): ExternalResource[] {
+/** `found`, each address once, the first kind it was found as, without its places. */
+export function eachAddress(found: readonly ExternalResource[]): ExternalResource[] {
   const seen = new Map<string, ExternalResource>();
-  for (const resource of found) {
-    if (!seen.has(resource.url)) seen.set(resource.url, resource);
+  for (const { url, kind } of found) {
+    if (!seen.has(url)) seen.set(url, { url, kind });
   }
   return [...seen.values()];
+}
+
+/** `found`, its places counted from `by` further on: what was read was part of a longer text. */
+const moved = (found: readonly PlacedResource[], by: number): PlacedResource[] =>
+  found.map((each) => ({ ...each, from: each.from + by, to: each.to + by }));
+
+/**
+ * `text` at `at` as an outside file, what `kindOf` says it is, or nothing when it's no address of
+ * another website. Its place leaves out the spaces around it; `written` is how it's written there,
+ * where that differs (CSS's escapes).
+ */
+function placed(
+  text: string,
+  at: number,
+  kindOf: (url: string) => ExternalKind,
+  written = text,
+): PlacedResource[] {
+  const url = text.trim();
+  if (!isExternalUrl(url)) return [];
+  const from = at + written.length - written.trimStart().length;
+  return [{ url, kind: kindOf(url), from, to: at + written.trimEnd().length }];
 }
 
 /**
@@ -39,12 +64,15 @@ function unique(found: readonly ExternalResource[]): ExternalResource[] {
  * left out. Anything else is skipped. Each character is read once.
  */
 type CssToken =
-  | { readonly type: "string"; readonly value: string }
-  | { readonly type: "url"; readonly value: string }
+  | (CssText & { readonly type: "string" })
+  | (CssText & { readonly type: "url" })
   | { readonly type: "function"; readonly name: string }
   | { readonly type: "at"; readonly name: string }
   | { readonly type: "open" | "close"; readonly bracket: string }
   | { readonly type: "end" };
+
+/** A string's or an address's text with its escapes read, and where it is, as it's written. */
+type CssText = { readonly value: string; readonly from: number; readonly to: number };
 
 /** Whether character `code` may start a name: a letter, `_`, `-` or anything past ASCII. */
 const isNameStart = (code: number) =>
@@ -96,25 +124,27 @@ function cssTokens(css: string): CssToken[] {
       }
     }
   };
-  const string = (quote: string): string => {
+  const string = (quote: string): CssText => {
+    const from = at;
     let read = "";
     while (at < css.length) {
       const character = css.charAt(at);
       if (character === quote) {
         at += 1;
-        return read;
+        return { value: read, from, to: at - 1 };
       }
       // A line break ends a string left open, as a browser reads it.
-      if (isNewline(css.charCodeAt(at))) return read;
+      if (isNewline(css.charCodeAt(at))) break;
       at += 1;
       if (character !== "\\") read += character;
       else if (isNewline(css.charCodeAt(at))) at += css.startsWith("\r\n", at) ? 2 : 1;
       else read += escaped();
     }
-    return read;
+    return { value: read, from, to: at };
   };
   /** An unquoted `url(…)`'s address, after its `(` and any spaces, to its `)`. */
-  const unquotedUrl = (): string => {
+  const unquotedUrl = (): CssText => {
+    const from = at;
     let read = "";
     while (at < css.length) {
       const character = css.charAt(at);
@@ -123,8 +153,9 @@ function cssTokens(css: string): CssToken[] {
       if (character === "\\" && !isNewline(css.charCodeAt(at))) read += escaped();
       else read += character;
     }
+    const to = at;
     at += 1;
-    return read.trim();
+    return { value: read, from, to };
   };
   while (at < css.length) {
     const character = css.charAt(at);
@@ -134,7 +165,7 @@ function cssTokens(css: string): CssToken[] {
       at = end === -1 ? css.length : end + 2;
     } else if (character === '"' || character === "'") {
       at += 1;
-      tokens.push({ type: "string", value: string(character) });
+      tokens.push({ type: "string", ...string(character) });
     } else if (character === "@") {
       at += 1;
       tokens.push({ type: "at", name: name().toLowerCase() });
@@ -146,7 +177,7 @@ function cssTokens(css: string): CssToken[] {
         while (isCssSpace(css.charCodeAt(at))) at += 1;
         const next = css.charAt(at);
         if (next !== '"' && next !== "'") {
-          tokens.push({ type: "url", value: unquotedUrl() });
+          tokens.push({ type: "url", ...unquotedUrl() });
           continue;
         }
       }
@@ -168,13 +199,13 @@ function cssTokens(css: string): CssToken[] {
 }
 
 /**
- * The outside files `css` loads (C8, #975): stylesheets it imports, and the fonts and images it
+ * Each outside file `css` loads, where it's written (C8, #975): stylesheets it imports, and the fonts and images it
  * names in `url()`, or in quotes in `image-set()`, `src()` or any other function, however its
  * escapes write them. A string outside a function (`content: "…"`, a font's name, an attribute
  * selector's value) loads nothing.
  */
-export function cssResources(css: string): ExternalResource[] {
-  const found: ExternalResource[] = [];
+function placedInCss(css: string): PlacedResource[] {
+  const found: PlacedResource[] = [];
   /** The functions and brackets open, innermost last: a function by its name, a bracket as it is. */
   const open: string[] = [];
   /** How deep in braces the `@font-face` rule being read starts, or -1 outside one. */
@@ -182,13 +213,10 @@ export function cssResources(css: string): ExternalResource[] {
   let braces = 0;
   let fontFaceNext = false;
   let importing = false;
-  const add = (url: string, kind?: ExternalKind) => {
-    const address = url.trim();
-    if (!isExternalUrl(address)) return;
-    found.push({
-      url: address,
-      kind: kind ?? (fontFace !== -1 ? "font" : (kindByExtension(address) ?? "image")),
-    });
+  const add = ({ value, from, to }: CssText, kind?: ExternalKind) => {
+    const kindOf = (url: string) =>
+      kind ?? (fontFace !== -1 ? "font" : (kindByExtension(url) ?? "image"));
+    found.push(...placed(value, from, kindOf, css.slice(from, to)));
   };
   for (const token of cssTokens(css)) {
     switch (token.type) {
@@ -198,15 +226,15 @@ export function cssResources(css: string): ExternalResource[] {
         break;
       case "string": {
         const inside = open.at(-1);
-        if (importing && inside === undefined) add(token.value, "style");
-        else if (inside === "url") add(token.value, importing ? "style" : undefined);
+        if (importing && inside === undefined) add(token, "style");
+        else if (inside === "url") add(token, importing ? "style" : undefined);
         // In `image-set()`, `src()` or another function; not in brackets or plain parentheses
         // that a selector or a condition has.
-        else if (inside !== undefined && inside !== "[" && inside !== "(") add(token.value);
+        else if (inside !== undefined && inside !== "[" && inside !== "(") add(token);
         break;
       }
       case "url":
-        add(token.value, importing && open.length === 0 ? "style" : undefined);
+        add(token, importing && open.length === 0 ? "style" : undefined);
         break;
       case "function":
         open.push(token.name);
@@ -236,71 +264,190 @@ export function cssResources(css: string): ExternalResource[] {
         break;
     }
   }
-  return unique(found);
+  return found;
+}
+
+/** The outside files `css` loads, each once ({@link placedInCss}). */
+export const cssResources = (css: string): ExternalResource[] => eachAddress(placedInCss(css));
+
+/** What ends a line in a script, which a `\` in a `"…"` or `'…'` string doesn't carry it over. */
+const isLineEnd = (code: number) =>
+  code === 10 || code === 13 || code === 0x2028 || code === 0x2029;
+
+/** A string's or a template literal's text in a script, and where it is. */
+type ScriptLiteral = { readonly text: string; readonly at: number };
+
+/** The quotes a script's literals open with. */
+const SCRIPT_QUOTES = /["'`]/g;
+
+/**
+ * The strings and template literals of `script`. A `"…"` or `'…'` string ends with its line, so an
+ * apostrophe in a comment or a regular expression opens none.
+ */
+function scriptLiterals(script: string): ScriptLiteral[] {
+  const found: ScriptLiteral[] = [];
+  /**
+   * For each quote, where the last it opened without a close was read to. Another before there was
+   * read as an escape (`\"`), and would stop at the same place, so it isn't tried: a script of
+   * nothing but those took the square of its length (#3232).
+   */
+  const unclosed = new Map<string, number>();
+  for (const { 0: quote, index } of script.matchAll(SCRIPT_QUOTES)) {
+    const last = found.at(-1);
+    if (last !== undefined && index <= last.at + last.text.length) continue;
+    if (index < (unclosed.get(quote) ?? 0)) continue;
+    let end = index + 1;
+    while (end < script.length && script[end] !== quote) {
+      const escaped = script[end] === "\\";
+      const code = script.charCodeAt(escaped ? end + 1 : end);
+      if (quote !== "`" && (escaped ? isLineEnd(code) : code === 10)) break;
+      end += escaped ? 2 : 1;
+    }
+    if (script[end] === quote) found.push({ text: script.slice(index + 1, end), at: index + 1 });
+    else unclosed.set(quote, end);
+  }
+  return found;
 }
 
 /**
- * A string or template literal: its quote, then anything but that quote unless escaped. A `"…"` or
- * `'…'` string ends with its line, so an apostrophe in a comment or a regular expression is tried
- * to its line's end only, never to the end of a long script.
- */
-const STRING_LITERAL = /"((?:\\.|[^"\\\n])*)"|'((?:\\.|[^'\\\n])*)'|`((?:\\[\s\S]|[^`\\])*)`/g;
-
-/**
- * The other websites `script` uses, as far as it can be read without running it: every address in
+ * Each other website `script` uses, as far as it can be read without running it: every address in
  * its strings, a script, a stylesheet, a font, an image or a sound or video by its name, and
  * anything else as `other`. A script may send to an address as well as load from it (`fetch`,
  * `sendBeacon`), and the site then depends on that website too, or gives it its visitors' data
  * (#649, S1), so an address with no file name counts as well.
  */
-export function scriptResources(script: string): ExternalResource[] {
-  const found: ExternalResource[] = [];
-  for (const match of script.matchAll(STRING_LITERAL)) {
-    const url = (match[1] ?? match[2] ?? match[3] ?? "").trim();
-    if (!isExternalUrl(url)) continue;
-    found.push({ url, kind: kindByExtension(url) ?? "other" });
+const placedInScript = (script: string): PlacedResource[] =>
+  scriptLiterals(script).flatMap(({ text, at }) =>
+    placed(text, at, (url) => kindByExtension(url) ?? "other"),
+  );
+
+/** The other websites `script` uses, each address once ({@link placedInScript}). */
+export const scriptResources = (script: string): ExternalResource[] =>
+  eachAddress(placedInScript(script));
+
+/** HTML without its comments, and where a place in it was before they were taken out. */
+type Uncommented = { readonly text: string; readonly before: (at: number) => number };
+
+/** `html` without its comments. One that never closes is left in. */
+function withoutComments(html: string): Uncommented {
+  let text = "";
+  /** Where each comment was in `text`, and how long it and those before it were. */
+  const cuts: { readonly at: number; readonly length: number }[] = [];
+  let from = 0;
+  let length = 0;
+  for (;;) {
+    const start = html.indexOf("<!--", from);
+    const end = start === -1 ? -1 : html.indexOf("-->", start + 4);
+    if (end === -1) break;
+    text += html.slice(from, start);
+    from = end + 3;
+    length += from - start;
+    cuts.push({ at: text.length, length });
   }
-  return unique(found);
+  text += html.slice(from);
+  return {
+    text,
+    before: (at) => {
+      // The last comment taken out at or before `at`, by halves: there may be as many as addresses.
+      let low = 0;
+      let high = cuts.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if ((cuts[middle]?.at ?? 0) <= at) low = middle + 1;
+        else high = middle;
+      }
+      return at + (cuts[low - 1]?.length ?? 0);
+    },
+  };
 }
 
-/** An HTML comment. */
-const HTML_COMMENT = /<!--[\s\S]*?-->/g;
+/** A start tag's `<` and name. */
+const TAG_NAME = /<([a-z][a-z0-9-]*)\b/gi;
 
-/**
- * A start tag: its name and its attributes' text. A quoted value is taken whole, so a `>` in it
- * (`alt="Price > £5"`) doesn't end the tag.
- */
-const START_TAG = /<([a-z][a-z0-9-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+/** A start tag: its name, lower-case, and its attributes' text and where that is. */
+type StartTag = { readonly name: string; readonly attributes: string; readonly at: number };
+
+/** The start tags of `html`. */
+function startTags(html: string): StartTag[] {
+  const tags: StartTag[] = [];
+  // A quoted value is taken whole, so a `>` in it (`alt="Price > £5"`) doesn't end the tag.
+  const ends = endsOutsideQuotes(html, ">");
+  let next = 0;
+  for (const match of html.matchAll(TAG_NAME)) {
+    if (match.index < next) continue;
+    const at = match.index + match[0].length;
+    const end = ends[at] ?? -1;
+    if (end === -1) continue;
+    tags.push({ name: (match[1] ?? "").toLowerCase(), attributes: html.slice(at, end), at });
+    next = end + 1;
+  }
+  return tags;
+}
 
 /** One attribute: its name, and its value however it is quoted. */
 const ATTRIBUTE = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 
-/** A `<style>` or `<script>` element's contents. */
-const STYLE_ELEMENT = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
-const SCRIPT_ELEMENT = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+/** What starts and ends an element whose contents are another language's. */
+const STYLE_ELEMENT = { start: /<style\b/gi, end: /<\/style>/gi };
+const SCRIPT_ELEMENT = { start: /<script\b/gi, end: /<\/script>/gi };
+
+/**
+ * The contents of each of `html`'s `<style>` or `<script>` elements, and where they are. One that
+ * never closes has none, and nor then has any after it, so the rest isn't read again for each (#3232).
+ */
+function contentsOf(html: string, element: typeof STYLE_ELEMENT) {
+  const contents: { readonly text: string; readonly at: number }[] = [];
+  const next = (pattern: RegExp, from: number) => {
+    pattern.lastIndex = from;
+    return pattern.exec(html);
+  };
+  let from = 0;
+  for (;;) {
+    const start = next(element.start, from);
+    const open = start === null ? -1 : html.indexOf(">", start.index + start[0].length);
+    const end = open === -1 ? null : next(element.end, open + 1);
+    if (end === null) return contents;
+    contents.push({ text: html.slice(open + 1, end.index), at: open + 1 });
+    from = end.index + end[0].length;
+  }
+}
+
+/** An attribute's value, and where it is in the tag's attributes. */
+type AttributeValue = { readonly value: string; readonly at: number };
 
 /** The attributes of a start tag, by lower-case name. */
-function attributesOf(text: string): Map<string, string> {
-  const attributes = new Map<string, string>();
+function attributesOf(text: string): Map<string, AttributeValue> {
+  const attributes = new Map<string, AttributeValue>();
   for (const match of text.matchAll(ATTRIBUTE)) {
     const name = (match[1] ?? "").toLowerCase();
-    if (!attributes.has(name)) attributes.set(name, match[2] ?? match[3] ?? match[4] ?? "");
+    if (attributes.has(name)) continue;
+    const quoted = match[2] ?? match[3];
+    const value = quoted ?? match[4] ?? "";
+    // The value is the match's end, but for its closing quote.
+    const end = match.index + match[0].length - (quoted === undefined ? 0 : 1);
+    attributes.set(name, { value, at: end - value.length });
   }
   return attributes;
 }
 
-/** The addresses of a `srcset`: the first word of each of its candidates. */
-const srcsetUrls = (srcset: string) =>
-  srcset.split(",").flatMap((candidate) => candidate.trim().split(/\s+/, 1));
+/** The addresses of a `srcset`, and where each is: the first word of each of its candidates. */
+function srcsetUrls(srcset: string): AttributeValue[] {
+  let next = 0;
+  return srcset.split(",").map((candidate) => {
+    const at = next + candidate.length - candidate.trimStart().length;
+    next += candidate.length + 1;
+    return { value: candidate.trim().split(/\s+/, 1)[0] ?? "", at };
+  });
+}
 
 /** What a `<link>` loads, by its `rel` (and its `as`, for a preload). */
-function linkKind(attributes: ReadonlyMap<string, string>): ExternalKind | undefined {
-  const rel = (attributes.get("rel") ?? "").toLowerCase().split(/\s+/);
+function linkKind(attributes: ReadonlyMap<string, AttributeValue>): ExternalKind | undefined {
+  const rel = (attributes.get("rel")?.value ?? "").toLowerCase().split(/\s+/);
   if (rel.includes("stylesheet")) return "style";
   if (rel.some((token) => token === "icon" || token === "apple-touch-icon")) return "image";
   if (rel.includes("modulepreload")) return "script";
   if (rel.includes("preload") || rel.includes("prefetch")) {
-    const as = (attributes.get("as") ?? "").toLowerCase();
+    const as = (attributes.get("as")?.value ?? "").toLowerCase();
     if (as === "script" || as === "style" || as === "font" || as === "image") return as;
     return "other";
   }
@@ -308,14 +455,22 @@ function linkKind(attributes: ReadonlyMap<string, string>): ExternalKind | undef
   return undefined;
 }
 
-/** Each address a start tag loads, and what it is, by its `name` and `attributes`, both lower-case. */
-export function tagResources(
+/** Each address a start tag loads, what it is, and where it is in the tag's attributes. */
+function placedInTag(
   name: string,
-  attributes: ReadonlyMap<string, string>,
-): ExternalResource[] {
-  const found: ExternalResource[] = [];
-  const add = (url: string | undefined, kind: ExternalKind) => {
-    if (url !== undefined && isExternalUrl(url)) found.push({ url: url.trim(), kind });
+  attributes: ReadonlyMap<string, AttributeValue>,
+): PlacedResource[] {
+  const found: PlacedResource[] = [];
+  const add = (address: AttributeValue | undefined, kind: ExternalKind) => {
+    // One at most, so it can't be too many arguments for `push`, as all of a style's could be.
+    if (address !== undefined) found.push(...placed(address.value, address.at, () => kind));
+  };
+  const addSrcset = () => {
+    const srcset = attributes.get("srcset");
+    if (srcset === undefined) return;
+    for (const { value, at } of srcsetUrls(srcset.value)) {
+      add({ value, at: srcset.at + at }, "image");
+    }
   };
   const src = attributes.get("src");
   switch (name) {
@@ -330,11 +485,11 @@ export function tagResources(
     case "img":
     case "input":
       add(src, "image");
-      for (const url of srcsetUrls(attributes.get("srcset") ?? "")) add(url, "image");
+      addSrcset();
       break;
     case "source":
       add(src, "media");
-      for (const url of srcsetUrls(attributes.get("srcset") ?? "")) add(url, "image");
+      addSrcset();
       break;
     case "video":
     case "audio":
@@ -352,26 +507,41 @@ export function tagResources(
       break;
   }
   const style = attributes.get("style");
-  if (style !== undefined) found.push(...cssResources(style));
-  return found;
+  return style === undefined ? found : found.concat(moved(placedInCss(style.value), style.at));
 }
 
+/** Each address a start tag loads, and what it is, by its `name` and `attributes`, both lower-case. */
+export const tagResources = (
+  name: string,
+  attributes: ReadonlyMap<string, string>,
+): ExternalResource[] =>
+  placedInTag(
+    name,
+    new Map([...attributes].map(([attribute, value]) => [attribute, { value, at: 0 }])),
+  ).map(({ url, kind }) => ({ url, kind }));
+
 /**
- * The outside files `html` loads (C8): scripts, stylesheets, images, sounds and videos, frames, the
+ * Each outside file `html` loads, where it's written (C8): scripts, stylesheets, images, sounds and videos, frames, the
  * fonts and images its styles name, and what its scripts load.
  */
-export function htmlResources(html: string): ExternalResource[] {
-  const text = html.replace(HTML_COMMENT, "");
-  const found: ExternalResource[] = [];
-  for (const match of text.matchAll(START_TAG)) {
-    found.push(...tagResources((match[1] ?? "").toLowerCase(), attributesOf(match[2] ?? "")));
-  }
-  for (const match of text.matchAll(STYLE_ELEMENT)) found.push(...cssResources(match[1] ?? ""));
-  for (const match of text.matchAll(SCRIPT_ELEMENT)) {
-    found.push(...scriptResources(match[1] ?? ""));
-  }
-  return unique(found);
+function placedInHtml(html: string): PlacedResource[] {
+  const { text, before } = withoutComments(html);
+  const found = [
+    startTags(text).map(({ name, attributes, at }) =>
+      moved(placedInTag(name, attributesOf(attributes)), at),
+    ),
+    contentsOf(text, STYLE_ELEMENT).map((style) => moved(placedInCss(style.text), style.at)),
+    contentsOf(text, SCRIPT_ELEMENT).map((script) => moved(placedInScript(script.text), script.at)),
+  ].flat(2);
+  return found.map((each) => ({
+    ...each,
+    from: before(each.from),
+    to: before(each.to - 1) + 1,
+  }));
 }
+
+/** The outside files `html` loads, each once ({@link placedInHtml}). */
+export const htmlResources = (html: string): ExternalResource[] => eachAddress(placedInHtml(html));
 
 /** `url` with its scheme: an address that starts `//` is taken as `https://`. */
 const withScheme = (url: string) => (url.startsWith("//") ? `https:${url}` : url);
@@ -387,4 +557,42 @@ export function isAllowed(url: string, allowed: readonly string[]): boolean {
     const trimmed = entry.trim();
     return trimmed === address || (trimmed.endsWith("/") && address.startsWith(trimmed));
   });
+}
+
+/** The languages a site's own code is written in. */
+export type CodeLanguage = "html" | "css" | "javascript";
+
+const PLACED_IN = {
+  html: placedInHtml,
+  css: placedInCss,
+  javascript: placedInScript,
+} satisfies Record<CodeLanguage, (code: string) => PlacedResource[]>;
+
+/** The addresses of other websites a site's own code may load files from. */
+export type AllowedFiles = {
+  /** Those Settings allow, once the owner has confirmed them (#649). */
+  readonly allowed: readonly string[];
+  /** Those the site keeps a copy of (Download and bundle). */
+  readonly kept: readonly string[];
+};
+
+/** What `site` allows: nothing Settings list until the owner has confirmed them, as they came with it. */
+export const allowedFilesOf = (site: SiteDoc, allowListConfirmed: boolean): AllowedFiles => ({
+  allowed: allowListConfirmed ? site.settings.allowedExternalUrls : [],
+  kept: (site.code.bundled ?? []).map((file) => file.url),
+});
+
+/**
+ * The files from other websites in `code` that stop an export, each place one is written: what Site
+ * Check reports and what the code editor marks, so the two can't disagree (#1223). One the site keeps
+ * a copy of is fine in HTML and CSS, which the export points at the copy; a script's addresses it
+ * can't rewrite.
+ */
+export function refusedFiles(
+  code: string,
+  language: CodeLanguage,
+  { allowed, kept }: AllowedFiles,
+): PlacedResource[] {
+  const fine = language === "javascript" ? allowed : [...allowed, ...kept];
+  return PLACED_IN[language](code).filter(({ url }) => !isAllowed(url, fine));
 }

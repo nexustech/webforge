@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOGUE } from "./catalogue-data.js";
 import { siteNode as node } from "./component-test-kit.test-helper.js";
 import { countedSections, isEvenSection } from "./counted-sections.js";
-import { textDownTo } from "./text-around.js";
+import { drawnOn, isMainMark, takesTint, textDownTo } from "./text-around.js";
 
 // The one answer to what is behind a text and what colour it is there (#3026), as the Edit panel and
 // Site Check ask it. That it's what a page draws, for every kind, is e2e/export/text-there.spec.ts's.
@@ -165,6 +165,54 @@ describe("textDownTo", () => {
   });
 });
 
+describe("textDownTo in boxes that each have a colour for when they're hovered (#3078)", () => {
+  const hovers = (lookHoverColor: string) => node("Columns", { lookHoverColor });
+  const shop = section({ lookHoverColor: "primary" });
+  /** What's behind a text in `nodes` while the first is hovered, then the first two. */
+  const partly = (...nodes: NodeDoc[]) => down([...nodes, text()]).partly?.map(({ on }) => on.on);
+
+  it("is each box's own colour while those further in are at rest", () => {
+    expect(partly(shop)).toBeUndefined();
+    expect(partly(shop, hovers("accent"))).toEqual(["primary"]);
+    expect(partly(shop, hovers("accent"), hovers("neutral"))).toEqual(["primary", "accent"]);
+  });
+
+  it("counts one hovered on another device alone, as the stylesheet does (#3031)", () => {
+    const onPhones = (mobile: string) => ({ $responsive: { desktop: "theme", mobile } });
+    const box = node("Columns", { lookHoverColor: onPhones("accent/20") });
+    expect(partly(shop, box)).toEqual(["primary"]);
+    expect(partly(shop, box, hovers("neutral"))).toEqual(["primary", "primary"]);
+    expect(partly(section({ lookHoverColor: onPhones("primary") }), hovers("accent"))).toEqual([
+      "base-100",
+    ]);
+    // So a text on a see-through Background in it has the class for the section alone hovered.
+    const { rest } = drawnOn({ lookBackground: "secondary/20" }, down([shop, box]), "desktop");
+    expect(rest).toContain("wf-partly-hovered-1:");
+  });
+
+  it("counts what's hovered round something that covers it", () => {
+    // A question's box, whatever its section's colour: what's in it changes with the boxes there alone.
+    const nodes = [
+      shop,
+      node("Accordion"),
+      node("AccordionItem"),
+      hovers("accent"),
+      hovers("neutral"),
+    ];
+    expect(partly(...nodes)).toEqual(["base-100", "accent"]);
+  });
+
+  it("keeps a main mark and a List's tint off a colour that only such a state has", () => {
+    const around = down([shop, hovers("base-200")]);
+    expect([around.rest.on, around.hovered.on]).toEqual(["base-100", "base-200"]);
+    expect(isMainMark({}, around, "desktop")).toEqual({ rest: false, hovered: false });
+    expect(takesTint(around)).toBe(false);
+    const onPage = down([section({ lookHoverColor: "base-200" }), hovers("base-100")]);
+    expect(isMainMark({}, onPage, "desktop")).toEqual({ rest: true, hovered: true });
+    expect(takesTint(onPage)).toBe(true);
+  });
+});
+
 describe("textDownTo, remembering what's in each node for one check (#3017)", () => {
   const SEE_THROUGH = { lookBackground: "[#eeeeee]/60" };
   const faint = section({ lookBackground: "primary/20" });
@@ -188,8 +236,10 @@ describe("textDownTo, remembering what's in each node for one check (#3017)", ()
     valuesOf: ({ props }: NodeDoc) => props,
   };
 
+  const kept = () => ({ mobile: new WeakMap(), tablet: new WeakMap(), desktop: new WeakMap() });
+
   it("answers as it does without, in a striped place and one that isn't, on each device", () => {
-    const known = { even: new WeakMap(), odd: new WeakMap() };
+    const known = { even: kept(), odd: kept() };
     for (const even of [false, true, false]) {
       for (const nodes of asked) {
         for (const device of ["desktop", "mobile"] as const) {
@@ -202,7 +252,7 @@ describe("textDownTo, remembering what's in each node for one check (#3017)", ()
   });
 
   it("asks each node that holds others for its values once", () => {
-    const known = { even: new WeakMap(), odd: new WeakMap() };
+    const known = { even: kept(), odd: kept() };
     const read: string[] = [];
     const valuesOf = (each: NodeDoc) => {
       read.push(each.type);

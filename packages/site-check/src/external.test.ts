@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cssResources, htmlResources, isAllowed, scriptResources } from "./external.js";
+import {
+  type AllowedFiles,
+  type CodeLanguage,
+  cssResources,
+  htmlResources,
+  isAllowed,
+  refusedFiles,
+  scriptResources,
+} from "./external.js";
 
 describe("htmlResources (C8, 3.9)", () => {
   it("finds what the HTML loads from other websites, however it's quoted", () => {
@@ -204,5 +212,128 @@ describe("isAllowed (C8)", () => {
     expect(isAllowed("https://cdn.example.com/lib.js/x", ["https://cdn.example.com/lib.js"])).toBe(
       false,
     );
+  });
+});
+
+describe("refusedFiles (#1223)", () => {
+  const none: AllowedFiles = { allowed: [], kept: [] };
+  /** What `code` has at each place a file is refused. */
+  const written = (code: string, language: CodeLanguage, allow = none) =>
+    refusedFiles(code, language, allow).map(({ from, to }) => code.slice(from, to));
+
+  it("says where each address is written, every time it is", () => {
+    const html = `<!-- https://a.example/1.png --><img alt="https://a.example/1.png"
+      src=" https://a.example/1.png " srcset="b.png 1x,  https://a.example/2.png 2x">
+      <p style="color: red; background: url( 'https://a.example/3.png' )">
+      <!-- x --><style>/* https://a.example/4.png */ .a { src: url(https://a.example/4.png ) }</style>
+      <script>go('https://a.example/5.js'); go("https://a.example/5.js")</script><img src=//a.example/1.png>`;
+
+    const found = refusedFiles(html, "html", none);
+
+    for (const { url, from, to } of found) expect(html.slice(from, to)).toBe(url);
+    expect(found.map((each) => each.url)).toEqual([
+      "https://a.example/1.png",
+      "https://a.example/2.png",
+      "https://a.example/3.png",
+      "//a.example/1.png",
+      "https://a.example/4.png",
+      "https://a.example/5.js",
+      "https://a.example/5.js",
+    ]);
+    // The one the image loads, not the same address in the comment or the words before it.
+    expect(found[0]?.from).toBe(html.indexOf('src=" https') + 'src=" '.length);
+  });
+
+  it("reads what's in quotes as text: no tag, and no string of its own", () => {
+    expect(written('<a title="<img src=//a.example/1.png>">', "html")).toEqual([]);
+    expect(written("say(\"see 'https://a.example/1.js' there\")", "javascript")).toEqual([]);
+  });
+
+  it("gives an address written with escapes the place it's written", () => {
+    const css = String.raw`/* https://a.example/x.png */ .a { background: url("https:\2f\2f a.example/x.png"); }`;
+
+    expect(written(css, "css")).toEqual([String.raw`https:\2f\2f a.example/x.png`]);
+    expect(refusedFiles(css, "css", none)[0]?.url).toBe("https://a.example/x.png");
+  });
+
+  it("gives a place to one with a comment taken out before it, or in it", () => {
+    const html = "<!-- a --><!-- b --><img src=https://a.example/<!-- c -->x.png>";
+
+    expect(written(html, "html")).toEqual(["https://a.example/<!-- c -->x.png"]);
+  });
+
+  it("allows what Settings do, and a file kept with the site but in a script", () => {
+    const code = { html: "<img src=//a.example/k.png>", javascript: "go('//a.example/k.png')" };
+    const allowed = { allowed: ["https://a.example/"], kept: [] };
+    const kept = { allowed: [], kept: ["https://a.example/k.png"] };
+
+    expect(written(code.html, "html", allowed)).toEqual([]);
+    expect(written(code.javascript, "javascript", allowed)).toEqual([]);
+    expect(written(code.html, "html", kept)).toEqual([]);
+    expect(written(code.javascript, "javascript", kept)).toEqual(["//a.example/k.png"]);
+  });
+});
+
+describe("code made of what never ends (#3232)", () => {
+  // Most of these took the square of their length: 100 KB took 1.2 to 25 s, so 1 MB two minutes or
+  // more. Read once, it takes about a second, so the limit holds on a slow machine and a fast one.
+  const LENGTH = 1_000_000;
+  const MOST_MS = 30_000;
+
+  it.each([
+    ["html", "<a "],
+    ["html", '<a b="'],
+    ["html", "<a b='"],
+    ["html", "<!--"],
+    ["html", "<style>"],
+    ["html", "<style "],
+    ["html", "<script>"],
+    ["html", "<script "],
+    ["javascript", '\\"'],
+    ["javascript", "\\'"],
+    ["javascript", "\\`"],
+    ["css", "/*"],
+    ["css", "url("],
+  ] as const)("reads %s of nothing but %s in one pass", (language, unended) => {
+    const code = unended.repeat(LENGTH / unended.length);
+    const started = Date.now();
+
+    refusedFiles(code, language, { allowed: [], kept: [] });
+
+    expect(Date.now() - started).toBeLessThan(MOST_MS);
+  });
+
+  it("places as many addresses as comments in one pass", () => {
+    const code = '<!----><img src="//a.example/1.png">'.repeat(LENGTH / 40);
+    const started = Date.now();
+
+    const found = refusedFiles(code, "html", { allowed: [], kept: [] });
+
+    expect(Date.now() - started).toBeLessThan(MOST_MS);
+    expect(found).toHaveLength(LENGTH / 40);
+    expect(code.slice(found.at(-1)?.from, found.at(-1)?.to)).toBe("//a.example/1.png");
+  });
+
+  it.each([
+    ["a style", "<style>", "a{b:url(//a)}", "</style>"],
+    ["a script", "<script>", "'//a',", "</script>"],
+    ["an element's style", '<p style="', "b:url(//a);", '">'],
+    ["a srcset", '<img srcset="', "//a,", '">'],
+  ])("finds one address however many times %s has it", (_, before, each, after) => {
+    const code = `${before}${each.repeat(200_000)}${after}`;
+
+    expect(refusedFiles(code, "html", { allowed: [], kept: [] })).toHaveLength(200_000);
+    expect(htmlResources(code)).toHaveLength(1);
+  });
+
+  it("still finds what comes before and after it", () => {
+    const image = '<img src="https://a.example/1.png">';
+    const urls = (html: string) => htmlResources(html).map((each) => each.url);
+
+    expect(urls(`${image}<style>`)).toHaveLength(1);
+    expect(urls(`<!-- ${image}`)).toHaveLength(1);
+    expect(urls(`<a ' ${image}`)).toHaveLength(1);
+    expect(urls(`<script><style>a{b:url(//a.example/2.png)}</style>`)).toHaveLength(1);
+    expect(scriptResources('`\\` it\'s "https://a.example/3.js"')).toHaveLength(1);
   });
 });

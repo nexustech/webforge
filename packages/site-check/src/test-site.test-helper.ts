@@ -1,5 +1,6 @@
-import { type NodeDoc, type PageId, pageId, type SiteDoc } from "@webforge/model";
+import { type NodeDoc, type PageId, pageId, type SiteDoc, type ThemeTokens } from "@webforge/model";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { themePreset } from "@webforge/themes";
 import { runRule } from "./check.js";
 import type { CheckInput, CheckRule } from "./types.js";
 
@@ -30,4 +31,11 @@ export function withDraft(site: SiteDoc, content: NodeDoc[] = []): SiteDoc {
     pages: { ...site.pages, [DRAFT]: draft },
     pageOrder: [...site.pageOrder, DRAFT],
   };
+}
+
+/** The curated theme called `preset`. */
+export function presetNamed(preset: string): ThemeTokens {
+  const theme = themePreset(preset);
+  if (theme === undefined) throw new Error(`No theme ${preset}`);
+  return theme;
 }

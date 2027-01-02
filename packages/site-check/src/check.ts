@@ -120,6 +120,23 @@ const PUBLISHED = new WeakMap<SiteDoc, SiteDoc>();
  * rules through this.
  */
 export function runRule(rule: CheckRule, input: CheckInput): readonly Finding[] {
+  return rule.check(givenTo(rule, input));
+}
+
+/**
+ * {@link runRule} a little at a time, for a window that has other things to do (#3072): it gives way
+ * after each piece of a rule that has `steps`, and runs any other in one.
+ */
+export function* ruleSteps(
+  rule: CheckRule,
+  input: CheckInput,
+): Generator<void, readonly Finding[]> {
+  const given = givenTo(rule, input);
+  return rule.steps === undefined ? rule.check(given) : yield* rule.steps(given);
+}
+
+/** `input` with the site as `rule` is given it. */
+function givenTo(rule: CheckRule, input: CheckInput): CheckInput {
   // What's left out goes first, drafts or not: a walk of every element, made once for all rules.
   let site = rule.leftOut === true ? input.site : withoutLeftOut(input.site, input.catalogue);
   if (rule.drafts !== true) {
@@ -127,7 +144,7 @@ export function runRule(rule: CheckRule, input: CheckInput): readonly Finding[] 
     PUBLISHED.set(site, published);
     site = published;
   }
-  return rule.check(site === input.site ? input : { ...input, site });
+  return site === input.site ? input : { ...input, site };
 }
 
 /**
@@ -144,11 +161,18 @@ export function checkSite(
   return reportOf((rule) => runRule(rule, input), mode, ignored, rules);
 }
 
-/** `result`, with all its rule found in it, less what of that the person ignored. */
+/**
+ * `result`, with all its rule found in it, less what of that the person ignored, and less what waits for
+ * another that's still listed ({@link Finding.waitsFor}), which isn't counted as ignored.
+ */
 export function withoutIgnored(result: RuleResult, ignored: ReadonlySet<string>): RuleResult {
-  if (result.level === "must") return result;
-  const findings = result.findings.filter(({ key }) => !ignored.has(ignoreKey(result.rule, key)));
-  return { ...result, findings, ignored: result.findings.length - findings.length };
+  const kept =
+    result.level === "must"
+      ? result.findings
+      : result.findings.filter(({ key }) => !ignored.has(ignoreKey(result.rule, key)));
+  const listed = new Set(kept.map(({ key }) => key));
+  const findings = kept.filter(({ waitsFor }) => waitsFor === undefined || !listed.has(waitsFor));
+  return { ...result, findings, ignored: result.findings.length - kept.length };
 }
 
 /**

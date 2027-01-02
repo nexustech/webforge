@@ -7,7 +7,6 @@
 export { TEXT_PX } from "@webforge/themes";
 export { classesFieldRenderer } from "./classes/ClassesField.js";
 export { useClassCatalogue } from "./classes/class-catalogue.js";
-export type { ClassCatalogue } from "./classes/class-match.js";
 export { codeField } from "./code/field.js";
 export {
   AddToColours,
@@ -17,7 +16,7 @@ export {
   type OneOffToOwn,
   shownRatio,
 } from "./color/ColourField.js";
-export { type ShortfallWords, shortfallWords } from "./color/contrast-words.js";
+export { ONLY_WORDS, type ShortfallWords, shortfallWords } from "./color/contrast-words.js";
 export { colourField, textThereIn } from "./color/field.js";
 export { FIELD_KINDS } from "./field-kinds.js";
 export { fieldRenderers, themeFieldRenderers } from "./field-renderers.js";

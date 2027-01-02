@@ -157,6 +157,6 @@ export {
   textDownTo,
   textNameIn,
 } from "./text-around.js";
-export { choosesColour } from "./text-by-colour.js";
+export { choosesColour, otherDevices } from "./text-by-colour.js";
 export { type ColourUse, colourUseOf, isGroundField } from "./text-colour-fields.js";
 export { itemClassGroups } from "./text-on-background.js";

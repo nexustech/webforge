@@ -1,4 +1,5 @@
 import { type PageId, SITE_CHECK_IGNORED_MAX, type SiteDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { SITE_CHECK_RULES } from "@webforge/site-check";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,16 @@ import { createSiteCheck } from "./site-check-store.js";
 
 /** The idle callbacks waiting to run, called by the test with the time an idle period has left. */
 let idle: ((deadline: IdleDeadline) => void)[] = [];
+
+/** Makes the clock move `ms` each time it's read, as if each piece of a recheck took that. */
+function eachPieceTakes(ms: number): () => number {
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => {
+    now += ms;
+    return now;
+  });
+  return () => now;
+}
 
 /** Runs the next idle callback with `left` ms of the idle period left. */
 function idlePeriod(left = 0): void {
@@ -27,6 +38,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** `site` with a page named after a Windows device: a *Must fix*. */
@@ -41,12 +53,24 @@ function withDeviceName(site: SiteDoc): SiteDoc {
   };
 }
 
+/** `site` with a section of ten texts on a Background someone chose, each measured on it. */
+function withTextsOnColour(site: SiteDoc): SiteDoc {
+  const copy = structuredClone(site);
+  const texts = Array.from({ length: 10 }, (_, at) =>
+    testNode("Text", `on-colour-${at}`, { text: "<p>Open late</p>" }),
+  );
+  copy.pages[copy.homePageId]?.doc.content.push(
+    testNode("Section", "coloured", { lookBackground: "neutral/80", content: texts }),
+  );
+  return copy;
+}
+
 const failing = (check: ReturnType<typeof createSiteCheck>) =>
   check.state.getState().report.results.find((result) => result.rule === "deviceNames")?.findings
     .length;
 
 describe("Site Check's recheck in idle time (ADR 0016)", () => {
-  it("runs one rule per idle period with no time to spare, and shows the report at the end", () => {
+  it("runs a rule, or a piece of one, per idle period with no time to spare, then shows the report", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
     const check = createSiteCheck(document, {
       catalogue: () => CATALOGUE,
@@ -55,15 +79,20 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
     });
     expect(failing(check)).toBe(0);
 
-    document.setState(withDeviceName(document.getState()), true);
+    document.setState(withDeviceName(withTextsOnColour(document.getState())), true);
     vi.advanceTimersByTime(400);
-    for (let rule = 1; rule < SITE_CHECK_RULES.length; rule++) {
-      idlePeriod(0);
+    // Each piece takes the least of a period there is for one.
+    eachPieceTakes(2);
+    let periods = 0;
+    while (idle.length > 0) {
       expect(failing(check)).toBe(0);
+      idlePeriod(0);
+      periods += 1;
     }
-    idlePeriod(0);
 
     expect(failing(check)).toBe(1);
+    // Colour contrast takes a text at a time (#3072).
+    expect(periods).toBeGreaterThan(SITE_CHECK_RULES.length + 10);
     expect(idle).toEqual([]);
     check.dispose();
   });
@@ -82,6 +111,7 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
     document.setState(changed, true);
     vi.advanceTimersByTime(400);
     // Until the recheck is done, the report and its site are the opened one's.
+    eachPieceTakes(2);
     idlePeriod(0);
     expect(check.state.getState().site).toBe(opened);
     while (idle.length > 0) idlePeriod(1000);
@@ -125,6 +155,67 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
     check.dispose();
   });
 
+  it("gives way between turns under a frame long while the window stays busy (#3072)", () => {
+    const document = createStore<SiteDoc>()(() => starterSite());
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
+    document.setState(withDeviceName(document.getState()), true);
+    vi.advanceTimersByTime(400);
+
+    // Each piece takes 5 ms here, so a turn has room for three.
+    const now = eachPieceTakes(5);
+    idle.shift()?.({ didTimeout: true, timeRemaining: () => 0 });
+    let turns = 1;
+    while (vi.getTimerCount() > 0) {
+      expect(failing(check)).toBe(0);
+      const began = now();
+      vi.advanceTimersToNextTimer();
+      expect(now() - began).toBeLessThanOrEqual(20);
+      turns += 1;
+    }
+    expect(turns).toBeGreaterThan(SITE_CHECK_RULES.length / 3);
+    expect(failing(check)).toBe(1);
+    // It never waits for another idle period, a second away.
+    expect(idle).toEqual([]);
+
+    // A change between two of them stops it there.
+    document.setState(starterSite(), true);
+    vi.advanceTimersByTime(400);
+    idle.shift()?.({ didTimeout: true, timeRemaining: () => 0 });
+    document.setState(withDeviceName(document.getState()), true);
+    vi.advanceTimersByTime(399);
+    expect(failing(check)).toBe(1);
+    check.dispose();
+  });
+
+  it("uses 2 ms of an idle period at least, however little is left of each", () => {
+    const document = createStore<SiteDoc>()(() => starterSite());
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
+    /** How many idle periods with no time to spare a recheck takes, its pieces `ms` long. */
+    const periodsAt = (ms: number) => {
+      eachPieceTakes(ms);
+      document.setState({ ...document.getState() }, true);
+      vi.advanceTimersByTime(400);
+      let periods = 0;
+      for (; idle.length > 0; periods += 1) idlePeriod(0);
+      return periods;
+    };
+    const one = periodsAt(3);
+    expect(one).toBeGreaterThan(SITE_CHECK_RULES.length);
+    // As many pieces as fit: one begins while under 2 ms have gone.
+    const four = periodsAt(0.5);
+    expect(four).toBeGreaterThan(one / 5);
+    expect(four).toBeLessThan(one / 3);
+    check.dispose();
+  });
+
   it("stops a recheck the site changed under, and starts again once it is still", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
     const check = createSiteCheck(document, {
@@ -136,6 +227,7 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
     document.setState(withDeviceName(site), true);
     vi.advanceTimersByTime(400);
+    eachPieceTakes(2);
     idlePeriod(0);
     // Changed back before the recheck ends: what it found so far is never shown.
     document.setState(site, true);

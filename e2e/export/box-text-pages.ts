@@ -223,6 +223,17 @@ const byDevice = (end: "lookGradientFrom" | "lookGradientTo"): Props => ({
 /** A gradient, from Brand to Accent as it starts. */
 const GRADIENT = { lookGradientDirection: "toRight" } as const;
 
+/** A box with `look`, holding `content` in one column. */
+const boxOf = (components: Components, look: Props, content: readonly NodeDoc[]): NodeDoc => ({
+  type: "Columns",
+  props: {
+    ...components.Columns?.defaults,
+    id: "",
+    ...look,
+    columns: [{ type: "Column", props: { ...components.Column?.defaults, id: "", content } }],
+  },
+});
+
 /**
  * The pages of text on a Background someone chose (#2974), by path, in the page's colours and
  * Reversed:
@@ -265,6 +276,14 @@ export function everythingOnBackgrounds(
         { type: "Accordion", props: { ...components.Accordion?.defaults, id: "" } },
         { type: "Tabs", props: { ...components.Tabs?.defaults, id: "" } },
         { type: "Form", props: { ...components.Form?.defaults, id: "" } },
+        // And a box with a colour of its own for when it's hovered, which it isn't here (#3078).
+        boxOf(components, { lookHoverColor: "accent" }, [
+          { type: "Text", props: { ...components.Text?.defaults, id: "" } },
+          {
+            type: "Text",
+            props: { ...components.Text?.defaults, id: "", lookBackground: "[#eeeeee]/60" },
+          },
+        ]),
       ],
     },
   });
@@ -520,6 +539,8 @@ export function buttonsAndMarks(
             ...buttons,
             // On a Background of its own, which doesn't change with the section's.
             withProps(form, { lookBackground: "primary" }),
+            // In a box with a colour of its own for when it's hovered (#3078).
+            boxOf(components, { lookHoverColor: "accent" }, [list, ...icons, ...buttons]),
           ],
         }),
       ),

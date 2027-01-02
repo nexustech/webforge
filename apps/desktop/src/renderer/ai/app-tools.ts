@@ -71,6 +71,10 @@ const STRING_FACTS: Readonly<Record<string, (value: string) => boolean>> = {
   suggested: (value) => parseColorRef(value) !== undefined,
   drawn: oneOf("graphic"),
   on: oneOf("gradient"),
+  // Where it is: in which state or box, a section's title or subtitle, and the devices (#3031).
+  how: oneOf("behind", "hovered", "inBox"),
+  part: oneOf("title", "subtitle"),
+  device: oneOf("phones", "tablets", "phonesAndTablets"),
   // An outside file's kind, and why a form can't send.
   kind: oneOf("script", "style", "font", "image", "media", "frame", "other"),
   form: oneOf("service", "signup"),

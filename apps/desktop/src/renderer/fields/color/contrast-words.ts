@@ -4,6 +4,19 @@
  * §8.3). One place picks which of the shortfalls it is, so the two never disagree.
  */
 
+import { type ComponentMessageKey, t } from "@webforge/i18n/components";
+import type { OnlyOn } from "@webforge/site-check";
+
+/** The devices a fault is on, where it isn't on all of them or on the one shown (#3031). */
+export const ONLY_WORDS = {
+  phones: "colour.only.phones",
+  tablets: "colour.only.tablets",
+  phonesAndTablets: "colour.only.phonesAndTablets",
+  computers: "colour.only.computers",
+  computersAndPhones: "colour.only.computersAndPhones",
+  computersAndTablets: "colour.only.computersAndTablets",
+} as const satisfies Readonly<Record<OnlyOn, ComponentMessageKey>>;
+
 /** A colour's contrast that falls short. */
 export type Shortfall = {
   /** The ratio as the place shows it. */
@@ -19,6 +32,10 @@ export type Shortfall = {
    * goes into (#2980); on its Background or gradient while not given.
    */
   readonly where?: "hovered" | "inBox" | undefined;
+  /** With the pointer on the section, its title or its subtitle in a colour of its own (#3065). */
+  readonly part?: "title" | "subtitle" | undefined;
+  /** The devices it's on, where that has to be said. */
+  readonly only?: OnlyOn | undefined;
   /** By name, a theme colour that reads on both ends of the gradient, when one does. */
   readonly suggested?: string | undefined;
 };
@@ -28,6 +45,8 @@ type ShortfallKind =
   | "text"
   | "hovered"
   | "inBox"
+  | "title"
+  | "subtitle"
   | "graphic"
   | "graphicHovered"
   | "graphicInBox"
@@ -51,17 +70,21 @@ function shortfallKind(shortfall: Shortfall): ShortfallKind {
     if (shortfall.where === undefined) return "graphic";
     return shortfall.where === "hovered" ? "graphicHovered" : "graphicInBox";
   }
+  if (shortfall.part !== undefined) return shortfall.part;
   if (shortfall.where !== undefined) return shortfall.where;
   if (shortfall.gradient !== true) return "text";
   return shortfall.suggested === undefined ? "gradient" : "gradientSuggested";
 }
 
-/** `shortfall` in `words`, at the editor's level. */
+/** `shortfall` in `words`, at the editor's level, after the devices it's on in a sentence of its own. */
 export function shortfallWords(
   shortfall: Shortfall,
   advanced: boolean,
   words: ShortfallWords,
 ): string | undefined {
   const worded = words[shortfallKind(shortfall)];
-  return advanced ? worded.advanced(shortfall) : worded.simple(shortfall);
+  const said = advanced ? worded.advanced(shortfall) : worded.simple(shortfall);
+  if (shortfall.only === undefined) return said;
+  const only = t(ONLY_WORDS[shortfall.only]);
+  return said === undefined ? only : `${only} ${said}`;
 }
