@@ -108,7 +108,7 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
     const hasSelection = useStore(session.ui, (ui) => ui.nodeId !== null);
     const at = useStore(caret);
     const isWriting = useStore(writing);
-    const facts = useCodeFacts(options);
+    const facts = useCodeFacts(options, { language: "css" });
     return (
       <StylesheetPanel
         css={stylesheetOf(session.history.document.getState())}

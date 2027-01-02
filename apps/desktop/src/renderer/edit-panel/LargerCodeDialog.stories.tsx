@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EditorLevelProvider } from "@webforge/editor-ui";
 import { testNode } from "@webforge/model/testing";
 import { useState } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { codeField } from "../fields/index.js";
 import { createDialogRequest } from "../shell/dialog-request.js";
 import { CODE_FOR_TEST, sessionWith } from "../testing/fixtures.js";
+import { codeEditorsDrawn } from "../testing/stories.js";
 import { storyPreloadApi } from "../testing/story-preload.js";
 import { type LargerCode, largerCodeDialog, openLargerCode } from "./LargerCodeDialog.js";
 
@@ -18,7 +19,8 @@ function Larger({ code, deleted }: { readonly code: string; readonly deleted: bo
     const session = sessionWith(site);
     const request = createDialogRequest<LargerCode>();
     const place = { pageId: site.homePageId, nodeId: "one", name: "code" };
-    openLargerCode(request, session, place, { item: "Custom Code", field: "HTML" });
+    const about = { item: "Custom Code", field: "HTML", anchors: undefined };
+    openLargerCode(request, session, place, about);
     if (deleted) {
       session.edit("remove", "Deleted Custom Code", (draft) => {
         const home = draft.pages[draft.homePageId];
@@ -41,9 +43,7 @@ function Larger({ code, deleted }: { readonly code: string; readonly deleted: bo
 async function shown(canvasElement: HTMLElement) {
   const page = within(canvasElement.ownerDocument.body);
   const dialog = await page.findByRole("dialog");
-  await waitFor(() => expect(dialog.querySelector(".cm-content")).toBeVisible(), {
-    timeout: 20_000,
-  });
+  await codeEditorsDrawn(dialog);
   return within(dialog);
 }
 

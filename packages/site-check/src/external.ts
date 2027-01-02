@@ -1,4 +1,4 @@
-import { isExternalUrl, type SiteDoc } from "@webforge/model";
+import { type CodeLanguage, isExternalUrl, type SiteDoc } from "@webforge/model";
 import { endsOutsideQuotes } from "./ends-outside-quotes.js";
 
 /**
@@ -558,9 +558,6 @@ export function isAllowed(url: string, allowed: readonly string[]): boolean {
     return trimmed === address || (trimmed.endsWith("/") && address.startsWith(trimmed));
   });
 }
-
-/** The languages a site's own code is written in. */
-export type CodeLanguage = "html" | "css" | "javascript";
 
 const PLACED_IN = {
   html: placedInHtml,

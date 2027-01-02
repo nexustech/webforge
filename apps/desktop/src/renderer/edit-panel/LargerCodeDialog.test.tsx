@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { EditorView } from "@codemirror/view";
+import { startCompletion } from "@codemirror/autocomplete";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorLevelProvider, FieldRenderersProvider } from "@webforge/editor-ui";
 import { testNode } from "@webforge/model/testing";
@@ -9,7 +9,12 @@ import { codeAt } from "../editor/editing/code-edit.js";
 import { EditPanelHost } from "../editor/editing/EditPanelHost.js";
 import { codeField } from "../fields/index.js";
 import { createDialogRequest } from "../shell/dialog-request.js";
-import { editorOf, readyCodeEditor, typeCode } from "../testing/code-editor.test-helper.js";
+import {
+  editorOf,
+  readyCodeEditor,
+  typeCode,
+  typeUndrawn,
+} from "../testing/code-editor.test-helper.js";
 import { CODE_FOR_TEST, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { type LargerCode, largerCodeDialog, openLargerCode } from "./LargerCodeDialog.js";
@@ -38,7 +43,7 @@ describe("the Edit panel's code field (#1223)", () => {
           <EditPanelHost
             session={session}
             flush={vi.fn()}
-            onOpenCode={(place, names) => openLargerCode(request, session, place, names)}
+            onOpenCode={(place, about) => openLargerCode(request, session, place, about)}
           />
         </FieldRenderersProvider>
         <Larger />
@@ -48,15 +53,6 @@ describe("the Edit panel's code field (#1223)", () => {
       codeAt(session, { pageId: site.homePageId, nodeId, name: "code" });
     return { session, code, view: await editorOf() };
   }
-
-  /** What's typed in one go, before the panel is drawn again. */
-  const typeUndrawn = (view: EditorView, text: string) => {
-    const end = view.state.doc.length;
-    view.dispatch({
-      changes: { from: end, insert: text },
-      selection: { anchor: end + text.length },
-    });
-  };
 
   it("shows an Undo back to a text it reported before, though it was typed twice", async () => {
     const { session, code, view } = await panel();
@@ -125,6 +121,28 @@ describe("the Edit panel's code field (#1223)", () => {
     expect(session.history.entries().map((each) => each.label)).toEqual([
       "Changed Custom Code HTML",
     ]);
+  });
+
+  it("suggests larger what it does in the panel: its own page's anchors", async () => {
+    const { session } = await panel();
+    act(() =>
+      session.edit("props", "Added anchors", (draft) => {
+        const [home, other] = Object.values(draft.pages);
+        const anchored = (id: string) => testNode("Section", id, { advanced: { anchorId: id } });
+        home?.doc.content.push(anchored("hours"));
+        other?.doc.content.push(anchored("prices"));
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open in a Larger Editor…" }));
+    await screen.findByRole("dialog", { name: "Custom Code: HTML" });
+    const larger = await editorOf();
+    typeCode(larger, '<a href="#');
+    act(() => {
+      larger.focus();
+      startCompletion(larger);
+    });
+    const options = await screen.findAllByRole("option", undefined, { timeout: 10_000 });
+    expect(options.map((each) => each.textContent)).toEqual(["hoursSection anchor"]);
   });
 
   it("stays open with the code, and says so, once its element has gone", async () => {

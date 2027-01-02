@@ -323,7 +323,9 @@ export type FieldsOptions = {
   /** Shows where an Appearance field's value comes from (CT-3). */
   readonly revealSource?: ((target: string) => void) | undefined;
   /** How a code field follows the site, and opens larger (#1223). */
-  readonly code?: ((name: string) => Pick<FieldSpec<"code">, "follow" | "openLarger">) | undefined;
+  readonly code?:
+    | ((name: string) => Pick<FieldSpec<"code">, "anchors" | "follow" | "openLarger">)
+    | undefined;
 };
 
 /**

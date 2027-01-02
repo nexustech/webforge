@@ -1,6 +1,6 @@
 import { EditPanel, EmptyState, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
-import type { ComponentId } from "@webforge/model";
+import { type ComponentId, pageAnchors } from "@webforge/model";
 import { menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { SquareDashedIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
@@ -8,9 +8,10 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { EditorSession } from "../editor-session.js";
 import { breakpointOf, DEVICES } from "../responsive-value.js";
+import { shownLayout } from "../shared-layout.js";
 import { useComponents, useDocument, useUi } from "../use-document.js";
 import type { ItemRequests } from "../window-services.js";
-import { type CodePlace, followCode } from "./code-edit.js";
+import { type CodeAbout, type CodePlace, followCode } from "./code-edit.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import {
   anchorProblem,
@@ -62,10 +63,8 @@ export type EditPanelHostProps = {
   readonly notice?: (id: ComponentId) => ReactNode;
   /** The Advanced tab's read-only *CSS* of the item (3.14); none without it. */
   readonly itemCss?: ItemCssServices | undefined;
-  /** Opens an element's code in a larger editor (#1223), with its names; no button without it. */
-  readonly onOpenCode?:
-    | ((place: CodePlace, names: { readonly item: string; readonly field: string }) => void)
-    | undefined;
+  /** Opens an element's code in a larger editor (#1223); no button without it. */
+  readonly onOpenCode?: ((place: CodePlace, about: CodeAbout) => void) | undefined;
   /** Each group's heading kept in view while its fields are: a panel in a dialog (H3). */
   readonly stickyHeadings?: boolean | undefined;
   /**
@@ -163,6 +162,17 @@ export function EditPanelHost({
   // A code field belongs to the element it was drawn for, whatever is selected by the time it says
   // what was typed, or hears of a change (#1223).
   const placeOf = (name: string): CodePlace => ({ pageId, nodeId: id, name });
+  // An element on this page alone links to its sections; the Header's and a shared one's show on
+  // other pages too, so theirs are all of the site's.
+  const anchors =
+    target.region === undefined && target.design === undefined && target.inCopy === undefined
+      ? () => {
+          const site = session.history.document.getState();
+          const content = site.pages[pageId]?.doc.content ?? [];
+          const found = pageAnchors(content, site.sharedSections, shownLayout(site, pageId));
+          return [...found].sort();
+        }
+      : undefined;
   const own = fieldsFor(target, {
     library,
     theme,
@@ -176,6 +186,7 @@ export function EditPanelHost({
     openStyle: styleAction?.onSelect,
     revealSource,
     code: (name) => ({
+      anchors,
       follow: (show) => followCode(session, placeOf(name), show),
       openLarger:
         onOpenCode === undefined
@@ -184,6 +195,7 @@ export function EditPanelHost({
               onOpenCode(placeOf(name), {
                 item: component.label,
                 field: component.fields[name]?.label ?? "",
+                anchors,
               }),
     }),
   });

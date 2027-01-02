@@ -5,6 +5,15 @@ import { type FieldTarget, fieldTarget } from "../field-target.js";
 /** A code field of an element on a page, as the canvas shows the element. */
 export type CodePlace = { readonly pageId: PageId; readonly nodeId: string; readonly name: string };
 
+/** What the larger editor (#1223) is told of the code it opens. */
+export type CodeAbout = {
+  /** The element's name and the field's: "Custom Code", "HTML". */
+  readonly item: string;
+  readonly field: string;
+  /** The anchors a link in it can go to, where they aren't all of the site's. */
+  readonly anchors: (() => readonly string[]) | undefined;
+};
+
 /** What changing code needs of the session. */
 type CodeSession = Pick<EditorSession, "history" | "ui" | "library" | "edit" | "codeWritten">;
 

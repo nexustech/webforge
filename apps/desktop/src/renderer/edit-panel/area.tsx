@@ -5,12 +5,10 @@ import { SlidersHorizontalIcon } from "lucide-react";
 import { createStore } from "zustand/vanilla";
 import type { EditPanelPreferences } from "../../shared/ipc/prefs.js";
 import { APPEARANCE_GROUP_ID, LOOK_COMMANDS } from "../clipboard/index.js";
-import { pageAnchors } from "../code-editor/index.js";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { EditPanelHost, type EditPanelHostProps } from "../editor/editing/EditPanelHost.js";
 import { type ItemCssServices, itemCssThrough } from "../editor/editing/ItemCssView.js";
-import { selectedOn } from "../editor/field-target.js";
 import { itemCssApi } from "../editor/item-css.js";
 import { provide } from "../editor/services.js";
 import {
@@ -139,7 +137,6 @@ export const editPanelArea: Area<EditorContext> = {
     // UX-25); a one-off colour offered as one of the person's colours, through the theme's edits,
     // asking as the Theme tab does (TC-3).
     const itemToShow = use(ItemToShow);
-    const trust = use(TrustedCode);
     const renderers = fieldRenderers({
       api,
       session,
@@ -147,20 +144,7 @@ export const editPanelArea: Area<EditorContext> = {
       imagePicks,
       itemToShow,
       createTextEditor,
-      code: {
-        allowListConfirmed: trust.allowListConfirmed,
-        anchors: () => {
-          const site = session.history.document.getState();
-          const { pageId, nodeId } = session.ui.getState();
-          const selected = selectedOn(site, pageId, nodeId);
-          // On this page alone; the Header's and a shared section's show on others too.
-          return selected !== undefined &&
-            selected.home === undefined &&
-            selected.inCopy === undefined
-            ? pageAnchors(site, pageId)
-            : undefined;
-        },
-      },
+      code: { allowListConfirmed: use(TrustedCode).allowListConfirmed },
       toOwn: oneOffToOwn(session, {
         siteWide: use(SiteWide),
         names: use(OwnThemes),
@@ -168,6 +152,7 @@ export const editPanelArea: Area<EditorContext> = {
       }),
     });
     const css = itemCssThrough(api);
+    const trust = use(TrustedCode);
     const drawings = use(OwnDrawings);
     const itemCss = {
       ...css,
@@ -196,7 +181,7 @@ export const editPanelArea: Area<EditorContext> = {
               </>
             )}
             flush={() => engine.flush()}
-            onOpenCode={(place, names) => openLargerCode(larger, session, place, names)}
+            onOpenCode={(place, about) => openLargerCode(larger, session, place, about)}
             // An Appearance field's source shows in the Theme tab, or a kind's look in Theme
             // Studio, which the Theme tab's registration opens (3.12, CT-3).
             revealSource={(target) => panels.show(THEME_PANEL_ID, target)}

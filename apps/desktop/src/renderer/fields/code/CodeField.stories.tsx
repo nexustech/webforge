@@ -3,6 +3,7 @@ import { EditorLevelProvider, type FieldSpec } from "@webforge/editor-ui";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { CODE_FOR_TEST, sessionWith } from "../../testing/fixtures.js";
+import { codeEditorsDrawn } from "../../testing/stories.js";
 import { storyPreloadApi } from "../../testing/story-preload.js";
 import { CodeField } from "./CodeField.js";
 
@@ -62,9 +63,7 @@ function Shown({ code, language, advanced, inPanel }: Args) {
 
 /** Waits until CodeMirror has taken the plain box's place. */
 const editorShown = async (canvasElement: HTMLElement) => {
-  await waitFor(() => expect(canvasElement.querySelector(".cm-content")).toBeVisible(), {
-    timeout: 20_000,
-  });
+  await codeEditorsDrawn(canvasElement);
   await waitFor(() => expect(canvasElement.querySelector("textarea")).toBeNull());
 };
 

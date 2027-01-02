@@ -1,8 +1,7 @@
 import { t } from "@webforge/i18n";
-import type { SiteDoc } from "@webforge/model";
+import type { CodeLanguage, SiteDoc } from "@webforge/model";
 import {
   type AllowedFiles,
-  type CodeLanguage,
   canKeepCopy,
   refusedFiles,
   type UsedSelectors,

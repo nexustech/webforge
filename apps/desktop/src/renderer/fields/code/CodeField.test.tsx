@@ -144,6 +144,17 @@ describe("CodeField (#1223)", () => {
     expect(view.contentDOM.getAttribute("aria-describedby")).toBe("field-problem");
   });
 
+  it("writes the most serious problem under the box, not the first hint", async () => {
+    const code = ".nowhere { color: red }\na { background: url(https://example.com/a.png) }";
+    render(<Field value={code} field={{ kind: "code", label: "HTML", language: "css" }} />);
+    await editorOf();
+    await waitFor(
+      () => expect(document.querySelectorAll(".cm-lintRange").length).toBeGreaterThan(1),
+      { timeout: 10_000 },
+    );
+    expect(screen.getByRole("status").textContent).toMatch(/^Line 2: A file from another website/);
+  });
+
   it("takes a file's mark away as its address is allowed in the form, unless the list isn't the owner's", async () => {
     const code = '<script src="https://cdn.example.com/a.js"></script>';
     const field = { kind: "code", label: "HTML", language: "html" } as const;
@@ -190,9 +201,13 @@ describe("CodeField (#1223)", () => {
     await waitFor(() => expect(completionStatus(view.state)).toBe("active"), { timeout: 10_000 });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeTruthy(), { timeout: 10_000 });
 
+    const heard = vi.fn();
+    document.addEventListener("keydown", heard, { once: true });
     fireEvent.keyDown(view.contentDOM, { key: "Escape" });
     expect(completionStatus(view.state)).toBeNull();
     expect(onOpenChange).not.toHaveBeenCalled();
+    // Nothing else hears it, such as what leaves an element with Escape.
+    expect(heard).not.toHaveBeenCalled();
     fireEvent.keyDown(view.contentDOM, { key: "Escape" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

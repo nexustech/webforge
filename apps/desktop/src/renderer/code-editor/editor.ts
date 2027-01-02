@@ -34,7 +34,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import type { CodeLanguage } from "@webforge/site-check";
+import type { CodeLanguage } from "@webforge/model";
 import { LANGUAGES } from "./languages.js";
 import { type CodeChecks, type CodeMark, refusedMarks } from "./marks.js";
 import type { SiteNames } from "./site-names.js";
@@ -148,16 +148,24 @@ function suggestionsIn(parent: HTMLElement) {
   return tooltips({ parent: beside, tooltipSpace: () => fields.getBoundingClientRect() });
 }
 
-/** Tells `onProblem` the first thing marked, as the marks change or their lines move. */
+/** How serious each kind of mark is: a file that stops the export before a rule nothing matches. */
+const SERIOUS = { error: 3, warning: 2, info: 1, hint: 0 } as const;
+
+/** Tells `onProblem` the first of the most serious marks, as they change or their lines move. */
 const problemListener = (onProblem: (problem: CodeProblem | undefined) => void) =>
   EditorView.updateListener.of(({ state, docChanged, transactions }) => {
     const marked = transactions.some((each) =>
       each.effects.some((effect) => effect.is(setDiagnosticsEffect)),
     );
     if (!marked && !docChanged) return;
-    let first: { readonly from: number; readonly message: string } | undefined;
-    forEachDiagnostic(state, ({ message }, from) => {
-      if (first === undefined || from < first.from) first = { from, message };
+    let first:
+      | { readonly from: number; readonly message: string; readonly rank: number }
+      | undefined;
+    forEachDiagnostic(state, ({ message, severity }, from) => {
+      const rank = SERIOUS[severity];
+      if (first === undefined || rank > first.rank || (rank === first.rank && from < first.from)) {
+        first = { from, message, rank };
+      }
     });
     onProblem(first && { line: state.doc.lineAt(first.from).number, message: first.message });
   });
@@ -184,7 +192,7 @@ export type EditorOptions = {
   readonly onProblem?: ((problem: CodeProblem | undefined) => void) | undefined;
 };
 
-/** The first thing marked in the code: the line it's on, from 1, and why. */
+/** The first of the most serious things marked in the code: the line it's on, from 1, and why. */
 export type CodeProblem = { readonly line: number; readonly message: string };
 
 /** The code editor in the page, and how to update it and take it away. */
@@ -265,14 +273,21 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
       ],
     }),
   });
-  // A dialog hears Esc first, and leaves it to open suggestions (`DialogContent`), having taken it.
-  // CodeMirror passes over a key that's been taken, so its box hears this one itself.
-  view.contentDOM.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && event.defaultPrevented) closeCompletion(view);
-  });
+  // Esc closes open suggestions and nothing else. Heard on the window, as a dialog hears it on the
+  // document, before the editor would.
+  const page = parent.ownerDocument.defaultView;
+  const onEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.target !== view.contentDOM) return;
+    if (!closeCompletion(view)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  page?.addEventListener("keydown", onEscape, { capture: true });
   return {
     view,
-    setCode(code) {
+    setCode(given) {
+      // The editor's lines end in \n whatever the code's did: an AI app's can end in \r\n.
+      const code = given.replace(/\r\n?/g, "\n");
       const current = view.state.doc.toString();
       if (current === code) return;
       // Only the part that differs is replaced, so the caret stays where it was around it.
@@ -316,6 +331,9 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
       });
       view.focus();
     },
-    destroy: () => view.destroy(),
+    destroy() {
+      page?.removeEventListener("keydown", onEscape, { capture: true });
+      view.destroy();
+    },
   };
 }

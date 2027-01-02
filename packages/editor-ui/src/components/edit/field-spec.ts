@@ -1,4 +1,5 @@
 import type { DisabledReasonText } from "@webforge/i18n";
+import type { CodeLanguage } from "@webforge/model";
 import type { ComponentType } from "react";
 import type { SelectOption } from "../ui/select.js";
 import type { SecretKind } from "./password-input.js";
@@ -130,7 +131,7 @@ type FieldSpecs = {
   /** Drawn by the app: code (fields/code/, #1223). */
   readonly code: {
     /** What it's written in, which says how it's coloured, what's suggested and what's marked. */
-    readonly language: "css" | "html" | "javascript";
+    readonly language: CodeLanguage;
     /**
      * Calls `show` with the code as the site has it now, then each time the site changes it (Undo,
      * an AI app), at once, not at the next drawing. Returns how to stop. Left out in a form, where
@@ -146,6 +147,8 @@ type FieldSpecs = {
      * a mark goes as its address is added.
      */
     readonly allowed?: readonly string[] | undefined;
+    /** The anchors a link in the code can go to, where they aren't all of the site's. */
+    readonly anchors?: (() => readonly string[]) | undefined;
   };
   /**
    * Drawn by the app: one of the theme's colours (the Theme tab, 2.3a), and what it says about the

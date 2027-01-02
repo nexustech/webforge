@@ -5,11 +5,12 @@ import {
   type FormSpec,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { useState } from "react";
 import { z } from "zod";
-import { type CodePlace, codeAt, writeCode } from "../editor/editing/code-edit.js";
+import { type CodeAbout, type CodePlace, codeAt, writeCode } from "../editor/editing/code-edit.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import { useOpeningState } from "../shell/command-dialog.js";
 import type { DialogRequest } from "../shell/dialog-request.js";
+import { useLastShown } from "../shell/last-shown.js";
 
 /** The code open in the larger editor (#1223): where it is, what it's called, and its text then. */
 export type LargerCode = {
@@ -18,6 +19,7 @@ export type LargerCode = {
   readonly title: string;
   readonly label: string;
   readonly code: string;
+  readonly anchors: CodeAbout["anchors"];
 };
 
 /** What opens the larger editor on `place`; nothing once its element has gone. */
@@ -25,19 +27,30 @@ export function openLargerCode(
   request: DialogRequest<LargerCode>,
   session: EditorSession,
   place: CodePlace,
-  names: { readonly item: string; readonly field: string },
+  { item, field, anchors }: CodeAbout,
 ): void {
   const code = codeAt(session, place);
   if (code === undefined) return;
-  request.open({ place, title: t("codeEditor.larger.title", names), label: names.field, code });
+  const title = t("codeEditor.larger.title", { item, field });
+  request.open({ place, title, label: field, code, anchors });
 }
 
 type Values = { readonly code: string };
 
 const schema = z.strictObject({ code: z.string() });
 
-const specOf = (label: string): FormSpec<Values, Values> => ({
-  fields: [{ kind: "code", name: "code", label, language: "html", large: true, optional: false }],
+const specOf = ({ label, anchors }: LargerCode): FormSpec<Values, Values> => ({
+  fields: [
+    {
+      kind: "code",
+      name: "code",
+      label,
+      language: "html",
+      large: true,
+      anchors,
+      optional: false,
+    },
+  ],
   schema,
   toModel: (values) => values,
 });
@@ -60,14 +73,9 @@ export function largerCodeDialog({
 }) {
   return function LargerCodeDialog() {
     const open = request.useOpen();
-    // What it last had, kept while the dialog closes.
-    const [shown, setShown] = useState(open?.value);
-    const [refused, setRefused] = useState<{ readonly message: string }>();
-    if (open !== null && open.value !== shown) {
-      setShown(open.value);
-      setRefused(undefined);
-    }
-    if (shown === undefined) return null;
+    const shown = useLastShown(open?.value ?? null);
+    const [refused, setRefused] = useOpeningState<{ readonly message: string }>(open);
+    if (shown === null) return null;
     return (
       <FieldRenderersProvider renderers={renderers}>
         <FormDialog
@@ -76,7 +84,7 @@ export function largerCodeDialog({
           title={shown.title}
           description={t("codeEditor.larger.description")}
           confirm={t("codeEditor.larger.save")}
-          spec={specOf(shown.label)}
+          spec={specOf(shown)}
           initial={{ code: shown.code }}
           refused={refused}
           onSave={({ code }) => {

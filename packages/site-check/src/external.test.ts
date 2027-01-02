@@ -1,7 +1,7 @@
+import type { CodeLanguage } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import {
   type AllowedFiles,
-  type CodeLanguage,
   canKeepCopy,
   cssResources,
   htmlResources,

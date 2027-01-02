@@ -30,7 +30,7 @@ async function codeInPanel(app: Parameters<typeof chooseFromMenu>[0], page: Page
 
 test("shows Custom Code's HTML on the page as it's typed, and undoes it", async ({ app, page }) => {
   const { html, promo } = await codeInPanel(app, page);
-  const { undoSteps, right } = editor(page);
+  const { left, right, undoSteps } = editor(page);
   await expect(html).toHaveText('<p class="promo">Sale</p>');
 
   // Between "Sale" and the tag that closes it.
@@ -46,6 +46,17 @@ test("shows Custom Code's HTML on the page as it's typed, and undoes it", async 
   await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect(promo).toHaveText("Sale on today");
 
+  // Suggestions in the panel show whole, and Escape closes them alone: the element stays selected.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("<se", { delay: 10 });
+  const suggestions = page.getByRole("listbox", { name: /completions/i });
+  await expect(suggestions).toBeVisible();
+  await expect(suggestions).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(suggestions).toHaveCount(0);
+  await expect(html).toBeFocused();
+  for (const _ of "<se") await page.keyboard.press("Backspace");
+
   // A tag left open is marked, and written under the box, once its line is left.
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
@@ -55,7 +66,8 @@ test("shows Custom Code's HTML on the page as it's typed, and undoes it", async 
   await page.keyboard.press("Tab");
   await expect(html).not.toBeFocused();
   await expect(problem).toBeVisible();
-  await expect(undoSteps.filter({ hasText: "Changed Custom Code HTML" }).first()).toBeAttached();
+  await left.getByRole("tab", { name: "Undo History" }).click();
+  await expect(undoSteps.first()).toHaveText("Changed Custom Code HTML");
 });
 
 test("edits it larger: Esc closes its suggestions first, and Save is one step", async ({

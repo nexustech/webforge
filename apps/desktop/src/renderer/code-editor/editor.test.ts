@@ -98,6 +98,25 @@ describe("createEditor (#1223)", () => {
     );
   });
 
+  it("shows code with Windows line ends as it is, with no line added", () => {
+    const code = "<p>\r\none\r\ntwo\r\n</p>";
+    const { editor, typed } = open(code, { language: "html" });
+    editor.view.dispatch({ selection: { anchor: 5 } });
+
+    // As the site says it again each time anything on it changes.
+    editor.setCode(code);
+
+    expect(editor.view.state.doc.toString()).toBe("<p>\none\ntwo\n</p>");
+    expect(editor.view.state.selection.main.head).toBe(5);
+    expect(typed).toEqual([]);
+  });
+
+  it("says it's in the Tab order, so its scrolling box has something to focus", () => {
+    const { editor } = open(".a {}");
+
+    expect(editor.view.contentDOM.getAttribute("tabindex")).toBe("0");
+  });
+
   it("fills the height its parent has, and scrolls inside it", () => {
     const { editor } = open(".a {}");
 

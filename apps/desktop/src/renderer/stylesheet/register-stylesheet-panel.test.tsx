@@ -3,61 +3,22 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
-import { scaledTestTimeout } from "@webforge/test-utils/vitest";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createStore } from "zustand/vanilla";
-import type { WebforgeApi } from "../../shared/webforge-api.js";
-import { CodeEditor } from "../code-editor/index.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
-import { fakePreloadApi } from "../testing/preload.js";
-import { registerStylesheetPanel, STYLESHEET_PANEL_ID } from "./register-stylesheet-panel.js";
+import { readyCodeEditor } from "../testing/code-editor.test-helper.js";
+import { stylesheetPanelForTest } from "../testing/stylesheet-panel.test-helper.js";
+import { STYLESHEET_PANEL_ID } from "./register-stylesheet-panel.js";
 
 afterEach(cleanup);
 
-// CodeMirror loads with the panel. Loaded once here, so no test waits on the import, which a busy
-// run can take seconds over; the editor is still drawn after the panel, so each test waits for it.
-beforeAll(async () => {
-  const nothing = { variables: [], classes: [], ids: [] };
-  render(
-    <CodeEditor
-      code=""
-      language="css"
-      label="First"
-      onChange={() => undefined}
-      names={() => nothing}
-    />,
-  );
-  await screen.findByRole("textbox", { name: "First" }, { timeout: 30_000 });
-  cleanup();
-}, scaledTestTimeout(60_000));
+readyCodeEditor();
 
 /** The panel's editor, once CodeMirror has drawn it. */
 const findEditor = () => screen.findByRole("textbox", { name: "Stylesheet (custom.css)" });
 
-/** The panel as the area registers it, in `level` mode. */
-function setUp(level: "simple" | "advanced", canvas: Partial<WebforgeApi["canvas"]> = {}) {
-  const session = sessionWith();
-  const { panels, commands } = registriesForTest();
-  const preferences = preferencesForTest({
-    preferences: { editorLevel: level },
-  });
-  const show = vi.spyOn(panels, "show");
-  const api = fakePreloadApi({ canvas });
-  const remove = registerStylesheetPanel({
-    session,
-    panels,
-    commands,
-    preferences,
-    canvas: () => api.canvas,
-    allowListConfirmed: createStore(() => false),
-  });
-  return { session, panels, commands, preferences, show, remove };
-}
-
 describe("registerStylesheetPanel (CT-8, 6.8)", () => {
   it("puts the Stylesheet panel in the drawer in Advanced mode, and removes it", () => {
-    const { panels, remove } = setUp("advanced");
+    const { panels, remove } = stylesheetPanelForTest("advanced");
 
     expect(panels.list()).toEqual([
       expect.objectContaining({
@@ -72,7 +33,7 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
   });
 
   it("shows the panel from Site › Stylesheet, there only in Advanced mode (#1016)", () => {
-    const { commands, preferences, show } = setUp("simple");
+    const { commands, preferences, show } = stylesheetPanelForTest("simple");
     const ids = () => commands.list().map((command) => command.id);
 
     // Not in Simple mode's menus or command box at all, nor its CSS-only commands.
@@ -95,7 +56,7 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
   });
 
   it("draws the site's stylesheet in a code editor, with the buttons off until something is selected", async () => {
-    const { panels, session } = setUp("advanced");
+    const { panels, session } = stylesheetPanelForTest("advanced");
     act(() =>
       session.edit("props", "Edited site CSS", (draft) => {
         draft.code.css = ".hero { color: red; }";
@@ -120,7 +81,7 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
   });
 
   it("marks a rule nothing matches once the site's pages are read, without a key pressed (#1223)", async () => {
-    const { panels, session } = setUp("advanced");
+    const { panels, session } = stylesheetPanelForTest("advanced");
     act(() =>
       session.edit("props", "Edited site CSS", (draft) => {
         draft.code.css = ".nowhere { color: red; }";
@@ -140,7 +101,7 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
 
   it("turns both buttons off while a look is being moved, saying why, and on again after (#3213)", async () => {
     let answer: () => void = () => undefined;
-    const { panels, session, commands } = setUp("advanced", {
+    const { panels, session, commands } = stylesheetPanelForTest("advanced", {
       itemHtml: () =>
         new Promise((_, reject) => {
           answer = () => reject(new Error("gone"));
@@ -176,7 +137,7 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
   });
 
   it("puts the caret in a targeted rule once, not again when the panel reopens after Undo", async () => {
-    const { panels, session, commands } = setUp("advanced");
+    const { panels, session, commands } = stylesheetPanelForTest("advanced");
     const home = session.history.document.getState().homePageId;
     const [first] = session.history.document.getState().pages[home]?.doc.content ?? [];
     if (first === undefined) throw new Error("Nothing on the home page");
@@ -222,7 +183,10 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
     async (id, words) => {
       const said = vi.spyOn(toast, "error").mockImplementation(() => "");
       const fails = () => Promise.reject(new Error("gone"));
-      const { session, commands } = setUp("advanced", { classCss: fails, itemHtml: fails });
+      const { session, commands } = stylesheetPanelForTest("advanced", {
+        classCss: fails,
+        itemHtml: fails,
+      });
       const home = session.history.document.getState().homePageId;
       const [first] = session.history.document.getState().pages[home]?.doc.content ?? [];
       if (first === undefined) throw new Error("Nothing on the home page");

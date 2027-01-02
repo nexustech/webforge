@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n";
 import { imageChangeOf } from "@webforge/model";
 
 /**
- * How an undo step names the field of `item` a change set, lower-case as in "Changed Hero title"; an abbreviation (HTML) stays as it is.
+ * How an undo step names the field of `item` a change set, lower-case as in "Changed Hero title".
  * An image field is named by what the change set (#1370): its alt text when only that changed
  * ("Changed Hero alt text"), else the field, called "picture" where it is named like its element,
  * so an Image's picture is "Changed Image picture" and not "Changed Image image". `before` and

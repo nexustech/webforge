@@ -332,11 +332,8 @@ export function createEditPanelController(
       changeLink(where, name, field, reported);
       return;
     }
-    if (field.kind === "code") {
-      if (typeof reported !== "string") return;
-      changeCode({ pageId, nodeId: live.id, name }, reported);
-      return;
-    }
+    // Code is the element's it was drawn for, and the owner's own: only `writeCode` takes it.
+    if (field.kind === "code") return;
     // Rich text can bring the anchor of a section it now links to, for the same step (#2853).
     const { text: value, anchor } =
       field.kind === "richtext" ? richTextChange(reported) : { text: reported };

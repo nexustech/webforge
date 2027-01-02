@@ -24,7 +24,7 @@ export type FieldRendererContext = {
    */
   readonly createTextEditor: (options: TextEditorOptions) => TextEditor;
   /** What the code fields read of the site besides the session, for their marks (#1223). */
-  readonly code: Pick<CodeFactsSource, "allowListConfirmed" | "anchors">;
+  readonly code: Pick<CodeFactsSource, "allowListConfirmed">;
   /** How a colour field makes a one-off one of the person's colours (TC-3), where it can. */
   readonly toOwn?: OneOffToOwn | undefined;
 };

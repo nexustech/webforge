@@ -27,13 +27,15 @@ export async function editorOf(name = "HTML"): Promise<EditorView> {
   );
 }
 
-/** Types `text` at the end of `view`'s code, as the person does. */
-export const typeCode = (view: EditorView, text: string) =>
-  act(() => {
-    const end = view.state.doc.length;
-    view.dispatch({
-      changes: { from: end, insert: text },
-      selection: { anchor: end + text.length },
-      userEvent: "input.type",
-    });
+/** Types `text` at the end of `view`'s code, as the person does, before anything is drawn again. */
+export function typeUndrawn(view: EditorView, text: string): void {
+  const end = view.state.doc.length;
+  view.dispatch({
+    changes: { from: end, insert: text },
+    selection: { anchor: end + text.length },
+    userEvent: "input.type",
   });
+}
+
+/** {@link typeUndrawn}, and what it changes drawn. */
+export const typeCode = (view: EditorView, text: string) => act(() => typeUndrawn(view, text));

@@ -3,6 +3,7 @@ import {
   cn,
   describedBy,
   type FieldRendererProps,
+  type FieldSpec,
   Textarea,
   useEditorLevel,
 } from "@webforge/editor-ui";
@@ -27,6 +28,8 @@ export function CodeField(props: CodeFieldProps) {
 
 /** The height of each box, drawn plain or by the editor: in a panel or a form, or in a dialog. */
 const HEIGHT = { field: "h-48", large: "h-[min(26rem,50dvh)]" } as const;
+
+const heightOf = ({ large }: FieldSpec<"code">) => (large === true ? HEIGHT.large : HEIGHT.field);
 
 /** The code in a monospace box: not spell-checked or corrected, its lines unwrapped. */
 function PlainBox({
@@ -56,10 +59,7 @@ function PlainBox({
       spellCheck={false}
       autoCapitalize="off"
       autoCorrect="off"
-      className={cn(
-        "block resize-y py-1.5 font-mono text-xs leading-relaxed",
-        field.large === true ? HEIGHT.large : HEIGHT.field,
-      )}
+      className={cn("block resize-y py-1.5 font-mono text-xs leading-relaxed", heightOf(field))}
       value={typeof value === "string" ? value : ""}
       onChange={(event) => onChange(event.target.value)}
     />
@@ -75,7 +75,7 @@ function SiteCode({ source, ...props }: CodeFieldProps) {
   const standIn = useRef<HTMLTextAreaElement>(null);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState<CodeProblem>();
-  const facts = useCodeFacts(source, field.allowed);
+  const facts = useCodeFacts(source, field);
   useLabelFocus(id, labelId, !ready);
   const problemId = `${id}-problem`;
   const description = describedBy(problem === undefined ? undefined : problemId, errorId, helpId);
@@ -98,7 +98,6 @@ function SiteCode({ source, ...props }: CodeFieldProps) {
             ...(errorId === undefined ? {} : { "aria-invalid": "true" }),
           }}
           follow={field.follow}
-          ownUndo={field.follow === undefined}
           standIn={standIn}
           onReady={() => setReady(true)}
           onChange={onChange}
@@ -110,7 +109,7 @@ function SiteCode({ source, ...props }: CodeFieldProps) {
             ready
               ? cn(
                   "resize-y overflow-hidden rounded-sm border border-control-edge",
-                  field.large === true ? HEIGHT.large : HEIGHT.field,
+                  heightOf(field),
                 )
               : // Not hidden: it takes the focus from the plain box, which then goes.
                 "h-0 overflow-hidden"

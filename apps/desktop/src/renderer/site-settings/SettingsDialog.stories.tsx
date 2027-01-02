@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EditorLevelProvider } from "@webforge/editor-ui";
-import { expect, waitFor } from "storybook/test";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
@@ -12,6 +11,7 @@ import {
   preferencesForTest,
   sessionWith,
 } from "../testing/fixtures.js";
+import { codeEditorsDrawn } from "../testing/stories.js";
 import { storyPreloadApi } from "../testing/story-preload.js";
 import { siteCodePart } from "./code-part.js";
 import { siteSettingsPart } from "./site-part.js";
@@ -110,10 +110,5 @@ export const CustomCode: Story = {
       </EditorLevelProvider>
     ),
   ],
-  play: async ({ canvasElement }) => {
-    const { body } = canvasElement.ownerDocument;
-    await waitFor(() => expect(body.querySelectorAll(".cm-content")).toHaveLength(4), {
-      timeout: 20_000,
-    });
-  },
+  play: async ({ canvasElement }) => codeEditorsDrawn(canvasElement.ownerDocument.body, 4),
 };

@@ -4,7 +4,7 @@ import { javascript, javascriptLanguage } from "@codemirror/lang-javascript";
 import { syntaxTree } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
-import type { CodeLanguage } from "@webforge/site-check";
+import type { CodeLanguage } from "@webforge/model";
 import { cssMarks, cssSiteCompletion } from "./css-language.js";
 import { htmlSiteCompletion, scriptSiteCompletion, unclosedTags } from "./html-language.js";
 import type { CodeChecks, CodeMark } from "./marks.js";

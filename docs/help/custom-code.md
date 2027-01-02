@@ -30,7 +30,7 @@ In Advanced mode, each box for code numbers its lines and colours its parts, and
 
 Choose a suggestion with the arrow keys and Enter, or press Esc to close them. Ctrl+Space shows them when you want them.
 
-It underlines what may be wrong, and writes the first problem under the box with its line:
+It underlines what may be wrong, and writes the most serious one under the box with its line:
 
 - a tag that isn't closed, such as a `<div>` without its `</div>`. It waits until you leave the line;
 - a file from another website: [Site Check](site-check.md) would stop your site being exported with it. The mark goes once you allow its address in Settings;

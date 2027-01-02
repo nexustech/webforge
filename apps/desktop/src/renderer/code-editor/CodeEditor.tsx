@@ -1,5 +1,5 @@
 import { cn } from "@webforge/editor-ui";
-import type { CodeLanguage } from "@webforge/site-check";
+import type { CodeLanguage } from "@webforge/model";
 import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { reportFailure } from "../log.js";
 import type { CodeProblem, Editor } from "./editor.js";
@@ -19,11 +19,6 @@ export type CodeEditorProps = {
   readonly label?: string | undefined;
   /** Its box's other attributes: its id, the label that names it and what describes it. */
   readonly attributes?: Readonly<Record<string, string>> | undefined;
-  /**
-   * Whether Undo and Redo are its own, for code saved only when asked, as in a dialog. Otherwise
-   * they're the window's.
-   */
-  readonly ownUndo?: boolean | undefined;
   /**
    * A plain box with the same code, drawn by the caller until {@link CodeEditorProps.onReady}: the
    * person can type while the editor loads, or if it can't. The editor takes over what was typed,
@@ -61,15 +56,14 @@ export type CodeEditorProps = {
 };
 
 /**
- * A code editor for the site's own code (CT-8, #1223): the Stylesheet's, and the code fields'. It fills the height it's
- * given and scrolls inside it.
+ * A code editor for the site's own code (CT-8, #1223): the Stylesheet's, and the code fields'. It
+ * fills the height it's given and scrolls inside it.
  */
 export function CodeEditor({
   code,
   language,
   label,
   attributes,
-  ownUndo = false,
   standIn,
   onReady,
   follow,
@@ -93,7 +87,7 @@ export function CodeEditor({
   const first = useEffectEvent(() => ({
     code,
     attributes: named,
-    ownUndo,
+    ownUndo: follow === undefined,
     checked: checks !== undefined,
     tells: onProblem !== undefined,
   }));

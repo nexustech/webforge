@@ -2,11 +2,8 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { afterEach, expect, it } from "vitest";
-import { createStore } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
-import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
-import { fakePreloadApi } from "../testing/preload.js";
-import { registerStylesheetPanel } from "./register-stylesheet-panel.js";
+import { stylesheetPanelForTest } from "../testing/stylesheet-panel.test-helper.js";
 
 afterEach(cleanup);
 
@@ -15,23 +12,11 @@ it(
   async () => {
     type Listed = Awaited<ReturnType<WebforgeApi["canvas"]["classCatalogue"]>>;
     let arrive: (listed: Listed) => void = () => undefined;
-    const api = fakePreloadApi({
-      canvas: {
-        classCatalogue: () =>
-          new Promise<Listed>((resolve) => {
-            arrive = resolve;
-          }),
-      },
-    });
-    const session = sessionWith();
-    const { panels, commands } = registriesForTest();
-    registerStylesheetPanel({
-      session,
-      panels,
-      commands,
-      preferences: preferencesForTest({ preferences: { editorLevel: "advanced" } }),
-      canvas: () => api.canvas,
-      allowListConfirmed: createStore(() => false),
+    const { session, panels } = stylesheetPanelForTest("advanced", {
+      classCatalogue: () =>
+        new Promise<Listed>((resolve) => {
+          arrive = resolve;
+        }),
     });
     act(() =>
       session.edit("props", "Edited site CSS", (draft) => {

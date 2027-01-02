@@ -1,8 +1,10 @@
+import type { FieldSpec } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
+import { emitter } from "@webforge/model/emitter";
 import { allowedFilesOf } from "@webforge/site-check";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
-import { type CodeChecks, createSiteFacts, type SiteNames } from "../../code-editor/index.js";
+import { type CodeChecks, type SiteNames, siteFactsOf } from "../../code-editor/index.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { useDocument } from "../../editor/use-document.js";
 import { useClassCatalogue } from "../classes/class-catalogue.js";
@@ -14,8 +16,6 @@ export type CodeFactsSource = {
   readonly canvas: () => CanvasApi;
   /** Whether the owner has confirmed the addresses Settings allow (#649). */
   readonly allowListConfirmed: ReadonlyStore<boolean>;
-  /** The anchors a link in the code can go to, where they aren't all of the site's. */
-  readonly anchors?: (() => readonly string[] | undefined) | undefined;
 };
 
 /** What a code editor suggests, and what its checks read, as the site is when it asks. */
@@ -28,25 +28,23 @@ export type CodeFacts = {
 
 /**
  * The open site for a code editor (#1223): the Stylesheet's, and each code field's. What was marked is
- * checked again whenever anything the checks read has changed: every page read, the list of classes
- * and variables come, the theme, the pages, the allowed addresses or the files kept with the site.
+ * checked again whenever anything the checks read has changed: the allowed addresses or the files
+ * kept with the site and, for CSS alone, the theme, the pages, every page read, and the list of
+ * classes and variables come. So typing HTML doesn't read the whole site again at each pause.
  * `allowed` are a form's addresses in place of the site's, before they're saved.
  */
 export function useCodeFacts(
-  { session, canvas, allowListConfirmed, anchors }: CodeFactsSource,
-  allowed?: readonly string[],
+  { session, canvas, allowListConfirmed }: CodeFactsSource,
+  { language, allowed, anchors }: Pick<FieldSpec<"code">, "language" | "allowed" | "anchors">,
 ): CodeFacts {
-  const [facts] = useState(() => createSiteFacts(session));
+  const facts = siteFactsOf(session);
   const theme = useDocument(session, (site) => site.theme);
   // One that can't be listed only leaves its classes out of what completion offers.
   const { catalogue } = useClassCatalogue(canvas, theme);
-  const asking = useRef(new Set<() => void>());
-  const checkAgain = () => {
-    for (const changed of asking.current) changed();
-  };
+  const [checkAgain] = useState(() => emitter());
   const typed = allowed?.join("\n");
   // biome-ignore lint/correctness/useExhaustiveDependencies: what the checks read, not this effect.
-  useEffect(checkAgain, [catalogue, typed]);
+  useEffect(() => checkAgain.emit(), [catalogue, typed]);
 
   const names = () => {
     const all = facts.read(catalogue).names;
@@ -54,33 +52,37 @@ export function useCodeFacts(
   };
   const checks = (): CodeChecks => {
     const site = session.history.document.getState();
-    const { names, used } = facts.read(catalogue);
-    const files = allowedFilesOf(site, allowListConfirmed.getState());
+    const { settings } = site;
+    // What only a stylesheet's checks read, as it takes the whole site.
+    const read = language === "css" ? facts.read(catalogue) : undefined;
+    const listed =
+      allowed === undefined
+        ? settings.allowedExternalUrls
+        : allowed.map((url) => url.trim()).filter((url) => url !== "");
     return {
       site,
-      variables: names.variables,
-      used,
+      variables: read?.names.variables ?? [],
+      used: read?.used,
       // A list that came with someone else's file counts only once it's confirmed, as its additions.
-      allowed:
-        allowed === undefined || !allowListConfirmed.getState()
-          ? files
-          : { ...files, allowed: allowed.map((url) => url.trim()).filter((url) => url !== "") },
+      allowed: allowedFilesOf(
+        { ...site, settings: { ...settings, allowedExternalUrls: listed } },
+        allowListConfirmed.getState(),
+      ),
       components: session.catalogue(),
     };
   };
   const followChecks = (changed: () => void) => {
-    asking.current.add(changed);
     const read = () => {
       const { theme, pages, layout, sharedSections, collections, code, settings } =
         session.history.document.getState();
-      return [
-        ...[theme, pages, layout, sharedSections, collections, code.bundled],
-        settings.allowedExternalUrls,
-      ];
+      const files = [code.bundled, settings.allowedExternalUrls];
+      return language === "css"
+        ? [...files, theme, pages, layout, sharedSections, collections]
+        : files;
     };
     let before = read();
     const stops = [
-      facts.subscribe(changed),
+      checkAgain.add(changed),
       allowListConfirmed.subscribe(changed),
       session.history.document.subscribe(() => {
         const now = read();
@@ -88,9 +90,11 @@ export function useCodeFacts(
         before = now;
         changed();
       }),
+      ...(language === "css" ? [facts.subscribe(changed)] : []),
     ];
+    // The pages' classes start to be read, for the first suggestion.
+    facts.read(catalogue);
     return () => {
-      asking.current.delete(changed);
       for (const stop of stops) stop();
     };
   };

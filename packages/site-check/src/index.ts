@@ -17,7 +17,6 @@ export {
 export {
   type AllowedFiles,
   allowedFilesOf,
-  type CodeLanguage,
   canKeepCopy,
   refusedFiles,
   tagResources,
