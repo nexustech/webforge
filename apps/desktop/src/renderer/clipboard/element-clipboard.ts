@@ -272,8 +272,7 @@ function footerPasteTarget(
 
 /**
  * The anchors an element pasted into the Footer may not repeat (#1335): those of every page that
- * shows it, each with its linked copies', the Header's and the Footer's, as the Edit panel takes
- * them for an element of the Footer.
+ * shows it, each with its linked copies', the Header's and the Footer's.
  */
 function footerAnchors(site: SiteDoc): Set<string> {
   const taken = pageAnchors([], site.sharedSections, site.layout);

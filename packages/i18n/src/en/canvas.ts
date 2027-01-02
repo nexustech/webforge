@@ -396,6 +396,11 @@ export const canvas = {
   "editPanel.advanced.anchorIdInvalid":
     "Use lowercase letters, digits and single hyphens, starting with a letter",
   "editPanel.advanced.anchorIdTaken": "Another element on this page already uses this anchor",
+  // For an element other pages show too, such as the Header. {page}: a page's title.
+  "editPanel.advanced.anchorIdTakenOnPage": "Another element on “{page}” already uses this anchor",
+  // {name}: a Blog's name.
+  "editPanel.advanced.anchorIdTakenInDesign":
+    "Another element in the design of “{name}” already uses this anchor",
   "editPanel.advanced.attributes": "Attributes",
   "editPanel.advanced.attribute": "Attribute",
   "editPanel.advanced.attributeName": "Name",

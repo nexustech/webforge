@@ -1,4 +1,4 @@
-import { ownDrawingKey, type PageEntry, type SiteDoc } from "@webforge/model";
+import { changeAnchor, ownDrawingKey, type PageEntry, type SiteDoc } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { checkSite } from "@webforge/site-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -198,6 +198,26 @@ describe("the notice of the links a step leaves behind (#2873)", () => {
       expect(listed(session)).toBe(before);
     },
   );
+
+  it("stays when the anchor changes of a section set to Don't publish, until it's shown (#3225)", () => {
+    const session = sessionWith(linkedSite());
+    const { texts } = notices(session);
+    setLayerHidden(session, "prices", true);
+    const [said] = texts();
+
+    change(session, (draft) => {
+      const element = { on: draft.homePageId, nodeId: "prices" };
+      expect(changeAnchor(draft, site(session), element, "our-prices")).toBe(true);
+    });
+    settle();
+    // Its links go with it, and still to what the website leaves out.
+    expect(said?.[1]).toMatch(/^6 links/);
+    expect(texts()).toEqual([said]);
+
+    setLayerHidden(session, "prices", false);
+    settle();
+    expect(texts()).toEqual([]);
+  });
 
   it("leaves a delete that no link went to its ordinary notice, and any other step none", () => {
     const session = sessionWith(linkedSite());

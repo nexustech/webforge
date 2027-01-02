@@ -1,5 +1,12 @@
 export type { ImageConversion } from "./added-image.js";
 export { addedImage, lighterSize, looksLikeWebp } from "./added-image.js";
+export {
+  anchorClashes,
+  anchorTaken,
+  changeAnchor,
+  mapMenuItemLinks,
+  mapPageLinks,
+} from "./anchor-links.js";
 export type { BindableSetting, Bindings } from "./bindings.js";
 export {
   bindableSettingSchema,
@@ -35,6 +42,7 @@ export {
   eachLink,
   findBrokenLinks,
   findUnpublishedLinks,
+  type KeptElement,
   type LinkItem,
   linkEnd,
   linksOf,
@@ -342,6 +350,8 @@ export {
   findNode,
   findParent,
   isChildList,
+  nodeAtPath,
+  nodePath,
   nodesIn,
   removeNode,
   slotFieldsOf,
@@ -409,7 +419,7 @@ export {
   resolveResponsive,
   withoutEmptyOverrides,
 } from "./responsive.js";
-export type { RichTextLink } from "./rich-text-links.js";
+export type { MovePageLink, RichTextLink } from "./rich-text-links.js";
 export {
   RICH_TEXT_FILE_LINK,
   RICH_TEXT_LIST_LINK,

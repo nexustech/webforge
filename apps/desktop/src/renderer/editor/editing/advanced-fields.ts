@@ -51,12 +51,12 @@ function newAttributeName(taken: readonly string[]): string {
 
 /**
  * The Advanced tab's fields for a node's `advanced`. Each text field accepts only what a site file
- * accepts (see `nodeAdvancedSchema`), so nothing invalid can be stored, and the anchor none of
- * `takenAnchors`: the other elements' on the page, so links to it reach one place.
+ * accepts (see `nodeAdvancedSchema`), so nothing invalid can be stored, and the anchor none that
+ * `anchorProblem` says something else has, so links to it reach one place.
  */
 export function advancedFields(
   advanced: NodeAdvanced | undefined,
-  takenAnchors: readonly string[] = [],
+  anchorProblem: (anchor: string) => string | undefined = () => undefined,
 ): EditPanelField[] {
   const attributes = Object.entries(advanced?.attributes ?? {});
   const names = attributes.map(([name]) => name);
@@ -82,11 +82,11 @@ export function advancedFields(
       placeholder: t("editPanel.advanced.anchorIdPlaceholder"),
       value: advanced?.anchorId ?? "",
       validate: (value) =>
-        value !== "" && !anchorIdSchema.safeParse(value).success
-          ? t("editPanel.advanced.anchorIdInvalid")
-          : takenAnchors.includes(value)
-            ? t("editPanel.advanced.anchorIdTaken")
-            : undefined,
+        value === ""
+          ? undefined
+          : anchorIdSchema.safeParse(value).success
+            ? anchorProblem(value)
+            : t("editPanel.advanced.anchorIdInvalid"),
     },
     {
       name: ADVANCED_FIELDS.attributes,
