@@ -131,7 +131,7 @@ function filled(components: Components, type: string, own: Props = {}): NodeDoc 
   if (def === undefined) throw new Error(`There's no component ${type}`);
   const props: NodeDoc["props"] = { ...def.defaults, id: "", ...FILLED[type], ...own };
   for (const [name, field] of Object.entries(def.fields)) {
-    // A Background's picture is #3026's check, in the exported pages.
+    // A Background's picture changes the text on it: two drawings of their own have one.
     if (field.kind === "media" && name !== "backgroundImage")
       props[name] = { mediaId: SHOP, alt: "Our shop front" };
     if (field.kind === "link") props[name] = LINK;
@@ -210,6 +210,16 @@ export function filledIn(components: Components): Drawing[] {
       type: "Image",
       node: filled(components, "Image", { shape, width: "small" }),
     })),
+    ...["browser", "phone"].map((frame) => ({
+      name: `Image, in a ${frame}`,
+      type: "Image",
+      node: filled(components, "Image", { frame, width: "small" }),
+    })),
+    ...["Section", "Features"].map((type) => ({
+      name: `${type}, the picture its Background`,
+      type,
+      node: filled(components, type, { backgroundImage: { mediaId: SHOP }, overlay: "50" }),
+    })),
     {
       name: "Gallery, grid of portraits",
       type: "Gallery",
@@ -251,8 +261,11 @@ const footer = (links: readonly PageId[], columns: readonly NodeDoc[]): NodeDoc 
   props: { id: "footer", text: "© Rosa's Bakery", variant: "columns", links, columns },
 });
 
-/** How the picture is cropped in Media on the filled-in site: its left side, a square. */
-export const CROP = { x: 0, y: 0, width: 0.625, height: 1 } as const;
+/**
+ * How the picture is cropped in Media on the filled-in site: so wide that every shape cuts it again,
+ * and a logo's widest size holds it (#3230).
+ */
+export const CROP = { x: 0.1, y: 0.2, width: 0.8, height: 0.25 } as const;
 
 /** A site whose home page holds `content`, its Site Settings filled in or as they start. */
 export const drawnSite = (

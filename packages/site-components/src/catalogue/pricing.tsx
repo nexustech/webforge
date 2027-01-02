@@ -247,7 +247,6 @@ function usePlanMark(
           className="size-16 rounded-box object-cover"
           // The element beside the name, so long text there can't squeeze the image in it.
           pictureClassName="shrink-0"
-          shaped
         />
       );
     }
@@ -267,7 +266,6 @@ function usePlanMark(
         {...picture}
         sizes={sizes}
         className={`${shape.classes} w-full rounded-box object-cover`}
-        shaped
       />
     );
   }

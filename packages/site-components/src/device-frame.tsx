@@ -43,15 +43,13 @@ export const FRAME_CORNERS: Readonly<Record<DrawnFrame, string>> = {
 
 /**
  * `image` cut to a shape: at its focal point, or from its top without one, where a screenshot
- * says what it is. The shape is on the picture itself, as a crop's is, so its classes are the same
- * whatever the image, and the canvas has them before one is chosen. A crop, whose file the canvas
- * has uncut, is cut there from the crop alone, as the site's file is.
+ * says what it is. The shape is on the picture itself, so its classes are the same whatever the
+ * image, and the canvas has them before one is chosen.
  */
 const cutTo = (image: ResolvedImage, [across, down]: Shape): ResolvedImage => ({
   ...image,
   aspectRatio: `${across} / ${down}`,
-  objectPosition: (image.cropped ?? image).objectPosition ?? "50% 0%",
-  ...(image.cropped === undefined ? {} : { objectViewBox: image.cropped.objectViewBox }),
+  objectPosition: image.objectPosition ?? "50% 0%",
 });
 
 /**
@@ -70,7 +68,7 @@ export function FramedPicture({
   sizes,
   className = "",
   ...picture
-}: Omit<PictureProps, "className" | "pictureClassName" | "shaped"> & {
+}: Omit<PictureProps, "className" | "pictureClassName"> & {
   readonly frame: DrawnFrame;
   readonly className?: string;
 }) {

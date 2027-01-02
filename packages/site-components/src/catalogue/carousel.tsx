@@ -145,8 +145,6 @@ function SlidePicture({ placed, context, ...props }: Omit<PlacedPictureProps, "s
         ratio,
       )}
       spansWindow={spansWindow(undefined, columns, sectionPx)}
-      // Cut to the layout's shape: on the canvas too, a crop's own doesn't win over it.
-      shaped
     />
   );
 }

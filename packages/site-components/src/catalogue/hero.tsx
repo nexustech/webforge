@@ -553,7 +553,6 @@ const hero = defineSection({
               alt={alt}
               sizes={halfSizes(values.height, pictureRatio(image))}
               eager={first}
-              shaped
               pictureClassName="shrink-0"
               className={`aspect-4/3 w-full object-cover md:absolute md:right-0 md:aspect-auto md:w-1/2 ${joined ? HALF_UNDER_HEADER : HALF_HEIGHT}`}
             />

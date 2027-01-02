@@ -183,9 +183,9 @@ function galleryClasses(
 
 /**
  * What a Gallery tells its images (#1531): how many go across, and the shape its classes cut them to
- * (none in Natural shapes), so each asks for the width it shows (#2811) and a crop's own shape on the
- * canvas doesn't win over it (`Picture`'s `shaped`). With the first image large, which image that is
- * (#2025). In a row (#1667), that it's one, and how many images there are, where that's known.
+ * (none in Natural shapes), so each asks for the width it shows (#2811). With the first image
+ * large, which image that is (#2025). In a row (#1667), that it's one, and how many images there are,
+ * where that's known.
  */
 type GalleryShows = {
   readonly counts: Counts;
@@ -416,7 +416,7 @@ const ALONE: GalleryShows = { counts: COUNTS["4"], shape: "square" };
 function GalleryPicture({
   imageId,
   ...props
-}: Omit<Parameters<typeof Picture>[0], "sizes" | "spansWindow" | "shaped" | "id"> & {
+}: Omit<Parameters<typeof Picture>[0], "sizes" | "spansWindow" | "id"> & {
   /** The Gallery's image's node id, not the `<img>`'s. */
   readonly imageId: string;
 }) {
@@ -438,14 +438,7 @@ function GalleryPicture({
     shape: shape === undefined ? undefined : IMAGE_SHAPE[shape].ratio,
     ratio: pictureRatio(props.image),
   });
-  return (
-    <Picture
-      {...props}
-      sizes={sizes}
-      spansWindow={sectionPx === undefined && span >= wide}
-      shaped={shape !== undefined}
-    />
-  );
+  return <Picture {...props} sizes={sizes} spansWindow={sectionPx === undefined && span >= wide} />;
 }
 
 /** The link round a Gallery's image: in a row, whose strip would cut a ring round it, with it inside. */
